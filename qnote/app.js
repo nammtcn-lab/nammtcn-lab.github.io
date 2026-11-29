@@ -104,10 +104,10 @@ function releaseImgs() {
 }
 
 /* Thêm ảnh vào thư mục đang mở (chưa có thì tạo thư mục mới theo ngày giờ) rồi mở ngay để chú thích */
-async function addFiles(files) {
+async function addFiles(files, fresh = S.screen === 'home') {
   const list = [...files].filter(isImg);
   if (!list.length) return;
-  if (!S.folder) await openFolderData(await createFolder(autoName()));
+  if (fresh || !S.folder) await newSession();   // từ màn hình đầu = bắt đầu lượt ảnh mới
   let added = 0, firstShown = false;
   for (const f of list) {
     try {
@@ -120,17 +120,17 @@ async function addFiles(files) {
       scheduleSave(m, 800 + added * 500);          // lưu vào thư mục ở chế độ nền, lần lượt từng ảnh
     } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
   }
-  if (added > 1) toast('Đã thêm ' + added + ' ảnh vào “' + S.folder.name + '”');
+  if (added > 1) toast('Đã mở ' + added + ' ảnh – bấm ‹ › ở dưới để chuyển ảnh');
 }
 
 /* ------------------------------------------------------------------ Màn hình */
 function show(id) {
-  for (const sc of ['home', 'folder', 'editor']) $('#' + sc).hidden = sc !== id;
+  for (const sc of ['home', 'editor']) $('#' + sc).hidden = sc !== id;
   S.screen = id; closeMenu();
 }
 async function goHome() {
   await leaveEditor(); releaseImgs();
-  S.folder = null; S.images = []; S.cur = -1; S.picking = null;
+  S.images = []; S.cur = -1; S.picking = null;
   show('home'); renderHome();
 }
 async function leaveEditor() {
@@ -835,7 +835,7 @@ $('.topbar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tool) { closeMenu(); return setTool(b.dataset.tool); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
-  if (b.dataset.act === 'back') openFolder(S.folder.id);
+  if (b.dataset.act === 'back') goHome();
   if (b.dataset.act === 'send') send();
   if (b.dataset.act === 'save') save();
 });
@@ -871,9 +871,9 @@ function go(d) {
 async function deleteImage() {
   finishEdit();
   const m = im(); if (!m) return;
-  if (!await ask({ title: 'Xoá ảnh này?', text: 'Ảnh và chú thích sẽ bị xoá khỏi thư mục “' + S.folder.name + '”. Ảnh gốc trong album của ae không bị ảnh hưởng.', ok: 'Xoá ảnh', danger: true })) return;
+  if (!await ask({ title: 'Bỏ ảnh này?', text: 'Ảnh và chú thích sẽ bị bỏ khỏi Quicknote. Ảnh gốc trong album của ae không bị ảnh hưởng.', ok: 'Bỏ ảnh', danger: true })) return;
   await removeImages([m.id]);
-  if (!S.images.length) return openFolder(S.folder.id);
+  if (!S.images.length) return goHome();
   showEditor(Math.min(S.cur, S.images.length - 1));
 }
 
@@ -1013,7 +1013,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ------------------------------------------------------------------ Nhập ảnh: chọn, dán, kéo thả */
 $('#file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
-$('#file2').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+$('#file2').addEventListener('change', (e) => { addFiles(e.target.files, false); e.target.value = ''; });
 document.addEventListener('paste', (e) => {
   if (e.target === ta) return;
   const files = [...(e.clipboardData?.files || [])];
@@ -1110,98 +1110,35 @@ async function removeImages(ids) {
   if (S.folder) { S.folder.updated = Date.now(); await DB.put('folders', S.folder); }
 }
 
-/* ------------------------------------------------------------------ Màn hình chào: danh sách thư mục */
+/* ------------------------------------------------------------------ Lượt ảnh đang làm (không có thư mục)
+ * Chỉ giữ MỘT lượt ảnh gần nhất để lỡ chuyển sang Zalo rồi quay lại không mất. Chọn ảnh mới = lượt mới. */
+const SESSION = 'session';
+async function newSession() {
+  await flushSaves(); releaseImgs();
+  const all = await DB.all('images');
+  for (const r of all) await DB.del('images', r.id);           // dọn lượt cũ
+  S.folder = { id: SESSION, name: 'Ảnh đang làm', created: Date.now(), updated: Date.now() };
+  await DB.put('folders', S.folder);
+  S.images = []; S.cur = -1;
+}
 let urls = [];
 const freeUrls = () => { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; };
-const thumbUrl = (m) => { if (!m.thumb) return ''; const u = URL.createObjectURL(m.thumb); urls.push(u); return u; };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const dateVN = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()}`; };
-
 async function renderHome() {
   freeUrls();
-  const [folders, imgs] = await Promise.all([DB.all('folders'), DB.all('images')]);
-  const by = {};
-  for (const r of imgs) (by[r.folderId] ||= []).push(r);
-  folders.sort((a, b) => b.updated - a.updated);
-  const box = $('#folders');
-  $('#nostore').hidden = DB.ok;
-  if (!folders.length) { box.innerHTML = '<p class="empty">Chưa có thư mục nào. Bấm <b>Thêm ảnh từ album</b> để bắt đầu – ảnh sẽ tự lưu vào một thư mục theo ngày giờ.</p>'; return; }
-  box.innerHTML = folders.map((f) => {
-    const list = (by[f.id] || []).sort((a, b) => b.updated - a.updated);
-    const th = list.slice(0, 4).map((r) => `<i style="background-image:url(${thumbUrl(r)})"></i>`).join('');
-    return `<button class="fcard" data-f="${f.id}"><span class="mosaic n${Math.min(list.length, 4)}">${th}</span>
-      <span class="fmeta"><b>${esc(f.name)}</b><small>${list.length} ảnh · ${dateVN(f.updated)}</small></span>
-      <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>`;
-  }).join('');
+  const recs = (await DB.all('images')).filter((r) => r.folderId === SESSION).sort((a, b) => a.created - b.created);
+  const btn = $('#resume');
+  btn.hidden = !recs.length;
+  if (!recs.length) return;
+  const th = recs.slice(0, 3).map((r) => { if (!r.thumb) return ''; const u = URL.createObjectURL(r.thumb); urls.push(u); return `<i style="background-image:url(${u})"></i>`; }).join('');
+  btn.innerHTML = `<span class="rth">${th}</span><span class="rtx"><b>Làm tiếp ảnh đang dở</b><small>${recs.length} ảnh · chú thích vẫn còn nguyên</small></span>
+    <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>`;
 }
-$('#folders').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) openFolder(b.dataset.f); });
-$('#newFolder').addEventListener('click', async () => {
-  const name = await ask({ title: 'Thư mục mới', text: 'Đặt tên để dễ theo dõi, ví dụ: Nhà anh Minh – Cầu Giấy', input: autoName(), ok: 'Tạo thư mục' });
-  if (!name) return;
-  openFolder((await createFolder(name.trim())).id);
-});
-
-/* ------------------------------------------------------------------ Màn hình thư mục: lưới ảnh */
-async function openFolder(fid) {
-  await leaveEditor();
-  const f = (await DB.all('folders')).find((x) => x.id === fid); if (!f) return goHome();
+$('#resume').addEventListener('click', async () => {
+  const f = (await DB.all('folders')).find((x) => x.id === SESSION) || { id: SESSION, name: 'Ảnh đang làm' };
   await openFolderData(f);
-  S.picking = null; show('folder'); renderFolder();
-}
-function renderFolder() {
-  freeUrls();
-  const f = S.folder, pick = S.picking;
-  $('.ftitle').textContent = f.name;
-  $('.fsub').textContent = S.images.length + ' ảnh';
-  const items = [...S.images].sort((a, b) => b.updated - a.updated);
-  $('#grid').innerHTML = `<label class="tile add"><input type="file" accept="image/*" multiple hidden data-add>
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Thêm ảnh</span></label>` +
-    items.map((m) => `<button class="tile${pick?.has(m.id) ? ' on' : ''}" data-i="${m.id}">
-      <img src="${thumbUrl(m)}" alt="">${m.objects.length ? '<em>' + m.objects.length + '</em>' : ''}${pick ? '<u></u>' : ''}</button>`).join('');
-  const n = pick?.size || 0;
-  $('.fbar').innerHTML = pick
-    ? `<button class="btn small" data-fb="cancel">Xong</button><span class="msg">${n ? 'Đã chọn ' + n + ' ảnh' : 'Chạm ảnh để chọn'}</span>
-       <button class="btn small" data-fb="all">Chọn hết</button>
-       <button class="btn small danger" data-fb="del"${n ? '' : ' disabled'}>Xoá</button>
-       <button class="btn small primary" data-fb="send"${n ? '' : ' disabled'}>${IS_TOUCH && canShare() ? 'Gửi · Lưu' : 'Tải về'}</button>`
-    : `<button class="btn small danger" data-fb="delFolder">Xoá thư mục</button><span class="sp"></span>
-       ${S.images.length ? '<button class="btn small" data-fb="pick">Chọn</button>' : ''}
-       ${S.images.length ? `<button class="btn small primary" data-fb="sendAll">${IS_TOUCH && canShare() ? 'Gửi · Lưu tất cả' : 'Tải tất cả'}</button>` : ''}`;
-}
-$('#grid').addEventListener('click', (e) => {
-  const t = e.target.closest('[data-i]'); if (!t) return;
-  const id = t.dataset.i;
-  if (S.picking) { S.picking.has(id) ? S.picking.delete(id) : S.picking.add(id); return renderFolder(); }
-  showEditor(S.images.findIndex((m) => m.id === id));
+  if (S.images.length) showEditor(0); else renderHome();
 });
-$('#grid').addEventListener('change', (e) => { if (e.target.dataset.add !== undefined) { addFiles(e.target.files); e.target.value = ''; } });
-$('.fbar').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-fb]'); if (!b) return;
-  const k = b.dataset.fb;
-  const sendL = (list) => (IS_TOUCH && canShare() ? shareList(list, b) : downloadList(list));
-  if (k === 'pick') { S.picking = new Set(); renderFolder(); }
-  if (k === 'cancel') { S.picking = null; renderFolder(); }
-  if (k === 'all') { S.picking = new Set(S.images.map((m) => m.id)); renderFolder(); }
-  if (k === 'send') sendL(S.images.filter((m) => S.picking.has(m.id)));
-  if (k === 'sendAll') sendL(S.images);
-  if (k === 'del') {
-    const n = S.picking.size;
-    if (!await ask({ title: `Xoá ${n} ảnh?`, text: 'Ảnh và chú thích sẽ bị xoá khỏi Quicknote. Ảnh gốc trong album không bị ảnh hưởng.', ok: 'Xoá', danger: true })) return;
-    await removeImages([...S.picking]); S.picking = null; renderFolder();
-  }
-  if (k === 'delFolder') {
-    if (!await ask({ title: 'Xoá thư mục “' + S.folder.name + '”?', text: S.images.length ? `Cả ${S.images.length} ảnh trong thư mục sẽ bị xoá.` : 'Thư mục đang trống.', ok: 'Xoá thư mục', danger: true })) return;
-    await removeImages(S.images.map((m) => m.id)); await DB.del('folders', S.folder.id); goHome();
-  }
-});
-$('#folder .back').addEventListener('click', () => goHome());
-$('.ftitle').addEventListener('click', renameFolder);
-async function renameFolder() {
-  const name = await ask({ title: 'Đổi tên thư mục', input: S.folder.name, ok: 'Lưu' });
-  if (!name || !name.trim()) return;
-  S.folder.name = name.trim(); await DB.put('folders', S.folder);
-  if (S.screen === 'folder') renderFolder(); else updateBars();
-}
 
 /* ------------------------------------------------------------------ Hộp thoại trong trang (thay confirm / prompt) */
 function ask({ title, text = '', input = null, ok = 'Đồng ý', danger = false }) {
