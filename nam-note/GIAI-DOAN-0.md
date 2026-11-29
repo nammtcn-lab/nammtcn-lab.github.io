@@ -175,3 +175,51 @@ Mỗi bước kiểm thử độc lập, có tiêu chí đạt/không đạt. **
 
 ### Những thứ cố ý **chưa** làm ở Giai đoạn 0
 Hình chữ nhật, chữ, bút vẽ, undo/redo, SQLite, danh sách ảnh – để cho MVP sau khi P0.1–P0.4 đạt.
+
+---
+
+## 6. Tham chiếu giao diện Zalo (từ ảnh Nam gửi) → bố cục NAM Note
+
+### 6.1 Những gì Zalo làm tốt, mình giữ lại
+- Ảnh chiếm gần trọn màn hình, thanh công cụ là **một hàng icon trắng trên nền tối**, không có chữ.
+- Hộp chữ: **nền cam, chữ đen, bo góc lớn, đệm rộng** → đọc rõ trên ảnh phức tạp. Đây chính là kiểu mặc định của NAM Note.
+- Nét vẽ màu đỏ, đủ dày, khung chữ nhật chỉ có viền đỏ.
+- Nút **Gửi tròn, to, góc dưới phải** → ngón cái chạm trúng ngay.
+- Có lựa chọn **HD** khi gửi.
+
+### 6.2 Những gì đổi cho phù hợp công việc thi công nội thất
+| Zalo | NAM Note | Lý do |
+|---|---|---|
+| Cắt ảnh, sticker, emoji | **Bỏ** | Không cần để trao đổi công việc |
+| (không có) mũi tên, khung chuẩn | **Thêm** mũi tên, hình chữ nhật | Chỉ đúng vị trí lỗi, khoanh vùng hạng mục |
+| Không thấy nút hoàn tác trên thanh | **Hoàn tác / Làm lại luôn hiện** | Vẽ tay hay lỡ tay |
+| Ô "Nhập mô tả" + gửi trong Zalo | Nút **Gửi** mở Share Sheet iOS, nút phụ **Lưu Photos** | Gửi được sang Zalo, Claude, ChatGPT… |
+| Nét vẽ tay lấn chữ khó đọc | Nét có **viền trắng mảnh** (tuỳ chọn) | Nổi trên cả nền trắng lẫn nền tối |
+
+### 6.3 Phác bố cục màn hình chỉnh sửa (iPhone, dọc)
+
+```
+┌─────────────────────────────────────────┐
+│  ✕    ↶  ↷     ➚   ▭   Aa   ✎        ✓  │  ← thanh trên: đóng · hoàn tác/làm lại · 4 công cụ · xong
+├─────────────────────────────────────────┤
+│                                         │
+│                                         │
+│              ẢNH (vừa màn hình,          │
+│           chụm 2 ngón để zoom/kéo)       │
+│                                         │
+│                                         │
+├─────────────────────────────────────────┤
+│  ● ● ● ● ● ● ●     ━ ━━ ━━━             │  ← tùy chọn theo công cụ: 7 màu nhanh + 3 độ dày
+│  [Viền | Tô nền]   Mờ ▬▬▬▬○──           │     (dòng 2 chỉ hiện khi cần: khung / chữ)
+├─────────────────────────────────────────┤
+│  [⤓ Lưu Photos]   [HD]            (➤)   │  ← khu kết thúc: lưu · chất lượng · GỬI (Share Sheet)
+└─────────────────────────────────────────┘
+```
+
+- Chưa chọn công cụ: chạm vào đối tượng đã vẽ để **chọn → kéo di chuyển / nút 🗑 xoá**.
+- Chọn **Aa**: chạm vào ảnh → hiện hộp chữ cam, bàn phím bật lên ngay.
+- Bảng màu nhanh đề xuất: đỏ, cam, vàng, xanh lá, xanh dương, đen, trắng.
+- iPad / máy tính: cùng bố cục, thanh công cụ giữ ở trên – dưới, ảnh rộng hơn.
+
+> Lưu ý riêng tư: ảnh tham chiếu có tên, số điện thoại, địa chỉ thật → **không đưa ảnh này vào repo**
+> (repo website là công khai). Khi cần ảnh thử, dùng ảnh không có thông tin cá nhân.
