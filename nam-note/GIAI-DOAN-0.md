@@ -1,6 +1,10 @@
 # NAM Note – Giai đoạn 0: Kiểm chứng kỹ thuật
 
-> Trạng thái: **đề xuất, chưa viết mã ứng dụng**. Tài liệu này trả lời 5 câu hỏi của Giai đoạn 0
+> **Cập nhật 29/11/2026 – Nam chốt: làm WEB APP (PWA) trước**, giao diện sáng theo EasyPlan, thanh trên: Thêm ảnh · Cắt · Mũi tên · Khoanh · Chữ · Gửi/Lưu.
+> Nhận ảnh bằng cách chọn từ album (không qua Share Extension) → không cần tài khoản Apple, không cần cloud build.
+> Phần Share Extension/Expo bên dưới giữ lại làm tham khảo nếu sau này muốn làm app native.
+>
+> Trạng thái cũ: **đề xuất, chưa viết mã ứng dụng**. Tài liệu này trả lời 5 câu hỏi của Giai đoạn 0
 > và đặt điều kiện "đi tiếp / dừng lại" trước khi làm MVP.
 
 ---

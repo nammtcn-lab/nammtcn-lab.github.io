@@ -1,0 +1,1006 @@
+/* NAM Note – chú thích nhanh lên ảnh.
+ * Không dùng thư viện, không cần build. Toạ độ mọi chú thích lưu theo pixel ẢNH GỐC,
+ * nên phóng to/thu nhỏ chỉ là cách hiển thị và ảnh xuất giữ đúng độ phân giải.
+ */
+'use strict';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#30d158', '#2563eb', '#000000', '#ffffff'];
+const WIDTHS = [0.004, 0.007, 0.012];           // độ dày nét theo cạnh ngắn của ảnh
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('is-touch', IS_TOUCH);
+
+/* ------------------------------------------------------------------ Trạng thái */
+const DEFAULT_PREFS = {
+  arrow: { color: '#ff3b30', wl: 1 },
+  rect: { color: '#ff3b30', wl: 1, filled: false, fill: '#ffd60a', fillOpacity: 0.3, rounded: true },
+  text: { color: '#000000', bg: '#ff9f0a', bgOpacity: 0.7, textOpacity: 1, sizeK: 1, align: 'left' },
+  pen: { color: '#ff3b30', wl: 1 },
+};
+let prefs = loadPrefs();
+function loadPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem('namnote.prefs') || '{}');
+    const out = {};
+    for (const k in DEFAULT_PREFS) out[k] = { ...DEFAULT_PREFS[k], ...(p[k] || {}) };
+    return out;
+  } catch { return structuredClone(DEFAULT_PREFS); }
+}
+const savePrefs = () => { try { localStorage.setItem('namnote.prefs', JSON.stringify(prefs)); } catch {} };
+
+const S = {
+  images: [],         // {id,name,type,blob,img,disp,w,h,crop,objects,undo,redo,version,cache}
+  cur: -1,
+  tool: null,         // null = chọn / di chuyển; 'crop' | 'arrow' | 'rect' | 'text' | 'pen'
+  sel: null,          // id đối tượng đang chọn
+  eraser: false,
+  target: 'main',     // màu đang áp cho: 'main' (viền/chữ) | 'fill' (nền)
+  hd: localStorage.getItem('namnote.hd') !== '0',
+  view: { s: 1, tx: 0, ty: 0, auto: true },
+  crop: null,         // bản nháp khi đang cắt ảnh
+};
+const im = () => S.images[S.cur];
+
+/* ------------------------------------------------------------------ Phần tử */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const stage = $('#stage'), ta = $('#ta'), opts = $('#opts');
+const mctx = document.createElement('canvas').getContext('2d'); // dùng để đo chữ
+let W = 0, H = 0, DPR = 1;
+
+/* ------------------------------------------------------------------ Tiện ích ảnh */
+function fullRect(m) { return { x: 0, y: 0, w: m.w, h: m.h }; }
+function cropOf(m) { return m.crop || fullRect(m); }
+function unit(m) { const c = cropOf(m); return Math.min(c.w, c.h); }
+function snap(m) { return JSON.stringify({ o: m.objects, c: m.crop }); }
+function restore(m, str) { const d = JSON.parse(str); m.objects = d.o; m.crop = d.c; }
+function touched(m) { m.version++; m.cache = null; scheduleSave(); schedulePrerender(); }
+function pushUndo(before) {
+  const m = im(); if (!m || before === snap(m)) return;
+  m.undo.push(before); if (m.undo.length > 150) m.undo.shift();
+  m.redo = []; touched(m); updateBars();
+}
+function undo() {
+  const m = im(); if (!m || !m.undo.length) return; finishEdit();
+  m.redo.push(snap(m)); restore(m, m.undo.pop()); S.sel = null; touched(m); fitIfCropChanged(); refresh();
+}
+function redo() {
+  const m = im(); if (!m || !m.redo.length) return; finishEdit();
+  m.undo.push(snap(m)); restore(m, m.redo.pop()); S.sel = null; touched(m); fitIfCropChanged(); refresh();
+}
+let lastCropKey = '';
+function fitIfCropChanged() { const k = JSON.stringify(im()?.crop); if (k !== lastCropKey) { lastCropKey = k; fitView(); } }
+
+const getObj = (id) => im()?.objects.find((o) => o.id === id);
+
+/* ------------------------------------------------------------------ Nạp ảnh */
+async function addFiles(files) {
+  const list = [...files].filter((f) => f && (/^image\//.test(f.type) || /\.(heic|heif|png|jpe?g|webp|gif|bmp)$/i.test(f.name || '')));
+  if (!list.length) return;
+  let added = 0, first = -1;
+  for (const f of list) {
+    try {
+      const m = await makeImage(f, f.name || 'anh', f.type);
+      S.images.push(m); added++; if (first < 0) first = S.images.length - 1;
+    } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
+  }
+  if (!added) return;
+  showEditor(first);
+  if (added > 1) toast('Đã thêm ' + added + ' ảnh');
+  scheduleSave();
+}
+async function makeImage(blob, name, type, data) {
+  const url = URL.createObjectURL(blob);
+  const img = new Image(); img.src = url;
+  await img.decode();
+  const w = img.naturalWidth, h = img.naturalHeight;
+  // Ảnh quá lớn (ảnh camera 48MP…) → tạo bản hiển thị nhỏ hơn để vẽ cho mượt. Xuất ảnh vẫn dùng bản gốc.
+  let disp = img; const MAX = 4096;
+  if (Math.max(w, h) > MAX) {
+    const k = MAX / Math.max(w, h), c = document.createElement('canvas');
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); disp = c;
+  }
+  return { id: data?.id || uid(), name, type: type || blob.type || 'image/jpeg', blob, img, disp, w, h,
+    crop: data?.crop || null, objects: data?.objects || [], undo: [], redo: [], version: 0, cache: null };
+}
+
+/* ------------------------------------------------------------------ Màn hình */
+function showHome() {
+  $('#editor').hidden = true; $('#home').hidden = false; S.cur = -1;
+}
+function showEditor(i) {
+  finishEdit();
+  $('#home').hidden = true; $('#editor').hidden = false;
+  S.cur = clamp(i, 0, S.images.length - 1); S.sel = null; S.crop = null;
+  if (S.tool === 'crop') S.tool = null;
+  lastCropKey = JSON.stringify(im().crop);
+  resize(); fitView(); refresh(); schedulePrerender();
+}
+function refresh() { updateBars(); renderOpts(); draw(); }
+
+function updateBars() {
+  const m = im(); if (!m) return;
+  $('[data-act=undo]').disabled = !m.undo.length && !S.crop;
+  $('[data-act=redo]').disabled = !m.redo.length;
+  $$('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === S.tool));
+  const n = S.images.length;
+  $('.pager').hidden = n < 2;
+  $('.pg').textContent = (S.cur + 1) + ' / ' + n;
+  $('.send .cnt').textContent = n > 1 ? n : '';
+  $('[data-act=hd]').classList.toggle('on', S.hd);
+}
+
+/* ------------------------------------------------------------------ Khung nhìn */
+function resize() {
+  const r = stage.getBoundingClientRect();
+  const nw = r.width, nh = r.height;
+  if (!nw || !nh) return;
+  // giữ điểm giữa màn hình khi kích thước khung thay đổi
+  if (W && H && !S.view.auto) { S.view.tx += (nw - W) / 2; S.view.ty += (nh - H) / 2; }
+  W = nw; H = nh; DPR = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  if (S.view.auto) fitView();
+  cancelAnimationFrame(raf); raf = 0; paint();   // vẽ lại ngay, tránh nháy đen khi đổi kích thước
+}
+function fitView() {
+  const m = im(); if (!m || !W) return;
+  const c = S.crop ? fullRect(m) : cropOf(m), pad = S.crop ? 24 : 8;
+  const s = Math.min((W - pad * 2) / c.w, (H - pad * 2) / c.h);
+  S.view = { s, tx: (W - c.w * s) / 2 - c.x * s, ty: (H - c.h * s) / 2 - c.y * s, auto: true, fit: s };
+  draw();
+}
+const toImg = (sx, sy) => ({ x: (sx - S.view.tx) / S.view.s, y: (sy - S.view.ty) / S.view.s });
+const toScr = (x, y) => ({ x: x * S.view.s + S.view.tx, y: y * S.view.s + S.view.ty });
+function zoomAt(sx, sy, k) {
+  const v = S.view, fit = v.fit || v.s;
+  const ns = clamp(v.s * k, fit * 0.5, Math.max(fit * 16, 8));
+  const p = toImg(sx, sy);
+  v.s = ns; v.tx = sx - p.x * ns; v.ty = sy - p.y * ns; v.auto = false; draw();
+}
+
+/* ------------------------------------------------------------------ Vẽ */
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
+function paint() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const m = im(); if (!m) return;
+  const { s, tx, ty } = S.view;
+  ctx.setTransform(DPR * s, 0, 0, DPR * s, DPR * tx, DPR * ty);
+  { // bóng đổ nhẹ dưới ảnh
+    const c = S.crop ? fullRect(m) : cropOf(m);
+    ctx.save(); ctx.shadowColor = 'rgba(22,32,44,.22)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = '#fff'; ctx.fillRect(c.x, c.y, c.w, c.h); ctx.restore();
+  }
+  ctx.save();
+  if (!S.crop) { const c = cropOf(m); ctx.beginPath(); ctx.rect(c.x, c.y, c.w, c.h); ctx.clip(); }
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(m.disp, 0, 0, m.w, m.h);
+  for (const o of m.objects) if (!(editing && editing.id === o.id)) drawObj(ctx, o);
+  ctx.restore();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (S.crop) paintCrop(); else paintSelection();
+  if (editing) placeTA();
+}
+
+function drawObj(c, o) {
+  c.save();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  if (o.t === 'arrow') drawArrow(c, o);
+  else if (o.t === 'rect') drawRect(c, o);
+  else if (o.t === 'text') drawText(c, o);
+  else if (o.t === 'pen') drawPen(c, o);
+  c.restore();
+}
+function arrowGeom(o) {
+  const dx = o.x2 - o.x1, dy = o.y2 - o.y1, len = Math.hypot(dx, dy) || 1;
+  const head = Math.min(len * 0.7, o.lw * 3.2 + 14), hw = head * 0.58;
+  const ux = dx / len, uy = dy / len;
+  return { len, head, hw, ux, uy, bx: o.x2 - ux * head, by: o.y2 - uy * head };
+}
+function drawArrow(c, o) {
+  const g = arrowGeom(o); if (g.len < 1) return;
+  c.strokeStyle = c.fillStyle = o.color; c.lineWidth = o.lw;
+  c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(g.bx + g.ux * g.head * 0.3, g.by + g.uy * g.head * 0.3); c.stroke();
+  c.beginPath();
+  c.moveTo(o.x2, o.y2);
+  c.lineTo(g.bx - g.uy * g.hw, g.by + g.ux * g.hw);
+  c.lineTo(g.bx + g.uy * g.hw, g.by - g.ux * g.hw);
+  c.closePath(); c.lineWidth = Math.max(1, o.lw * 0.5); c.fill(); c.stroke();
+}
+function normRect(o) {
+  return { x: Math.min(o.x, o.x + o.w), y: Math.min(o.y, o.y + o.h), w: Math.abs(o.w), h: Math.abs(o.h) };
+}
+function rrPath(c, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
+  c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+  c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
+  c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+}
+function drawRect(c, o) {
+  const r = normRect(o);
+  rrPath(c, r.x, r.y, r.w, r.h, o.rounded ? o.lw * 2.5 + 6 : 0);
+  if (o.filled) { c.globalAlpha = o.fillOpacity; c.fillStyle = o.fill; c.fill(); c.globalAlpha = 1; }
+  c.strokeStyle = o.color; c.lineWidth = o.lw; c.stroke();
+}
+function textMetrics(o) {
+  const pad = o.size * 0.42, lh = o.size * 1.28;
+  mctx.font = `600 ${o.size}px ${FONT}`;
+  const maxW = Math.max(o.size, o.w - pad * 2);
+  const lines = [];
+  const fits = (t) => mctx.measureText(t).width <= maxW;
+  for (const para of (o.text || '').split('\n')) {
+    let line = '';
+    for (const tok of para.split(/(\s+)/)) {
+      if (!tok) continue;
+      if (fits(line + tok)) { line += tok; continue; }
+      if (/^\s+$/.test(tok)) { lines.push(line); line = ''; continue; }
+      if (line.trim()) { lines.push(line.replace(/\s+$/, '')); line = ''; }
+      if (fits(tok)) { line = tok; continue; }
+      for (const ch of tok) { if (line && !fits(line + ch)) { lines.push(line); line = ''; } line += ch; } // từ quá dài
+    }
+    lines.push(line);
+  }
+  const widths = lines.map((l) => mctx.measureText(l).width);
+  const bw = Math.min(o.w, Math.max(o.size * 1.2, ...widths) + pad * 2);
+  return { lines, widths, pad, lh, bw, bh: lines.length * lh + pad * 2 };
+}
+function drawText(c, o) {
+  const t = textMetrics(o);
+  if (o.bg !== 'none') {
+    rrPath(c, o.x, o.y, t.bw, t.bh, o.size * 0.4);
+    c.globalAlpha = o.bgOpacity; c.fillStyle = o.bg; c.fill();
+  }
+  c.globalAlpha = o.textOpacity; c.fillStyle = o.color;
+  c.font = `600 ${o.size}px ${FONT}`; c.textBaseline = 'middle';
+  t.lines.forEach((l, i) => {
+    let x = o.x + t.pad;
+    if (o.align === 'center') x = o.x + (t.bw - t.widths[i]) / 2;
+    else if (o.align === 'right') x = o.x + t.bw - t.pad - t.widths[i];
+    c.fillText(l, x, o.y + t.pad + i * t.lh + t.lh / 2);
+  });
+}
+function drawPen(c, o) {
+  const p = o.p; if (p.length < 2) return;
+  c.strokeStyle = o.color; c.lineWidth = o.lw;
+  c.beginPath(); c.moveTo(p[0], p[1]);
+  if (p.length === 2) c.lineTo(p[0] + 0.01, p[1]);
+  for (let i = 2; i < p.length - 2; i += 2) {
+    c.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+  }
+  if (p.length > 2) c.lineTo(p[p.length - 2], p[p.length - 1]);
+  c.stroke();
+}
+
+/* ------------------------------------------------------------------ Hộp bao, chạm trúng, tay nắm */
+function bbox(o) {
+  if (o.t === 'arrow') { const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2); return { x, y, w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) }; }
+  if (o.t === 'rect') return normRect(o);
+  if (o.t === 'text') { const t = textMetrics(o); return { x: o.x, y: o.y, w: t.bw, h: t.bh }; }
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (let i = 0; i < o.p.length; i += 2) { x1 = Math.min(x1, o.p[i]); y1 = Math.min(y1, o.p[i + 1]); x2 = Math.max(x2, o.p[i]); y2 = Math.max(y2, o.p[i + 1]); }
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+function distSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy;
+  const t = l ? clamp(((px - x1) * dx + (py - y1) * dy) / l, 0, 1) : 0;
+  return Math.hypot(px - x1 - t * dx, py - y1 - t * dy);
+}
+function hit(o, p, tol) {
+  if (o.t === 'arrow') return distSeg(p.x, p.y, o.x1, o.y1, o.x2, o.y2) <= o.lw / 2 + tol + arrowGeom(o).hw * 0.3;
+  if (o.t === 'pen') {
+    const q = o.p; if (q.length === 2) return Math.hypot(p.x - q[0], p.y - q[1]) <= o.lw / 2 + tol;
+    for (let i = 0; i < q.length - 2; i += 2) if (distSeg(p.x, p.y, q[i], q[i + 1], q[i + 2], q[i + 3]) <= o.lw / 2 + tol) return true;
+    return false;
+  }
+  const b = bbox(o);
+  const inside = p.x >= b.x - tol && p.x <= b.x + b.w + tol && p.y >= b.y - tol && p.y <= b.y + b.h + tol;
+  if (!inside) return false;
+  if (o.t === 'text' || o.filled) return true;
+  const e = o.lw / 2 + tol;
+  return p.x <= b.x + e || p.x >= b.x + b.w - e || p.y <= b.y + e || p.y >= b.y + b.h - e;
+}
+function topHit(p) {
+  const m = im(), tol = (IS_TOUCH ? 14 : 7) / S.view.s;
+  for (let i = m.objects.length - 1; i >= 0; i--) if (hit(m.objects[i], p, tol)) return m.objects[i];
+  return null;
+}
+function handles(o) {
+  if (o.t === 'arrow') return [{ k: 'p1', x: o.x1, y: o.y1 }, { k: 'p2', x: o.x2, y: o.y2 }];
+  if (o.t === 'rect') { const r = normRect(o); return [
+    { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y },
+    { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h }]; }
+  if (o.t === 'text') { const t = textMetrics(o); return [
+    { k: 'tw', x: o.x + t.bw, y: o.y + t.bh / 2 }, { k: 'ts', x: o.x + t.bw, y: o.y + t.bh }]; }
+  return [];
+}
+function hitHandle(o, sx, sy) {
+  const R = IS_TOUCH ? 22 : 12;
+  for (const h of handles(o)) { const q = toScr(h.x, h.y); if (Math.hypot(q.x - sx, q.y - sy) <= R) return h.k; }
+  return null;
+}
+function paintSelection() {
+  const o = getObj(S.sel); if (!o || (editing && editing.id === o.id)) return;
+  const b = bbox(o), a = toScr(b.x, b.y), z = toScr(b.x + b.w, b.y + b.h), pad = 6;
+  ctx.save();
+  ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#2563eb';
+  if (o.t !== 'arrow') ctx.strokeRect(a.x - pad, a.y - pad, z.x - a.x + pad * 2, z.y - a.y + pad * 2);
+  ctx.setLineDash([]);
+  for (const h of handles(o)) {
+    const q = toScr(h.x, h.y);
+    ctx.beginPath(); ctx.arc(q.x, q.y, IS_TOUCH ? 9 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#2563eb'; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------ Cắt ảnh */
+function startCrop() {
+  const m = im(); finishEdit(); S.sel = null;
+  S.crop = { ...cropOf(m), before: snap(m) };
+  S.tool = 'crop'; fitView(); refresh();
+}
+function applyCrop() {
+  const m = im(), c = S.crop; if (!c) return;
+  const r = { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.w), h: Math.round(c.h) };
+  const full = r.x <= 0 && r.y <= 0 && r.w >= m.w && r.h >= m.h;
+  m.crop = full ? null : r;
+  S.crop = null; if (S.tool === 'crop') S.tool = null;
+  pushUndo(c.before); lastCropKey = JSON.stringify(m.crop); fitView(); refresh();
+}
+function cancelCrop() { S.crop = null; S.tool = null; fitView(); refresh(); }
+function cropHandles() {
+  const c = S.crop, mx = c.x + c.w / 2, my = c.y + c.h / 2;
+  return [
+    { k: 'nw', x: c.x, y: c.y }, { k: 'ne', x: c.x + c.w, y: c.y }, { k: 'sw', x: c.x, y: c.y + c.h }, { k: 'se', x: c.x + c.w, y: c.y + c.h },
+    { k: 'n', x: mx, y: c.y }, { k: 's', x: mx, y: c.y + c.h }, { k: 'w', x: c.x, y: my }, { k: 'e', x: c.x + c.w, y: my }];
+}
+function paintCrop() {
+  const c = S.crop, a = toScr(c.x, c.y), z = toScr(c.x + c.w, c.y + c.h);
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,.6)';
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(a.x, a.y, z.x - a.x, z.y - a.y); ctx.fill('evenodd');
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
+  for (let i = 1; i < 3; i++) {
+    const gx = a.x + (z.x - a.x) * i / 3, gy = a.y + (z.y - a.y) * i / 3;
+    ctx.beginPath(); ctx.moveTo(gx, a.y); ctx.lineTo(gx, z.y); ctx.moveTo(a.x, gy); ctx.lineTo(z.x, gy); ctx.stroke();
+  }
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(a.x, a.y, z.x - a.x, z.y - a.y);
+  ctx.lineWidth = 4; const L = 20;
+  [[a.x, a.y, 1, 1], [z.x, a.y, -1, 1], [a.x, z.y, 1, -1], [z.x, z.y, -1, -1]].forEach(([x, y, dx, dy]) => {
+    ctx.beginPath(); ctx.moveTo(x, y + L * dy); ctx.lineTo(x, y); ctx.lineTo(x + L * dx, y); ctx.stroke();
+  });
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------ Thao tác chạm / chuột */
+const ptrs = new Map();
+let G = null;        // cử chỉ 1 ngón đang diễn ra
+let pinch = null;    // cử chỉ 2 ngón
+const TAP = 8;       // dịch chuyển dưới ngưỡng này (px màn hình) coi là chạm
+
+function sxy(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+
+cv.addEventListener('pointerdown', (e) => {
+  if (!im()) return;
+  closeMenu();
+  if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  const q = sxy(e); ptrs.set(e.pointerId, q);
+  if (ptrs.size === 2) { abortGesture(); startPinch(); return; }
+  if (ptrs.size > 2) return;
+  if (editing) { finishEdit(); G = { kind: 'none', s0: q }; return; }
+  G = beginGesture(q, e);
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  const q = sxy(e); ptrs.set(e.pointerId, q);
+  if (pinch) return movePinch();
+  if (G) moveGesture(G, q, e);
+});
+const up = (e) => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size === 0) pinch = null; return; }
+  if (G) { const g = G; G = null; endGesture(g, e.type === 'pointercancel'); }
+};
+cv.addEventListener('pointerup', up);
+cv.addEventListener('pointercancel', up);
+
+function beginGesture(q, e) {
+  const m = im(), p = toImg(q.x, q.y);
+  const g = { s0: q, p0: p, last: q, moved: false, before: snap(m) };
+  if (e.button === 1) return { ...g, kind: 'pan', v0: { ...S.view } };
+  if (S.crop) {
+    const R = IS_TOUCH ? 24 : 14;
+    for (const h of cropHandles()) { const s = toScr(h.x, h.y); if (Math.hypot(s.x - q.x, s.y - q.y) <= R) return { ...g, kind: 'crop', k: h.k, c0: { ...S.crop } }; }
+    const c = S.crop;
+    if (p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h) return { ...g, kind: 'crop', k: 'move', c0: { ...S.crop } };
+    return { ...g, kind: 'pan', v0: { ...S.view } };
+  }
+  const sel = getObj(S.sel);
+  if (sel) { const k = hitHandle(sel, q.x, q.y); if (k) return { ...g, kind: 'handle', k, orig: structuredClone(sel) }; }
+  if (S.tool === 'pen' && S.eraser) return { ...g, kind: 'erase' };
+  const h = topHit(p);
+  if (S.tool === 'arrow' || S.tool === 'rect' || S.tool === 'pen') return { ...g, kind: 'draw', hitObj: h };
+  if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
+  if (S.tool === 'text') return { ...g, kind: 'newtext' };
+  return { ...g, kind: 'pan', v0: { ...S.view } };
+}
+
+function moveGesture(g, q, e) {
+  const m = im(), p = toImg(q.x, q.y);
+  if (!g.moved && Math.hypot(q.x - g.s0.x, q.y - g.s0.y) < TAP) return;
+  const first = !g.moved; g.moved = true;
+  const dx = p.x - g.p0.x, dy = p.y - g.p0.y;
+  switch (g.kind) {
+    case 'pan':
+      S.view.tx = g.v0.tx + (q.x - g.s0.x); S.view.ty = g.v0.ty + (q.y - g.s0.y); S.view.auto = false; break;
+    case 'move': {
+      const o = g.obj, a = g.orig;
+      if (first) { S.sel = o.id; renderOpts(); }
+      if (o.t === 'arrow') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; }
+      else if (o.t === 'pen') o.p = a.p.map((v, i) => (i % 2 ? v + dy : v + dx));
+      else { o.x = a.x + dx; o.y = a.y + dy; }
+      break;
+    }
+    case 'handle': dragHandle(getObj(S.sel), g.k, g.orig, p); break;
+    case 'crop': dragCrop(g, p); break;
+    case 'erase': erase(p); break;
+    case 'draw': {
+      if (first) {
+        const o = newObj(S.tool, g.p0);
+        m.objects.push(o); g.obj = o;
+        if (S.tool !== 'pen') S.sel = o.id; else S.sel = null;
+      }
+      const o = g.obj;
+      if (o.t === 'arrow') { o.x2 = p.x; o.y2 = p.y; }
+      else if (o.t === 'rect') { o.w = p.x - o.x; o.h = p.y - o.y; }
+      else if (o.t === 'pen') o.p.push(+p.x.toFixed(1), +p.y.toFixed(1));
+      break;
+    }
+  }
+  g.last = q; draw();
+}
+
+function endGesture(g, cancelled) {
+  const m = im();
+  if (cancelled) { abortGesture(g); return; }
+  if (!g.moved) {
+    // ---- chạm (không kéo)
+    if (g.kind === 'draw' || g.kind === 'erase') {
+      if (g.kind === 'draw' && S.tool === 'pen') {           // chấm một điểm
+        const o = newObj('pen', g.p0); m.objects.push(o); pushUndo(g.before); draw(); return;
+      }
+      if (g.hitObj) { S.sel = g.hitObj.id; refresh(); return; }
+      if (g.kind === 'erase') { erase(g.p0); pushUndo(g.before); draw(); return; }
+      S.sel = null; refresh(); return;
+    }
+    if (g.kind === 'move') {
+      if (g.obj.t === 'text' && (g.wasSel || S.tool === 'text')) { S.sel = g.obj.id; startEdit(g.obj, g.before); return; }
+      S.sel = g.obj.id; refresh(); return;
+    }
+    if (g.kind === 'newtext') {
+      const o = newObj('text', g.p0); m.objects.push(o); S.sel = o.id; startEdit(o, g.before); return;
+    }
+    if (g.kind === 'pan') {
+      const now = Date.now();
+      if (!S.crop && lastTap && now - lastTap < 320) fitView();  // chạm đúp: vừa màn hình
+      lastTap = now;
+      if (S.sel) { S.sel = null; refresh(); }
+      return;
+    }
+    return;
+  }
+  // ---- kéo xong
+  if (g.kind === 'draw') {
+    const o = g.obj;
+    const tiny = (o.t === 'arrow' && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 6 / S.view.s) ||
+                 (o.t === 'rect' && (Math.abs(o.w) < 4 / S.view.s || Math.abs(o.h) < 4 / S.view.s));
+    if (tiny) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; refresh(); return; }
+    if (o.t === 'rect') Object.assign(o, normRect(o));
+  }
+  if (g.kind === 'handle') { const o = getObj(S.sel); if (o?.t === 'rect') Object.assign(o, normRect(o)); }
+  if (g.kind === 'crop') { draw(); return; }
+  if (g.kind === 'pan') return;
+  pushUndo(g.before); refresh();
+}
+let lastTap = 0;
+
+function abortGesture(g = G) {
+  if (!g) return;
+  const m = im();
+  if (g.moved && g.kind !== 'pan' && g.kind !== 'crop') { restore(m, g.before); if (!getObj(S.sel)) S.sel = null; }
+  if (g.kind === 'crop') S.crop = { ...g.c0 };
+  G = null; draw();
+}
+
+function startPinch() {
+  const [a, b] = [...ptrs.values()];
+  const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: S.view.s, ip: toImg(c.x, c.y) };
+}
+function movePinch() {
+  if (ptrs.size < 2) return;
+  const [a, b] = [...ptrs.values()];
+  const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const fit = S.view.fit || S.view.s;
+  const s = clamp(pinch.s0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0, fit * 0.5, Math.max(fit * 16, 8));
+  S.view.s = s; S.view.tx = c.x - pinch.ip.x * s; S.view.ty = c.y - pinch.ip.y * s; S.view.auto = false;
+  draw();
+}
+
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault(); if (!im()) return;
+  const q = sxy(e);
+  const mouseWheel = e.deltaMode === 1 || (Math.abs(e.deltaY) >= 40 && e.deltaX === 0 && Number.isInteger(e.deltaY));
+  if (e.ctrlKey || e.metaKey || mouseWheel) zoomAt(q.x, q.y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+  else { S.view.tx -= e.deltaX; S.view.ty -= e.deltaY; S.view.auto = false; draw(); }
+}, { passive: false });
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
+
+function newObj(tool, p) {
+  const m = im(), u = unit(m), P = prefs[tool];
+  const lw = () => Math.max(2, Math.round(u * WIDTHS[P.wl]));
+  if (tool === 'arrow') return { id: uid(), t: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw() };
+  if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(),
+    filled: P.filled, fill: P.fill, fillOpacity: P.fillOpacity, rounded: P.rounded };
+  if (tool === 'pen') return { id: uid(), t: 'pen', p: [+p.x.toFixed(1), +p.y.toFixed(1)], color: P.color, lw: lw() };
+  const size = Math.round(u * 0.042 * P.sizeK), c = cropOf(m);
+  const w = Math.round(Math.min(c.w * 0.75, size * 14));
+  return { id: uid(), t: 'text', x: clamp(p.x - size * 0.6, c.x, c.x + c.w - size * 2), y: p.y - size * 0.9, w, size,
+    text: '', color: P.color, bg: P.bg, bgOpacity: P.bgOpacity, textOpacity: P.textOpacity, align: P.align };
+}
+function dragHandle(o, k, a, p) {
+  if (!o) return;
+  if (o.t === 'arrow') { if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; } else { o.x2 = p.x; o.y2 = p.y; } return; }
+  if (o.t === 'rect') {
+    const r = normRect(a);
+    const fx = k.includes('w') ? r.x + r.w : r.x, fy = k.includes('n') ? r.y + r.h : r.y;
+    o.x = fx; o.y = fy; o.w = p.x - fx; o.h = p.y - fy; return;
+  }
+  if (o.t === 'text') {
+    if (k === 'tw') { o.w = Math.max(a.size * 2, p.x - a.x); return; }
+    const t0 = textMetrics(a), k2 = clamp((p.x - a.x) / t0.bw, 0.2, 8);
+    o.size = Math.max(6, Math.round(a.size * k2)); o.w = a.w * k2;
+  }
+}
+function dragCrop(g, p) {
+  const m = im(), c0 = g.c0, c = S.crop, min = Math.max(16, unit(m) * 0.03);
+  if (g.k === 'move') {
+    c.x = clamp(c0.x + p.x - g.p0.x, 0, m.w - c0.w); c.y = clamp(c0.y + p.y - g.p0.y, 0, m.h - c0.h); return;
+  }
+  let x1 = c0.x, y1 = c0.y, x2 = c0.x + c0.w, y2 = c0.y + c0.h;
+  if (g.k.includes('w')) x1 = clamp(p.x, 0, x2 - min);
+  if (g.k.includes('e')) x2 = clamp(p.x, x1 + min, m.w);
+  if (g.k.includes('n')) y1 = clamp(p.y, 0, y2 - min);
+  if (g.k.includes('s')) y2 = clamp(p.y, y1 + min, m.h);
+  Object.assign(c, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+}
+function erase(p) {
+  const m = im(), tol = (IS_TOUCH ? 16 : 10) / S.view.s;
+  m.objects = m.objects.filter((o) => !(o.t === 'pen' && hit(o, p, tol)));
+}
+
+/* ------------------------------------------------------------------ Sửa chữ */
+let editing = null;  // { id, before }
+function startEdit(o, before) {
+  editing = { id: o.id, before };
+  ta.value = o.text; ta.hidden = false;
+  placeTA(); ta.focus({ preventScroll: true });
+  const n = ta.value.length; ta.setSelectionRange(n, n);
+  refresh(); setTimeout(keepTAVisible, 350);
+}
+function placeTA() {
+  const o = getObj(editing?.id); if (!o) return;
+  const t = textMetrics({ ...o, text: o.text || ' ' }), s = S.view.s, q = toScr(o.x, o.y);
+  // textarea luôn dùng cỡ chữ ≥16px để Safari không tự phóng to trang, rồi thu lại bằng transform
+  const fs = o.size * s, k = fs < 16 ? fs / 16 : 1, inv = 1 / k;
+  Object.assign(ta.style, {
+    left: q.x + 'px', top: q.y + 'px', transform: `scale(${k})`,
+    width: (Math.min(o.w, t.bw + o.size) * s * inv) + 'px', height: (t.bh * s * inv) + 'px',
+    fontSize: fs * inv + 'px', lineHeight: t.lh * s * inv + 'px', padding: (t.pad * s * inv) + 'px',
+    borderRadius: (o.size * 0.4 * s * inv) + 'px', color: o.color, textAlign: o.align,
+    background: o.bg === 'none' ? 'transparent' : hexA(o.bg, o.bgOpacity),
+    WebkitTextFillColor: hexA(o.color, o.textOpacity),
+  });
+}
+function keepTAVisible() {
+  if (!editing) return;
+  const vv = window.visualViewport, r = ta.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  const visBottom = vv ? vv.height + vv.offsetTop : innerHeight;
+  const limit = Math.min(visBottom, sr.bottom) - 12;
+  if (r.bottom > limit) { S.view.ty -= r.bottom - limit; S.view.auto = false; draw(); }
+  else if (r.top < sr.top + 8) { S.view.ty += sr.top + 8 - r.top; S.view.auto = false; draw(); }
+}
+ta.addEventListener('input', () => { const o = getObj(editing?.id); if (o) { o.text = ta.value; draw(); } });
+ta.addEventListener('blur', () => finishEdit());
+ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); finishEdit(); } });
+window.visualViewport?.addEventListener('resize', () => setTimeout(keepTAVisible, 50));
+function finishEdit() {
+  if (!editing) return;
+  const ed = editing; editing = null;
+  ta.hidden = true; if (document.activeElement === ta) ta.blur();
+  const m = im(), o = m && getObj(ed.id);
+  if (o) {
+    o.text = ta.value;
+    if (!o.text.trim()) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; }
+  }
+  if (m) pushUndo(ed.before);
+  refresh();
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/* ------------------------------------------------------------------ Thanh tùy chọn */
+const IC = {
+  trash: '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+  eraser: '<svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5a2 2 0 010-2.8L13 2.4a2 2 0 012.8 0l5.2 5.2a2 2 0 010 2.8L11 20"/><path d="M6 11l7 7"/></svg>',
+  al: { left: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>',
+        center: '<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M5 18h14"/></svg>',
+        right: '<svg viewBox="0 0 24 24"><path d="M4 6h16M10 12h10M7 18h13"/></svg>' },
+};
+function ctxObj() {
+  // đối tượng đang chọn (nếu có) và kiểu tùy chọn cần hiển thị
+  const o = getObj(S.sel);
+  if (o) return { o, type: o.t };
+  return { o: null, type: S.tool };
+}
+function curVal(o, type, key) { return o ? o[key] : prefs[type][key]; }
+function widthLevel(o, type) {
+  if (!o) return prefs[type].wl;
+  const u = unit(im()); let best = 0, bd = Infinity;
+  WIDTHS.forEach((k, i) => { const d = Math.abs(u * k - o.lw); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function renderOpts() {
+  const m = im(); if (!m) { opts.innerHTML = ''; return; }
+  if (S.crop) {
+    opts.innerHTML = `<div class="row"><span class="msg">Kéo các góc để cắt ảnh</span>
+      <button class="btn small" data-o="crop-reset">Toàn ảnh</button><button class="btn small" data-o="crop-cancel">Huỷ</button>
+      <button class="btn small primary" data-o="crop-ok">Xong</button></div>`;
+    return;
+  }
+  const { o, type } = ctxObj();
+  if (!type) {
+    opts.innerHTML = `<div class="row"><span class="msg">Chọn công cụ ở trên · chạm chú thích để sửa · 2 ngón để phóng to</span>
+      ${m.objects.length ? '<button class="btn small danger" data-o="clear">Xoá hết chú thích</button>' : ''}</div>`;
+    return;
+  }
+  let target = S.target;
+  if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
+  const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
+  const curColor = curVal(o, type, colorKey);
+  let r1 = '';
+  if (type === 'rect' && curVal(o, 'rect', 'filled')) r1 += seg([['main', 'Viền'], ['fill', 'Nền']], target);
+  if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền']], target);
+  r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
+  if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
+  if (o) r1 += `<button class="ic del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button>`;
+
+  let r2 = '', r3 = '';
+  if (type === 'arrow' || type === 'pen' || type === 'rect') {
+    const wl = widthLevel(o, type);
+    r2 += [0, 1, 2].map((i) => `<button class="wbtn${i === wl && !(type === 'pen' && S.eraser && !o) ? ' on' : ''}" data-wl="${i}"><i style="height:${[3, 5, 8][i]}px"></i></button>`).join('');
+  }
+  if (type === 'pen' && !o) r2 += `<button class="tg${S.eraser ? ' on' : ''}" data-o="eraser">${IC.eraser} Tẩy nét</button>`;
+  if (type === 'rect') {
+    const filled = curVal(o, 'rect', 'filled');
+    r2 += `<button class="tg${filled ? ' on' : ''}" data-o="filled">Tô nền</button>`;
+    r2 += `<button class="tg${curVal(o, 'rect', 'rounded') ? ' on' : ''}" data-o="rounded">Bo góc</button>`;
+    if (filled) r3 += slider('fillOpacity', 'Độ đậm nền', curVal(o, 'rect', 'fillOpacity'));
+  }
+  if (type === 'text') {
+    const sizeK = o ? o.size / (unit(m) * 0.042) : prefs.text.sizeK;
+    r2 += slider('sizeK', 'Cỡ chữ', sizeK, 0.4, 3, 0.05, false);
+    const al = curVal(o, 'text', 'align');
+    r2 += `<button class="ic sm" data-o="align" title="Căn lề">${IC.al[al]}</button>`;
+    r3 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity'));
+    r3 += slider('textOpacity', 'Chữ', curVal(o, 'text', 'textOpacity'));
+  }
+  opts.innerHTML = `<div class="row">${r1}</div>` + (r2 ? `<div class="row">${r2}</div>` : '') + (r3 ? `<div class="row">${r3}</div>` : '');
+}
+function seg(items, on) {
+  return `<span class="seg">${items.map(([k, l]) => `<button data-target="${k}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+}
+function slider(key, label, v, min = 0, max = 1, step = 0.05, pct = true) {
+  return `<label class="sl">${label}<input type="range" data-sl="${key}" min="${min}" max="${max}" step="${step}" value="${v}">
+    <output>${pct ? Math.round(v * 100) + '%' : '×' + (+v).toFixed(1)}</output></label>`;
+}
+
+// áp một thay đổi lên đối tượng đang chọn + ghi nhớ làm mặc định cho lần sau
+function applyProp(fn, opt = {}) {
+  const { o, type } = ctxObj(); if (!type || type === 'crop') return;
+  const before = opt.before || snap(im());
+  fn(prefs[type], null); savePrefs();
+  if (o) { fn(null, o); if (!opt.noUndo) pushUndo(before); }
+  if (!opt.noRender) renderOpts();
+  draw(); if (editing) placeTA();
+}
+opts.addEventListener('pointerdown', (e) => { if (editing && e.target.closest('button')) e.preventDefault(); });
+opts.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const { o, type } = ctxObj();
+  if (b.dataset.target) { S.target = b.dataset.target; renderOpts(); return; }
+  if (b.dataset.color) {
+    const c = b.dataset.color;
+    let target = S.target; if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
+    const key = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
+    applyProp((p, ob) => { (p || ob)[key] = c; });
+    if (type === 'pen') { S.eraser = false; renderOpts(); }
+    return;
+  }
+  if (b.dataset.wl) {
+    const i = +b.dataset.wl;
+    S.eraser = false;
+    applyProp((p, ob) => { if (p) p.wl = i; else ob.lw = Math.max(2, Math.round(unit(im()) * WIDTHS[i])); });
+    return;
+  }
+  switch (b.dataset.o) {
+    case 'delete': deleteSel(); break;
+    case 'clear': clearAll(); break;
+    case 'eraser': S.eraser = !S.eraser; renderOpts(); break;
+    case 'filled': applyProp((p, ob) => { const t = p || ob; t.filled = !t.filled; }); if (!curVal(getObj(S.sel), 'rect', 'filled')) S.target = 'main'; renderOpts(); break;
+    case 'rounded': applyProp((p, ob) => { const t = p || ob; t.rounded = !t.rounded; }); break;
+    case 'align': {
+      const order = ['left', 'center', 'right'];
+      const cur = curVal(o, 'text', 'align'), nx = order[(order.indexOf(cur) + 1) % 3];
+      applyProp((p, ob) => { (p || ob).align = nx; }); break;
+    }
+    case 'crop-ok': applyCrop(); break;
+    case 'crop-cancel': cancelCrop(); break;
+    case 'crop-reset': { const m = im(); Object.assign(S.crop, fullRect(m)); draw(); break; }
+  }
+});
+let slBefore = null;
+opts.addEventListener('input', (e) => {
+  const el = e.target; if (!el.dataset.sl) return;
+  const key = el.dataset.sl, v = +el.value;
+  if (!slBefore) slBefore = snap(im());
+  el.nextElementSibling.textContent = key === 'sizeK' ? '×' + v.toFixed(1) : Math.round(v * 100) + '%';
+  applyProp((p, ob) => {
+    if (key === 'sizeK') { if (p) p.sizeK = v; else { const ns = Math.round(unit(im()) * 0.042 * v); ob.w = ob.w * ns / ob.size; ob.size = ns; } }
+    else (p || ob)[key] = v;
+  }, { noUndo: true, noRender: true });
+});
+opts.addEventListener('change', (e) => {
+  if (!e.target.dataset.sl) return;
+  if (slBefore) { pushUndo(slBefore); slBefore = null; }
+});
+
+function deleteSel() {
+  const m = im(), o = getObj(S.sel); if (!o) return;
+  if (editing) { editing = null; ta.hidden = true; }
+  const before = snap(m);
+  m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; pushUndo(before); refresh();
+}
+function clearAll() {
+  const m = im(); if (!m.objects.length) return;
+  if (!confirm('Xoá toàn bộ chú thích trên ảnh này?')) return;
+  const before = snap(m); m.objects = []; S.sel = null; pushUndo(before); refresh();
+}
+
+/* ------------------------------------------------------------------ Thanh trên / dưới */
+function setTool(t) {
+  finishEdit();
+  if (S.crop && t !== 'crop') applyCrop();
+  if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
+  S.tool = S.tool === t ? null : t;
+  S.sel = null; S.eraser = false; S.target = 'main';
+  refresh();
+}
+$('.topbar').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tool) { closeMenu(); return setTool(b.dataset.tool); }
+  if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
+  if (b.dataset.act === 'send') send();
+});
+$('.finish').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  closeMenu();
+  const a = b.dataset.act;
+  if (a === 'undo') { if (S.crop) cancelCrop(); else undo(); }
+  if (a === 'redo') redo();
+  if (a === 'close') closeImage();
+  if (a === 'prev') go(-1);
+  if (a === 'next') go(1);
+  if (a === 'hd') { S.hd = !S.hd; localStorage.setItem('namnote.hd', S.hd ? '1' : '0'); updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc' : 'Ảnh nhẹ: cạnh dài tối đa 1600px'); schedulePrerender(); }
+});
+const menu = $('#menu');
+function closeMenu() { menu.hidden = true; }
+menu.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  closeMenu();
+  if (b.dataset.m === 'share') share();
+  if (b.dataset.m === 'copy') copyImage();
+  if (b.dataset.m === 'download') download();
+});
+function go(d) {
+  if (S.crop) applyCrop(); finishEdit();
+  const n = S.images.length; if (n < 2) return;
+  showEditor((S.cur + d + n) % n);
+}
+function closeImage() {
+  finishEdit();
+  const m = im(); if (!m) return;
+  if (m.objects.length && !confirm('Đóng ảnh này? Các chú thích trên ảnh sẽ bị bỏ.')) return;
+  S.images.splice(S.cur, 1);
+  URL.revokeObjectURL(m.img.src);
+  scheduleSave();
+  if (!S.images.length) return showHome();
+  showEditor(Math.min(S.cur, S.images.length - 1));
+}
+
+/* ------------------------------------------------------------------ Xuất ảnh */
+async function renderExport(m, hd, forceType) {
+  const c = m.crop || fullRect(m);
+  let k = 1;
+  const MAX_AREA = 16e6;                        // giới hạn canvas an toàn trên iPhone/iPad
+  if (c.w * c.h > MAX_AREA) k = Math.sqrt(MAX_AREA / (c.w * c.h));
+  if (!hd) k = Math.min(k, 1600 / Math.max(c.w, c.h));
+  const cw = Math.max(1, Math.round(c.w * k)), ch = Math.max(1, Math.round(c.h * k));
+  const can = document.createElement('canvas'); can.width = cw; can.height = ch;
+  const x = can.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.setTransform(k, 0, 0, k, -c.x * k, -c.y * k);
+  x.drawImage(m.img, 0, 0, m.w, m.h);
+  for (const o of m.objects) drawObj(x, o);
+  const type = forceType || (hd && /png/.test(m.type) ? 'image/png' : 'image/jpeg');
+  const blob = await new Promise((res) => can.toBlob(res, type, hd ? 0.92 : 0.85));
+  can.width = can.height = 0;
+  return blob;
+}
+function fileName(m, i, type) {
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  const stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+  return `NAMNote_${stamp}${S.images.length > 1 ? '_' + (i + 1) : ''}.${/png/.test(type) ? 'png' : 'jpg'}`;
+}
+async function exportFile(m, i) {
+  const key = m.version + (S.hd ? 'H' : 'L');
+  if (!m.cache || m.cache.key !== key) {
+    const blob = await renderExport(m, S.hd);
+    m.cache = { key, file: new File([blob], fileName(m, i, blob.type), { type: blob.type }) };
+  }
+  return m.cache.file;
+}
+function cachedFiles() {
+  const key = (m) => m.version + (S.hd ? 'H' : 'L');
+  if (S.images.every((m) => m.cache && m.cache.key === key(m))) return S.images.map((m) => m.cache.file);
+  return null;
+}
+// Kết xuất sẵn ở chế độ nền → khi chạm Gửi thì mở bảng chia sẻ ngay (Safari đòi mở trong lúc chạm)
+let preT = 0;
+function schedulePrerender() {
+  clearTimeout(preT);
+  preT = setTimeout(async () => { try { for (let i = 0; i < S.images.length; i++) await exportFile(S.images[i], i); } catch {} }, 700);
+}
+
+function send() {
+  finishEdit(); if (S.crop) applyCrop();
+  if (IS_TOUCH) return share();
+  if (!menu.hidden) return closeMenu();
+  menu.querySelector('[data-m=share]').hidden = !navigator.canShare;
+  menu.hidden = false;
+}
+async function share() {
+  const btn = $('.send');
+  let files = cachedFiles();
+  const canShareFiles = !!navigator.canShare;
+  if (!canShareFiles) { return download(); }
+  if (!files) {
+    btn.classList.add('busy');
+    try { files = await Promise.all(S.images.map(exportFile)); } finally { btn.classList.remove('busy'); }
+  }
+  if (!navigator.canShare({ files })) { toast('Trình duyệt không gửi được ảnh – mình tải ảnh về máy nhé'); return download(); }
+  try {
+    await navigator.share({ files });
+  } catch (e) {
+    if (e.name === 'NotAllowedError') toast('Ảnh đã sẵn sàng – chạm Gửi lần nữa');
+    else if (e.name !== 'AbortError') toast('Không gửi được: ' + e.message);
+  }
+}
+async function download() {
+  finishEdit(); if (S.crop) applyCrop();
+  const files = await Promise.all(S.images.map(exportFile));
+  for (const f of files) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  toast(files.length > 1 ? `Đã tải ${files.length} ảnh` : 'Đã tải ảnh');
+}
+async function copyImage() {
+  finishEdit(); if (S.crop) applyCrop();
+  const m = im();
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderExport(m, S.hd, 'image/png') })]);
+    toast('Đã chép ảnh – dán (Ctrl+V) vào Zalo');
+  } catch (e) { toast('Trình duyệt không cho chép ảnh, dùng nút Tải về nhé'); }
+}
+
+/* ------------------------------------------------------------------ Bàn phím (máy tính) */
+document.addEventListener('keydown', (e) => {
+  if (!im() || $('#editor').hidden) return;
+  if (e.target === ta) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && k === 's') { e.preventDefault(); download(); return; }
+  if (mod && k === 'c') { e.preventDefault(); copyImage(); return; }
+  if (mod) return;
+  if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
+  if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
+  if (k === 'enter' && S.crop) { applyCrop(); return; }
+  const map = { a: 'arrow', r: 'rect', t: 'text', c: 'crop' };
+  if (map[k]) setTool(map[k]);
+  if (k === '0') fitView();
+  if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);
+  if (k === '-') zoomAt(W / 2, H / 2, 0.8);
+});
+
+/* ------------------------------------------------------------------ Nhập ảnh: chọn, dán, kéo thả */
+$('#file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+$('#file2').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+document.addEventListener('paste', (e) => {
+  if (e.target === ta) return;
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+document.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drag'); });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+document.addEventListener('drop', (e) => { e.preventDefault(); document.body.classList.remove('drag'); addFiles(e.dataTransfer.files); });
+
+new ResizeObserver(() => resize()).observe(stage);
+
+/* ------------------------------------------------------------------ Lưu phiên làm việc (IndexedDB)
+ * Khi đang gửi ảnh sang Zalo rồi quay lại, iOS có thể tải lại trang → phiên được khôi phục. */
+const DB = {
+  open() {
+    return this.p || (this.p = new Promise((res, rej) => {
+      const r = indexedDB.open('namnote', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    }));
+  },
+  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+};
+let saveT = 0;
+function scheduleSave() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    const data = { cur: S.cur, images: S.images.map((m) => ({ id: m.id, name: m.name, type: m.type, blob: m.blob, crop: m.crop, objects: m.objects })) };
+    DB.set('session', data).catch(() => {});
+  }, 600);
+}
+async function restoreSession() {
+  try {
+    const d = await DB.get('session');
+    if (!d || !d.images?.length) return;
+    for (const r of d.images) { try { S.images.push(await makeImage(r.blob, r.name, r.type, r)); } catch {} }
+    if (S.images.length) showEditor(clamp(d.cur, 0, S.images.length - 1));
+  } catch {}
+}
+
+/* ------------------------------------------------------------------ Thông báo */
+let toastT = 0;
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600);
+}
+
+/* ------------------------------------------------------------------ Khởi động */
+restoreSession();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+window.NAM = { S, prefs, renderExport }; // để kiểm thử
