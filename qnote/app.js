@@ -108,19 +108,18 @@ async function addFiles(files) {
   const list = [...files].filter(isImg);
   if (!list.length) return;
   if (!S.folder) await openFolderData(await createFolder(autoName()));
-  let first = -1, added = 0;
+  let added = 0, firstShown = false;
   for (const f of list) {
     try {
       const now = Date.now() + added;
       const m = memImage({ id: uid(), folderId: S.folder.id, name: f.name || 'anh', type: f.type || 'image/jpeg', blob: f,
         crop: null, objects: [], created: now, updated: now });
-      await ensureImg(m);
-      S.images.push(m); added++; if (first < 0) first = S.images.length - 1;
-      await saveImage(m);
+      if (!firstShown) await ensureImg(m);          // chỉ giải mã ảnh đầu tiên → mở ra chú thích ngay
+      S.images.push(m); added++;
+      if (!firstShown) { firstShown = true; showEditor(S.images.length - 1); }
+      scheduleSave(m, 800 + added * 500);          // lưu vào thư mục ở chế độ nền, lần lượt từng ảnh
     } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
   }
-  if (!added) return;
-  showEditor(first);
   if (added > 1) toast('Đã thêm ' + added + ' ảnh vào “' + S.folder.name + '”');
 }
 
@@ -161,7 +160,7 @@ function updateBars() {
   $('.pager').hidden = n < 2;
   $('.pg').textContent = (S.cur + 1) + ' / ' + n;
   $('[data-act=hd]').classList.toggle('on', S.hd);
-  $('.fname').textContent = S.folder?.name || '';
+  $('[data-act=clear]').hidden = !!(S.tool || S.sel || S.crop) || !m.objects.length;
 }
 
 /* ------------------------------------------------------------------ Khung nhìn */
@@ -460,7 +459,7 @@ function beginGesture(q, e) {
   const h = topHit(p);
   if (S.tool === 'arrow' || S.tool === 'rect' || S.tool === 'pen') return { ...g, kind: 'draw', hitObj: h };
   if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
-  if (S.tool === 'text') return { ...g, kind: 'newtext' };
+  // chữ: chạm 1 lần / kéo = di chuyển ảnh; chạm đúp mới tạo chữ
   return { ...g, kind: 'pan', v0: { ...S.view } };
 }
 
@@ -512,17 +511,17 @@ function endGesture(g, cancelled) {
       if (g.kind === 'erase') { erase(g.p0); pushUndo(g.before); draw(); return; }
       S.sel = null; refresh(); return;
     }
+    const dbl = isDoubleTap(g.s0);
     if (g.kind === 'move') {
-      if (g.obj.t === 'text' && (g.wasSel || S.tool === 'text')) { S.sel = g.obj.id; startEdit(g.obj, g.before); return; }
+      // chạm đúp vào chữ → sửa nội dung; chạm 1 lần → chọn (kéo để di chuyển)
+      if (g.obj.t === 'text' && dbl) { S.sel = g.obj.id; startEdit(g.obj, g.before); return; }
       S.sel = g.obj.id; refresh(); return;
     }
-    if (g.kind === 'newtext') {
-      const o = newObj('text', g.p0); m.objects.push(o); S.sel = o.id; startEdit(o, g.before); return;
-    }
     if (g.kind === 'pan') {
-      const now = Date.now();
-      if (!S.crop && lastTap && now - lastTap < 320) fitView();  // chạm đúp: vừa màn hình
-      lastTap = now;
+      if (dbl && S.tool === 'text') {                            // chạm đúp vào chỗ trống → viết chữ
+        const o = newObj('text', g.p0); m.objects.push(o); S.sel = o.id; startEdit(o, g.before); return;
+      }
+      if (dbl && !S.crop && !S.tool) { fitView(); return; }      // chạm đúp: ảnh vừa màn hình
       if (S.sel) { S.sel = null; refresh(); }
       return;
     }
@@ -541,7 +540,13 @@ function endGesture(g, cancelled) {
   if (g.kind === 'pan') return;
   pushUndo(g.before); refresh();
 }
-let lastTap = 0;
+let lastTap = null;
+function isDoubleTap(q) {
+  const now = Date.now(), t = lastTap;
+  const dbl = !!t && now - t.time < 380 && Math.hypot(q.x - t.x, q.y - t.y) < 32;
+  lastTap = dbl ? null : { time: now, x: q.x, y: q.y };
+  return dbl;
+}
 
 function abortGesture(g = G) {
   if (!g) return;
@@ -701,43 +706,39 @@ function renderOpts() {
     return;
   }
   const { o, type } = ctxObj();
-  if (!type) {
-    opts.innerHTML = `<div class="row"><span class="msg">Chọn công cụ ở trên · chạm chú thích để sửa · 2 ngón để phóng to</span>
-      ${m.objects.length ? '<button class="btn small danger" data-o="clear">Xoá hết chú thích</button>' : ''}</div>`;
-    return;
-  }
+  if (!type) { opts.innerHTML = ''; return; }       // không chọn gì → không chiếm chỗ màn hình
   let target = S.target;
   if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
   const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
   const curColor = curVal(o, type, colorKey);
+  // Một hàng gọn: [Chữ|Nền] · màu · (độ dày) · ⋯ · xoá
   let r1 = '';
   if (type === 'rect' && curVal(o, 'rect', 'filled')) r1 += seg([['main', 'Viền'], ['fill', 'Nền']], target);
   if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền']], target);
   r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
   if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
-  if (o) r1 += `<button class="ic del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button>`;
-
-  let r2 = '', r3 = '';
-  if (type === 'arrow' || type === 'pen' || type === 'rect') {
+  if (type === 'arrow' || type === 'rect') {
     const wl = widthLevel(o, type);
-    r2 += [0, 1, 2].map((i) => `<button class="wbtn${i === wl && !(type === 'pen' && S.eraser && !o) ? ' on' : ''}" data-wl="${i}"><i style="height:${[3, 5, 8][i]}px"></i></button>`).join('');
+    r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
   }
-  if (type === 'pen' && !o) r2 += `<button class="tg${S.eraser ? ' on' : ''}" data-o="eraser">${IC.eraser} Tẩy nét</button>`;
-  if (type === 'rect') {
+  if (type === 'text' || type === 'rect') r1 += `<button class="more${S.more ? ' on' : ''}" data-o="more" title="Tuỳ chỉnh thêm">${S.more ? '▾' : '•••'}</button>`;
+  if (o) r1 += `<button class="ic sm del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button>`;
+
+  let r2 = '';
+  if (S.more && type === 'rect') {
     const filled = curVal(o, 'rect', 'filled');
     r2 += `<button class="tg${filled ? ' on' : ''}" data-o="filled">Tô nền</button>`;
     r2 += `<button class="tg${curVal(o, 'rect', 'rounded') ? ' on' : ''}" data-o="rounded">Bo góc</button>`;
-    if (filled) r3 += slider('fillOpacity', 'Độ đậm nền', curVal(o, 'rect', 'fillOpacity'));
+    if (filled) r2 += slider('fillOpacity', 'Đậm', curVal(o, 'rect', 'fillOpacity'));
   }
-  if (type === 'text') {
+  if (S.more && type === 'text') {
     const sizeK = o ? o.size / (unit(m) * 0.042) : prefs.text.sizeK;
-    r2 += slider('sizeK', 'Cỡ chữ', sizeK, 0.4, 3, 0.05, false);
-    const al = curVal(o, 'text', 'align');
-    r2 += `<button class="ic sm" data-o="align" title="Căn lề">${IC.al[al]}</button>`;
-    r3 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity'));
-    r3 += slider('textOpacity', 'Chữ', curVal(o, 'text', 'textOpacity'));
+    r2 += slider('sizeK', 'Cỡ', sizeK, 0.4, 3, 0.05, false);
+    r2 += `<button class="ic sm" data-o="align" title="Căn lề">${IC.al[curVal(o, 'text', 'align')]}</button>`;
+    r2 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity'));
+    r2 += slider('textOpacity', 'Chữ', curVal(o, 'text', 'textOpacity'));
   }
-  opts.innerHTML = `<div class="row">${r1}</div>` + (r2 ? `<div class="row">${r2}</div>` : '') + (r3 ? `<div class="row">${r3}</div>` : '');
+  opts.innerHTML = `<div class="row">${r1}</div>` + (r2 ? `<div class="row r2">${r2}</div>` : '');
 }
 function seg(items, on) {
   return `<span class="seg">${items.map(([k, l]) => `<button data-target="${k}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</span>`;
@@ -779,6 +780,7 @@ opts.addEventListener('click', (e) => {
     case 'delete': deleteSel(); break;
     case 'clear': clearAll(); break;
     case 'eraser': S.eraser = !S.eraser; renderOpts(); break;
+    case 'more': S.more = !S.more; renderOpts(); break;
     case 'filled': applyProp((p, ob) => { const t = p || ob; t.filled = !t.filled; }); if (!curVal(getObj(S.sel), 'rect', 'filled')) S.target = 'main'; renderOpts(); break;
     case 'rounded': applyProp((p, ob) => { const t = p || ob; t.rounded = !t.rounded; }); break;
     case 'align': {
@@ -815,8 +817,8 @@ function deleteSel() {
 }
 function clearAll() {
   const m = im(); if (!m.objects.length) return;
-  if (!confirm('Xoá toàn bộ chú thích trên ảnh này?')) return;
-  const before = snap(m); m.objects = []; S.sel = null; pushUndo(before); refresh();
+  ask({ title: 'Xoá hết chú thích?', text: 'Ảnh trở về như ban đầu. Có thể bấm Hoàn tác để lấy lại.', ok: 'Xoá hết', danger: true }).then((ok) => { if (!ok) return;
+  const before = snap(m); m.objects = []; S.sel = null; pushUndo(before); refresh(); });
 }
 
 /* ------------------------------------------------------------------ Thanh trên / dưới */
@@ -825,6 +827,7 @@ function setTool(t) {
   if (S.crop && t !== 'crop') applyCrop();
   if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
   S.tool = S.tool === t ? null : t;
+  if (S.tool === 'text') toast('Chạm đúp vào ảnh để viết chữ');
   S.sel = null; S.eraser = false; S.target = 'main';
   refresh();
 }
@@ -834,6 +837,7 @@ $('.topbar').addEventListener('click', (e) => {
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
   if (b.dataset.act === 'back') openFolder(S.folder.id);
   if (b.dataset.act === 'send') send();
+  if (b.dataset.act === 'save') save();
 });
 $('.finish').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -842,6 +846,7 @@ $('.finish').addEventListener('click', (e) => {
   if (a === 'undo') { if (S.crop) cancelCrop(); else undo(); }
   if (a === 'redo') redo();
   if (a === 'close') deleteImage();
+  if (a === 'clear') clearAll();
   if (a === 'prev') go(-1);
   if (a === 'next') go(1);
   if (a === 'hd') { S.hd = !S.hd; localStorage.setItem('qnote.hd', S.hd ? '1' : '0'); updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc' : 'Ảnh nhẹ: cạnh dài tối đa 1600px'); schedulePrerender(); }
@@ -913,21 +918,17 @@ let claudeDl = null;
 if (window.claude?.use) claude.use('downloads').then((d) => { claudeDl = d; }).catch(() => {});
 const canShare = () => !IN_FRAME && !!navigator.canShare;
 
+// Gửi: iPhone/iPad mở thẳng bảng chia sẻ (Zalo, Messenger…); máy tính chép ảnh để dán vào Zalo PC / Messenger
 function send() {
   finishEdit(); if (S.crop) applyCrop();
-  const n = S.images.length;
-  if (IS_TOUCH && n === 1 && canShare()) return shareList([im()]);
-  if (!menu.hidden) return closeMenu();
-  const items = [];
-  if (canShare()) items.push(['share1', 'send', n > 1 ? 'Gửi / Lưu ảnh này' : 'Gửi / Lưu ảnh']);
-  if (canShare() && n > 1) items.push(['shareAll', 'send', `Gửi / Lưu cả thư mục (${n} ảnh)`]);
-  if (!IS_TOUCH) items.push(['copy', 'copy', 'Chép ảnh (dán vào Zalo PC)']);
-  if (!canShare() || !IS_TOUCH) {
-    items.push(['dl1', 'down', n > 1 ? 'Tải ảnh này về máy' : 'Tải ảnh về máy']);
-    if (n > 1) items.push(['dlAll', 'down', `Tải cả thư mục (${n} ảnh)`]);
-  }
-  menu.innerHTML = items.map(([k, ic, t]) => `<button data-m="${k}">${MIC[ic]}${t}</button>`).join('');
-  menu.hidden = false;
+  if (canShare() && IS_TOUCH) return shareList([im()], $('[data-act=send]'));
+  return copyImage();
+}
+// Lưu: iPhone/iPad dùng bảng chia sẻ → "Lưu hình ảnh" (web không được ghi thẳng vào album); máy tính tải về
+function save() {
+  finishEdit(); if (S.crop) applyCrop();
+  if (canShare() && IS_TOUCH) { toast('Chọn “Lưu hình ảnh” để lưu vào album'); return shareList([im()], $('[data-act=save]')); }
+  return downloadList([im()]);
 }
 const MIC = {
   send: '<svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>',
@@ -1046,10 +1047,10 @@ const toRecord = (m) => ({ id: m.id, folderId: m.folderId, name: m.name, type: m
   crop: m.crop, objects: m.objects, created: m.created, updated: m.updated, thumb: m.thumb, out: m.out, outHd: m.outHd });
 
 const pending = new Map();   // id ảnh → hẹn giờ lưu
-function scheduleSave(m = im()) {
+function scheduleSave(m = im(), delay = 700) {
   if (!m) return;
   clearTimeout(pending.get(m.id));
-  pending.set(m.id, setTimeout(() => saveImage(m), 700));
+  pending.set(m.id, setTimeout(() => saveImage(m), delay));
 }
 async function saveImage(m) {
   clearTimeout(pending.get(m.id)); pending.delete(m.id);

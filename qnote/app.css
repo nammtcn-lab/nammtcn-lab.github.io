@@ -50,16 +50,19 @@ body.drag #home { outline: 3px dashed var(--pri); outline-offset: -10px; }
 .topbar { flex: none; display: flex; align-items: stretch; justify-content: center; gap: 2px; background: #fff;
   border-bottom: 1px solid var(--line); padding: calc(var(--st) + 4px) 6px 4px; }
 .topbar .sep { width: 1px; background: var(--line); margin: 6px 4px; flex: none; }
-.tbtn { position: relative; flex: 1; max-width: 84px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 6px 2px; border-radius: 9px; font-size: 11px; color: #3b4652; line-height: 1.1; white-space: nowrap; }
+.tbtn { position: relative; flex: 1; max-width: 56px; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: center;
+  border-radius: 11px; color: #3b4652; }
+.tbtn svg { width: 25px; height: 25px; }
+.tbtn.send { background: var(--pri); color: #fff; }
+.tbtn.send svg { fill: #fff; stroke-width: 1.6; width: 23px; height: 23px; }
+.tbtn.save { color: var(--pri); }
 .tbtn span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tbtn.on { background: #dde8f6; color: var(--pri); font-weight: 600; }
-.tbtn.send { color: var(--pri); font-weight: 600; }
 .tbtn .cnt { position: absolute; top: 0; right: 6px; background: var(--pri); color: #fff; font-size: 11px; min-width: 18px; height: 18px;
   border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 .tbtn .cnt:empty { display: none; }
 .tbtn.busy { opacity: .5; }
-@media (hover: hover) { .tbtn:hover { background: #eef2f6; } .tbtn.on:hover { background: #dde8f6; } }
+@media (hover: hover) { .tbtn:hover { background: #eef2f6; } .tbtn.on:hover { background: #dde8f6; } .tbtn.send:hover { background: var(--pri2); } }
 
 /* ---------- vùng ảnh ---------- */
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none;
@@ -174,3 +177,22 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 .dbox input:focus { outline: 2px solid var(--pri); border-color: var(--pri); }
 .dact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 @media (max-width: 520px) { .acts { flex-direction: column; } .btn.big2 { min-height: 44px; } }
+
+/* ---------- thanh tuỳ chọn gọn (1 hàng) ---------- */
+#opts { padding: 4px 8px; gap: 4px; }
+#opts .row { min-height: 34px; gap: 6px; }
+#opts .sw { width: 24px; height: 24px; }
+#opts .seg button { padding: 4px 8px; font-size: 12.5px; }
+#opts .wbtn { width: 32px; height: 28px; }
+#opts .wbtn i { width: 18px; }
+#opts .tg { padding: 4px 9px; font-size: 12.5px; }
+#opts .sl { min-width: 110px; font-size: 12px; }
+#opts .sl output { width: 30px; font-size: 12px; }
+.vsep { flex: none; width: 1px; height: 20px; background: var(--line); }
+.more { flex: none; height: 28px; min-width: 34px; padding: 0 6px; border-radius: 8px; background: #eef2f6; color: var(--muted); font-size: 12px; letter-spacing: 1px; }
+.more.on { background: #dde8f6; color: var(--pri); }
+.chip.warn { color: var(--danger); border-color: #efc4bf; font-weight: 600; }
+#opts .r2 .sl { flex: none; width: 150px; min-width: 0; }
+#opts .r2 .sl input { min-width: 0; }
+.pager, .chip { white-space: nowrap; }
+.pg { min-width: 38px; text-align: center; }
