@@ -53,8 +53,8 @@ body.drag #home { outline: 3px dashed var(--pri); outline-offset: -10px; }
 .tbtn { position: relative; flex: 1; max-width: 56px; min-width: 0; height: 44px; display: flex; align-items: center; justify-content: center;
   border-radius: 11px; color: #3b4652; }
 .tbtn svg { width: 25px; height: 25px; }
-.tbtn.send { background: var(--pri); color: #fff; }
-.tbtn.send svg { fill: #fff; stroke-width: 1.6; width: 23px; height: 23px; }
+.tbtn.send { color: var(--pri); }
+.tbtn.send svg { width: 23px; height: 23px; }
 .tbtn.save { color: var(--pri); }
 .tbtn span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tbtn.on { background: #dde8f6; color: var(--pri); font-weight: 600; }
@@ -62,7 +62,7 @@ body.drag #home { outline: 3px dashed var(--pri); outline-offset: -10px; }
   border-radius: 9px; display: flex; align-items: center; justify-content: center; padding: 0 4px; }
 .tbtn .cnt:empty { display: none; }
 .tbtn.busy { opacity: .5; }
-@media (hover: hover) { .tbtn:hover { background: #eef2f6; } .tbtn.on:hover { background: #dde8f6; } .tbtn.send:hover { background: var(--pri2); } }
+@media (hover: hover) { .tbtn:hover { background: #eef2f6; } .tbtn.on:hover { background: #dde8f6; } }
 
 /* ---------- vùng ảnh ---------- */
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none;
