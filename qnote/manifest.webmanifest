@@ -1,6 +1,6 @@
 {
-  "name": "Qnote – Chú thích ảnh nhanh",
-  "short_name": "Qnote",
+  "name": "Quicknote – Chú thích ảnh nhanh",
+  "short_name": "Quicknote",
   "description": "Mở ảnh – đánh dấu – ghi chú – gửi đi",
   "start_url": "./",
   "scope": "./",

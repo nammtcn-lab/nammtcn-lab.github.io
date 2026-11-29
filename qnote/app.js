@@ -1,4 +1,4 @@
-/* Qnote – chú thích nhanh lên ảnh.
+/* Quicknote – chú thích nhanh lên ảnh.
  * Không dùng thư viện, không cần build. Toạ độ mọi chú thích lưu theo pixel ẢNH GỐC,
  * nên phóng to/thu nhỏ chỉ là cách hiển thị và ảnh xuất giữ đúng độ phân giải.
  */
@@ -900,7 +900,7 @@ async function renderExport(m, hd, forceType, maxSide) {
 function fileName(m, type) {
   const d = new Date(m.created || Date.now()), z = (n) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
-  return `Qnote_${stamp}.${/png/.test(type || m.out?.type || m.type) ? 'png' : 'jpg'}`;
+  return `Quicknote_${stamp}.${/png/.test(type || m.out?.type || m.type) ? 'png' : 'jpg'}`;
 }
 const outKey = (m) => m.version + (S.hd ? 'H' : 'L');
 async function exportFile(m) {
@@ -964,12 +964,12 @@ async function downloadList(list) {
     try {
       if (IN_FRAME) {
         const dl = await getClaudeDl();
-        if (!dl) { toast('Khung xem này không cho tải ảnh – mở Qnote trên trình duyệt nhé'); return; }
+        if (!dl) { toast('Khung xem này không cho tải ảnh – mở Quicknote trên trình duyệt nhé'); return; }
         try { await dl.save({ filename: f.name, data: f }); ok++; }
         catch (e) {
           if (e?.code === 'declined') return;
           if (e?.code === 'rate_limited') { toast('Đang có một hộp lưu ảnh mở – xong cái đó rồi bấm lại nhé'); return; }
-          if (e?.code === 'host_unavailable') { toast('App Claude này chưa lưu được tệp – mở Qnote trên trình duyệt nhé'); return; }
+          if (e?.code === 'host_unavailable') { toast('App Claude này chưa lưu được tệp – mở Quicknote trên trình duyệt nhé'); return; }
           toast('Không tải được ảnh (' + (e?.code || e?.message || 'lỗi') + ')'); return;
         }
       } else {
@@ -1186,7 +1186,7 @@ $('.fbar').addEventListener('click', async (e) => {
   if (k === 'sendAll') sendL(S.images);
   if (k === 'del') {
     const n = S.picking.size;
-    if (!await ask({ title: `Xoá ${n} ảnh?`, text: 'Ảnh và chú thích sẽ bị xoá khỏi Qnote. Ảnh gốc trong album không bị ảnh hưởng.', ok: 'Xoá', danger: true })) return;
+    if (!await ask({ title: `Xoá ${n} ảnh?`, text: 'Ảnh và chú thích sẽ bị xoá khỏi Quicknote. Ảnh gốc trong album không bị ảnh hưởng.', ok: 'Xoá', danger: true })) return;
     await removeImages([...S.picking]); S.picking = null; renderFolder();
   }
   if (k === 'delFolder') {
@@ -1226,7 +1226,7 @@ function ask({ title, text = '', input = null, ok = 'Đồng ý', danger = false
 
 
 /* ------------------------------------------------------------------ Dán ảnh từ bảng tạm
- * iPhone: Ảnh → Chia sẻ → "Sao chép ảnh" (hoặc Phím tắt "Qnote") → mở Qnote → Dán ảnh. */
+ * iPhone: Ảnh → Chia sẻ → "Sao chép ảnh" (hoặc Phím tắt "Quicknote") → mở Quicknote → Dán ảnh. */
 async function pasteFromClipboard() {
   try {
     const items = await navigator.clipboard.read();
