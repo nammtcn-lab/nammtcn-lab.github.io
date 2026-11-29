@@ -1,6 +1,6 @@
-// NAM Note – chạy được khi không có mạng. Đổi VERSION mỗi lần cập nhật app.
-const VERSION = 'namnote-2';
-const ASSETS = ['./', './index.html', './app.css?v=2', './app.js?v=2', './manifest.webmanifest',
+// Qnote – chạy được khi không có mạng. Đổi VERSION mỗi lần cập nhật app.
+const VERSION = 'qnote-3';
+const ASSETS = ['./', './index.html', './app.css?v=3', './app.js?v=3', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

@@ -4,45 +4,55 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="description" content="NAM Note – chú thích nhanh lên ảnh: mũi tên, khung, chữ, vẽ tay, cắt ảnh rồi gửi đi ngay." />
+  <meta name="description" content="Qnote – chú thích nhanh lên ảnh: cắt, mũi tên, khoanh vùng, ghi chữ rồi gửi đi ngay." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="NAM Note" />
+  <meta name="apple-mobile-web-app-title" content="Qnote" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=2" />
-  <title>NAM Note</title>
+  <link rel="stylesheet" href="./app.css?v=3" />
+  <title>Qnote</title>
 </head>
 <body>
-  <!-- Màn hình chào: chọn / dán / kéo thả ảnh -->
+  <!-- Màn hình chào: danh sách thư mục -->
   <section id="home" class="screen">
     <div class="home-box">
       <div class="brand">
         <img src="./icon-192.png" class="logo" alt="" />
-        <div><h1>NAM <span>Note</span></h1><p class="sub">Chú thích ảnh nhanh · v1.0</p></div>
+        <div><h1>Q<span>note</span></h1><p class="sub">Chú thích ảnh nhanh · v1.1</p></div>
       </div>
-      <label class="btn primary big">
-        <input id="file" type="file" accept="image/*" multiple hidden />
-        <svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
-        Thêm ảnh từ album
-      </label>
-      <div class="card">
-        <b>Cách dùng</b>
-        <ol>
-          <li>Thêm ảnh (chọn được nhiều ảnh cùng lúc)<span class="desk"> – hoặc <b>Ctrl + V</b> dán ảnh chụp màn hình, kéo thả ảnh vào đây</span>.</li>
-          <li>Cắt ảnh, vẽ mũi tên, khoanh vùng, ghi chữ.</li>
-          <li>Bấm <b>Gửi</b> → chọn Zalo, Claude, ChatGPT… hoặc <b>Lưu hình ảnh</b> vào Ảnh.</li>
-        </ol>
+      <div class="acts">
+        <label class="btn primary big">
+          <input id="file" type="file" accept="image/*" multiple hidden />
+          <svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
+          Thêm ảnh từ album
+        </label>
+        <button id="newFolder" class="btn big2"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>Thư mục mới</button>
       </div>
-      <p class="note">🔒 Ảnh chỉ nằm trên máy của ae, không gửi đi đâu. Có thể “Thêm vào màn hình chính” để dùng như ứng dụng, chạy cả khi không có mạng.</p>
+      <p class="hint desk">Mẹo: bấm <b>Ctrl + V</b> để dán ảnh chụp màn hình, hoặc kéo thả ảnh vào đây.</p>
+      <h2>Thư mục của bạn</h2>
+      <p id="nostore" class="warnbox" hidden>⚠️ Trình duyệt này không cho lưu dữ liệu – ảnh chỉ giữ tới khi đóng trang. Nhớ gửi / tải ảnh về trước khi đóng.</p>
+      <div id="folders"></div>
+      <p class="note">🔒 Ảnh chỉ lưu trên máy của ae, không gửi đi đâu. Trên iPhone/iPad hãy <b>Thêm vào MH chính</b> để dùng như ứng dụng – Safari có thể tự xoá dữ liệu của trang web lâu ngày không mở.</p>
     </div>
+  </section>
+
+  <!-- Màn hình thư mục: lưới ảnh -->
+  <section id="folder" class="screen" hidden>
+    <header class="fhead">
+      <button class="ic back" title="Về danh sách thư mục"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="ftext"><button class="ftitle" title="Đổi tên"></button><small class="fsub"></small></div>
+    </header>
+    <div id="grid"></div>
+    <footer class="fbar"></footer>
   </section>
 
   <!-- Màn hình chỉnh sửa -->
   <section id="editor" class="screen" hidden>
     <header class="topbar">
+      <button class="tbtn" data-act="back" title="Về thư mục"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span class="fname">Thư mục</span></button>
       <button class="tbtn" data-act="add" title="Thêm ảnh từ album"><svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg><span>Thêm ảnh</span></button>
       <span class="sep"></span>
       <button class="tbtn tool" data-tool="crop" title="Cắt ảnh (C)"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 002 2h14"/><path d="M18 22V8a2 2 0 00-2-2H2"/></svg><span>Cắt</span></button>
@@ -50,17 +60,13 @@
       <button class="tbtn tool" data-tool="rect" title="Khoanh vùng (R)"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg><span>Khoanh</span></button>
       <button class="tbtn tool" data-tool="text" title="Chữ (T)"><svg viewBox="0 0 24 24"><path d="M5 5h14"/><path d="M12 5v15"/></svg><span>Chữ</span></button>
       <span class="sep"></span>
-      <button class="tbtn send" data-act="send" title="Gửi / Lưu ảnh"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg><span>Gửi · Lưu</span><b class="cnt"></b></button>
+      <button class="tbtn send" data-act="send" title="Gửi / Lưu ảnh"><svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg><span>Gửi · Lưu</span></button>
     </header>
 
     <div id="stage">
       <canvas id="cv"></canvas>
       <textarea id="ta" rows="1" spellcheck="false" autocapitalize="sentences" hidden></textarea>
-      <div id="menu" class="menu" hidden>
-        <button data-m="share"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>Gửi qua ứng dụng khác</button>
-        <button data-m="copy"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Chép ảnh (dán vào Zalo PC)</button>
-        <button data-m="download"><svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>Tải ảnh về máy</button>
-      </div>
+      <div id="menu" class="menu" hidden></div>
     </div>
 
     <div id="opts"></div>
@@ -75,12 +81,13 @@
       </div>
       <span class="sp"></span>
       <button class="chip" data-act="hd" title="Gửi ảnh nét (giữ độ phân giải gốc)">HD</button>
-      <button class="ic" data-act="close" title="Bỏ ảnh này"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>
+      <button class="ic" data-act="close" title="Xoá ảnh này khỏi thư mục"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>
     </footer>
   </section>
 
   <input id="file2" type="file" accept="image/*" multiple hidden />
+  <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>

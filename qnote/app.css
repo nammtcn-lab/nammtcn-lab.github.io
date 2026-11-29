@@ -1,4 +1,4 @@
-/* NAM Note – phong cách sáng giống EasyPlan */
+/* Qnote – phong cách sáng giống EasyPlan */
 :root {
   --pri: #2563eb;
   --pri2: #1d4ed8;
@@ -120,3 +120,57 @@ body.drag #home { outline: 3px dashed var(--pri); outline-offset: -10px; }
   #opts { align-items: center; }
   .row { max-width: 860px; width: 100%; }
 }
+
+/* ---------- màn hình chào: thư mục ---------- */
+.acts { display: flex; gap: 10px; }
+.acts .big { flex: 1.4; }
+.btn.big2 { flex: 1; min-height: 52px; border-radius: 12px; font-weight: 600; }
+.btn.big2 svg { color: var(--pri); }
+.hint { margin: -4px 0 0; color: var(--muted); font-size: 13.5px; }
+h2 { font-size: 18px; margin: 8px 0 -6px; }
+.warnbox { margin: 0; background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; }
+.empty { color: var(--muted); margin: 0; line-height: 1.5; }
+#folders { display: flex; flex-direction: column; gap: 10px; }
+.fcard { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: left; }
+.fcard:hover { border-color: #aab5c0; }
+.fcard > svg { color: #aab5c0; }
+.fmeta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.fmeta b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmeta small { color: var(--muted); font-size: 13px; }
+.mosaic { flex: none; width: 64px; height: 64px; border-radius: 9px; overflow: hidden; background: #eef2f6; display: grid; gap: 2px;
+  grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.mosaic i { background: #dde3ea center / cover no-repeat; }
+.mosaic.n1 i { grid-area: 1 / 1 / 3 / 3; }
+.mosaic.n2 i { grid-row: 1 / 3; }
+.mosaic.n3 i:first-child { grid-row: 1 / 3; }
+
+/* ---------- màn hình thư mục ---------- */
+#folder { background: var(--bg); }
+.fhead { flex: none; display: flex; align-items: center; gap: 4px; background: #fff; border-bottom: 1px solid var(--line); padding: calc(var(--st) + 6px) 8px 6px; }
+.ftext { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ftitle { font-size: 18px; font-weight: 700; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ftitle::after { content: " ✎"; color: var(--muted); font-size: 14px; font-weight: 400; }
+.fsub { color: var(--muted); font-size: 12.5px; }
+#grid { flex: 1; overflow-y: auto; padding: 10px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); align-content: start; }
+.tile { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; background: #fff; border: 1px solid var(--line); padding: 0; }
+.tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile em { position: absolute; left: 6px; bottom: 6px; background: var(--pri); color: #fff; font-style: normal; font-size: 11px; font-weight: 700;
+  border-radius: 9px; min-width: 18px; height: 18px; padding: 0 5px; display: flex; align-items: center; justify-content: center; }
+.tile u { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.25); }
+.tile.on { outline: 3px solid var(--pri); outline-offset: -3px; }
+.tile.on u { background: var(--pri) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.tile.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--pri); font-weight: 600; font-size: 13px;
+  border: 1.5px dashed #9db8ea; background: #f5f8ff; cursor: pointer; }
+.fbar { flex: none; display: flex; align-items: center; gap: 6px; background: #fff; border-top: 1px solid var(--line); padding: 8px 10px calc(var(--sb) + 8px); }
+.fbar .msg { font-size: 13px; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* ---------- hộp thoại ---------- */
+#dlg { position: fixed; inset: 0; z-index: 20; background: rgba(22,32,44,.35); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.dbox { background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 360px; box-shadow: 0 20px 50px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 10px; }
+.dbox b { font-size: 17px; }
+.dbox p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.dbox input { font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; -webkit-user-select: text; user-select: text; }
+.dbox input:focus { outline: 2px solid var(--pri); border-color: var(--pri); }
+.dact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+@media (max-width: 520px) { .acts { flex-direction: column; } .btn.big2 { min-height: 44px; } }

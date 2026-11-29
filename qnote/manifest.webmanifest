@@ -1,13 +1,13 @@
 {
-  "name": "NAM Note – Chú thích ảnh nhanh",
-  "short_name": "NAM Note",
+  "name": "Qnote – Chú thích ảnh nhanh",
+  "short_name": "Qnote",
   "description": "Mở ảnh – đánh dấu – ghi chú – gửi đi",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#000000",
-  "theme_color": "#1c1c1e",
+  "background_color": "#f4f6f8",
+  "theme_color": "#ffffff",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

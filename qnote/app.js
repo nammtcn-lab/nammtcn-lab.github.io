@@ -1,4 +1,4 @@
-/* NAM Note – chú thích nhanh lên ảnh.
+/* Qnote – chú thích nhanh lên ảnh.
  * Không dùng thư viện, không cần build. Toạ độ mọi chú thích lưu theo pixel ẢNH GỐC,
  * nên phóng to/thu nhỏ chỉ là cách hiển thị và ảnh xuất giữ đúng độ phân giải.
  */
@@ -25,22 +25,23 @@ const DEFAULT_PREFS = {
 let prefs = loadPrefs();
 function loadPrefs() {
   try {
-    const p = JSON.parse(localStorage.getItem('namnote.prefs') || '{}');
+    const p = JSON.parse(localStorage.getItem('qnote.prefs') || '{}');
     const out = {};
     for (const k in DEFAULT_PREFS) out[k] = { ...DEFAULT_PREFS[k], ...(p[k] || {}) };
     return out;
   } catch { return structuredClone(DEFAULT_PREFS); }
 }
-const savePrefs = () => { try { localStorage.setItem('namnote.prefs', JSON.stringify(prefs)); } catch {} };
+const savePrefs = () => { try { localStorage.setItem('qnote.prefs', JSON.stringify(prefs)); } catch {} };
 
 const S = {
+  screen: 'home', folder: null, picking: null,
   images: [],         // {id,name,type,blob,img,disp,w,h,crop,objects,undo,redo,version,cache}
   cur: -1,
   tool: null,         // null = chọn / di chuyển; 'crop' | 'arrow' | 'rect' | 'text' | 'pen'
   sel: null,          // id đối tượng đang chọn
   eraser: false,
   target: 'main',     // màu đang áp cho: 'main' (viền/chữ) | 'fill' (nền)
-  hd: localStorage.getItem('namnote.hd') !== '0',
+  hd: localStorage.getItem('qnote.hd') !== '0',
   view: { s: 1, tx: 0, ty: 0, auto: true },
   crop: null,         // bản nháp khi đang cắt ảnh
 };
@@ -58,7 +59,7 @@ function cropOf(m) { return m.crop || fullRect(m); }
 function unit(m) { const c = cropOf(m); return Math.min(c.w, c.h); }
 function snap(m) { return JSON.stringify({ o: m.objects, c: m.crop }); }
 function restore(m, str) { const d = JSON.parse(str); m.objects = d.o; m.crop = d.c; }
-function touched(m) { m.version++; m.cache = null; scheduleSave(); schedulePrerender(); }
+function touched(m) { m.version++; scheduleSave(m); }
 function pushUndo(before) {
   const m = im(); if (!m || before === snap(m)) return;
   m.undo.push(before); if (m.undo.length > 150) m.undo.shift();
@@ -77,49 +78,77 @@ function fitIfCropChanged() { const k = JSON.stringify(im()?.crop); if (k !== la
 
 const getObj = (id) => im()?.objects.find((o) => o.id === id);
 
-/* ------------------------------------------------------------------ Nạp ảnh */
+/* ------------------------------------------------------------------ Ảnh trong bộ nhớ */
+const isImg = (f) => f && (/^image\//.test(f.type) || /\.(heic|heif|png|jpe?g|webp|gif|bmp)$/i.test(f.name || ''));
+function memImage(rec) {
+  const m = { ...rec, img: null, disp: null, undo: [], redo: [], version: 0, cache: null };
+  if (rec.out) m.cache = { key: '0' + (rec.outHd ? 'H' : 'L'), file: new File([rec.out], fileName(m), { type: rec.out.type }) };
+  return m;
+}
+async function ensureImg(m) {
+  if (m.img) return m;
+  const img = new Image(); img.src = URL.createObjectURL(m.blob);
+  await img.decode();
+  m.w = img.naturalWidth; m.h = img.naturalHeight; m.img = img; m.disp = img;
+  // Ảnh quá lớn (ảnh camera 48MP…) → bản hiển thị nhỏ hơn cho mượt. Xuất ảnh vẫn dùng bản gốc.
+  const MAX = 4096;
+  if (Math.max(m.w, m.h) > MAX) {
+    const k = MAX / Math.max(m.w, m.h), c = document.createElement('canvas');
+    c.width = Math.round(m.w * k); c.height = Math.round(m.h * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); m.disp = c;
+  }
+  return m;
+}
+function releaseImgs() {
+  for (const m of S.images) if (m.img) { URL.revokeObjectURL(m.img.src); m.img = m.disp = null; }
+}
+
+/* Thêm ảnh vào thư mục đang mở (chưa có thì tạo thư mục mới theo ngày giờ) rồi mở ngay để chú thích */
 async function addFiles(files) {
-  const list = [...files].filter((f) => f && (/^image\//.test(f.type) || /\.(heic|heif|png|jpe?g|webp|gif|bmp)$/i.test(f.name || '')));
+  const list = [...files].filter(isImg);
   if (!list.length) return;
-  let added = 0, first = -1;
+  if (!S.folder) await openFolderData(await createFolder(autoName()));
+  let first = -1, added = 0;
   for (const f of list) {
     try {
-      const m = await makeImage(f, f.name || 'anh', f.type);
+      const now = Date.now() + added;
+      const m = memImage({ id: uid(), folderId: S.folder.id, name: f.name || 'anh', type: f.type || 'image/jpeg', blob: f,
+        crop: null, objects: [], created: now, updated: now });
+      await ensureImg(m);
       S.images.push(m); added++; if (first < 0) first = S.images.length - 1;
+      await saveImage(m);
     } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
   }
   if (!added) return;
   showEditor(first);
-  if (added > 1) toast('Đã thêm ' + added + ' ảnh');
-  scheduleSave();
-}
-async function makeImage(blob, name, type, data) {
-  const url = URL.createObjectURL(blob);
-  const img = new Image(); img.src = url;
-  await img.decode();
-  const w = img.naturalWidth, h = img.naturalHeight;
-  // Ảnh quá lớn (ảnh camera 48MP…) → tạo bản hiển thị nhỏ hơn để vẽ cho mượt. Xuất ảnh vẫn dùng bản gốc.
-  let disp = img; const MAX = 4096;
-  if (Math.max(w, h) > MAX) {
-    const k = MAX / Math.max(w, h), c = document.createElement('canvas');
-    c.width = Math.round(w * k); c.height = Math.round(h * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); disp = c;
-  }
-  return { id: data?.id || uid(), name, type: type || blob.type || 'image/jpeg', blob, img, disp, w, h,
-    crop: data?.crop || null, objects: data?.objects || [], undo: [], redo: [], version: 0, cache: null };
+  if (added > 1) toast('Đã thêm ' + added + ' ảnh vào “' + S.folder.name + '”');
 }
 
 /* ------------------------------------------------------------------ Màn hình */
-function showHome() {
-  $('#editor').hidden = true; $('#home').hidden = false; S.cur = -1;
+function show(id) {
+  for (const sc of ['home', 'folder', 'editor']) $('#' + sc).hidden = sc !== id;
+  S.screen = id; closeMenu();
 }
-function showEditor(i) {
-  finishEdit();
-  $('#home').hidden = true; $('#editor').hidden = false;
+async function goHome() {
+  await leaveEditor(); releaseImgs();
+  S.folder = null; S.images = []; S.cur = -1; S.picking = null;
+  show('home'); renderHome();
+}
+async function leaveEditor() {
+  if (S.screen !== 'editor') return;
+  finishEdit(); if (S.crop) applyCrop();
+  await flushSaves();
+}
+async function showEditor(i) {
+  finishEdit(); show('editor');
   S.cur = clamp(i, 0, S.images.length - 1); S.sel = null; S.crop = null;
   if (S.tool === 'crop') S.tool = null;
-  lastCropKey = JSON.stringify(im().crop);
-  resize(); fitView(); refresh(); schedulePrerender();
+  const m = im();
+  if (!m.img) { await ensureImg(m); }
+  lastCropKey = JSON.stringify(m.crop);
+  // giữ bộ nhớ gọn: chỉ giữ ảnh đang mở và 2 ảnh bên cạnh
+  S.images.forEach((x, j) => { if (Math.abs(j - S.cur) > 1 && x.img && !pending.has(x.id)) { URL.revokeObjectURL(x.img.src); x.img = x.disp = null; } });
+  S.view.auto = true; resize(); fitView(); refresh();
 }
 function refresh() { updateBars(); renderOpts(); draw(); }
 
@@ -131,8 +160,8 @@ function updateBars() {
   const n = S.images.length;
   $('.pager').hidden = n < 2;
   $('.pg').textContent = (S.cur + 1) + ' / ' + n;
-  $('.send .cnt').textContent = n > 1 ? n : '';
   $('[data-act=hd]').classList.toggle('on', S.hd);
+  $('.fname').textContent = S.folder?.name || '';
 }
 
 /* ------------------------------------------------------------------ Khung nhìn */
@@ -169,7 +198,7 @@ function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint()
 function paint() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  const m = im(); if (!m) return;
+  const m = im(); if (!m || !m.disp) return;
   const { s, tx, ty } = S.view;
   ctx.setTransform(DPR * s, 0, 0, DPR * s, DPR * tx, DPR * ty);
   { // bóng đổ nhẹ dưới ảnh
@@ -803,6 +832,7 @@ $('.topbar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tool) { closeMenu(); return setTool(b.dataset.tool); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
+  if (b.dataset.act === 'back') openFolder(S.folder.id);
   if (b.dataset.act === 'send') send();
 });
 $('.finish').addEventListener('click', (e) => {
@@ -811,43 +841,45 @@ $('.finish').addEventListener('click', (e) => {
   const a = b.dataset.act;
   if (a === 'undo') { if (S.crop) cancelCrop(); else undo(); }
   if (a === 'redo') redo();
-  if (a === 'close') closeImage();
+  if (a === 'close') deleteImage();
   if (a === 'prev') go(-1);
   if (a === 'next') go(1);
-  if (a === 'hd') { S.hd = !S.hd; localStorage.setItem('namnote.hd', S.hd ? '1' : '0'); updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc' : 'Ảnh nhẹ: cạnh dài tối đa 1600px'); schedulePrerender(); }
+  if (a === 'hd') { S.hd = !S.hd; localStorage.setItem('qnote.hd', S.hd ? '1' : '0'); updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc' : 'Ảnh nhẹ: cạnh dài tối đa 1600px'); schedulePrerender(); }
 });
 const menu = $('#menu');
 function closeMenu() { menu.hidden = true; }
 menu.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   closeMenu();
-  if (b.dataset.m === 'share') share();
-  if (b.dataset.m === 'copy') copyImage();
-  if (b.dataset.m === 'download') download();
+  const k = b.dataset.m;
+  if (k === 'share1') shareList([im()]);
+  if (k === 'shareAll') shareList(S.images);
+  if (k === 'copy') copyImage();
+  if (k === 'dl1') downloadList([im()]);
+  if (k === 'dlAll') downloadList(S.images);
 });
 function go(d) {
   if (S.crop) applyCrop(); finishEdit();
   const n = S.images.length; if (n < 2) return;
   showEditor((S.cur + d + n) % n);
 }
-function closeImage() {
+async function deleteImage() {
   finishEdit();
   const m = im(); if (!m) return;
-  if (m.objects.length && !confirm('Đóng ảnh này? Các chú thích trên ảnh sẽ bị bỏ.')) return;
-  S.images.splice(S.cur, 1);
-  URL.revokeObjectURL(m.img.src);
-  scheduleSave();
-  if (!S.images.length) return showHome();
+  if (!await ask({ title: 'Xoá ảnh này?', text: 'Ảnh và chú thích sẽ bị xoá khỏi thư mục “' + S.folder.name + '”. Ảnh gốc trong album của ae không bị ảnh hưởng.', ok: 'Xoá ảnh', danger: true })) return;
+  await removeImages([m.id]);
+  if (!S.images.length) return openFolder(S.folder.id);
   showEditor(Math.min(S.cur, S.images.length - 1));
 }
 
 /* ------------------------------------------------------------------ Xuất ảnh */
-async function renderExport(m, hd, forceType) {
+async function renderExport(m, hd, forceType, maxSide) {
+  await ensureImg(m);
   const c = m.crop || fullRect(m);
   let k = 1;
   const MAX_AREA = 16e6;                        // giới hạn canvas an toàn trên iPhone/iPad
   if (c.w * c.h > MAX_AREA) k = Math.sqrt(MAX_AREA / (c.w * c.h));
-  if (!hd) k = Math.min(k, 1600 / Math.max(c.w, c.h));
+  if (!hd) k = Math.min(k, (maxSide || 1600) / Math.max(c.w, c.h));
   const cw = Math.max(1, Math.round(c.w * k)), ch = Math.max(1, Math.round(c.h * k));
   const can = document.createElement('canvas'); can.width = cw; can.height = ch;
   const x = can.getContext('2d');
@@ -860,65 +892,79 @@ async function renderExport(m, hd, forceType) {
   can.width = can.height = 0;
   return blob;
 }
-function fileName(m, i, type) {
-  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+function fileName(m, type) {
+  const d = new Date(m.created || Date.now()), z = (n) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
-  return `NAMNote_${stamp}${S.images.length > 1 ? '_' + (i + 1) : ''}.${/png/.test(type) ? 'png' : 'jpg'}`;
+  return `Qnote_${stamp}.${/png/.test(type || m.out?.type || m.type) ? 'png' : 'jpg'}`;
 }
-async function exportFile(m, i) {
-  const key = m.version + (S.hd ? 'H' : 'L');
-  if (!m.cache || m.cache.key !== key) {
+const outKey = (m) => m.version + (S.hd ? 'H' : 'L');
+async function exportFile(m) {
+  if (!m.cache || m.cache.key !== outKey(m)) {
     const blob = await renderExport(m, S.hd);
-    m.cache = { key, file: new File([blob], fileName(m, i, blob.type), { type: blob.type }) };
+    m.cache = { key: outKey(m), file: new File([blob], fileName(m, blob.type), { type: blob.type }) };
   }
   return m.cache.file;
 }
-function cachedFiles() {
-  const key = (m) => m.version + (S.hd ? 'H' : 'L');
-  if (S.images.every((m) => m.cache && m.cache.key === key(m))) return S.images.map((m) => m.cache.file);
-  return null;
-}
-// Kết xuất sẵn ở chế độ nền → khi chạm Gửi thì mở bảng chia sẻ ngay (Safari đòi mở trong lúc chạm)
-let preT = 0;
-function schedulePrerender() {
-  clearTimeout(preT);
-  preT = setTimeout(async () => { try { for (let i = 0; i < S.images.length; i++) await exportFile(S.images[i], i); } catch {} }, 700);
-}
+const readyFiles = (list) => list.every((m) => m.cache && m.cache.key === outKey(m)) ? list.map((m) => m.cache.file) : null;
+
+// Trong khung xem của Claude không có bảng chia sẻ / tải trực tiếp → dùng quyền "downloads" của trang
+const IN_FRAME = (() => { try { return window.top !== window; } catch { return true; } })();
+let claudeDl = null;
+if (window.claude?.use) claude.use('downloads').then((d) => { claudeDl = d; }).catch(() => {});
+const canShare = () => !IN_FRAME && !!navigator.canShare;
 
 function send() {
   finishEdit(); if (S.crop) applyCrop();
-  if (IS_TOUCH) return share();
+  const n = S.images.length;
+  if (IS_TOUCH && n === 1 && canShare()) return shareList([im()]);
   if (!menu.hidden) return closeMenu();
-  menu.querySelector('[data-m=share]').hidden = !navigator.canShare;
+  const items = [];
+  if (canShare()) items.push(['share1', 'send', n > 1 ? 'Gửi / Lưu ảnh này' : 'Gửi / Lưu ảnh']);
+  if (canShare() && n > 1) items.push(['shareAll', 'send', `Gửi / Lưu cả thư mục (${n} ảnh)`]);
+  if (!IS_TOUCH) items.push(['copy', 'copy', 'Chép ảnh (dán vào Zalo PC)']);
+  if (!canShare() || !IS_TOUCH) {
+    items.push(['dl1', 'down', n > 1 ? 'Tải ảnh này về máy' : 'Tải ảnh về máy']);
+    if (n > 1) items.push(['dlAll', 'down', `Tải cả thư mục (${n} ảnh)`]);
+  }
+  menu.innerHTML = items.map(([k, ic, t]) => `<button data-m="${k}">${MIC[ic]}${t}</button>`).join('');
   menu.hidden = false;
 }
-async function share() {
-  const btn = $('.send');
-  let files = cachedFiles();
-  const canShareFiles = !!navigator.canShare;
-  if (!canShareFiles) { return download(); }
+const MIC = {
+  send: '<svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>',
+};
+async function shareList(list, btn) {
+  let files = readyFiles(list);
+  if (!canShare()) return downloadList(list);
   if (!files) {
-    btn.classList.add('busy');
-    try { files = await Promise.all(S.images.map(exportFile)); } finally { btn.classList.remove('busy'); }
+    btn?.classList.add('busy');
+    try { files = []; for (const m of list) files.push(await exportFile(m)); } finally { btn?.classList.remove('busy'); }
   }
-  if (!navigator.canShare({ files })) { toast('Trình duyệt không gửi được ảnh – mình tải ảnh về máy nhé'); return download(); }
-  try {
-    await navigator.share({ files });
-  } catch (e) {
+  if (!navigator.canShare({ files })) { toast('Máy không gửi được ảnh – mình tải ảnh về nhé'); return downloadList(list); }
+  try { await navigator.share({ files }); }
+  catch (e) {
     if (e.name === 'NotAllowedError') toast('Ảnh đã sẵn sàng – chạm Gửi lần nữa');
     else if (e.name !== 'AbortError') toast('Không gửi được: ' + e.message);
   }
 }
-async function download() {
-  finishEdit(); if (S.crop) applyCrop();
-  const files = await Promise.all(S.images.map(exportFile));
+async function downloadList(list) {
+  const files = []; for (const m of list) files.push(await exportFile(m));
+  let ok = 0;
   for (const f of files) {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    await new Promise((r) => setTimeout(r, 250));
+    try {
+      if (IN_FRAME) {
+        if (!claudeDl) { toast('Khung xem này không cho tải ảnh – mở Qnote trên trình duyệt nhé'); return; }
+        await claudeDl.save({ filename: f.name, data: f }); ok++;
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000); ok++;
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    } catch (e) { /* người dùng từ chối */ }
   }
-  toast(files.length > 1 ? `Đã tải ${files.length} ảnh` : 'Đã tải ảnh');
+  if (ok) toast(ok > 1 ? `Đã tải ${ok} ảnh` : 'Đã tải ảnh');
 }
 async function copyImage() {
   finishEdit(); if (S.crop) applyCrop();
@@ -926,7 +972,7 @@ async function copyImage() {
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderExport(m, S.hd, 'image/png') })]);
     toast('Đã chép ảnh – dán (Ctrl+V) vào Zalo');
-  } catch (e) { toast('Trình duyệt không cho chép ảnh, dùng nút Tải về nhé'); }
+  } catch (e) { toast('Trình duyệt không cho chép ảnh, dùng Tải về nhé'); }
 }
 
 /* ------------------------------------------------------------------ Bàn phím (máy tính) */
@@ -936,7 +982,7 @@ document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
-  if (mod && k === 's') { e.preventDefault(); download(); return; }
+  if (mod && k === 's') { e.preventDefault(); downloadList([im()]); return; }
   if (mod && k === 'c') { e.preventDefault(); copyImage(); return; }
   if (mod) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
@@ -963,34 +1009,203 @@ document.addEventListener('drop', (e) => { e.preventDefault(); document.body.cla
 
 new ResizeObserver(() => resize()).observe(stage);
 
-/* ------------------------------------------------------------------ Lưu phiên làm việc (IndexedDB)
- * Khi đang gửi ảnh sang Zalo rồi quay lại, iOS có thể tải lại trang → phiên được khôi phục. */
+/* ------------------------------------------------------------------ Lưu trữ: thư mục + ảnh (IndexedDB)
+ * Mỗi ảnh lưu: ảnh gốc, chú thích (sửa tiếp được), ảnh thu nhỏ, ảnh đã xuất (gửi ngay không phải chờ). */
 const DB = {
+  ok: true, mem: { folders: new Map(), images: new Map() },
   open() {
     return this.p || (this.p = new Promise((res, rej) => {
-      const r = indexedDB.open('namnote', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('kv');
+      let r; try { r = indexedDB.open('qnote', 1); } catch (e) { return rej(e); }
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        db.createObjectStore('folders', { keyPath: 'id' });
+        db.createObjectStore('images', { keyPath: 'id' }).createIndex('folder', 'folderId');
+      };
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-    }));
+    }).catch((e) => { this.ok = false; return null; }));
   },
-  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
-  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async run(store, mode, fn) {
+    const db = await this.open();
+    if (!db) return fn(null, this.mem[store]);
+    return new Promise((res, rej) => {
+      const t = db.transaction(store, mode), st = t.objectStore(store);
+      const r = fn(st); let out;
+      if (r) r.onsuccess = () => { out = r.result; };
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+    });
+  },
+  all(store) { return this.run(store, 'readonly', (st, mem) => st ? st.getAll() : null).then((v) => v ?? [...this.mem[store].values()]); },
+  byFolder(fid) { return this.run('images', 'readonly', (st) => st ? st.index('folder').getAll(fid) : null).then((v) => v ?? [...this.mem.images.values()].filter((x) => x.folderId === fid)); },
+  put(store, v) { return this.run(store, 'readwrite', (st, mem) => { if (st) st.put(v); else mem.set(v.id, v); }); },
+  del(store, id) { return this.run(store, 'readwrite', (st, mem) => { if (st) st.delete(id); else mem.delete(id); }); },
 };
-let saveT = 0;
-function scheduleSave() {
-  clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    const data = { cur: S.cur, images: S.images.map((m) => ({ id: m.id, name: m.name, type: m.type, blob: m.blob, crop: m.crop, objects: m.objects })) };
-    DB.set('session', data).catch(() => {});
-  }, 600);
+let persistAsked = false;
+function askPersist() { if (!persistAsked) { persistAsked = true; navigator.storage?.persist?.().catch(() => {}); } }
+
+const toRecord = (m) => ({ id: m.id, folderId: m.folderId, name: m.name, type: m.type, blob: m.blob, w: m.w, h: m.h,
+  crop: m.crop, objects: m.objects, created: m.created, updated: m.updated, thumb: m.thumb, out: m.out, outHd: m.outHd });
+
+const pending = new Map();   // id ảnh → hẹn giờ lưu
+function scheduleSave(m = im()) {
+  if (!m) return;
+  clearTimeout(pending.get(m.id));
+  pending.set(m.id, setTimeout(() => saveImage(m), 700));
 }
-async function restoreSession() {
+async function saveImage(m) {
+  clearTimeout(pending.get(m.id)); pending.delete(m.id);
   try {
-    const d = await DB.get('session');
-    if (!d || !d.images?.length) return;
-    for (const r of d.images) { try { S.images.push(await makeImage(r.blob, r.name, r.type, r)); } catch {} }
-    if (S.images.length) showEditor(clamp(d.cur, 0, S.images.length - 1));
-  } catch {}
+    const v = m.version;
+    m.thumb = await renderExport(m, false, 'image/jpeg', 360);
+    const out = await exportFile(m);
+    if (v !== m.version) return scheduleSave(m);       // đang sửa tiếp → lưu lần sau
+    m.out = out; m.outHd = S.hd; m.updated = Date.now();
+    await DB.put('images', toRecord(m));
+    if (S.folder && S.folder.id === m.folderId) { S.folder.updated = m.updated; await DB.put('folders', S.folder); }
+    askPersist();
+  } catch (e) { console.warn('Lưu ảnh lỗi', e); }
+}
+async function flushSaves() {
+  const ids = [...pending.keys()];
+  for (const id of ids) { const m = S.images.find((x) => x.id === id); if (m) await saveImage(m); }
+}
+function schedulePrerender() { for (const m of S.images) if (m.img && (!m.cache || m.cache.key !== outKey(m))) scheduleSave(m); }
+
+function autoName() {
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  return `Ảnh ${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+async function createFolder(name) {
+  const f = { id: uid(), name, created: Date.now(), updated: Date.now() };
+  await DB.put('folders', f); return f;
+}
+async function openFolderData(f) {
+  releaseImgs();
+  S.folder = f;
+  const recs = await DB.byFolder(f.id);
+  recs.sort((a, b) => a.created - b.created);
+  S.images = recs.map(memImage); S.cur = -1;
+}
+async function removeImages(ids) {
+  for (const id of ids) {
+    const i = S.images.findIndex((m) => m.id === id);
+    if (i >= 0) { const m = S.images[i]; clearTimeout(pending.get(id)); pending.delete(id); if (m.img) URL.revokeObjectURL(m.img.src); S.images.splice(i, 1); }
+    await DB.del('images', id);
+  }
+  if (S.folder) { S.folder.updated = Date.now(); await DB.put('folders', S.folder); }
+}
+
+/* ------------------------------------------------------------------ Màn hình chào: danh sách thư mục */
+let urls = [];
+const freeUrls = () => { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; };
+const thumbUrl = (m) => { if (!m.thumb) return ''; const u = URL.createObjectURL(m.thumb); urls.push(u); return u; };
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dateVN = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}/${z(d.getMonth() + 1)}/${d.getFullYear()}`; };
+
+async function renderHome() {
+  freeUrls();
+  const [folders, imgs] = await Promise.all([DB.all('folders'), DB.all('images')]);
+  const by = {};
+  for (const r of imgs) (by[r.folderId] ||= []).push(r);
+  folders.sort((a, b) => b.updated - a.updated);
+  const box = $('#folders');
+  $('#nostore').hidden = DB.ok;
+  if (!folders.length) { box.innerHTML = '<p class="empty">Chưa có thư mục nào. Bấm <b>Thêm ảnh từ album</b> để bắt đầu – ảnh sẽ tự lưu vào một thư mục theo ngày giờ.</p>'; return; }
+  box.innerHTML = folders.map((f) => {
+    const list = (by[f.id] || []).sort((a, b) => b.updated - a.updated);
+    const th = list.slice(0, 4).map((r) => `<i style="background-image:url(${thumbUrl(r)})"></i>`).join('');
+    return `<button class="fcard" data-f="${f.id}"><span class="mosaic n${Math.min(list.length, 4)}">${th}</span>
+      <span class="fmeta"><b>${esc(f.name)}</b><small>${list.length} ảnh · ${dateVN(f.updated)}</small></span>
+      <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>`;
+  }).join('');
+}
+$('#folders').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) openFolder(b.dataset.f); });
+$('#newFolder').addEventListener('click', async () => {
+  const name = await ask({ title: 'Thư mục mới', text: 'Đặt tên để dễ theo dõi, ví dụ: Nhà anh Minh – Cầu Giấy', input: autoName(), ok: 'Tạo thư mục' });
+  if (!name) return;
+  openFolder((await createFolder(name.trim())).id);
+});
+
+/* ------------------------------------------------------------------ Màn hình thư mục: lưới ảnh */
+async function openFolder(fid) {
+  await leaveEditor();
+  const f = (await DB.all('folders')).find((x) => x.id === fid); if (!f) return goHome();
+  await openFolderData(f);
+  S.picking = null; show('folder'); renderFolder();
+}
+function renderFolder() {
+  freeUrls();
+  const f = S.folder, pick = S.picking;
+  $('.ftitle').textContent = f.name;
+  $('.fsub').textContent = S.images.length + ' ảnh';
+  const items = [...S.images].sort((a, b) => b.updated - a.updated);
+  $('#grid').innerHTML = `<label class="tile add"><input type="file" accept="image/*" multiple hidden data-add>
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Thêm ảnh</span></label>` +
+    items.map((m) => `<button class="tile${pick?.has(m.id) ? ' on' : ''}" data-i="${m.id}">
+      <img src="${thumbUrl(m)}" alt="">${m.objects.length ? '<em>' + m.objects.length + '</em>' : ''}${pick ? '<u></u>' : ''}</button>`).join('');
+  const n = pick?.size || 0;
+  $('.fbar').innerHTML = pick
+    ? `<button class="btn small" data-fb="cancel">Xong</button><span class="msg">${n ? 'Đã chọn ' + n + ' ảnh' : 'Chạm ảnh để chọn'}</span>
+       <button class="btn small" data-fb="all">Chọn hết</button>
+       <button class="btn small danger" data-fb="del"${n ? '' : ' disabled'}>Xoá</button>
+       <button class="btn small primary" data-fb="send"${n ? '' : ' disabled'}>${IS_TOUCH && canShare() ? 'Gửi · Lưu' : 'Tải về'}</button>`
+    : `<button class="btn small danger" data-fb="delFolder">Xoá thư mục</button><span class="sp"></span>
+       ${S.images.length ? '<button class="btn small" data-fb="pick">Chọn</button>' : ''}
+       ${S.images.length ? `<button class="btn small primary" data-fb="sendAll">${IS_TOUCH && canShare() ? 'Gửi · Lưu tất cả' : 'Tải tất cả'}</button>` : ''}`;
+}
+$('#grid').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-i]'); if (!t) return;
+  const id = t.dataset.i;
+  if (S.picking) { S.picking.has(id) ? S.picking.delete(id) : S.picking.add(id); return renderFolder(); }
+  showEditor(S.images.findIndex((m) => m.id === id));
+});
+$('#grid').addEventListener('change', (e) => { if (e.target.dataset.add !== undefined) { addFiles(e.target.files); e.target.value = ''; } });
+$('.fbar').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-fb]'); if (!b) return;
+  const k = b.dataset.fb;
+  const sendL = (list) => (IS_TOUCH && canShare() ? shareList(list, b) : downloadList(list));
+  if (k === 'pick') { S.picking = new Set(); renderFolder(); }
+  if (k === 'cancel') { S.picking = null; renderFolder(); }
+  if (k === 'all') { S.picking = new Set(S.images.map((m) => m.id)); renderFolder(); }
+  if (k === 'send') sendL(S.images.filter((m) => S.picking.has(m.id)));
+  if (k === 'sendAll') sendL(S.images);
+  if (k === 'del') {
+    const n = S.picking.size;
+    if (!await ask({ title: `Xoá ${n} ảnh?`, text: 'Ảnh và chú thích sẽ bị xoá khỏi Qnote. Ảnh gốc trong album không bị ảnh hưởng.', ok: 'Xoá', danger: true })) return;
+    await removeImages([...S.picking]); S.picking = null; renderFolder();
+  }
+  if (k === 'delFolder') {
+    if (!await ask({ title: 'Xoá thư mục “' + S.folder.name + '”?', text: S.images.length ? `Cả ${S.images.length} ảnh trong thư mục sẽ bị xoá.` : 'Thư mục đang trống.', ok: 'Xoá thư mục', danger: true })) return;
+    await removeImages(S.images.map((m) => m.id)); await DB.del('folders', S.folder.id); goHome();
+  }
+});
+$('#folder .back').addEventListener('click', () => goHome());
+$('.ftitle').addEventListener('click', renameFolder);
+async function renameFolder() {
+  const name = await ask({ title: 'Đổi tên thư mục', input: S.folder.name, ok: 'Lưu' });
+  if (!name || !name.trim()) return;
+  S.folder.name = name.trim(); await DB.put('folders', S.folder);
+  if (S.screen === 'folder') renderFolder(); else updateBars();
+}
+
+/* ------------------------------------------------------------------ Hộp thoại trong trang (thay confirm / prompt) */
+function ask({ title, text = '', input = null, ok = 'Đồng ý', danger = false }) {
+  const d = $('#dlg');
+  d.innerHTML = `<div class="dbox"><b>${esc(title)}</b>${text ? '<p>' + esc(text) + '</p>' : ''}
+    ${input !== null ? `<input type="text" value="${esc(input)}" maxlength="80">` : ''}
+    <div class="dact"><button class="btn" data-d="0">Huỷ</button><button class="btn ${danger ? 'danger' : 'primary'}" data-d="1">${esc(ok)}</button></div></div>`;
+  d.hidden = false;
+  const inp = d.querySelector('input');
+  if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  return new Promise((res) => {
+    const done = (v) => { d.hidden = true; d.onclick = null; d.onkeydown = null; res(v); };
+    d.onclick = (e) => {
+      const b = e.target.closest('[data-d]');
+      if (e.target === d) return done(input !== null ? null : false);
+      if (!b) return;
+      done(b.dataset.d === '1' ? (inp ? inp.value : true) : (inp ? null : false));
+    };
+    d.onkeydown = (e) => { if (e.key === 'Enter') done(inp ? inp.value : true); if (e.key === 'Escape') done(inp ? null : false); };
+  });
 }
 
 /* ------------------------------------------------------------------ Thông báo */
@@ -1001,6 +1216,6 @@ function toast(msg) {
 }
 
 /* ------------------------------------------------------------------ Khởi động */
-restoreSession();
+renderHome();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
-window.NAM = { S, prefs, renderExport }; // để kiểm thử
+window.NAM = { S, prefs, renderExport, DB }; // để kiểm thử
