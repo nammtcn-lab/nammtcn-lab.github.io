@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- 2 · Một dòng chữ -->
-  <rect width="512" height="512" rx="116" fill="#2563eb"/><circle cx="240" cy="236" r="134" fill="none" stroke="#fff" stroke-width="50"/><path d="M180 228H296" stroke="#fff" stroke-width="26" stroke-linecap="round"/><g transform="translate(292 290) rotate(45)" stroke-linejoin="round" stroke-linecap="round"><path d="M0 0 L46 -28.0 H150 a10 10 0 0 1 10 10 V18.0 a10 10 0 0 1 -10 10 H46 Z" fill="#2563eb" stroke="#2563eb" stroke-width="35"/><path d="M0 0 L46 -28.0 H150 a10 10 0 0 1 10 10 V18.0 a10 10 0 0 1 -10 10 H46 Z" fill="#2563eb" stroke="#fff" stroke-width="13"/><path d="M46 -28.0 V28.0" stroke="#fff" stroke-width="13" fill="none"/><path d="M46 0 H128" stroke="#fff" stroke-width="10" fill="none"/><path d="M128 -28.0 V28.0" stroke="#fff" stroke-width="13" fill="none"/><path d="M0 0 L17 -10.5 V10.5 Z" fill="#fff" stroke="#fff" stroke-width="9"/></g>
-</svg>
