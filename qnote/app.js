@@ -1209,6 +1209,31 @@ function ask({ title, text = '', input = null, ok = 'Đồng ý', danger = false
   });
 }
 
+
+/* ------------------------------------------------------------------ Dán ảnh từ bảng tạm
+ * iPhone: Ảnh → Chia sẻ → "Sao chép ảnh" (hoặc Phím tắt "Qnote") → mở Qnote → Dán ảnh. */
+async function pasteFromClipboard() {
+  try {
+    const items = await navigator.clipboard.read();
+    const files = [];
+    for (const it of items) {
+      const t = it.types.find((x) => x.startsWith('image/'));
+      if (t) { const b = await it.getType(t); files.push(new File([b], 'anh-dan.' + (t.split('/')[1] || 'png'), { type: t })); }
+    }
+    if (!files.length) return toast('Bảng tạm chưa có ảnh – trong Ảnh bấm Chia sẻ → Sao chép ảnh');
+    if (location.hash === '#dan') history.replaceState(null, '', location.pathname);
+    $('#pasteBig').hidden = true;
+    addFiles(files);
+  } catch (e) {
+    toast(IS_TOUCH ? 'Chưa dán được – chạm lại và chọn “Dán” nhé' : 'Trình duyệt không cho đọc bảng tạm – bấm Ctrl + V để dán');
+  }
+}
+$('#pasteBtn').addEventListener('click', pasteFromClipboard);
+$('#pasteBig').addEventListener('click', pasteFromClipboard);
+const checkHash = () => { $('#pasteBig').hidden = location.hash !== '#dan'; };
+window.addEventListener('hashchange', () => { checkHash(); if (location.hash === '#dan' && S.screen !== 'home') goHome(); });
+checkHash();
+
 /* ------------------------------------------------------------------ Thông báo */
 let toastT = 0;
 function toast(msg) {

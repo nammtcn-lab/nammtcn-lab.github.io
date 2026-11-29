@@ -196,3 +196,18 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 #opts .r2 .sl input { min-width: 0; }
 .pager, .chip { white-space: nowrap; }
 .pg { min-width: 38px; text-align: center; }
+.pastebig { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px; border-radius: 14px; background: #eef4ff;
+  border: 2px solid var(--pri); color: var(--pri); text-align: left; animation: pulse 1.6s ease-in-out infinite; }
+.pastebig svg { width: 34px; height: 34px; }
+.pastebig span { display: flex; flex-direction: column; gap: 2px; }
+.pastebig b { font-size: 17px; }
+.pastebig small { color: var(--muted); font-size: 13px; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(37,99,235,.15); } }
+@media (prefers-reduced-motion: reduce) { .pastebig { animation: none; } }
+.help summary { font-weight: 600; cursor: pointer; }
+.help p { margin: 8px 0 0; }
+.help code { font-size: 12.5px; background: #eef2f6; padding: 2px 5px; border-radius: 5px; word-break: break-all; -webkit-user-select: text; user-select: text; }
+.acts { flex-wrap: wrap; }
+.acts, .acts:is(*) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-direction: unset; }
+.acts .big { grid-column: 1 / -1; }
+.acts .btn.big2 { min-height: 46px; }
