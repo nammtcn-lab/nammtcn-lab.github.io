@@ -41,7 +41,7 @@ const S = {
   sel: null,          // id đối tượng đang chọn
   eraser: false,
   target: 'main',     // màu đang áp cho: 'main' (viền/chữ) | 'fill' (nền)
-  hd: localStorage.getItem('qnote.hd') !== '0',
+  hd: (() => { try { return localStorage.getItem('qnote.hd') !== '0'; } catch { return true; } })(),
   view: { s: 1, tx: 0, ty: 0, auto: true },
   crop: null,         // bản nháp khi đang cắt ảnh
 };
@@ -849,7 +849,7 @@ $('.finish').addEventListener('click', (e) => {
   if (a === 'clear') clearAll();
   if (a === 'prev') go(-1);
   if (a === 'next') go(1);
-  if (a === 'hd') { S.hd = !S.hd; localStorage.setItem('qnote.hd', S.hd ? '1' : '0'); updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc' : 'Ảnh nhẹ: cạnh dài tối đa 1600px'); schedulePrerender(); }
+  if (a === 'hd') { S.hd = !S.hd; try { localStorage.setItem('qnote.hd', S.hd ? '1' : '0'); } catch {} updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc' : 'Ảnh nhẹ: cạnh dài tối đa 1600px'); schedulePrerender(); }
 });
 const menu = $('#menu');
 function closeMenu() { menu.hidden = true; }
@@ -915,13 +915,21 @@ const readyFiles = (list) => list.every((m) => m.cache && m.cache.key === outKey
 // Trong khung xem của Claude không có bảng chia sẻ / tải trực tiếp → dùng quyền "downloads" của trang
 const IN_FRAME = (() => { try { return window.top !== window; } catch { return true; } })();
 let claudeDl = null;
-if (window.claude?.use) claude.use('downloads').then((d) => { claudeDl = d; }).catch(() => {});
+// window.claude chỉ có sau khi trang chạy xong một lúc → lấy lúc cần, chờ tối đa 4 giây
+async function getClaudeDl() {
+  if (claudeDl) return claudeDl;
+  for (let i = 0; i < 20 && !window.claude?.use; i++) await new Promise((r) => setTimeout(r, 200));
+  try { claudeDl = window.claude?.use ? await window.claude.use('downloads') : null; } catch { claudeDl = null; }
+  return claudeDl;
+}
+if (IN_FRAME) setTimeout(getClaudeDl, 500);
 const canShare = () => !IN_FRAME && !!navigator.canShare;
 
 // Gửi: iPhone/iPad mở thẳng bảng chia sẻ (Zalo, Messenger…); máy tính chép ảnh để dán vào Zalo PC / Messenger
 function send() {
   finishEdit(); if (S.crop) applyCrop();
   if (canShare() && IS_TOUCH) return shareList([im()], $('[data-act=send]'));
+  if (IN_FRAME) return downloadList([im()]);
   return copyImage();
 }
 // Lưu: iPhone/iPad dùng bảng chia sẻ → "Lưu hình ảnh" (web không được ghi thẳng vào album); máy tính tải về
@@ -955,8 +963,15 @@ async function downloadList(list) {
   for (const f of files) {
     try {
       if (IN_FRAME) {
-        if (!claudeDl) { toast('Khung xem này không cho tải ảnh – mở Qnote trên trình duyệt nhé'); return; }
-        await claudeDl.save({ filename: f.name, data: f }); ok++;
+        const dl = await getClaudeDl();
+        if (!dl) { toast('Khung xem này không cho tải ảnh – mở Qnote trên trình duyệt nhé'); return; }
+        try { await dl.save({ filename: f.name, data: f }); ok++; }
+        catch (e) {
+          if (e?.code === 'declined') return;
+          if (e?.code === 'rate_limited') { toast('Đang có một hộp lưu ảnh mở – xong cái đó rồi bấm lại nhé'); return; }
+          if (e?.code === 'host_unavailable') { toast('App Claude này chưa lưu được tệp – mở Qnote trên trình duyệt nhé'); return; }
+          toast('Không tải được ảnh (' + (e?.code || e?.message || 'lỗi') + ')'); return;
+        }
       } else {
         const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
         document.body.appendChild(a); a.click(); a.remove();
