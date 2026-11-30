@@ -371,3 +371,9 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
   #editor #stage { order: 1; }
   #editor .menu { top: 8px; right: 8px; }
 }
+
+/* cột màu: sát mép trên vùng ảnh (không bị bàn phím che), dài quá thì cuộn (Nam 30/11/2026) */
+#opts { top: 8px; transform: none; max-height: none; overflow: visible; }
+#opts .row:first-child { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+#opts .row:first-child::-webkit-scrollbar { display: none; }
+#opts .r2 { top: 0; }

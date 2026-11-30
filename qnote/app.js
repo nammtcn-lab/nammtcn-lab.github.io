@@ -13,7 +13,8 @@ const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica 
 const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#30d158', '#2563eb', '#000000', '#ffffff'];
 const WIDTHS = [0.004, 0.007, 0.012];           // độ dày nét theo cạnh ngắn của ảnh
 // iPad / máy tính: nét & mũi tên mảnh hơn ~18% (Nam 30/11/2026); iPhone giữ nguyên
-const SIZE_K = matchMedia('(min-width: 700px)').matches ? 0.82 : 1;
+const WIDE = matchMedia('(min-width: 700px)').matches;   // iPad / máy tính
+const SIZE_K = WIDE ? 0.82 : 1;
 const lwOf = (u, i) => Math.max(2, Math.round(u * WIDTHS[i] * SIZE_K));
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', IS_TOUCH);
@@ -696,6 +697,18 @@ const taUp = () => { taDrag = null; };
 ta.addEventListener('pointerup', taUp); ta.addEventListener('pointercancel', taUp);
 ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); finishEdit(); } });
 window.visualViewport?.addEventListener('resize', () => setTimeout(keepTAVisible, 50));
+function fitOpts() {
+  const vv = window.visualViewport; if (!vv || !opts) return;
+  const r = stage.getBoundingClientRect();
+  const top = Math.max(8, vv.offsetTop - r.top + 8);                 // trang bị đẩy lên khi gõ → bám theo
+  const bottom = Math.min(r.bottom, vv.offsetTop + vv.height) - r.top - 8;
+  opts.style.top = top + 'px';
+  const row = opts.querySelector('.row');               // cột màu tự co + cuộn khi màn hình còn ít chỗ
+  if (row) row.style.maxHeight = Math.max(110, bottom - top - 14) + 'px';
+}
+window.visualViewport?.addEventListener('resize', fitOpts);
+window.visualViewport?.addEventListener('scroll', fitOpts);
+window.addEventListener('resize', fitOpts);
 function finishEdit() {
   if (!editing) return;
   const ed = editing; editing = null;
@@ -736,6 +749,7 @@ function widthLevel(o, type) {
   return best;
 }
 function renderOpts() {
+  setTimeout(() => { try { fitOpts(); } catch {} }, 0);
   const m = im(); if (!m) { opts.innerHTML = ''; return; }
   if (S.crop) {
     opts.innerHTML = `<div class="row"><span class="msg">Kéo các góc để cắt ảnh</span>
@@ -746,7 +760,7 @@ function renderOpts() {
   const { o, type } = ctxObj();
   if (!type) { opts.innerHTML = ''; return; }       // không chọn gì → không chiếm chỗ màn hình
   // mũi tên / khung: không hiện thanh màu khi đang vẽ (mặc định đỏ) – chỉ hiện khi chạm chọn một nét đã vẽ
-  if ((type === 'arrow' || type === 'rect') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
+  if (!WIDE && (type === 'arrow' || type === 'rect') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
   let target = S.target;
   if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
   const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
