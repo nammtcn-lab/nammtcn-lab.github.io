@@ -487,6 +487,7 @@ function moveGesture(g, q, e) {
         const o = newObj(S.tool, g.p0);
         m.objects.push(o); g.obj = o;
         if (S.tool !== 'pen') S.sel = o.id; else S.sel = null;
+        S.selTap = false;
       }
       const o = g.obj;
       if (o.t === 'arrow') { o.x2 = p.x; o.y2 = p.y; }
@@ -507,7 +508,7 @@ function endGesture(g, cancelled) {
       if (g.kind === 'draw' && S.tool === 'pen') {           // chấm một điểm
         const o = newObj('pen', g.p0); m.objects.push(o); pushUndo(g.before); draw(); return;
       }
-      if (g.hitObj) { S.sel = g.hitObj.id; refresh(); return; }
+      if (g.hitObj) { S.sel = g.hitObj.id; S.selTap = true; refresh(); return; }
       if (g.kind === 'erase') { erase(g.p0); pushUndo(g.before); draw(); return; }
       S.sel = null; refresh(); return;
     }
@@ -515,7 +516,7 @@ function endGesture(g, cancelled) {
     if (g.kind === 'move') {
       // chạm đúp vào chữ → sửa nội dung; chạm 1 lần → chọn (kéo để di chuyển)
       if (g.obj.t === 'text' && dbl) { S.sel = g.obj.id; startEdit(g.obj, g.before); return; }
-      S.sel = g.obj.id; refresh(); return;
+      S.sel = g.obj.id; S.selTap = true; refresh(); return;
     }
     if (g.kind === 'pan') {
       if (dbl && S.tool === 'text') {                            // chạm đúp vào chỗ trống → viết chữ
@@ -712,6 +713,8 @@ function renderOpts() {
   }
   const { o, type } = ctxObj();
   if (!type) { opts.innerHTML = ''; return; }       // không chọn gì → không chiếm chỗ màn hình
+  // mũi tên / khung: không hiện thanh màu khi đang vẽ (mặc định đỏ) – chỉ hiện khi chạm chọn một nét đã vẽ
+  if ((type === 'arrow' || type === 'rect') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
   let target = S.target;
   if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
   const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
