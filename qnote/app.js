@@ -1230,6 +1230,12 @@ $('#copyAcc').addEventListener('click', async () => {
   catch { toast('Số tài khoản: 10988504858 – MB Bank – NGUYEN THANH NAM'); }
 });
 
+about.addEventListener('click', async (e) => {
+  if (!e.target.closest('#cpLink')) return;
+  try { await navigator.clipboard.writeText('https://www.hocnghenoithat.vn/qnote/#dan'); toast('Đã chép link – dán vào ô URL của Phím tắt'); }
+  catch { toast('Chạm giữ vào đường link để chép nhé'); }
+});
+
 /* ------------------------------------------------------------------ Thông báo */
 let toastT = 0;
 function toast(msg) {
