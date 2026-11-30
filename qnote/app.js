@@ -116,7 +116,7 @@ async function addFiles(files, fresh = S.screen === 'home') {
         crop: null, objects: [], created: now, updated: now });
       if (!firstShown) await ensureImg(m);          // chỉ giải mã ảnh đầu tiên → mở ra chú thích ngay
       S.images.push(m); added++;
-      if (!firstShown) { firstShown = true; S.tool = 'arrow'; showEditor(S.images.length - 1); }   // mở ra vào thẳng Mũi tên
+      if (!firstShown) { firstShown = true; S.tool = null; showEditor(S.images.length - 1); }   // mở ảnh không tự chọn công cụ
       scheduleSave(m, 800 + added * 500);          // lưu vào thư mục ở chế độ nền, lần lượt từng ảnh
     } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
   }
@@ -1155,7 +1155,7 @@ async function renderHome() {
 $('#resume').addEventListener('click', async () => {
   const f = (await DB.all('folders')).find((x) => x.id === SESSION) || { id: SESSION, name: 'Ảnh đang làm' };
   await openFolderData(f);
-  if (S.images.length) { S.tool = 'arrow'; showEditor(0); } else renderHome();
+  if (S.images.length) { S.tool = null; showEditor(0); } else renderHome();
 });
 
 /* ------------------------------------------------------------------ Hộp thoại trong trang (thay confirm / prompt) */
@@ -1209,6 +1209,25 @@ checkHash();
 $('#copyLink')?.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText('https://www.hocnghenoithat.vn/qnote/#dan'); toast('Đã chép link – dán vào ô URL của Phím tắt'); }
   catch { toast('Chạm giữ vào đường link để chép nhé'); }
+});
+
+/* ------------------------------------------------------------------ ⓘ Giới thiệu · Hướng dẫn */
+const about = $('#about');
+$('#infoBtn').addEventListener('click', () => { about.hidden = false; });
+$('#aboutX').addEventListener('click', () => { about.hidden = true; });
+about.querySelector('.about-tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  about.querySelectorAll('.atab').forEach((x) => x.classList.toggle('on', x === b));
+  about.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
+  about.querySelector('.about-body').scrollTop = 0;
+});
+$('#coffeeBtn').addEventListener('click', () => {
+  const c = $('#coffee'); c.hidden = !c.hidden;
+  $('#coffeeBtn').classList.toggle('on', !c.hidden); $('#coffeeArr').textContent = c.hidden ? '▾' : '▴';
+});
+$('#copyAcc').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText('10988504858'); toast('Đã chép số tài khoản 10988504858 (MB Bank)'); }
+  catch { toast('Số tài khoản: 10988504858 – MB Bank – NGUYEN THANH NAM'); }
 });
 
 /* ------------------------------------------------------------------ Thông báo */

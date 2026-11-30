@@ -1,0 +1,10 @@
+/* Trang danh sách app + thẻ app (dùng chung cho /app/ và trang giới thiệu Quicknote) */
+.apps-list { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 8px; }
+.app-card { display: flex; gap: 16px; align-items: flex-start; background: #fff; border: 1px solid #e5e9ef; border-radius: 18px; padding: 20px; box-shadow: 0 10px 28px -18px rgba(37,99,235,.35); }
+.app-ic { width: 72px; height: 72px; border-radius: 18px; flex: none; box-shadow: 0 6px 18px -6px rgba(37,99,235,.55); }
+.app-txt h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+.app-txt h2 span { color: #2563eb; }
+.app-sub { margin: 2px 0 8px; color: #64707d; font-size: 15px; }
+.app-txt p { margin: 0 0 10px; line-height: 1.55; }
+.app-txt .vht-cta { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) { .app-card { flex-direction: column; } }
