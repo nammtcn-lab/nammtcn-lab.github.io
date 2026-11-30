@@ -460,7 +460,9 @@ function beginGesture(q, e) {
     // Chạm vào hình VỪA VẼ (cả trong lòng khung) hoặc vào nét của hình khác → chọn & kéo di chuyển, không vẽ hình mới
     if (sel && S.tool !== 'pen') {
       const bb = bbox(sel), t = (IS_TOUCH ? 14 : 7) / S.view.s;
-      if (p.x >= bb.x - t && p.x <= bb.x + bb.w + t && p.y >= bb.y - t && p.y <= bb.y + bb.h + t)
+      const onIt = sel.t === 'arrow' ? hit(sel, p, (IS_TOUCH ? 26 : 14) / S.view.s)      // mũi tên: chạm gần thân là bắt
+        : (p.x >= bb.x - t && p.x <= bb.x + bb.w + t && p.y >= bb.y - t && p.y <= bb.y + bb.h + t);
+      if (onIt)
         return { ...g, kind: 'move', obj: sel, orig: structuredClone(sel), wasSel: true };
     }
     if (h && S.tool !== 'pen') return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
