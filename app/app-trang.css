@@ -8,3 +8,23 @@
 .app-txt p { margin: 0 0 10px; line-height: 1.55; }
 .app-txt .vht-cta { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 520px) { .app-card { flex-direction: column; } }
+
+/* So sánh tốc độ (trang Quicknote) */
+.cmp-bars { display: grid; gap: 10px; margin: 6px 0 22px; max-width: 760px; }
+.cmp-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 84px; align-items: center; gap: 12px; font-size: 15px; }
+.cmp-name { color: #3b4652; }
+.cmp-track { height: 14px; background: #eef2f6; border-radius: 999px; overflow: hidden; }
+.cmp-bar { display: block; height: 100%; background: #94a3b8; border-radius: 999px; }
+.cmp-row.qn .cmp-bar { background: #2563eb; }
+.cmp-row b { font-weight: 600; white-space: nowrap; text-align: right; }
+.cmp-row.qn b, .cmp-row.qn .cmp-name { color: #2563eb; }
+.cmp-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.cmp { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid #e5e9ef; border-radius: 14px; overflow: hidden; font-size: 14.5px; line-height: 1.45; }
+.cmp th, .cmp td { text-align: left; vertical-align: top; padding: 11px 12px; border-bottom: 1px solid #eef2f6; }
+.cmp thead th { background: #f6f8fa; font-weight: 600; }
+.cmp td:first-child { font-weight: 600; color: #1f2937; width: 22%; }
+.cmp .qn { background: #eff4ff; color: #1e3a8a; }
+.cmp thead .qn { background: #2563eb; color: #fff; }
+.cmp tr.sum td { font-weight: 700; font-size: 16px; }
+.cmp tr:last-child td { border-bottom: 0; }
+@media (max-width: 600px) { .cmp-row { grid-template-columns: 96px minmax(0, 1fr) 72px; font-size: 14px; gap: 8px; } }
