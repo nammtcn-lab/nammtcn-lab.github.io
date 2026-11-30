@@ -1131,7 +1131,7 @@ let urls = [];
 const freeUrls = () => { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; };
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function renderHome() {
-  freeUrls();
+  freeUrls(); if (typeof checkHash === 'function') try { checkHash(); } catch {}
   const recs = (await DB.all('images')).filter((r) => r.folderId === SESSION).sort((a, b) => a.created - b.created);
   const btn = $('#resume');
   btn.hidden = !recs.length;
@@ -1188,7 +1188,9 @@ async function pasteFromClipboard() {
 }
 $('#pasteBtn').addEventListener('click', pasteFromClipboard);
 $('#pasteBig').addEventListener('click', pasteFromClipboard);
-const checkHash = () => { $('#pasteBig').hidden = location.hash !== '#dan'; };
+// Mở từ icon màn hình chính (chế độ app) → luôn hiện nút Dán to, vì phím tắt đã chép ảnh sẵn
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const checkHash = () => { $('#pasteBig').hidden = !(location.hash === '#dan' || STANDALONE); };
 window.addEventListener('hashchange', () => { checkHash(); if (location.hash === '#dan' && S.screen !== 'home') goHome(); });
 checkHash();
 
