@@ -131,7 +131,7 @@ function show(id) {
 async function goHome() {
   await leaveEditor(); releaseImgs();
   S.images = []; S.cur = -1; S.picking = null;
-  show('home'); renderHome();
+  show('home'); renderHome(); window.__reloadIfNeeded?.();
 }
 async function leaveEditor() {
   if (S.screen !== 'editor') return;
@@ -154,13 +154,10 @@ function refresh() { updateBars(); renderOpts(); draw(); }
 function updateBars() {
   const m = im(); if (!m) return;
   $('[data-act=undo]').disabled = !m.undo.length && !S.crop;
-  $('[data-act=redo]').disabled = !m.redo.length;
   $$('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === S.tool));
   const n = S.images.length;
   $('.pager').hidden = n < 2;
   $('.pg').textContent = (S.cur + 1) + ' / ' + n;
-  $('[data-act=hd]').classList.toggle('on', S.hd);
-  $('[data-act=clear]').hidden = !!(S.tool || S.sel || S.crop) || !m.objects.length;
 }
 
 /* ------------------------------------------------------------------ Khung nhìn */
@@ -844,21 +841,16 @@ $('.topbar').addEventListener('click', (e) => {
   if (b.dataset.tool) { closeMenu(); return setTool(b.dataset.tool); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
   if (b.dataset.act === 'back') goHome();
+  if (b.dataset.act === 'undo') { closeMenu(); if (S.crop) cancelCrop(); else undo(); }
   if (b.dataset.act === 'send') send();
   if (b.dataset.act === 'save') save();
   if (b.dataset.act === 'copy') copyImage();
 });
-$('.finish').addEventListener('click', (e) => {
+$('.pager').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   closeMenu();
-  const a = b.dataset.act;
-  if (a === 'undo') { if (S.crop) cancelCrop(); else undo(); }
-  if (a === 'redo') redo();
-  if (a === 'close') deleteImage();
-  if (a === 'clear') clearAll();
-  if (a === 'prev') go(-1);
-  if (a === 'next') go(1);
-  if (a === 'hd') { S.hd = !S.hd; try { localStorage.setItem('qnote.hd2', S.hd ? '1' : '0'); } catch {} updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc (ảnh nặng hơn)' : 'Ảnh nhẹ: cạnh dài tối đa 1600px – gửi AI nhanh'); schedulePrerender(); }
+  if (b.dataset.act === 'prev') go(-1);
+  if (b.dataset.act === 'next') go(1);
 });
 const menu = $('#menu');
 function closeMenu() { menu.hidden = true; }
@@ -1211,5 +1203,17 @@ function toast(msg) {
 
 /* ------------------------------------------------------------------ Khởi động */
 renderHome();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch(() => {});
+  let needReload = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW) return;                                   // lần cài đầu tiên: không cần tải lại
+    if (S.screen === 'home') location.reload(); else needReload = true;
+  });
+  document.addEventListener('visibilitychange', () => {   // mở lại app → kiểm tra bản mới
+    if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+  });
+  window.__reloadIfNeeded = () => { if (needReload) location.reload(); };
+}
 window.NAM = { S, prefs, renderExport, DB, handles }; // để kiểm thử

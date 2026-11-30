@@ -13,7 +13,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=12" />
+  <link rel="stylesheet" href="./app.css?v=13" />
   <title>Quicknote</title>
 </head>
 <body>
@@ -22,7 +22,7 @@
     <div class="home-box">
       <div class="brand">
         <img src="./icon-192.png" class="logo" alt="" />
-        <div><h1>Quick<span>note</span></h1><p class="sub">Chú thích ảnh nhanh · v1.5</p></div>
+        <div><h1>Quick<span>note</span></h1><p class="sub">Chú thích ảnh nhanh · v1.6</p></div>
       </div>
       <button id="pasteBig" class="pastebig" hidden><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h4"/></svg><span><b>Chạm để mở ảnh vừa chia sẻ</b><small>iPhone hỏi “Dán” thì chạm thêm một lần</small></span></button>
       <div class="acts">
@@ -48,6 +48,7 @@
   <section id="editor" class="screen" hidden>
     <header class="topbar">
 <button class="tbtn back" data-act="back" title="Quay lại màn hình đầu"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <button class="tbtn" data-act="undo" title="Hoàn tác (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
       <button class="tbtn" data-act="add" title="Thêm ảnh từ album"><svg viewBox="0 0 24 24"><path d="M14 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-6"/><path d="M4 16l4-4 3 3 3-3 6 6"/><path d="M19 2v6M16 5h6"/></svg></button>
       <span class="sep"></span>
       <button class="tbtn tool" data-tool="crop" title="Cắt ảnh (C)"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 002 2h14"/><path d="M18 22V8a2 2 0 00-2-2H2"/></svg></button>
@@ -64,28 +65,18 @@
       <canvas id="cv"></canvas>
       <textarea id="ta" rows="1" spellcheck="false" autocapitalize="sentences" hidden></textarea>
       <div id="menu" class="menu" hidden></div>
-    </div>
-
-    <div id="opts"></div>
-
-    <footer class="finish">
-      <button class="ic" data-act="undo" title="Hoàn tác (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
-      <button class="ic" data-act="redo" title="Làm lại (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
+      <div id="opts"></div>
       <div class="pager" hidden>
-        <button class="ic" data-act="prev"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button data-act="prev"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
         <span class="pg"></span>
-        <button class="ic" data-act="next"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button data-act="next"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
       </div>
-      <span class="sp"></span>
-      <button class="chip warn" data-act="clear" hidden>Xoá hết</button>
-      <button class="chip" data-act="hd" title="Gửi ảnh nét (giữ độ phân giải gốc)">HD</button>
-      <button class="ic" data-act="close" title="Xoá ảnh này khỏi thư mục"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></button>
-    </footer>
+    </div>
   </section>
 
   <input id="file2" type="file" accept="image/*" multiple hidden />
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=12"></script>
+  <script src="./app.js?v=13"></script>
 </body>
 </html>

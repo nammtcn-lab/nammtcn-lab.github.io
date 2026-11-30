@@ -1,6 +1,6 @@
-// Qnote – chạy được khi không có mạng. Đổi VERSION mỗi lần cập nhật app.
-const VERSION = 'qnote-12';
-const ASSETS = ['./', './index.html', './app.css?v=12', './app.js?v=12', './manifest.webmanifest',
+// Quicknote – chạy được khi không có mạng. Đổi VERSION mỗi lần cập nhật app.
+const VERSION = 'qnote-13';
+const ASSETS = ['./', './index.html', './app.css?v=13', './app.js?v=13', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -11,5 +11,12 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  // Trang chính: lấy bản mới trên mạng trước (để luôn thấy bản cập nhật), mất mạng mới dùng bản lưu
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then((res) => {
+      const copy = res.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)); return res;
+    }).catch(() => caches.match('./index.html')));
+    return;
+  }
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).catch(() => caches.match('./index.html'))));
 });
