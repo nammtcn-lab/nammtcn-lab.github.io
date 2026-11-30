@@ -346,7 +346,7 @@ function handles(o) {
     { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y },
     { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h }]; }
   if (o.t === 'text') { const t = textMetrics(o); return [
-    { k: 'tw', x: o.x + t.bw, y: o.y + t.bh / 2 }, { k: 'ts', x: o.x + t.bw, y: o.y + t.bh }]; }
+    { k: 'tc', x: o.x + t.bw, y: o.y + t.bh }]; }   // 1 nút góc: kéo ngang = độ rộng, kéo chéo = cỡ chữ
   return [];
 }
 function hitHandle(o, sx, sy) {
@@ -479,7 +479,7 @@ function moveGesture(g, q, e) {
       else { o.x = a.x + dx; o.y = a.y + dy; }
       break;
     }
-    case 'handle': dragHandle(getObj(S.sel), g.k, g.orig, p); break;
+    case 'handle': dragHandle(getObj(S.sel), g.k, g.orig, p, g); break;
     case 'crop': dragCrop(g, p); break;
     case 'erase': erase(p); break;
     case 'draw': {
@@ -593,7 +593,7 @@ function newObj(tool, p) {
   return { id: uid(), t: 'text', x: clamp(p.x - size * 0.6, c.x, c.x + c.w - size * 2), y: p.y - size * 0.9, w, size,
     text: '', color: P.color, bg: P.bg, bgOpacity: P.bgOpacity, textOpacity: P.textOpacity, align: P.align };
 }
-function dragHandle(o, k, a, p) {
+function dragHandle(o, k, a, p, g) {
   if (!o) return;
   if (o.t === 'arrow') { if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; } else { o.x2 = p.x; o.y2 = p.y; } return; }
   if (o.t === 'rect') {
@@ -602,9 +602,14 @@ function dragHandle(o, k, a, p) {
     o.x = fx; o.y = fy; o.w = p.x - fx; o.h = p.y - fy; return;
   }
   if (o.t === 'text') {
-    if (k === 'tw') { o.w = Math.max(a.size * 2, p.x - a.x); return; }
-    const t0 = textMetrics(a), k2 = clamp((p.x - a.x) / t0.bw, 0.2, 8);
-    o.size = Math.max(6, Math.round(a.size * k2)); o.w = a.w * k2;
+    const dx = p.x - g.p0.x, dy = p.y - g.p0.y, t0 = textMetrics(a);
+    // hướng kéo quyết định việc làm (chốt 1 lần mỗi lượt kéo): gần như ngang = độ rộng, có xuống/lên = cỡ chữ
+    if (!g.tmode && Math.hypot(dx, dy) * S.view.s > 10) g.tmode = Math.abs(dy) < Math.abs(dx) * 0.45 ? 'width' : 'size';
+    if (g.tmode === 'width') { o.w = Math.max(a.size * 2, t0.bw + dx); o.size = a.size; return; }
+    if (g.tmode === 'size') {
+      const k2 = clamp((t0.bw + t0.bh + dx + dy) / (t0.bw + t0.bh), 0.2, 8);
+      o.size = Math.max(6, Math.round(a.size * k2)); o.w = a.w * k2;
+    }
   }
 }
 function dragCrop(g, p) {
@@ -1196,4 +1201,4 @@ function toast(msg) {
 /* ------------------------------------------------------------------ Khởi động */
 renderHome();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
-window.NAM = { S, prefs, renderExport, DB }; // để kiểm thử
+window.NAM = { S, prefs, renderExport, DB, handles }; // để kiểm thử
