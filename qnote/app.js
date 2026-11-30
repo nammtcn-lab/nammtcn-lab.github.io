@@ -512,11 +512,11 @@ function endGesture(g, cancelled) {
     const dbl = isDoubleTap(g.s0);
     if (g.kind === 'move') {
       // chạm đúp vào chữ → sửa nội dung; chạm 1 lần → chọn (kéo để di chuyển)
-      if (g.obj.t === 'text' && dbl) { S.sel = g.obj.id; startEdit(g.obj, g.before); return; }
+      if (g.obj.t === 'text' && (dbl || S.tool === 'text')) { S.sel = g.obj.id; startEdit(g.obj, g.before); return; }
       S.sel = g.obj.id; S.selTap = true; refresh(); return;
     }
     if (g.kind === 'pan') {
-      if (dbl && S.tool === 'text') {                            // chạm đúp vào chỗ trống → viết chữ
+      if (S.tool === 'text') {                                   // chạm vào chỗ trống → viết chữ ngay (kéo = di chuyển ảnh)
         const o = newObj('text', g.p0); m.objects.push(o); S.sel = o.id; startEdit(o, g.before); return;
       }
       if (dbl && !S.crop && !S.tool) { fitView(); return; }      // chạm đúp: ảnh vừa màn hình
@@ -660,6 +660,23 @@ function keepTAVisible() {
 }
 ta.addEventListener('input', () => { const o = getObj(editing?.id); if (o) { o.text = ta.value; draw(); } });
 ta.addEventListener('blur', () => finishEdit());
+// đang gõ mà kéo ô chữ → di chuyển chữ luôn (chạm không kéo = đặt con trỏ như bình thường)
+let taDrag = null;
+ta.addEventListener('pointerdown', (e) => {
+  const o = getObj(editing?.id); if (!o) return;
+  taDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: o.x, oy: o.y, on: false };
+});
+ta.addEventListener('pointermove', (e) => {
+  if (!taDrag || e.pointerId !== taDrag.id) return;
+  const dx = e.clientX - taDrag.x, dy = e.clientY - taDrag.y;
+  if (!taDrag.on && Math.hypot(dx, dy) < 8) return;
+  if (!taDrag.on) { taDrag.on = true; try { ta.setPointerCapture(e.pointerId); } catch {} }
+  e.preventDefault();
+  const o = getObj(editing?.id); if (!o) return;
+  o.x = taDrag.ox + dx / S.view.s; o.y = taDrag.oy + dy / S.view.s; draw();
+});
+const taUp = () => { taDrag = null; };
+ta.addEventListener('pointerup', taUp); ta.addEventListener('pointercancel', taUp);
 ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); finishEdit(); } });
 window.visualViewport?.addEventListener('resize', () => setTimeout(keepTAVisible, 50));
 function finishEdit() {
@@ -832,7 +849,7 @@ function setTool(t) {
   if (S.crop && t !== 'crop') applyCrop();
   if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
   S.tool = S.tool === t ? null : t;
-  if (S.tool === 'text') toast('Chạm đúp vào ảnh để viết chữ');
+  if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · kéo chữ để di chuyển');
   S.sel = null; S.eraser = false; S.target = 'main';
   refresh();
 }

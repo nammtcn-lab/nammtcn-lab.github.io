@@ -263,3 +263,4 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 /* bảng màu dọc nằm bên TRÁI (Nam chốt) */
 #opts { right: auto; left: 8px; }
 #opts .r2 { right: auto; left: calc(100% + 8px); }
+#ta { touch-action: none; }
