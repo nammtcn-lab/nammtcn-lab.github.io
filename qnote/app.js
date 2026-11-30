@@ -41,7 +41,7 @@ const S = {
   sel: null,          // id đối tượng đang chọn
   eraser: false,
   target: 'main',     // màu đang áp cho: 'main' (viền/chữ) | 'fill' (nền)
-  hd: (() => { try { return localStorage.getItem('qnote.hd') !== '0'; } catch { return true; } })(),
+  hd: (() => { try { return localStorage.getItem('qnote.hd2') === '1'; } catch { return false; } })(),   // mặc định ảnh nhẹ cho AI
   view: { s: 1, tx: 0, ty: 0, auto: true },
   crop: null,         // bản nháp khi đang cắt ảnh
 };
@@ -843,6 +843,7 @@ $('.topbar').addEventListener('click', (e) => {
   if (b.dataset.act === 'back') goHome();
   if (b.dataset.act === 'send') send();
   if (b.dataset.act === 'save') save();
+  if (b.dataset.act === 'copy') copyImage();
 });
 $('.finish').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -854,7 +855,7 @@ $('.finish').addEventListener('click', (e) => {
   if (a === 'clear') clearAll();
   if (a === 'prev') go(-1);
   if (a === 'next') go(1);
-  if (a === 'hd') { S.hd = !S.hd; try { localStorage.setItem('qnote.hd', S.hd ? '1' : '0'); } catch {} updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc' : 'Ảnh nhẹ: cạnh dài tối đa 1600px'); schedulePrerender(); }
+  if (a === 'hd') { S.hd = !S.hd; try { localStorage.setItem('qnote.hd2', S.hd ? '1' : '0'); } catch {} updateBars(); toast(S.hd ? 'HD: giữ nguyên độ phân giải gốc (ảnh nặng hơn)' : 'Ảnh nhẹ: cạnh dài tối đa 1600px – gửi AI nhanh'); schedulePrerender(); }
 });
 const menu = $('#menu');
 function closeMenu() { menu.hidden = true; }
@@ -992,7 +993,7 @@ async function copyImage() {
   const m = im();
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': renderExport(m, S.hd, 'image/png') })]);
-    toast('Đã chép ảnh – dán (Ctrl+V) vào Zalo');
+    toast(IS_TOUCH ? 'Đã chép ảnh – sang Claude Code / Zalo chạm giữ ô chat → Dán' : 'Đã chép ảnh – dán (Ctrl+V) vào Claude Code / Zalo');
   } catch (e) { toast('Trình duyệt không cho chép ảnh, dùng Tải về nhé'); }
 }
 
@@ -1190,6 +1191,11 @@ $('#pasteBig').addEventListener('click', pasteFromClipboard);
 const checkHash = () => { $('#pasteBig').hidden = location.hash !== '#dan'; };
 window.addEventListener('hashchange', () => { checkHash(); if (location.hash === '#dan' && S.screen !== 'home') goHome(); });
 checkHash();
+
+$('#copyLink')?.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText('https://www.hocnghenoithat.vn/qnote/#dan'); toast('Đã chép link – dán vào ô URL của Phím tắt'); }
+  catch { toast('Chạm giữ vào đường link để chép nhé'); }
+});
 
 /* ------------------------------------------------------------------ Thông báo */
 let toastT = 0;

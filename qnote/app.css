@@ -226,3 +226,7 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 .tbtn.back { color: var(--text); }
 .tbtn.back svg { width: 28px; height: 28px; stroke-width: 2.4; }
 .acts, .acts:is(*) { grid-template-columns: 1.5fr 1fr; }
+.tbtn.copy { color: var(--pri); }
+.help .step { font-weight: 700; color: var(--pri); margin-top: 12px; }
+.help ol { margin: 6px 0 0; padding-left: 20px; }
+.help li { margin: 4px 0; line-height: 1.45; }

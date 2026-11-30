@@ -13,7 +13,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=7" />
+  <link rel="stylesheet" href="./app.css?v=8" />
   <title>Quicknote</title>
 </head>
 <body>
@@ -22,7 +22,7 @@
     <div class="home-box">
       <div class="brand">
         <img src="./icon-192.png" class="logo" alt="" />
-        <div><h1>Quick<span>note</span></h1><p class="sub">Chú thích ảnh nhanh · v1.4</p></div>
+        <div><h1>Quick<span>note</span></h1><p class="sub">Chú thích ảnh nhanh · v1.5</p></div>
       </div>
       <button id="pasteBig" class="pastebig" hidden><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h4"/></svg><span><b>Chạm để mở ảnh vừa chia sẻ</b><small>iPhone hỏi “Dán” thì chạm thêm một lần</small></span></button>
       <div class="acts">
@@ -36,15 +36,35 @@
       <button id="resume" class="resume" hidden></button>
       <p class="hint desk">Mẹo: bấm <b>Ctrl + V</b> để dán ảnh chụp màn hình, hoặc kéo thả ảnh vào đây.</p>
       <details class="card help">
-        <summary>Gửi ảnh từ album / ảnh chụp màn hình sang Quicknote</summary>
-        <p><b>Cách 1 – không cần cài gì:</b> trong Ảnh bấm <b>Chia sẻ → Sao chép ảnh</b>, mở Quicknote, bấm <b>Dán ảnh</b>.</p>
-        <p><b>Cách 2 – Phím tắt (làm 1 lần):</b> mở app <b>Phím tắt</b> → <b>+</b> → đặt tên “Quicknote”.</p>
+        <summary>⚡ Gõ 2 lần mặt lưng iPhone = chụp màn hình vào thẳng Quicknote</summary>
+        <p>Làm 1 lần, khoảng 2 phút. Sau đó đang xem gì chỉ cần <b>gõ 2 cái vào lưng máy</b> → Quicknote mở ra → chạm <b>Mở ảnh vừa chia sẻ</b> → <b>Dán</b> → vẽ → <b>Gửi</b>.</p>
+        <p class="step">Bước 1 – Tạo phím tắt</p>
         <ol>
-          <li>Bấm <b>ⓘ</b> → bật <b>Hiển thị trong Bảng chia sẻ</b>, loại nhận: <b>Hình ảnh</b>.</li>
-          <li>Thêm tác vụ <b>Sao chép vào bảng tạm</b> (đầu vào: Đầu vào phím tắt).</li>
-          <li>Thêm tác vụ <b>Mở URL</b>: <code>https://www.hocnghenoithat.vn/qnote/#dan</code></li>
+          <li>Mở app <b>Phím tắt</b> → tab <b>Phím tắt</b> → bấm <b>+</b> ở góc trên.</li>
+          <li>Bấm tên ở trên cùng → <b>Đổi tên</b> → gõ <b>Quicknote</b>.</li>
+          <li>Ô tìm tác vụ gõ <b>Chụp ảnh màn hình</b> → chạm để thêm.</li>
+          <li>Gõ tiếp <b>Sao chép vào bảng tạm</b> → chạm để thêm (đầu vào tự là Ảnh màn hình).</li>
+          <li>Gõ tiếp <b>Mở URL</b> → chạm để thêm → chạm ô URL, dán:<br><code>https://www.hocnghenoithat.vn/qnote/#dan</code> <button class="btn small" id="copyLink">Chép link</button></li>
+          <li>Bấm <b>Xong</b>.</li>
         </ol>
-        <p>Từ nay ở Ảnh bấm <b>Chia sẻ → Quicknote</b> → chạm <b>Mở ảnh vừa chia sẻ</b> → <b>Dán</b>.</p>
+        <p class="step">Bước 2 – Gán vào mặt lưng</p>
+        <ol>
+          <li><b>Cài đặt</b> → <b>Trợ năng</b> → <b>Cảm ứng</b> → kéo xuống cuối → <b>Chạm vào mặt lưng</b>.</li>
+          <li>Chọn <b>Chạm hai lần</b> → kéo xuống mục Phím tắt → chọn <b>Quicknote</b>.</li>
+        </ol>
+        <p class="step">Muốn có Quicknote trong bảng Chia sẻ của app Ảnh</p>
+        <ol>
+          <li>Mở phím tắt Quicknote vừa tạo → bấm <b>ⓘ</b> ở dưới → bật <b>Hiển thị trong Bảng chia sẻ</b>.</li>
+          <li>Bấm vào tác vụ <b>Chụp ảnh màn hình</b> → xoá đi (vì lúc này ảnh đến từ bảng chia sẻ), đổi đầu vào của <b>Sao chép vào bảng tạm</b> thành <b>Đầu vào phím tắt</b>.</li>
+        </ol>
+        <p>Nếu muốn dùng cả hai cách thì tạo 2 phím tắt riêng: “Quicknote chụp” (gán mặt lưng) và “Quicknote” (bảng chia sẻ).</p>
+        <p class="step">Đưa Claude / ChatGPT lên đầu bảng Chia sẻ</p>
+        <ol>
+          <li>Trong Quicknote bấm <b>Gửi</b> → ở hàng biểu tượng app vuốt sang phải hết → <b>Thêm</b>.</li>
+          <li>Bấm <b>Sửa</b> → bấm <b>+</b> cạnh <b>Claude</b>, <b>ChatGPT</b> → kéo lên đầu → <b>Xong</b>.</li>
+        </ol>
+        <p class="step">Gửi cho Claude Code</p>
+        <p>Bấm nút <b>Chép</b> (2 ô vuông chồng nhau, cạnh nút Gửi) → sang Claude Code chạm giữ ô chat → <b>Dán</b>.</p>
       </details>
       <p class="note">🔒 Ảnh chỉ nằm trên máy của ae, không gửi đi đâu. Quicknote chỉ giữ lượt ảnh gần nhất – xong thì bấm Gửi hoặc Lưu.</p>
     </div>
@@ -62,6 +82,7 @@
       <button class="tbtn tool" data-tool="text" title="Chữ (T) – chạm đúp vào ảnh để viết"><svg viewBox="0 0 24 24"><path d="M5 5h14"/><path d="M12 5v15"/></svg></button>
       <span class="sep"></span>
       <button class="tbtn send" data-act="send" title="Gửi sang Zalo, Messenger…"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button>
+      <button class="tbtn copy" data-act="copy" title="Chép ảnh – dán vào Claude Code, Zalo PC…"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
       <button class="tbtn save" data-act="save" title="Lưu ảnh (Ctrl+S)"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></button>
     </header>
 
@@ -91,6 +112,6 @@
   <input id="file2" type="file" accept="image/*" multiple hidden />
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=7"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>
