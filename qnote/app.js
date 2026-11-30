@@ -116,7 +116,7 @@ async function addFiles(files, fresh = S.screen === 'home') {
         crop: null, objects: [], created: now, updated: now });
       if (!firstShown) await ensureImg(m);          // chỉ giải mã ảnh đầu tiên → mở ra chú thích ngay
       S.images.push(m); added++;
-      if (!firstShown) { firstShown = true; showEditor(S.images.length - 1); }
+      if (!firstShown) { firstShown = true; S.tool = 'arrow'; showEditor(S.images.length - 1); }   // mở ra vào thẳng Mũi tên
       scheduleSave(m, 800 + added * 500);          // lưu vào thư mục ở chế độ nền, lần lượt từng ảnh
     } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
   }
@@ -1143,7 +1143,7 @@ async function renderHome() {
 $('#resume').addEventListener('click', async () => {
   const f = (await DB.all('folders')).find((x) => x.id === SESSION) || { id: SESSION, name: 'Ảnh đang làm' };
   await openFolderData(f);
-  if (S.images.length) showEditor(0); else renderHome();
+  if (S.images.length) { S.tool = 'arrow'; showEditor(0); } else renderHome();
 });
 
 /* ------------------------------------------------------------------ Hộp thoại trong trang (thay confirm / prompt) */
