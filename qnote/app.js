@@ -154,7 +154,7 @@ function refresh() { updateBars(); renderOpts(); draw(); }
 function updateBars() {
   const m = im(); if (!m) return;
   $('[data-act=undo]').disabled = !m.undo.length && !S.crop;
-  $$('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === S.tool));
+  $$('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === (S.tool || 'hand')));
   const n = S.images.length;
   $('.pager').hidden = n < 2;
   $('.pg').textContent = (S.cur + 1) + ' / ' + n;
@@ -421,8 +421,10 @@ cv.addEventListener('pointerdown', (e) => {
   const q = sxy(e); ptrs.set(e.pointerId, q);
   if (ptrs.size === 2) { abortGesture(); startPinch(); return; }
   if (ptrs.size > 2) return;
-  if (editing) { finishEdit(); G = { kind: 'none', s0: q }; return; }
+  const wasEditing = !!editing;
+  if (editing) finishEdit();
   G = beginGesture(q, e);
+  if (wasEditing) G.afterEdit = true;
 });
 cv.addEventListener('pointermove', (e) => {
   if (!ptrs.has(e.pointerId)) return;
@@ -509,6 +511,7 @@ function endGesture(g, cancelled) {
       if (g.kind === 'erase') { erase(g.p0); pushUndo(g.before); draw(); return; }
       S.sel = null; refresh(); return;
     }
+    if (g.afterEdit) return;                       // chạm ra ngoài để kết thúc gõ chữ
     const dbl = isDoubleTap(g.s0);
     if (g.kind === 'move') {
       // chạm đúp vào chữ → sửa nội dung; chạm 1 lần → chọn (kéo để di chuyển)
@@ -689,6 +692,7 @@ function finishEdit() {
     if (!o.text.trim()) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; }
   }
   if (m) pushUndo(ed.before);
+  if (S.tool === 'text') S.tool = null;           // viết xong chữ -> về Di chuyển
   refresh();
 }
 function hexA(hex, a) {
@@ -848,7 +852,7 @@ function setTool(t) {
   finishEdit();
   if (S.crop && t !== 'crop') applyCrop();
   if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
-  S.tool = S.tool === t ? null : t;
+  S.tool = (t === 'hand' || S.tool === t) ? null : t;
   if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · kéo chữ để di chuyển');
   S.sel = null; S.eraser = false; S.target = 'main';
   refresh();
@@ -1022,7 +1026,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
   if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
   if (k === 'enter' && S.crop) { applyCrop(); return; }
-  const map = { a: 'arrow', r: 'rect', t: 'text', c: 'crop' };
+  const map = { a: 'arrow', r: 'rect', t: 'text', c: 'crop', h: 'hand', v: 'hand' };
   if (map[k]) setTool(map[k]);
   if (k === '0') fitView();
   if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);
