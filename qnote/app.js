@@ -456,7 +456,16 @@ function beginGesture(q, e) {
   if (sel) { const k = hitHandle(sel, q.x, q.y); if (k) return { ...g, kind: 'handle', k, orig: structuredClone(sel) }; }
   if (S.tool === 'pen' && S.eraser) return { ...g, kind: 'erase' };
   const h = topHit(p);
-  if (S.tool === 'arrow' || S.tool === 'rect' || S.tool === 'pen') return { ...g, kind: 'draw', hitObj: h };
+  if (S.tool === 'arrow' || S.tool === 'rect' || S.tool === 'pen') {
+    // Chạm vào hình VỪA VẼ (cả trong lòng khung) hoặc vào nét của hình khác → chọn & kéo di chuyển, không vẽ hình mới
+    if (sel && S.tool !== 'pen') {
+      const bb = bbox(sel), t = (IS_TOUCH ? 14 : 7) / S.view.s;
+      if (p.x >= bb.x - t && p.x <= bb.x + bb.w + t && p.y >= bb.y - t && p.y <= bb.y + bb.h + t)
+        return { ...g, kind: 'move', obj: sel, orig: structuredClone(sel), wasSel: true };
+    }
+    if (h && S.tool !== 'pen') return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
+    return { ...g, kind: 'draw', hitObj: h };
+  }
   if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
   // chữ: chạm 1 lần / kéo = di chuyển ảnh; chạm đúp mới tạo chữ
   return { ...g, kind: 'pan', v0: { ...S.view } };
