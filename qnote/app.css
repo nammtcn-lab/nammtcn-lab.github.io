@@ -330,3 +330,19 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 .gi-ic { width: 22px; height: 22px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #eff4ff; color: var(--pri) !important; }
 .gi-ic svg { width: 15px; height: 15px; }
 @media (max-width: 560px) { .about .guide li { grid-template-columns: 1fr; gap: 2px; } }
+/* bảng so sánh trong ⓘ */
+.cbars { display: grid; gap: 6px; margin: 0 0 10px; }
+.cb { display: grid; grid-template-columns: 74px minmax(0, 1fr) 30px; align-items: center; gap: 8px; font-size: 13.5px; color: #3b4652; }
+.cb i { display: block; height: 10px; background: #eef2f6; border-radius: 999px; overflow: hidden; }
+.cb u { display: block; height: 100%; background: #94a3b8; border-radius: 999px; }
+.cb.qn, .cb.qn b { color: var(--pri); } .cb.qn u { background: var(--pri); }
+.cb b { text-align: right; }
+.ctab { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.35; }
+.ctab th, .ctab td { padding: 6px 5px; border-top: 1px solid #eef2f6; text-align: center; vertical-align: top; }
+.ctab th:first-child, .ctab td:first-child { text-align: left; color: #1f2937; font-weight: 600; width: 34%; }
+.ctab thead th { border-top: 0; color: var(--muted); font-weight: 600; }
+.ctab .qn { background: #eff4ff; color: #1e3a8a; font-weight: 600; }
+.ctab thead .qn { background: var(--pri); color: #fff; border-radius: 6px 6px 0 0; }
+.ctab small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
+.ctab tr.sum td { font-weight: 700; font-size: 14.5px; }
+.about .cmpbox ul { display: none; }

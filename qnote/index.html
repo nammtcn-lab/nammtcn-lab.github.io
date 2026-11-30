@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=15" />
+  <link rel="stylesheet" href="./app.css?v=16" />
   <title>Quicknote</title>
 </head>
 <body>
@@ -131,6 +131,26 @@
         </div>
       </div>
       <div data-pane="guide" hidden>
+        <details class="guide cmpbox" open><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Nhanh hơn bao nhiêu?</summary>
+          <p class="small muted" style="margin:6px 0 8px">Từ lúc chụp màn hình tới lúc ảnh có chú thích nằm trong ô chat AI (số lần chạm, không tính lúc vẽ).</p>
+          <div class="cbars">
+            <div class="cb"><span>Zalo</span><i><u style="width:100%"></u></i><b>~13</b></div>
+            <div class="cb"><span>Freeform</span><i><u style="width:92%"></u></i><b>~12</b></div>
+            <div class="cb qn"><span>Quicknote</span><i><u style="width:38%"></u></i><b>~5</b></div>
+          </div>
+          <table class="ctab">
+            <thead><tr><th>Bước</th><th>Zalo</th><th>Freeform</th><th class="qn">Quicknote</th></tr></thead>
+            <tbody>
+              <tr><td>Chụp màn hình</td><td>1</td><td>1</td><td class="qn">1 <small>chạm 2 lần nút tròn</small></td></tr>
+              <tr><td>Mở app, lấy ảnh vào</td><td>5</td><td>4</td><td class="qn">2 <small>Mở ảnh · Dán</small></td></tr>
+              <tr><td>Ra khỏi app</td><td>3 <small>lưu album</small></td><td>3 <small>xuất, lưu</small></td><td class="qn">2 <small>Gửi · Claude</small></td></tr>
+              <tr><td>Vào app AI</td><td>4</td><td>4</td><td class="qn">0 <small>ảnh có sẵn</small></td></tr>
+              <tr class="sum"><td>Tổng</td><td>~13</td><td>~12</td><td class="qn">~5</td></tr>
+              <tr><td>Lưu album rồi đính kèm lại?</td><td>Có</td><td>Có</td><td class="qn">Không</td></tr>
+            </tbody>
+          </table>
+          <p class="small muted" style="margin:8px 0 4px">Ước lượng theo cách dùng hằng ngày, khác chút tuỳ máy. Freeform mạnh khi vẽ phác, ghép nhiều ảnh trên bảng lớn; Quicknote chỉ làm một việc: đánh dấu nhanh một ảnh rồi gửi đi.</p>
+        </details>
 <details class="guide"><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span>Bắt đầu</summary><ul><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M14 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-6"/><path d="M4 16l4-4 3 3 3-3 6 6"/><path d="M19 2v6M16 5h6"/></svg></span>Chọn ảnh</b><span>Chọn 1 hoặc nhiều ảnh trong album → vào vẽ ngay. Nhiều ảnh thì chuyển bằng ‹ 1/2 › ở giữa đáy ảnh.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h4"/></svg></span>Dán ảnh</b><span>Ảnh vừa “Sao chép” (từ app Ảnh, ảnh chụp màn hình, phím tắt) → bấm Dán ảnh, iPhone hỏi “Dán” thì chạm thêm một lần.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4h4"/></svg></span>Làm tiếp ảnh dở</b><span>Quicknote giữ lượt ảnh gần nhất. Lỡ sang Zalo rồi quay lại thì bấm nút này, chú thích còn nguyên. Chọn ảnh mới = lượt mới.</span></li></ul></details>
 <details class="guide"><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></span>Thanh công cụ — từng nút</summary><ul><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></span>Quay lại</b><span>Về màn hình đầu (tự lưu).</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></span>Hoàn tác</b><span>Lùi từng thao tác vừa làm (máy tính: Ctrl+Z).</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M14 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-6"/><path d="M4 16l4-4 3 3 3-3 6 6"/><path d="M19 2v6M16 5h6"/></svg></span>Thêm ảnh</b><span>Thêm ảnh vào lượt đang làm.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 002 2h14"/><path d="M18 22V8a2 2 0 00-2-2H2"/></svg></span>Cắt</b><span>Kéo 4 góc / 4 cạnh để cắt ảnh → Xong. Cắt không mất ảnh gốc: bấm “Toàn ảnh” là lấy lại.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M19 19L5 5"/><path d="M5 15V5h10"/></svg></span>Mũi tên</b><span>Kéo từ chỗ bắt đầu tới chỗ cần chỉ.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/></svg></span>Khoanh</b><span>Kéo chéo để khoanh vùng. Chạm nét đã vẽ → ▾ để tô nền, bo góc.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M5 5h14"/><path d="M12 5v15"/></svg></span>Chữ</b><span>Chạm vào ảnh là viết. Kéo ô chữ để di chuyển (kể cả khi đang gõ).</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></span>Gửi</b><span>Mở bảng chia sẻ: Zalo, Messenger, Claude, ChatGPT… hoặc “Lưu hình ảnh” vào album.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></span>Chép</b><span>Chép ảnh đã chú thích → sang Claude Code, Zalo PC… chạm giữ ô chat → Dán.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></span>Tải về (máy tính)</b><span>Tải ảnh PNG / JPG về máy (Ctrl+S).</span></li></ul></details>
 <details class="guide"><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M4 4h10v10H4z"/><circle cx="17.5" cy="17.5" r="3"/></svg></span>Sửa chú thích</summary><ul><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></span>Chọn</b><span>Chạm vào nét đã vẽ để chọn; kéo để dời. Kéo vùng trống = di chuyển ảnh; 2 ngón = phóng to / thu nhỏ.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.3"/><circle cx="12" cy="7.5" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/><path d="M12 21a2.5 2.5 0 0 1 0-5h2"/></svg></span>Màu, nét</b><span>Khi chọn một nét: cột màu bên trái màn hình — màu, 3 độ dày, nút xoá. Mặc định nét đỏ.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M4 4h10v10H4z"/><circle cx="17.5" cy="17.5" r="3"/></svg></span>Nút góc ô chữ</b><span>Kéo NGANG = đổi độ rộng ô (chữ tự xuống dòng); kéo CHÉO = to / nhỏ cỡ chữ.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M5 5h14"/><path d="M12 5v15"/></svg></span>Chữ / Nền</b><span>Công cụ chữ: chọn Chữ hoặc Nền rồi chọn màu; ▾ = cỡ chữ, căn lề, độ mờ nền và chữ riêng.</span></li><li><b><span class="gi-ic"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg></span>Xoá</b><span>Chọn nét → nút thùng rác ở cuối cột màu (máy tính: phím Delete).</span></li></ul></details>
@@ -143,6 +163,6 @@
 
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=15"></script>
+  <script src="./app.js?v=16"></script>
 </body>
 </html>
