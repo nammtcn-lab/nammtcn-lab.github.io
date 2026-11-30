@@ -12,6 +12,9 @@ const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica 
 
 const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#30d158', '#2563eb', '#000000', '#ffffff'];
 const WIDTHS = [0.004, 0.007, 0.012];           // độ dày nét theo cạnh ngắn của ảnh
+// iPad / máy tính: nét & mũi tên mảnh hơn ~18% (Nam 30/11/2026); iPhone giữ nguyên
+const SIZE_K = matchMedia('(min-width: 700px)').matches ? 0.82 : 1;
+const lwOf = (u, i) => Math.max(2, Math.round(u * WIDTHS[i] * SIZE_K));
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', IS_TOUCH);
 
@@ -224,7 +227,7 @@ function drawObj(c, o) {
 }
 function arrowGeom(o) {
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, len = Math.hypot(dx, dy) || 1;
-  const head = Math.min(len * 0.7, o.lw * 3.2 + 14), hw = head * 0.58;
+  const head = Math.min(len * 0.7, o.lw * 3.2 + 14 * SIZE_K), hw = head * 0.58;
   const ux = dx / len, uy = dy / len;
   return { len, head, hw, ux, uy, bx: o.x2 - ux * head, by: o.y2 - uy * head };
 }
@@ -595,7 +598,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 function newObj(tool, p) {
   const m = im(), u = unit(m), P = prefs[tool];
-  const lw = () => Math.max(2, Math.round(u * WIDTHS[P.wl]));
+  const lw = () => lwOf(u, P.wl);
   if (tool === 'arrow') return { id: uid(), t: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw() };
   if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(),
     filled: P.filled, fill: P.fill, fillOpacity: P.fillOpacity, rounded: P.rounded };
@@ -729,7 +732,7 @@ function curVal(o, type, key) { return o ? o[key] : prefs[type][key]; }
 function widthLevel(o, type) {
   if (!o) return prefs[type].wl;
   const u = unit(im()); let best = 0, bd = Infinity;
-  WIDTHS.forEach((k, i) => { const d = Math.abs(u * k - o.lw); if (d < bd) { bd = d; best = i; } });
+  WIDTHS.forEach((k, i) => { const d = Math.abs(u * k * SIZE_K - o.lw); if (d < bd) { bd = d; best = i; } });
   return best;
 }
 function renderOpts() {
@@ -810,7 +813,7 @@ opts.addEventListener('click', (e) => {
   if (b.dataset.wl) {
     const i = +b.dataset.wl;
     S.eraser = false;
-    applyProp((p, ob) => { if (p) p.wl = i; else ob.lw = Math.max(2, Math.round(unit(im()) * WIDTHS[i])); });
+    applyProp((p, ob) => { if (p) p.wl = i; else ob.lw = lwOf(unit(im()), i); });
     return;
   }
   switch (b.dataset.o) {
