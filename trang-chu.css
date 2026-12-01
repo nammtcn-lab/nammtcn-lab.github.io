@@ -1807,3 +1807,21 @@ h2 .ico, .store-h .ico{ margin-right:12px; position:relative; top:-2px; }
   @media (min-width:1000px){ .course-grid .course-head .price-detail{ margin-left:0 !important; } }
   .how-h > span:not(.ico){ flex:1; text-align:left !important; } .how-card .how-h{ justify-content:flex-start !important; }
   .how-h .ico{ margin-right:0 !important; }
+
+  /* ---------- Đọc thử sách online: ngay dưới ảnh Nam với sách ---------- */
+  .doc-thu{ position:relative; z-index:2; padding:56px 0 var(--section-y); }
+  .doc-thu-inner{ display:grid; gap:24px; }
+  .doc-thu-text .body{ margin:0 0 20px; max-width:520px; }
+  .doc-thu-man{
+    border:1px solid var(--border); border-radius:12px; overflow:hidden; background:#fff;
+    box-shadow:var(--shadow-deep);
+  }
+  .doc-thu-thanh{ display:flex; align-items:center; gap:6px; padding:10px 14px; background:var(--surface-subtle); border-bottom:1px solid var(--border); }
+  .doc-thu-thanh span{ width:9px; height:9px; border-radius:50%; background:#D5DBE5; }
+  .doc-thu-thanh em{ margin-left:8px; font-style:normal; font-size:12px; color:var(--muted); }
+  .doc-thu-man iframe{ display:block; width:100%; height:min(560px, 70vh); border:0; background:#f6f7fb; }
+  @media (min-width:900px){
+    .doc-thu{ padding-top:72px; }
+    .doc-thu-inner{ grid-template-columns:minmax(0,4fr) minmax(0,6fr); gap:48px; align-items:center; }
+    .doc-thu-man iframe{ height:600px; }
+  }
