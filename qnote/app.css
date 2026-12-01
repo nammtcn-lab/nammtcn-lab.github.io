@@ -377,3 +377,18 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 #opts .row:first-child { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 #opts .row:first-child::-webkit-scrollbar { display: none; }
 #opts .r2 { top: 0; }
+
+/* ---------- máy tính: chụp màn hình ---------- */
+.pcbox { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.pchead { display: flex; gap: 12px; align-items: center; }
+.pchead > svg { width: 40px; height: 40px; padding: 8px; border-radius: 10px; background: #eef4ff; color: var(--pri); flex: none; }
+.pchead div { display: flex; flex-direction: column; gap: 2px; }
+.pchead b { font-size: 15px; } .pchead small { color: var(--muted); font-size: 13px; }
+.pcacts { display: flex; gap: 8px; flex-wrap: wrap; }
+.pcacts .btn { flex: 1; min-width: 180px; }
+.pcacts .btn svg { width: 18px; height: 18px; }
+#autoBtn.on { border-color: #bcd0ee; background: #eef4ff; color: var(--pri); font-weight: 600; }
+.pchelp summary { cursor: pointer; color: var(--pri); font-weight: 600; font-size: 14px; }
+.pchelp ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.pchelp li { margin: 5px 0; }
+.pchelp p { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }

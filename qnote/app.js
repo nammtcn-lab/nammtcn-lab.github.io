@@ -1268,6 +1268,81 @@ about.addEventListener('click', async (e) => {
   catch { toast('Chạm giữ vào đường link để chép nhé'); }
 });
 
+/* ------------------------------------------------------------------ Máy tính: chụp màn hình & tự mở ảnh vừa chụp
+ * Web không đăng ký được phím tắt toàn máy → dùng phím chụp của Windows / Mac (ảnh vào bộ nhớ tạm)
+ * + phím mở app Quicknote đã cài; Quicknote mở lên / được chọn lại là tự đọc ảnh mới trong bộ nhớ tạm. */
+async function captureScreen() {
+  if (!navigator.mediaDevices?.getDisplayMedia) return toast('Trình duyệt này chưa chụp màn hình được – dùng Win + Shift + S rồi Ctrl + V');
+  let stream;
+  try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'monitor' }, audio: false }); }
+  catch { return; }                                                    // bấm Huỷ
+  try {
+    const v = document.createElement('video'); v.srcObject = stream; v.muted = true; v.playsInline = true;
+    await v.play(); await new Promise((r) => setTimeout(r, 350));       // đợi khung hình đầu
+    const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext('2d').drawImage(v, 0, 0);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    stream.getTracks().forEach((t) => t.stop());
+    if (blob) addFiles([new File([blob], 'chup-man-hinh.png', { type: 'image/png' })], S.screen === 'home');
+  } catch (e) { stream?.getTracks().forEach((t) => t.stop()); toast('Không chụp được màn hình'); }
+}
+$('#capBtn')?.addEventListener('click', captureScreen);
+
+let lastClip = (() => { try { return localStorage.getItem('qnote.clip') || ''; } catch { return ''; } })();
+async function clipPermission() {
+  try { return (await navigator.permissions.query({ name: 'clipboard-read' })).state; } catch { return 'unknown'; }
+}
+async function readClipImage() {
+  const items = await navigator.clipboard.read();
+  for (const it of items) {
+    const t = it.types.find((x) => x.startsWith('image/'));
+    if (t) return it.getType(t);
+  }
+  return null;
+}
+async function clipSig(b) {
+  const head = new Uint8Array(await b.slice(0, 4096).arrayBuffer());
+  let hsh = 0; for (let i = 0; i < head.length; i += 7) hsh = (hsh * 31 + head[i]) | 0;
+  return b.size + ':' + hsh;
+}
+let clipBusy = false;
+async function autoClip(force) {
+  if (IS_TOUCH || clipBusy || document.visibilityState !== 'visible') return;
+  if (!force && await clipPermission() !== 'granted') return;
+  clipBusy = true;
+  try {
+    const b = await readClipImage(); if (!b) return;
+    const sig = await clipSig(b);
+    if (sig === lastClip) return;                                      // ảnh này mở rồi
+    lastClip = sig; try { localStorage.setItem('qnote.clip', sig); } catch {}
+    const f = new File([b], 'anh-vua-chup.png', { type: b.type });
+    if (S.screen === 'home') addFiles([f], true);
+    else if (S.screen === 'editor') { addFiles([f], false); toast('Đã thêm ảnh vừa chụp'); }
+  } catch {} finally { clipBusy = false; }
+}
+async function refreshAutoBtn() {
+  const st = await clipPermission();
+  const t = $('#autoTxt'); if (!t) return;
+  t.textContent = st === 'granted' ? 'Đã bật tự mở ảnh vừa chụp' : 'Bật tự mở ảnh vừa chụp';
+  $('#autoBtn').classList.toggle('on', st === 'granted');
+}
+$('#autoBtn')?.addEventListener('click', async () => {
+  try {
+    const b = await readClipImage();                                   // lần đầu: trình duyệt hỏi quyền
+    await refreshAutoBtn();
+    if (b) { lastClip = ''; autoClip(true); }
+    else toast('Đã bật. Chụp bằng Win + Shift + S rồi mở lại Quicknote là ảnh tự hiện');
+  } catch { toast('Trình duyệt không cho đọc bộ nhớ tạm – dùng Ctrl + V để dán'); }
+});
+if (!IS_TOUCH) {
+  window.addEventListener('focus', () => setTimeout(() => autoClip(false), 150));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => autoClip(false), 150); });
+  setTimeout(() => { refreshAutoBtn(); autoClip(false); }, 400);
+}
+document.addEventListener('keydown', (e) => {                          // trong Quicknote: Ctrl + Shift + S = chụp màn hình
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); e.stopPropagation(); captureScreen(); }
+}, true);
+
 /* ------------------------------------------------------------------ Thông báo */
 let toastT = 0;
 function toast(msg) {
