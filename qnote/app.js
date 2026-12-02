@@ -234,7 +234,7 @@ function drawObj(c, o) {
 }
 function arrowGeom(o) {
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, len = Math.hypot(dx, dy) || 1;
-  const head = Math.min(len * 0.7, o.lw * 3.2 + 14 * SIZE_K), hw = head * 0.58;
+  const head = Math.min(len * 0.7, (o.lw * 3.2 + 14 * SIZE_K) * (WIDE ? 0.75 : 1))   // iPad / máy tính: đầu mũi tên nhỏ hơn 25%, hw = head * 0.58;
   const ux = dx / len, uy = dy / len;
   return { len, head, hw, ux, uy, bx: o.x2 - ux * head, by: o.y2 - uy * head };
 }
