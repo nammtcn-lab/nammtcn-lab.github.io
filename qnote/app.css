@@ -392,3 +392,11 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 .pchelp ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.5; }
 .pchelp li { margin: 5px 0; }
 .pchelp p { font-size: 13.5px; color: var(--muted); margin: 8px 0 0; }
+
+/* nút micro dưới ô chữ (iPad / máy tính) */
+.mic-btn { position: absolute; z-index: 5; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 10px;
+  border-radius: 999px; background: #fff; color: var(--pri); border: 1.5px solid #bcd0ee; box-shadow: 0 4px 14px rgba(22,32,44,.16); font-size: 14px; font-weight: 600; }
+.mic-btn svg { width: 20px; height: 20px; }
+.mic-btn.on { background: #ef4444; border-color: #ef4444; color: #fff; animation: micpulse 1.2s ease-in-out infinite; }
+@keyframes micpulse { 50% { box-shadow: 0 0 0 8px rgba(239,68,68,.18); } }
+@media (prefers-reduced-motion: reduce) { .mic-btn.on { animation: none; } }

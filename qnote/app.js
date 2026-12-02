@@ -678,6 +678,7 @@ function placeTA() {
     background: o.bg === 'none' ? 'transparent' : hexA(o.bg, o.bgOpacity),
     WebkitTextFillColor: hexA(o.color, o.textOpacity),
   });
+  placeMic(q.x, q.y + t.bh * s + 8);
 }
 function keepTAVisible() {
   if (!editing) return;
@@ -688,7 +689,7 @@ function keepTAVisible() {
   else if (r.top < sr.top + 8) { S.view.ty += sr.top + 8 - r.top; S.view.auto = false; draw(); }
 }
 ta.addEventListener('input', () => { const o = getObj(editing?.id); if (o) { o.text = ta.value; draw(); } });
-ta.addEventListener('blur', () => finishEdit());
+ta.addEventListener('blur', () => { if (!recog && Date.now() - micTouch > 400) finishEdit(); });
 // đang gõ mà kéo ô chữ → di chuyển chữ luôn (chạm không kéo = đặt con trỏ như bình thường)
 let taDrag = null;
 ta.addEventListener('pointerdown', (e) => {
@@ -723,6 +724,7 @@ window.addEventListener('resize', fitOpts);
 function finishEdit() {
   if (!editing) return;
   const ed = editing; editing = null;
+  stopMic(); micBtn.hidden = true;
   ta.hidden = true; if (document.activeElement === ta) ta.blur();
   const m = im(), o = m && getObj(ed.id);
   if (o) {
@@ -1353,6 +1355,55 @@ if (!IS_TOUCH) {
 document.addEventListener('keydown', (e) => {                          // trong Quicknote: Ctrl + Shift + S = chụp màn hình
   if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); e.stopPropagation(); captureScreen(); }
 }, true);
+
+/* ------------------------------------------------------------------ Nhập chữ bằng giọng nói (iPad / máy tính)
+ * Nút micro ngay dưới ô chữ đang gõ. Dùng nhận dạng giọng nói của trình duyệt (Chrome, Edge, Safari), tiếng Việt. */
+const micBtn = $('#micBtn');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null, micTouch = 0, micBase = '';
+function placeMic(x, y) {
+  if (!WIDE || !editing) { micBtn.hidden = true; return; }
+  micBtn.hidden = false;
+  const sr = stage.getBoundingClientRect();
+  micBtn.style.left = clamp(x, 8, sr.width - 120) + 'px';
+  micBtn.style.top = clamp(y, 8, sr.height - 52) + 'px';
+}
+function stopMic() {
+  if (!recog) return;
+  const r = recog; recog = null;
+  try { r.stop(); } catch {}
+  micBtn.classList.remove('on'); micBtn.querySelector('span').textContent = 'Nói';
+}
+function startMic() {
+  if (!SR) { toast('Trình duyệt này chưa nhận giọng nói – dùng nút micro trên bàn phím (iPad) hoặc Chrome / Edge'); return; }
+  const o = getObj(editing?.id); if (!o) return;
+  micBase = ta.value;
+  const r = new SR();
+  r.lang = 'vi-VN'; r.interimResults = true; r.continuous = true;
+  r.onresult = (ev) => {
+    let txt = '';
+    for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+    txt = txt.trim();
+    const sep = micBase && !/\s$/.test(micBase) ? ' ' : '';
+    const val = micBase + (txt ? sep + txt.charAt(0).toUpperCase() + txt.slice(1) : '');
+    ta.value = val;
+    const ob = getObj(editing?.id); if (ob) { ob.text = val; draw(); }
+  };
+  r.onerror = (ev) => {
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Chưa cho phép dùng micro – bấm biểu tượng ổ khoá trên thanh địa chỉ để cho phép');
+    else if (ev.error !== 'no-speech' && ev.error !== 'aborted') toast('Không nghe được (' + ev.error + ')');
+  };
+  r.onend = () => { if (recog === r) { recog = null; micBtn.classList.remove('on'); micBtn.querySelector('span').textContent = 'Nói'; } };
+  try { r.start(); } catch { return; }
+  recog = r;
+  micBtn.classList.add('on'); micBtn.querySelector('span').textContent = 'Đang nghe… chạm để dừng';
+}
+['pointerdown', 'mousedown', 'touchstart'].forEach((t) => micBtn.addEventListener(t, (e) => { micTouch = Date.now(); e.preventDefault(); }, { passive: false }));
+micBtn.addEventListener('click', () => {
+  micTouch = Date.now();
+  if (recog) stopMic(); else startMic();
+  if (editing) ta.focus({ preventScroll: true });
+});
 
 /* ------------------------------------------------------------------ Thông báo */
 let toastT = 0;
