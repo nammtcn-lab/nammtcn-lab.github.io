@@ -15,6 +15,8 @@ const WIDTHS = [0.004, 0.007, 0.012];           // độ dày nét theo cạnh n
 // iPad / máy tính: nét & mũi tên mảnh hơn ~18% (Nam 30/11/2026); iPhone giữ nguyên
 const WIDE = matchMedia('(min-width: 700px)').matches;   // iPad / máy tính
 const SIZE_K = WIDE ? 0.82 : 1;
+// cỡ chữ mặc định: máy tính / iPad bằng 50% điện thoại (ảnh màn hình máy tính rất to – Nam 02/12/2026)
+const TEXT_BASE = 0.042 * (WIDE ? 0.5 : 1);
 const lwOf = (u, i) => Math.max(2, Math.round(u * WIDTHS[i] * SIZE_K));
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', IS_TOUCH);
@@ -23,7 +25,7 @@ document.body.classList.toggle('is-touch', IS_TOUCH);
 const DEFAULT_PREFS = {
   arrow: { color: '#ff3b30', wl: 1 },
   rect: { color: '#ff3b30', wl: 1, filled: false, fill: '#ffd60a', fillOpacity: 0.3, rounded: true },
-  text: { color: '#000000', bg: '#ff9f0a', bgOpacity: 0.7, textOpacity: 1, sizeK: 1, align: 'left' },
+  text: { color: '#000000', bg: '#ff9f0a', bgOpacity: 0.8, textOpacity: 1, sizeK: 1, align: 'left' },
   pen: { color: '#ff3b30', wl: 1 },
 };
 let prefs = loadPrefs();
@@ -32,6 +34,10 @@ function loadPrefs() {
     const p = JSON.parse(localStorage.getItem('qnote.prefs') || '{}');
     const out = {};
     for (const k in DEFAULT_PREFS) out[k] = { ...DEFAULT_PREFS[k], ...(p[k] || {}) };
+    if (localStorage.getItem('qnote.prefsv') !== '2') {     // đổi mặc định 02/12/2026: nền chữ 80%, cỡ chữ về ×1
+      out.text.bgOpacity = 0.8; out.text.sizeK = 1;
+      localStorage.setItem('qnote.prefsv', '2'); localStorage.setItem('qnote.prefs', JSON.stringify(out));
+    }
     return out;
   } catch { return structuredClone(DEFAULT_PREFS); }
 }
@@ -607,7 +613,7 @@ function newObj(tool, p) {
   if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(),
     filled: P.filled, fill: P.fill, fillOpacity: P.fillOpacity, rounded: P.rounded };
   if (tool === 'pen') return { id: uid(), t: 'pen', p: [+p.x.toFixed(1), +p.y.toFixed(1)], color: P.color, lw: lw() };
-  const size = Math.round(u * 0.042 * P.sizeK), c = cropOf(m);
+  const size = Math.round(u * TEXT_BASE * P.sizeK), c = cropOf(m);
   const w = Math.round(Math.min(c.w * 0.75, size * 14));
   return { id: uid(), t: 'text', x: clamp(p.x - size * 0.6, c.x, c.x + c.w - size * 2), y: p.y - size * 0.9, w, size,
     text: '', color: P.color, bg: P.bg, bgOpacity: P.bgOpacity, textOpacity: P.textOpacity, align: P.align };
@@ -791,7 +797,7 @@ function renderOpts() {
     if (filled) r2 += slider('fillOpacity', 'Đậm', curVal(o, 'rect', 'fillOpacity'));
   }
   if (S.more && type === 'text') {
-    const sizeK = o ? o.size / (unit(m) * 0.042) : prefs.text.sizeK;
+    const sizeK = o ? o.size / (unit(m) * TEXT_BASE) : prefs.text.sizeK;
     r2 += slider('sizeK', 'Cỡ', sizeK, 0.4, 3, 0.05, false);
     r2 += `<button class="ic sm" data-o="align" title="Căn lề">${IC.al[curVal(o, 'text', 'align')]}</button>`;
     r2 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity'));
@@ -859,7 +865,7 @@ opts.addEventListener('input', (e) => {
   if (!slBefore) slBefore = snap(im());
   el.nextElementSibling.textContent = key === 'sizeK' ? '×' + v.toFixed(1) : Math.round(v * 100) + '%';
   applyProp((p, ob) => {
-    if (key === 'sizeK') { if (p) p.sizeK = v; else { const ns = Math.round(unit(im()) * 0.042 * v); ob.w = ob.w * ns / ob.size; ob.size = ns; } }
+    if (key === 'sizeK') { if (p) p.sizeK = v; else { const ns = Math.round(unit(im()) * TEXT_BASE * v); ob.w = ob.w * ns / ob.size; ob.size = ns; } }
     else (p || ob)[key] = v;
   }, { noUndo: true, noRender: true });
 });
