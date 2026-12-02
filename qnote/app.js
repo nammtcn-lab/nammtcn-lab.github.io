@@ -346,8 +346,9 @@ function handles(o) {
   if (o.t === 'rect') { const r = normRect(o); return [
     { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y },
     { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h }]; }
-  if (o.t === 'text') { const t = textMetrics(o); return [
-    { k: 'tc', x: o.x + t.bw, y: o.y + t.bh }]; }   // 1 nút góc: kéo ngang = độ rộng, kéo chéo = cỡ chữ
+  if (o.t === 'text') { const t = textMetrics(o);
+    if (WIDE) return [{ k: 'tw', x: o.x + t.bw, y: o.y + t.bh / 2 }, { k: 'ts', x: o.x + t.bw, y: o.y + t.bh }];
+    return [{ k: 'tc', x: o.x + t.bw, y: o.y + t.bh }]; }   // iPhone: 1 nút góc, kéo ngang = độ rộng, kéo chéo = cỡ chữ
   return [];
 }
 function hitHandle(o, sx, sy) {
@@ -364,7 +365,9 @@ function paintSelection() {
   ctx.setLineDash([]);
   for (const h of handles(o)) {
     const q = toScr(h.x, h.y);
-    ctx.beginPath(); ctx.arc(q.x, q.y, IS_TOUCH ? 9 : 6, 0, Math.PI * 2);
+    ctx.beginPath();
+    if (h.k === 'tw') { const hw = IS_TOUCH ? 6 : 5, hh = IS_TOUCH ? 14 : 11; rrPath(ctx, q.x - hw, q.y - hh, hw * 2, hh * 2, hw); }
+    else ctx.arc(q.x, q.y, IS_TOUCH ? 9 : 6, 0, Math.PI * 2);
     ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#2563eb'; ctx.stroke();
   }
   ctx.restore();
@@ -620,7 +623,9 @@ function dragHandle(o, k, a, p, g) {
   if (o.t === 'text') {
     const dx = p.x - g.p0.x, dy = p.y - g.p0.y, t0 = textMetrics(a);
     // hướng kéo quyết định việc làm (chốt 1 lần mỗi lượt kéo): gần như ngang = độ rộng, có xuống/lên = cỡ chữ
-    if (!g.tmode && Math.hypot(dx, dy) * S.view.s > 10) g.tmode = Math.abs(dy) < Math.abs(dx) * 0.45 ? 'width' : 'size';
+    if (k === 'tw') g.tmode = 'width';            // nút cạnh phải: chỉ đổi độ rộng
+    else if (k === 'ts') g.tmode = 'size';         // nút góc: chỉ đổi cỡ chữ
+    else if (!g.tmode && Math.hypot(dx, dy) * S.view.s > 10) g.tmode = Math.abs(dy) < Math.abs(dx) * 0.45 ? 'width' : 'size';
     if (g.tmode === 'width') { o.w = Math.max(a.size * 2, t0.bw + dx); o.size = a.size; return; }
     if (g.tmode === 'size') {
       const k2 = clamp((t0.bw + t0.bh + dx + dy) / (t0.bw + t0.bh), 0.2, 8);
@@ -1365,4 +1370,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
   window.__reloadIfNeeded = () => { if (needReload) location.reload(); };
 }
-window.NAM = { S, prefs, renderExport, DB, handles }; // để kiểm thử
+window.NAM = { S, prefs, renderExport, DB, handles, hitHandle, getObj }; // để kiểm thử
