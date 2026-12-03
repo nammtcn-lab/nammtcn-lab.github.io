@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=28" />
+  <link rel="stylesheet" href="./app.css?v=29" />
   <title>Quicknote</title>
 <style id="hd-css">
 .hd { --pri:#2563eb; --bg:#f4f6f8; --line:#d9dfe5; --text:#16202c; --muted:#64707d; --red:#ef4444; }
@@ -145,6 +145,7 @@
       <canvas id="cv"></canvas>
       <textarea id="ta" rows="1" spellcheck="false" autocapitalize="sentences" hidden></textarea>
       <button id="micBtn" class="mic-btn" hidden title="Nói để nhập chữ (tiếng Việt)"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Nói</span></button>
+      <button id="delImg" class="del-img" hidden title="Bỏ ảnh này khỏi Quicknote" aria-label="Bỏ ảnh này"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <div id="menu" class="menu" hidden></div>
       <div id="opts"></div>
       <div class="pager" hidden>
@@ -408,6 +409,6 @@
 
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=30"></script>
+  <script src="./app.js?v=31"></script>
 </body>
 </html>

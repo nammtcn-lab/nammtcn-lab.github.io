@@ -204,7 +204,7 @@ function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint()
 function paint() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
-  const m = im(); if (!m || !m.disp) return;
+  const m = im(); if (!m || !m.disp) { delBtn.hidden = true; return; }
   const { s, tx, ty } = S.view;
   ctx.setTransform(DPR * s, 0, 0, DPR * s, DPR * tx, DPR * ty);
   { // bóng đổ nhẹ dưới ảnh
@@ -221,7 +221,19 @@ function paint() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (S.crop) paintCrop(); else paintSelection();
   if (editing) placeTA();
+  placeDel();
 }
+// nút X ở góc dưới bên trái ảnh: bỏ ảnh này khỏi lượt đang làm
+const delBtn = $('#delImg');
+function placeDel() {
+  const m = im();
+  if (!m || !m.disp || S.crop || S.screen !== 'editor') { delBtn.hidden = true; return; }
+  const c = cropOf(m), q = toScr(c.x, c.y + c.h);
+  delBtn.hidden = false;
+  delBtn.style.left = clamp(q.x + 10, 8, W - 44) + 'px';
+  delBtn.style.top = clamp(q.y - 46, 8, H - 44) + 'px';
+}
+delBtn.addEventListener('click', () => { closeMenu(); deleteImage(); });
 
 function drawObj(c, o) {
   c.save();
@@ -600,8 +612,14 @@ function movePinch() {
 cv.addEventListener('wheel', (e) => {
   e.preventDefault(); if (!im()) return;
   const q = sxy(e);
-  const mouseWheel = e.deltaMode === 1 || (Math.abs(e.deltaY) >= 40 && e.deltaX === 0 && Number.isInteger(e.deltaY));
-  if (e.ctrlKey || e.metaKey || mouseWheel) zoomAt(q.x, q.y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+  const mouseWheel = e.deltaMode !== 0 || (Math.abs(dy) >= 40 && e.deltaX === 0);
+  if (e.ctrlKey || e.metaKey || mouseWheel) {
+    // chụm 2 ngón trên touchpad: số nhỏ, nhạy hơn; con lăn chuột: mỗi nấc tối đa ~15% (trước đây Ctrl + lăn nhảy ~60%/nấc)
+    const pinchPad = e.ctrlKey && Math.abs(dy) < 40;
+    const step = clamp(dy * (pinchPad ? 0.01 : 0.0015), -0.14, 0.14);
+    zoomAt(q.x, q.y, Math.exp(-step));
+  }
   else { S.view.tx -= e.deltaX; S.view.ty -= e.deltaY; S.view.auto = false; draw(); }
 }, { passive: false });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
