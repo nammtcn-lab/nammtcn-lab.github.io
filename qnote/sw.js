@@ -1,6 +1,6 @@
 // Quicknote – chạy được khi không có mạng. Đổi VERSION mỗi lần cập nhật app.
-const VERSION = 'qnote-32';
-const ASSETS = ['./', './index.html', './app.css?v=29', './app.js?v=32', './manifest.webmanifest',
+const VERSION = 'qnote-33';
+const ASSETS = ['./', './index.html', './app.css?v=29', './app.js?v=33', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './anh/nam-chan-dung.png', './anh/vd-zalo.jpg', './anh/vd-quicknote.jpg', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

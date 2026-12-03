@@ -206,6 +206,7 @@ function paint() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
   const m = im(); if (!m || !m.disp) { delBtn.hidden = true; return; }
+  syncAtt(m);
   const { s, tx, ty } = S.view;
   ctx.setTransform(DPR * s, 0, 0, DPR * s, DPR * tx, DPR * ty);
   { // bóng đổ nhẹ dưới ảnh
@@ -332,6 +333,18 @@ function drawPen(c, o) {
 // Số thứ tự ①②③: hình tròn màu, viền trắng, số ở giữa
 const NUM_K = [0.75, 1, 1.4];
 const numR = (m, wl) => Math.max(9, Math.round(unit(m) * 0.04 * SIZE_K * (WIDE ? 0.8 : 1) * NUM_K[wl]));
+// Chữ gắn vào số: luôn nằm ngay sau số, căn giữa theo chiều dọc. Đổi cỡ / độ rộng chữ không ảnh hưởng số.
+function syncAtt(m = im()) {
+  if (!m) return;
+  for (const o of m.objects) {
+    if (o.t !== 'text' || !o.att) continue;
+    const n = m.objects.find((x) => x.id === o.att);
+    if (!n) { delete o.att; continue; }
+    const t = textMetrics({ ...o, text: o.text || ' ' });
+    o.x = n.x + n.r * 1.45; o.y = n.y - t.bh / 2;
+  }
+}
+const attOf = (n) => im()?.objects.find((o) => o.t === 'text' && o.att === n.id);
 function nextNum(m) { return m.objects.reduce((a, o) => (o.t === 'num' ? Math.max(a, o.n) : a), 0) + 1; }
 function drawNum(c, o) {
   const r = o.r;
@@ -533,11 +546,16 @@ function moveGesture(g, q, e) {
     case 'pan':
       S.view.tx = g.v0.tx + (q.x - g.s0.x); S.view.ty = g.v0.ty + (q.y - g.s0.y); S.view.auto = false; break;
     case 'move': {
+      if (first) {
+        S.sel = g.obj.id; renderOpts();
+        const n = g.obj.t === 'text' && g.obj.att && getObj(g.obj.att);   // kéo chữ gắn số = kéo cả số
+        if (n) { g.obj = n; g.orig = structuredClone(n); }
+      }
       const o = g.obj, a = g.orig;
-      if (first) { S.sel = o.id; renderOpts(); }
       if (o.t === 'arrow') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; }
       else if (o.t === 'pen') o.p = a.p.map((v, i) => (i % 2 ? v + dy : v + dx));
       else { o.x = a.x + dx; o.y = a.y + dy; }
+      syncAtt(m);
       break;
     }
     case 'handle': dragHandle(getObj(S.sel), g.k, g.orig, p, g); break;
@@ -585,6 +603,11 @@ function endGesture(g, cancelled) {
     if (g.kind === 'move') {
       // chạm đúp vào chữ → sửa nội dung; chạm 1 lần → chọn (kéo để di chuyển)
       if (g.obj.t === 'text' && (dbl || S.tool === 'text')) { S.sel = g.obj.id; startEdit(g.obj, g.before); return; }
+      if (g.obj.t === 'num' && S.tool === 'text') {          // công cụ chữ + chạm vào số → viết chữ ngay sau số
+        let t = attOf(g.obj);
+        if (!t) { t = newObj('text', { x: g.obj.x, y: g.obj.y }); t.att = g.obj.id; m.objects.push(t); syncAtt(m); }
+        S.sel = t.id; startEdit(t, g.before); return;
+      }
       S.sel = g.obj.id; S.selTap = true; refresh(); return;
     }
     if (g.kind === 'pan') {
@@ -749,7 +772,8 @@ ta.addEventListener('blur', () => { if (!recog && Date.now() - micTouch > 400) f
 let taDrag = null;
 ta.addEventListener('pointerdown', (e) => {
   const o = getObj(editing?.id); if (!o) return;
-  taDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: o.x, oy: o.y, on: false };
+  const d = (o.att && getObj(o.att)) || o;      // chữ gắn số: kéo ô chữ = kéo cả số
+  taDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, d, ox: d.x, oy: d.y, on: false };
 });
 ta.addEventListener('pointermove', (e) => {
   if (!taDrag || e.pointerId !== taDrag.id) return;
@@ -758,7 +782,7 @@ ta.addEventListener('pointermove', (e) => {
   if (!taDrag.on) { taDrag.on = true; try { ta.setPointerCapture(e.pointerId); } catch {} }
   e.preventDefault();
   const o = getObj(editing?.id); if (!o) return;
-  o.x = taDrag.ox + dx / S.view.s; o.y = taDrag.oy + dy / S.view.s; draw();
+  taDrag.d.x = taDrag.ox + dx / S.view.s; taDrag.d.y = taDrag.oy + dy / S.view.s; syncAtt(); draw();
 });
 const taUp = () => { taDrag = null; };
 ta.addEventListener('pointerup', taUp); ta.addEventListener('pointercancel', taUp);
@@ -936,6 +960,7 @@ function deleteSel() {
   const m = im(), o = getObj(S.sel); if (!o) return;
   if (editing) { editing = null; ta.hidden = true; }
   const before = snap(m);
+  if (o.t === 'num') for (const x of m.objects) if (x.att === o.id) delete x.att;   // xoá số: chữ ở lại
   m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; pushUndo(before); refresh();
 }
 function clearAll() {
@@ -950,7 +975,7 @@ function setTool(t) {
   if (S.crop && t !== 'crop') applyCrop();
   if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
   S.tool = (t === 'hand' || S.tool === t) ? null : t;
-  if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · kéo chữ để di chuyển');
+  if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · chạm vào số ① để viết ngay sau số');
   if (S.tool === 'num') toast('Chạm lên ảnh để đánh số 1, 2, 3… · kéo số để dời chỗ');
   S.sel = null; S.eraser = false; S.target = 'main';
   refresh();
@@ -1011,6 +1036,7 @@ async function renderExport(m, hd, forceType, maxSide) {
   x.imageSmoothingQuality = 'high';
   x.setTransform(k, 0, 0, k, -c.x * k, -c.y * k);
   x.drawImage(m.img, 0, 0, m.w, m.h);
+  syncAtt(m);
   for (const o of m.objects) drawObj(x, o);
   const type = forceType || (hd && /png/.test(m.type) ? 'image/png' : 'image/jpeg');
   const blob = await new Promise((res) => can.toBlob(res, type, hd ? 0.92 : 0.85));
