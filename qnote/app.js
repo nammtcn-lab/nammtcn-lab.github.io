@@ -27,6 +27,7 @@ const DEFAULT_PREFS = {
   rect: { color: '#ff3b30', wl: 1, filled: false, fill: '#ffd60a', fillOpacity: 0.3, rounded: true },
   text: { color: '#000000', bg: '#ff9f0a', bgOpacity: 0.8, textOpacity: 1, sizeK: 1, align: 'left' },
   pen: { color: '#ff3b30', wl: 1 },
+  num: { color: '#ff3b30', wl: 1 },
 };
 let prefs = loadPrefs();
 function loadPrefs() {
@@ -47,7 +48,7 @@ const S = {
   screen: 'home', folder: null, picking: null,
   images: [],         // {id,name,type,blob,img,disp,w,h,crop,objects,undo,redo,version,cache}
   cur: -1,
-  tool: null,         // null = chọn / di chuyển; 'crop' | 'arrow' | 'rect' | 'text' | 'pen'
+  tool: null,         // null = chọn / di chuyển; 'crop' | 'arrow' | 'rect' | 'text' | 'pen' | 'num'
   sel: null,          // id đối tượng đang chọn
   eraser: false,
   target: 'main',     // màu đang áp cho: 'main' (viền/chữ) | 'fill' (nền)
@@ -242,6 +243,7 @@ function drawObj(c, o) {
   else if (o.t === 'rect') drawRect(c, o);
   else if (o.t === 'text') drawText(c, o);
   else if (o.t === 'pen') drawPen(c, o);
+  else if (o.t === 'num') drawNum(c, o);
   c.restore();
 }
 function arrowGeom(o) {
@@ -327,10 +329,28 @@ function drawPen(c, o) {
   c.stroke();
 }
 
+// Số thứ tự ①②③: hình tròn màu, viền trắng, số ở giữa
+const NUM_K = [0.75, 1, 1.4];
+const numR = (m, wl) => Math.max(9, Math.round(unit(m) * 0.04 * SIZE_K * (WIDE ? 0.8 : 1) * NUM_K[wl]));
+function nextNum(m) { return m.objects.reduce((a, o) => (o.t === 'num' ? Math.max(a, o.n) : a), 0) + 1; }
+function drawNum(c, o) {
+  const r = o.r;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = r * 0.35; c.shadowOffsetY = r * 0.08;
+  c.beginPath(); c.arc(o.x, o.y, r, 0, Math.PI * 2); c.fillStyle = o.color; c.fill(); c.restore();
+  c.lineWidth = Math.max(1.5, r * 0.14); c.strokeStyle = o.color === '#ffffff' ? '#16202c' : '#ffffff'; c.stroke();
+  const light = ['#ffffff', '#ffd60a', '#ff9f0a', '#30d158'].includes(o.color);
+  const t = String(o.n);
+  c.fillStyle = light ? '#16202c' : '#ffffff';
+  c.font = `800 ${Math.round(r * (t.length > 1 ? 1.05 : 1.25))}px ${FONT}`;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(t, o.x, o.y + r * 0.06);
+}
+
 /* ------------------------------------------------------------------ Hộp bao, chạm trúng, tay nắm */
 function bbox(o) {
   if (o.t === 'arrow') { const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2); return { x, y, w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) }; }
   if (o.t === 'rect') return normRect(o);
+  if (o.t === 'num') return { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 };
   if (o.t === 'text') { const t = textMetrics(o); return { x: o.x, y: o.y, w: t.bw, h: t.bh }; }
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   for (let i = 0; i < o.p.length; i += 2) { x1 = Math.min(x1, o.p[i]); y1 = Math.min(y1, o.p[i + 1]); x2 = Math.max(x2, o.p[i]); y2 = Math.max(y2, o.p[i + 1]); }
@@ -342,6 +362,7 @@ function distSeg(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - x1 - t * dx, py - y1 - t * dy);
 }
 function hit(o, p, tol) {
+  if (o.t === 'num') return Math.hypot(p.x - o.x, p.y - o.y) <= o.r + tol;
   if (o.t === 'arrow') return distSeg(p.x, p.y, o.x1, o.y1, o.x2, o.y2) <= o.lw / 2 + tol + arrowGeom(o).hw * 0.3;
   if (o.t === 'pen') {
     const q = o.p; if (q.length === 2) return Math.hypot(p.x - q[0], p.y - q[1]) <= o.lw / 2 + tol;
@@ -482,6 +503,10 @@ function beginGesture(q, e) {
   if (sel) { const k = hitHandle(sel, q.x, q.y); if (k) return { ...g, kind: 'handle', k, orig: structuredClone(sel) }; }
   if (S.tool === 'pen' && S.eraser) return { ...g, kind: 'erase' };
   const h = topHit(p);
+  if (S.tool === 'num') {
+    if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
+    return { ...g, kind: 'num' };
+  }
   if (S.tool === 'arrow' || S.tool === 'rect' || S.tool === 'pen') {
     // Chạm vào hình VỪA VẼ (cả trong lòng khung) hoặc vào nét của hình khác → chọn & kéo di chuyển, không vẽ hình mới
     if (sel && S.tool !== 'pen') {
@@ -518,6 +543,10 @@ function moveGesture(g, q, e) {
     case 'handle': dragHandle(getObj(S.sel), g.k, g.orig, p, g); break;
     case 'crop': dragCrop(g, p); break;
     case 'erase': erase(p); break;
+    case 'num': {                                   // chạm rồi kéo: số đi theo ngón tay, thả ra là đặt
+      if (first) { g.obj = newObj('num', p); m.objects.push(g.obj); S.sel = null; }
+      g.obj.x = p.x; g.obj.y = p.y; break;
+    }
     case 'draw': {
       if (first) {
         const o = newObj(S.tool, g.p0);
@@ -547,6 +576,9 @@ function endGesture(g, cancelled) {
       if (g.hitObj) { S.sel = g.hitObj.id; S.selTap = true; refresh(); return; }
       if (g.kind === 'erase') { erase(g.p0); pushUndo(g.before); draw(); return; }
       S.sel = null; refresh(); return;
+    }
+    if (g.kind === 'num') {                         // chạm = đặt số tiếp theo 1, 2, 3…
+      m.objects.push(newObj('num', g.p0)); S.sel = null; pushUndo(g.before); refresh(); return;
     }
     if (g.afterEdit) return;                       // chạm ra ngoài để kết thúc gõ chữ
     const dbl = isDoubleTap(g.s0);
@@ -631,6 +663,10 @@ function newObj(tool, p) {
   if (tool === 'arrow') return { id: uid(), t: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw() };
   if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(),
     filled: P.filled, fill: P.fill, fillOpacity: P.fillOpacity, rounded: P.rounded };
+  if (tool === 'num') {                       // giữ số nằm trọn trong ảnh
+    const r = numR(m, P.wl), c = cropOf(m);
+    return { id: uid(), t: 'num', x: clamp(p.x, c.x + r, c.x + c.w - r), y: clamp(p.y, c.y + r, c.y + c.h - r), n: nextNum(m), wl: P.wl, r, color: P.color };
+  }
   if (tool === 'pen') return { id: uid(), t: 'pen', p: [+p.x.toFixed(1), +p.y.toFixed(1)], color: P.color, lw: lw() };
   const size = Math.round(u * TEXT_BASE * P.sizeK), c = cropOf(m);
   const w = Math.round(Math.min(c.w * 0.75, size * 14));
@@ -776,6 +812,7 @@ function ctxObj() {
 function curVal(o, type, key) { return o ? o[key] : prefs[type][key]; }
 function widthLevel(o, type) {
   if (!o) return prefs[type].wl;
+  if (o.t === 'num') return o.wl ?? 1;
   const u = unit(im()); let best = 0, bd = Infinity;
   WIDTHS.forEach((k, i) => { const d = Math.abs(u * k * SIZE_K - o.lw); if (d < bd) { bd = d; best = i; } });
   return best;
@@ -792,7 +829,7 @@ function renderOpts() {
   const { o, type } = ctxObj();
   if (!type) { opts.innerHTML = ''; return; }       // không chọn gì → không chiếm chỗ màn hình
   // mũi tên / khung: không hiện thanh màu khi đang vẽ (mặc định đỏ) – chỉ hiện khi chạm chọn một nét đã vẽ
-  if (!WIDE && (type === 'arrow' || type === 'rect') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
+  if (!WIDE && (type === 'arrow' || type === 'rect' || type === 'num') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
   let target = S.target;
   if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
   const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
@@ -803,7 +840,7 @@ function renderOpts() {
   if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền']], target);
   r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
   if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
-  if (type === 'arrow' || type === 'rect') {
+  if (type === 'arrow' || type === 'rect' || type === 'num') {
     const wl = widthLevel(o, type);
     r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
   }
@@ -859,7 +896,7 @@ opts.addEventListener('click', (e) => {
   if (b.dataset.wl) {
     const i = +b.dataset.wl;
     S.eraser = false;
-    applyProp((p, ob) => { if (p) p.wl = i; else ob.lw = lwOf(unit(im()), i); });
+    applyProp((p, ob) => { if (p) p.wl = i; else if (ob.t === 'num') { ob.wl = i; ob.r = numR(im(), i); } else ob.lw = lwOf(unit(im()), i); });
     return;
   }
   switch (b.dataset.o) {
@@ -914,6 +951,7 @@ function setTool(t) {
   if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
   S.tool = (t === 'hand' || S.tool === t) ? null : t;
   if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · kéo chữ để di chuyển');
+  if (S.tool === 'num') toast('Chạm lên ảnh để đánh số 1, 2, 3… · kéo số để dời chỗ');
   S.sel = null; S.eraser = false; S.target = 'main';
   refresh();
 }
@@ -1086,7 +1124,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
   if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
   if (k === 'enter' && S.crop) { applyCrop(); return; }
-  const map = { a: 'arrow', r: 'rect', t: 'text', c: 'crop', h: 'hand', v: 'hand' };
+  const map = { a: 'arrow', r: 'rect', t: 'text', n: 'num', c: 'crop', h: 'hand', v: 'hand' };
   if (map[k]) setTool(map[k]);
   if (k === '0') fitView();
   if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);
