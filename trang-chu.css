@@ -1828,3 +1828,6 @@ h2 .ico, .store-h .ico{ margin-right:12px; position:relative; top:-2px; }
     .doc-thu-man iframe{ height:600px; }
   }
   #lien-he{ scroll-margin-top:72px; }
+
+/* Trang Khoá học: ô "Cách đăng ký" thẳng mép trái với các thẻ khoá (cùng rộng 760px), không căn giữa */
+.store .how.how-card{ max-width:760px; margin-left:0 !important; margin-right:0 !important; }
