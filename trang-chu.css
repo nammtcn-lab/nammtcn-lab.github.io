@@ -1827,3 +1827,4 @@ h2 .ico, .store-h .ico{ margin-right:12px; position:relative; top:-2px; }
     .doc-thu-inner{ grid-template-columns:minmax(0,4fr) minmax(0,6fr); gap:48px; align-items:center; }
     .doc-thu-man iframe{ height:600px; }
   }
+  #lien-he{ scroll-margin-top:72px; }
