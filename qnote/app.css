@@ -408,3 +408,31 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 .del-img svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .del-img:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
 .del-img[hidden] { display: none; }
+
+/* Gửi sang Claude Code */
+.tbtn.ccb { color: #c2410c; }
+.cc { position: fixed; inset: 0; z-index: 19; background: rgba(22,32,44,.35); display: flex; justify-content: center; align-items: flex-start;
+  padding: calc(env(safe-area-inset-top) + 56px) 12px 12px; }
+.cc[hidden] { display: none; }
+.ccbox { background: #fff; border-radius: 16px; padding: 14px; width: 100%; max-width: 520px; box-shadow: 0 20px 50px rgba(0,0,0,.25);
+  display: flex; flex-direction: column; gap: 10px; max-height: calc(100dvh - 80px); overflow: auto; }
+.cchead { display: flex; align-items: center; justify-content: space-between; }
+.cchead b { font-size: 17px; }
+.ccx { width: 34px; height: 34px; border-radius: 50%; color: var(--muted); font-size: 16px; }
+#ccText { font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; min-height: 72px;
+  -webkit-user-select: text; user-select: text; }
+#ccText:focus { outline: 2px solid var(--pri); border-color: var(--pri); }
+.ccrow { display: flex; align-items: center; justify-content: space-between; }
+.cclabel { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.cclink { color: var(--pri); font-size: 14px; font-weight: 600; padding: 4px 2px; }
+.ccprojects { display: flex; flex-wrap: wrap; gap: 8px; }
+.pj { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; border: 1.5px solid var(--line);
+  background: #fff; font-size: 14.5px; font-weight: 600; color: var(--text); }
+.pj .em { font-size: 17px; line-height: 1; }
+.pj.on { border-color: var(--pri); background: #eaf1ff; color: var(--pri); }
+.pj.on::after { content: "✓"; font-weight: 800; margin-left: 2px; }
+.pj .rm { margin-left: 4px; width: 20px; height: 20px; border-radius: 50%; background: #fee2e2; color: #dc2626; display: inline-flex;
+  align-items: center; justify-content: center; font-size: 12px; }
+.pj.add { border-style: dashed; color: var(--pri); }
+.ccgo { min-height: 46px; font-size: 16px; }
+.cchint { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }

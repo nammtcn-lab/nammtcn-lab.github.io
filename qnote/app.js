@@ -989,6 +989,7 @@ $('.topbar').addEventListener('click', (e) => {
   if (b.dataset.act === 'send') send();
   if (b.dataset.act === 'save') save();
   if (b.dataset.act === 'copy') copyImage();
+  if (b.dataset.act === 'cc') openCC();
 });
 $('.pager').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1137,10 +1138,80 @@ async function copyImage() {
   } catch (e) { toast('Trình duyệt không cho chép ảnh, dùng Tải về nhé'); }
 }
 
+/* ------------------------------------------------------------------ Gửi sang Claude Code
+ * Chọn 1 hoặc vài dự án (kho GitHub) → chép ảnh đã chú thích → mở claude.ai/code với lời nhắn
+ * và kho code chọn sẵn. Sang Claude chỉ việc dán ảnh rồi gửi. Không cần mã bí mật nào. */
+const CC_DEFAULT = [
+  { n: 'Sổ tay online', e: '📒', r: 'nammtcn-lab/so-tay-online' },
+  { n: 'Vẽ hiện trạng', e: '📐', r: 'nammtcn-lab/Ve-hien-trang' },
+  { n: 'Sổ thu chi', e: '💰', r: 'nammtcn-lab/so-thu-chi' },
+  { n: 'Cẩm nang sửa nhà', e: '🏠', r: 'nammtcn-lab/cam-nang-sua-nha' },
+  { n: 'Web + Quicknote', e: '🌐', r: 'nammtcn-lab/nammtcn-lab.github.io' },
+  { n: 'Nam Wood', e: '🪵', r: 'nammtcn-lab/nammtcn-lab-nam-wood' },
+  { n: 'Auto cabinet', e: '🗄️', r: 'nammtcn-lab/Auto-cabinet' },
+];
+const cc = (() => {
+  try { const d = JSON.parse(localStorage.getItem('qnote.cc') || 'null'); if (d && Array.isArray(d.projects)) return d; } catch {}
+  return { projects: CC_DEFAULT.slice(), sel: [] };
+})();
+const saveCC = () => { try { localStorage.setItem('qnote.cc', JSON.stringify(cc)); } catch {} };
+let ccEdit = false;
+function renderCC() {
+  const box = $('#ccProjects');
+  box.innerHTML = cc.projects.map((p, i) => `<button class="pj${!ccEdit && cc.sel.includes(p.r) ? ' on' : ''}" data-i="${i}" title="${esc(p.r)}">` +
+    `<span class="em">${esc(p.e || '📁')}</span>${esc(p.n)}${ccEdit ? '<span class="rm">✕</span>' : ''}</button>`).join('') +
+    (ccEdit ? '<button class="pj add" data-add="1">＋ Thêm dự án</button>' : '');
+  $('[data-cc=edit]').textContent = ccEdit ? 'Xong' : 'Sửa danh sách';
+}
+function openCC() {
+  finishEdit(); if (S.crop) applyCrop(); closeMenu();
+  ccEdit = false; renderCC(); $('#cc').hidden = false;
+  if (!IS_TOUCH) setTimeout(() => $('#ccText').focus(), 30);
+}
+const closeCC = () => { $('#cc').hidden = true; };
+function goCC() {
+  const m = im(); if (!m) return;
+  const note = $('#ccText').value.trim();
+  const prompt = (note || 'Xem ảnh chú thích mình dán kèm và làm theo các chỗ đã đánh dấu.') +
+    '\n\n(Ảnh chú thích từ Quicknote – mình dán ngay dưới đây.)';
+  let url = 'https://claude.ai/code?prompt=' + encodeURIComponent(prompt);
+  if (cc.sel.length) url += '&repositories=' + encodeURIComponent(cc.sel.join(','));
+  // Chép ảnh và mở tab trong cùng một lần chạm (iPhone chỉ cho phép khi đang chạm)
+  let copied = true;
+  try { navigator.clipboard.write([new ClipboardItem({ 'image/png': renderExport(m, S.hd, 'image/png') })]).catch(() => { copied = false; }); }
+  catch { copied = false; }
+  const w = window.open(url, '_blank');
+  if (!w) location.href = url;
+  $('#ccText').value = ''; closeCC();
+  setTimeout(() => toast(copied ? 'Đã chép ảnh – sang Claude chạm giữ ô chat → Dán' : 'Chưa chép được ảnh – bấm nút Chép rồi dán sang Claude'), 300);
+}
+$('#cc').addEventListener('click', async (e) => {
+  if (e.target === $('#cc')) return closeCC();
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cc === 'close') return closeCC();
+  if (b.dataset.cc === 'go') return goCC();
+  if (b.dataset.cc === 'edit') { ccEdit = !ccEdit; renderCC(); return; }
+  if (b.dataset.add) {
+    const n = await ask({ title: 'Tên dự án', text: 'Tên ngắn để hiện trên nút, có thể thêm biểu tượng ở đầu, ví dụ: 🧾 Báo giá', input: '', ok: 'Tiếp' });
+    if (!n || !n.trim()) return;
+    const r = await ask({ title: 'Kho GitHub của dự án', text: 'Dạng tài-khoản/tên-kho, ví dụ: nammtcn-lab/so-thu-chi', input: 'nammtcn-lab/', ok: 'Thêm' });
+    if (!r || !/^[\w.-]+\/[\w.-]+$/.test(r.trim())) { if (r) toast('Kho chưa đúng dạng tài-khoản/tên-kho'); return; }
+    const mm = n.trim().match(/^(\p{Extended_Pictographic}️?)\s*(.+)$/u);
+    cc.projects.push({ n: mm ? mm[2] : n.trim(), e: mm ? mm[1] : '📁', r: r.trim() });
+    saveCC(); renderCC(); return;
+  }
+  const i = b.dataset.i; if (i === undefined) return;
+  const p = cc.projects[+i];
+  if (ccEdit) { cc.projects.splice(+i, 1); cc.sel = cc.sel.filter((x) => x !== p.r); }
+  else cc.sel = cc.sel.includes(p.r) ? cc.sel.filter((x) => x !== p.r) : [...cc.sel, p.r];
+  saveCC(); renderCC();
+});
+$('#ccText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goCC(); } if (e.key === 'Escape') closeCC(); });
+
 /* ------------------------------------------------------------------ Bàn phím (máy tính) */
 document.addEventListener('keydown', (e) => {
   if (!im() || $('#editor').hidden) return;
-  if (e.target === ta) return;
+  if (e.target === ta || !$('#cc').hidden) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
