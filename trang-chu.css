@@ -1099,6 +1099,7 @@
   .nav-cta{ background:linear-gradient(120deg, #533AFD 0%, #8B4FD8 100%) !important; border:0 !important; }
   .nav-cta + .nav-cta{ background:linear-gradient(120deg, #7A4FE0 0%, #D8558F 100%) !important; }
   .nav-cta:hover{ filter:brightness(1.08); }
+  .nav-hoc{ color:#fff !important; }
   /* Bảng giá phần mềm & combo: danh sách bấm + để xem thêm */
   .price-acc{ list-style:none; margin:0; padding:0; }
   .price-acc > li{ border-bottom:1px solid rgba(83,58,253,.12); }
