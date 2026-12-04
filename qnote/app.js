@@ -332,7 +332,7 @@ function drawPen(c, o) {
 
 // Số thứ tự ①②③: hình tròn màu, viền trắng, số ở giữa
 const NUM_K = [0.75, 1, 1.4];
-const numR = (m, wl) => Math.max(9, Math.round(unit(m) * 0.04 * SIZE_K * (WIDE ? 0.8 : 1) * NUM_K[wl]));
+const numR = (m, wl) => Math.max(9, Math.round(unit(m) * 0.032 * SIZE_K * (WIDE ? 0.8 : 1) * NUM_K[wl]));
 // Chữ gắn vào số: luôn nằm ngay sau số, căn giữa theo chiều dọc. Đổi cỡ / độ rộng chữ không ảnh hưởng số.
 function syncAtt(m = im()) {
   if (!m) return;
@@ -340,8 +340,12 @@ function syncAtt(m = im()) {
     if (o.t !== 'text' || !o.att) continue;
     const n = m.objects.find((x) => x.id === o.att);
     if (!n) { delete o.att; continue; }
+    o.x = n.x + n.r * 1.45;
+    // chữ dài: ô chữ không vượt quá mép phải ảnh → tự xuống dòng như chữ thường
+    const c = cropOf(m), maxW = c.x + c.w - o.x - n.r * 0.3;
+    if (maxW > o.size * 3 && o.w > maxW) o.w = maxW;
     const t = textMetrics({ ...o, text: o.text || ' ' });
-    o.x = n.x + n.r * 1.45; o.y = n.y - t.bh / 2;
+    o.y = n.y - t.bh / 2;
   }
 }
 const attOf = (n) => im()?.objects.find((o) => o.t === 'text' && o.att === n.id);
@@ -499,6 +503,8 @@ const up = (e) => {
   if (G) { const g = G; G = null; endGesture(g, e.type === 'pointercancel'); }
 };
 cv.addEventListener('pointerup', up);
+// chạm xong máy còn gửi 'mousedown' giả → làm ô chữ vừa mở mất con trỏ (nhất là chữ gắn số, ô chữ nằm cạnh ngón tay)
+cv.addEventListener('mousedown', (e) => e.preventDefault());
 cv.addEventListener('pointercancel', up);
 
 function beginGesture(q, e) {
