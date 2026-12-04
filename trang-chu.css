@@ -1831,3 +1831,18 @@ h2 .ico, .store-h .ico{ margin-right:12px; position:relative; top:-2px; }
 
 /* Trang Khoá học: ô "Cách đăng ký" thẳng mép trái với các thẻ khoá (cùng rộng 760px), không căn giữa */
 .store .how.how-card{ max-width:760px; margin-left:0 !important; margin-right:0 !important; }
+
+/* Trang Khoá học: nút "Học thử ngay" thay dòng mô tả nhỏ, cùng kiểu với nút giá nhưng nền trắng cho nổi */
+.sc-list > li{ position:relative; }
+.sc-cho{ flex:none !important; width:178px; height:42px; }
+.sc-try{ position:absolute; left:20px; bottom:18px; height:42px; display:inline-flex; align-items:center; gap:8px; padding:0 18px; border-radius:999px; background:#fff; color:#3b2bb8; font-size:17px; font-weight:700; white-space:nowrap; text-decoration:none; box-shadow:0 8px 20px -10px rgba(30,10,90,.5); transition:transform .15s, background .15s; }
+.sc-try i{ font-style:normal; font-size:13px; }
+.sc-try:hover{ text-decoration:none; background:#f3efff; transform:translateY(-1px); }
+@media (max-width:389px){ .sc-cho{ width:150px; height:38px; } .sc-try{ height:38px; font-size:15px; padding:0 14px; } }
+@media (max-width:599px){ .sc-list > li{ min-width:0; } .sc-cho{ width:142px; height:38px; } .sc-try{ height:38px; font-size:15px; padding:0 14px; gap:6px; } .sc-try i{ font-size:11px; } }
+@media (max-width:389px){ .sc-cho{ width:128px; height:36px; } .sc-try{ height:36px; font-size:14px; padding:0 12px; } }
+/* Một danh sách chung: 4 khoá chính, SketchUp, rồi 2 combo. Tên khoá to hơn trên máy tính. */
+.sc-list.g1 > li:nth-child(6) .sc-card{ background:radial-gradient(60% 80% at 100% 0%, rgba(255,255,255,.22), rgba(255,255,255,0) 60%), linear-gradient(170deg, #F47A55 0%, #E8902E 100%) !important; }
+.sc-list.g1 > li:nth-child(7) .sc-card{ background:radial-gradient(60% 80% at 100% 0%, rgba(255,255,255,.22), rgba(255,255,255,0) 60%), linear-gradient(170deg, #E8902E 0%, #B89A2A 100%) !important; }
+.sc-kicker{ display:block; margin-bottom:4px; font-size:12.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:rgba(255,255,255,.85); }
+@media (min-width:600px){ .sc-name{ font-size:23px !important; } .sc-kicker{ font-size:13px; } }
