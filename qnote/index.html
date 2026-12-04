@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=30" />
+  <link rel="stylesheet" href="./app.css?v=31" />
   <title>Quicknote</title>
 <style id="hd-css">
 .hd { --pri:#2563eb; --bg:#f4f6f8; --line:#d9dfe5; --text:#16202c; --muted:#64707d; --red:#ef4444; }
@@ -416,13 +416,13 @@
       <textarea id="ccText" rows="3" placeholder="Ghi chú cho Claude, ví dụ: sửa chỗ khoanh đỏ cho to hơn…"></textarea>
       <div class="ccrow"><span class="cclabel">Dự án</span><button class="cclink" data-cc="edit">Sửa danh sách</button></div>
       <div id="ccProjects" class="ccprojects"></div>
-      <button class="btn primary ccgo" data-cc="go">Chép ảnh &amp; mở Claude Code</button>
+      <a class="btn primary ccgo" id="ccGo" href="https://claude.ai/code" target="_blank" rel="noopener">Chép ảnh &amp; mở Claude Code</a>
       <p class="cchint">Ảnh đã chú thích được chép sẵn. Sang Claude, chạm giữ ô chat → <b>Dán</b> (máy tính: Ctrl + V) rồi gửi.</p>
     </div>
   </div>
 
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=34"></script>
+  <script src="./app.js?v=35"></script>
 </body>
 </html>

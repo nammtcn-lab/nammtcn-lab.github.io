@@ -1162,34 +1162,39 @@ function renderCC() {
     `<span class="em">${esc(p.e || '📁')}</span>${esc(p.n)}${ccEdit ? '<span class="rm">✕</span>' : ''}</button>`).join('') +
     (ccEdit ? '<button class="pj add" data-add="1">＋ Thêm dự án</button>' : '');
   $('[data-cc=edit]').textContent = ccEdit ? 'Xong' : 'Sửa danh sách';
+  updCC();
 }
 function openCC() {
   finishEdit(); if (S.crop) applyCrop(); closeMenu();
-  ccEdit = false; renderCC(); $('#cc').hidden = false;
+  ccEdit = false; renderCC(); updCC(); $('#cc').hidden = false;
   if (!IS_TOUCH) setTimeout(() => $('#ccText').focus(), 30);
 }
 const closeCC = () => { $('#cc').hidden = true; };
-function goCC() {
-  const m = im(); if (!m) return;
+// Nút mở Claude là một đường link thật (khung xem của Claude chặn window.open) → cập nhật link mỗi khi gõ / tích
+function ccUrl() {
   const note = $('#ccText').value.trim();
   const prompt = (note || 'Xem ảnh chú thích mình dán kèm và làm theo các chỗ đã đánh dấu.') +
     '\n\n(Ảnh chú thích từ Quicknote – mình dán ngay dưới đây.)';
   let url = 'https://claude.ai/code?prompt=' + encodeURIComponent(prompt);
   if (cc.sel.length) url += '&repositories=' + encodeURIComponent(cc.sel.join(','));
-  // Chép ảnh và mở tab trong cùng một lần chạm (iPhone chỉ cho phép khi đang chạm)
+  return url;
+}
+const updCC = () => { $('#ccGo').href = ccUrl(); };
+function goCC() {
+  const m = im(); if (!m) return;
+  // Chép ảnh ngay trong lần chạm; trình duyệt tự mở link ở tab mới
   let copied = true;
   try { navigator.clipboard.write([new ClipboardItem({ 'image/png': renderExport(m, S.hd, 'image/png') })]).catch(() => { copied = false; }); }
   catch { copied = false; }
-  const w = window.open(url, '_blank');
-  if (!w) location.href = url;
-  $('#ccText').value = ''; closeCC();
+  setTimeout(() => { $('#ccText').value = ''; closeCC(); }, 0);
   setTimeout(() => toast(copied ? 'Đã chép ảnh – sang Claude chạm giữ ô chat → Dán' : 'Chưa chép được ảnh – bấm nút Chép rồi dán sang Claude'), 300);
 }
+$('#ccText').addEventListener('input', updCC);
+$('#ccGo').addEventListener('click', () => { updCC(); goCC(); });
 $('#cc').addEventListener('click', async (e) => {
   if (e.target === $('#cc')) return closeCC();
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.cc === 'close') return closeCC();
-  if (b.dataset.cc === 'go') return goCC();
   if (b.dataset.cc === 'edit') { ccEdit = !ccEdit; renderCC(); return; }
   if (b.dataset.add) {
     const n = await ask({ title: 'Tên dự án', text: 'Tên ngắn để hiện trên nút, có thể thêm biểu tượng ở đầu, ví dụ: 🧾 Báo giá', input: '', ok: 'Tiếp' });
@@ -1206,7 +1211,7 @@ $('#cc').addEventListener('click', async (e) => {
   else cc.sel = cc.sel.includes(p.r) ? cc.sel.filter((x) => x !== p.r) : [...cc.sel, p.r];
   saveCC(); renderCC();
 });
-$('#ccText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goCC(); } if (e.key === 'Escape') closeCC(); });
+$('#ccText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#ccGo').click(); } if (e.key === 'Escape') closeCC(); });
 
 /* ------------------------------------------------------------------ Bàn phím (máy tính) */
 document.addEventListener('keydown', (e) => {
