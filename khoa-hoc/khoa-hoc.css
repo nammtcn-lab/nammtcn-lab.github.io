@@ -248,3 +248,9 @@ h2 .ico, .store-h .ico{ margin-right:12px; position:relative; top:-2px; }
   font-size:24px; font-weight:300; letter-spacing:-0.02em; color:#fff; white-space:nowrap; }
 .cta-price small{ font-size:13px; color:rgba(255,255,255,.85); }
 .cta-price{ font-weight:400; font-size:26px; }
+
+/* Nút "Học thử ngay": dẫn sang trang học, mở sẵn danh sách bài học thử của khoá */
+.btn-try{ background:rgba(255,255,255,.14); color:#fff; border:1.5px solid rgba(255,255,255,.75); font-weight:600; }
+.btn-try i{ font-style:normal; font-size:.8em; margin-right:4px; }
+.btn-try:hover{ background:rgba(255,255,255,.26); border-color:#fff; text-decoration:none; color:#fff; }
+.buy-row .btn-try, .cta-row .btn-try{ margin:0; }
