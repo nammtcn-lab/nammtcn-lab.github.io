@@ -40,3 +40,6 @@
 .yt-f{ display:block; width:100%; aspect-ratio:16/9; border:0; border-radius:16px; }
 .yt-link{ display:inline-block; margin-top:10px; font-size:14.5px; font-weight:600; color:var(--primary); text-decoration:none; }
 .hd-them{ margin:14px 0 0; } .hd-them a{ font-weight:600; color:var(--primary); text-decoration:none; }
+.hd-vid{ margin-top:24px !important; }
+.yt-khung{ border-radius:16px; overflow:hidden; background:#0D1738; box-shadow:0 14px 34px rgba(13,23,56,.16); }
+.yt-khung .yt-f{ border-radius:0; }
