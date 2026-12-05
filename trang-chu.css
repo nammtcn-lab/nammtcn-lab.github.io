@@ -1866,3 +1866,9 @@ h2 .ico, .store-h .ico{ margin-right:12px; position:relative; top:-2px; }
 .sach-kv{ font-size:15px; font-weight:600; color:var(--primary); text-decoration:underline; text-underline-offset:4px; text-decoration-color:rgba(83,58,253,.3); }
 .sach-online-ghi{ margin:12px 0 0; font-size:14px; color:var(--muted); max-width:640px; }
 @media (max-width:899px){ .sach-mua .btn{ width:100%; } }
+/* Trang Sách: nút Kiến Việt thành nút, cách ảnh xếp chồng */
+.sach-kv.btn{ text-decoration:none; color:#3B2BB8; background:linear-gradient(135deg, #FFF1D6, #FFE1EC); border:1px solid #F5D3B0; }
+.sach-kv.btn:hover{ filter:brightness(.98); box-shadow:0 8px 20px rgba(224,86,155,.15); }
+.ai-list + .stack-strip{ margin-top:44px !important; }
+.sach-mua + .label{ margin-top:36px; }
+.sach-kv.btn{ font-weight:500; } @media (max-width:599px){ .sach-kv.btn{ font-size:15.5px; padding-left:16px; padding-right:16px; } }
