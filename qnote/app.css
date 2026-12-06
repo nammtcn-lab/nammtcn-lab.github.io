@@ -436,3 +436,6 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 .pj.add { border-style: dashed; color: var(--pri); }
 .ccgo { min-height: 46px; font-size: 16px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .cchint { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+
+/* máy tính: bỏ nút Gửi và Gửi Claude Code (đã có Chép, Tải về) */
+body:not(.is-touch) .touch-only { display: none; }

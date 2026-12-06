@@ -24,6 +24,7 @@ document.body.classList.toggle('is-touch', IS_TOUCH);
 /* ------------------------------------------------------------------ Trạng thái */
 const DEFAULT_PREFS = {
   arrow: { color: '#ff3b30', wl: 1 },
+  line: { color: '#ff3b30', wl: 1, dash: true },
   rect: { color: '#ff3b30', wl: 1, filled: false, fill: '#ffd60a', fillOpacity: 0.3, rounded: true },
   text: { color: '#000000', bg: '#ff9f0a', bgOpacity: 0.8, textOpacity: 1, sizeK: 1, align: 'left' },
   pen: { color: '#ff3b30', wl: 1 },
@@ -48,7 +49,7 @@ const S = {
   screen: 'home', folder: null, picking: null,
   images: [],         // {id,name,type,blob,img,disp,w,h,crop,objects,undo,redo,version,cache}
   cur: -1,
-  tool: null,         // null = chọn / di chuyển; 'crop' | 'arrow' | 'rect' | 'text' | 'pen' | 'num'
+  tool: null,         // null = chọn / di chuyển; 'crop' | 'arrow' | 'line' | 'rect' | 'text' | 'pen' | 'num'
   sel: null,          // id đối tượng đang chọn
   eraser: false,
   target: 'main',     // màu đang áp cho: 'main' (viền/chữ) | 'fill' (nền)
@@ -241,6 +242,7 @@ function drawObj(c, o) {
   c.save();
   c.lineCap = 'round'; c.lineJoin = 'round';
   if (o.t === 'arrow') drawArrow(c, o);
+  else if (o.t === 'line') drawLine(c, o);
   else if (o.t === 'rect') drawRect(c, o);
   else if (o.t === 'text') drawText(c, o);
   else if (o.t === 'pen') drawPen(c, o);
@@ -263,6 +265,13 @@ function drawArrow(c, o) {
   c.lineTo(g.bx - g.uy * g.hw, g.by + g.ux * g.hw);
   c.lineTo(g.bx + g.uy * g.hw, g.by - g.ux * g.hw);
   c.closePath(); c.lineWidth = Math.max(1, o.lw * 0.5); c.fill(); c.stroke();
+}
+// Đường thẳng: mặc định nét đứt đỏ
+function drawLine(c, o) {
+  c.strokeStyle = o.color; c.lineWidth = o.lw;
+  if (o.dash) c.setLineDash([o.lw * 3, o.lw * 2.2]);
+  c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
+  c.setLineDash([]);
 }
 function normRect(o) {
   return { x: Math.min(o.x, o.x + o.w), y: Math.min(o.y, o.y + o.h), w: Math.abs(o.w), h: Math.abs(o.h) };
@@ -365,7 +374,7 @@ function drawNum(c, o) {
 
 /* ------------------------------------------------------------------ Hộp bao, chạm trúng, tay nắm */
 function bbox(o) {
-  if (o.t === 'arrow') { const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2); return { x, y, w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) }; }
+  if (o.t === 'arrow' || o.t === 'line') { const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2); return { x, y, w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) }; }
   if (o.t === 'rect') return normRect(o);
   if (o.t === 'num') return { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 };
   if (o.t === 'text') { const t = textMetrics(o); return { x: o.x, y: o.y, w: t.bw, h: t.bh }; }
@@ -380,6 +389,7 @@ function distSeg(px, py, x1, y1, x2, y2) {
 }
 function hit(o, p, tol) {
   if (o.t === 'num') return Math.hypot(p.x - o.x, p.y - o.y) <= o.r + tol;
+  if (o.t === 'line') return distSeg(p.x, p.y, o.x1, o.y1, o.x2, o.y2) <= o.lw / 2 + tol;
   if (o.t === 'arrow') return distSeg(p.x, p.y, o.x1, o.y1, o.x2, o.y2) <= o.lw / 2 + tol + arrowGeom(o).hw * 0.3;
   if (o.t === 'pen') {
     const q = o.p; if (q.length === 2) return Math.hypot(p.x - q[0], p.y - q[1]) <= o.lw / 2 + tol;
@@ -399,7 +409,7 @@ function topHit(p) {
   return null;
 }
 function handles(o) {
-  if (o.t === 'arrow') return [{ k: 'p1', x: o.x1, y: o.y1 }, { k: 'p2', x: o.x2, y: o.y2 }];
+  if (o.t === 'arrow' || o.t === 'line') return [{ k: 'p1', x: o.x1, y: o.y1 }, { k: 'p2', x: o.x2, y: o.y2 }];
   if (o.t === 'rect') { const r = normRect(o); return [
     { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y },
     { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h }]; }
@@ -418,7 +428,7 @@ function paintSelection() {
   const b = bbox(o), a = toScr(b.x, b.y), z = toScr(b.x + b.w, b.y + b.h), pad = 6;
   ctx.save();
   ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#2563eb';
-  if (o.t !== 'arrow') ctx.strokeRect(a.x - pad, a.y - pad, z.x - a.x + pad * 2, z.y - a.y + pad * 2);
+  if (o.t !== 'arrow' && o.t !== 'line') ctx.strokeRect(a.x - pad, a.y - pad, z.x - a.x + pad * 2, z.y - a.y + pad * 2);
   ctx.setLineDash([]);
   for (const h of handles(o)) {
     const q = toScr(h.x, h.y);
@@ -526,11 +536,11 @@ function beginGesture(q, e) {
     if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
     return { ...g, kind: 'num' };
   }
-  if (S.tool === 'arrow' || S.tool === 'rect' || S.tool === 'pen') {
+  if (S.tool === 'arrow' || S.tool === 'line' || S.tool === 'rect' || S.tool === 'pen') {
     // Chạm vào hình VỪA VẼ (cả trong lòng khung) hoặc vào nét của hình khác → chọn & kéo di chuyển, không vẽ hình mới
     if (sel && S.tool !== 'pen') {
       const bb = bbox(sel), t = (IS_TOUCH ? 14 : 7) / S.view.s;
-      const onIt = sel.t === 'arrow' ? hit(sel, p, (IS_TOUCH ? 26 : 14) / S.view.s)      // mũi tên: chạm gần thân là bắt
+      const onIt = (sel.t === 'arrow' || sel.t === 'line') ? hit(sel, p, (IS_TOUCH ? 26 : 14) / S.view.s)      // mũi tên: chạm gần thân là bắt
         : (p.x >= bb.x - t && p.x <= bb.x + bb.w + t && p.y >= bb.y - t && p.y <= bb.y + bb.h + t);
       if (onIt)
         return { ...g, kind: 'move', obj: sel, orig: structuredClone(sel), wasSel: true };
@@ -558,7 +568,7 @@ function moveGesture(g, q, e) {
         if (n) { g.obj = n; g.orig = structuredClone(n); }
       }
       const o = g.obj, a = g.orig;
-      if (o.t === 'arrow') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; }
+      if (o.t === 'arrow' || o.t === 'line') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; }
       else if (o.t === 'pen') o.p = a.p.map((v, i) => (i % 2 ? v + dy : v + dx));
       else { o.x = a.x + dx; o.y = a.y + dy; }
       syncAtt(m);
@@ -580,6 +590,11 @@ function moveGesture(g, q, e) {
       }
       const o = g.obj;
       if (o.t === 'arrow') { o.x2 = p.x; o.y2 = p.y; }
+      else if (o.t === 'line') {                      // giữ Shift: thẳng ngang / dọc / chéo 45°
+        let x = p.x, y = p.y;
+        if (e.shiftKey) { const a = Math.round(Math.atan2(y - o.y1, x - o.x1) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(x - o.x1, y - o.y1); x = o.x1 + l * Math.cos(a); y = o.y1 + l * Math.sin(a); }
+        o.x2 = x; o.y2 = y;
+      }
       else if (o.t === 'rect') { o.w = p.x - o.x; o.h = p.y - o.y; }
       else if (o.t === 'pen') o.p.push(+p.x.toFixed(1), +p.y.toFixed(1));
       break;
@@ -629,7 +644,7 @@ function endGesture(g, cancelled) {
   // ---- kéo xong
   if (g.kind === 'draw') {
     const o = g.obj;
-    const tiny = (o.t === 'arrow' && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 6 / S.view.s) ||
+    const tiny = ((o.t === 'arrow' || o.t === 'line') && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 6 / S.view.s) ||
                  (o.t === 'rect' && (Math.abs(o.w) < 4 / S.view.s || Math.abs(o.h) < 4 / S.view.s));
     if (tiny) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; refresh(); return; }
     if (o.t === 'rect') Object.assign(o, normRect(o));
@@ -689,6 +704,7 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 function newObj(tool, p) {
   const m = im(), u = unit(m), P = prefs[tool];
   const lw = () => lwOf(u, P.wl);
+  if (tool === 'line') return { id: uid(), t: 'line', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw(), dash: P.dash };
   if (tool === 'arrow') return { id: uid(), t: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw() };
   if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(),
     filled: P.filled, fill: P.fill, fillOpacity: P.fillOpacity, rounded: P.rounded };
@@ -704,7 +720,7 @@ function newObj(tool, p) {
 }
 function dragHandle(o, k, a, p, g) {
   if (!o) return;
-  if (o.t === 'arrow') { if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; } else { o.x2 = p.x; o.y2 = p.y; } return; }
+  if (o.t === 'arrow' || o.t === 'line') { if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; } else { o.x2 = p.x; o.y2 = p.y; } return; }
   if (o.t === 'rect') {
     const r = normRect(a);
     const fx = k.includes('w') ? r.x + r.w : r.x, fy = k.includes('n') ? r.y + r.h : r.y;
@@ -859,7 +875,7 @@ function renderOpts() {
   const { o, type } = ctxObj();
   if (!type) { opts.innerHTML = ''; return; }       // không chọn gì → không chiếm chỗ màn hình
   // mũi tên / khung: không hiện thanh màu khi đang vẽ (mặc định đỏ) – chỉ hiện khi chạm chọn một nét đã vẽ
-  if (!WIDE && (type === 'arrow' || type === 'rect' || type === 'num') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
+  if (!WIDE && (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
   let target = S.target;
   if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
   const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
@@ -870,10 +886,11 @@ function renderOpts() {
   if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền']], target);
   r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
   if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
-  if (type === 'arrow' || type === 'rect' || type === 'num') {
+  if (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num') {
     const wl = widthLevel(o, type);
     r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
   }
+  if (type === 'line') r1 += `<button class="tg${curVal(o, 'line', 'dash') ? ' on' : ''}" data-o="dash" title="Nét đứt / nét liền">Nét đứt</button>`;
   if (type === 'text' || type === 'rect') r1 += `<button class="more${S.more ? ' on' : ''}" data-o="more" title="Tuỳ chỉnh thêm">${S.more ? '▾' : '•••'}</button>`;
   if (o) r1 += `<button class="ic sm del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button>`;
 
@@ -935,6 +952,7 @@ opts.addEventListener('click', (e) => {
     case 'eraser': S.eraser = !S.eraser; renderOpts(); break;
     case 'more': S.more = !S.more; renderOpts(); break;
     case 'filled': applyProp((p, ob) => { const t = p || ob; t.filled = !t.filled; }); if (!curVal(getObj(S.sel), 'rect', 'filled')) S.target = 'main'; renderOpts(); break;
+    case 'dash': applyProp((p, ob) => { const t = p || ob; t.dash = !t.dash; }); break;
     case 'rounded': applyProp((p, ob) => { const t = p || ob; t.rounded = !t.rounded; }); break;
     case 'align': {
       const order = ['left', 'center', 'right'];
@@ -1232,7 +1250,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
   if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
   if (k === 'enter' && S.crop) { applyCrop(); return; }
-  const map = { a: 'arrow', r: 'rect', t: 'text', n: 'num', c: 'crop', h: 'hand', v: 'hand' };
+  const map = { a: 'arrow', l: 'line', r: 'rect', t: 'text', n: 'num', c: 'crop', h: 'hand', v: 'hand' };
   if (map[k]) setTool(map[k]);
   if (k === '0') fitView();
   if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);
