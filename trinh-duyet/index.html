@@ -45,14 +45,25 @@
     <ul class="grid" id="luoi-loi-tat"></ul>
   </section>
 
+  <!-- Nhạc trên web -->
+  <section class="card" aria-labelledby="h-nhac-web">
+    <div class="card-head"><h2 id="h-nhac-web">Nghe nhạc</h2></div>
+    <ul class="grid small" id="luoi-nhac-web"></ul>
+    <details class="tip">
+      <summary>Vì sao YouTube, YouTube Music tắt màn hình là dừng?</summary>
+      <p>Từ đầu năm 2026, YouTube chủ động chặn phát nền trên trình duyệt (cả Safari) với tài khoản thường. YouTube Music bản miễn phí vẫn nghe được, nhưng có quảng cáo và tắt màn hình cũng dừng. Muốn nghe khi khoá máy thì phải có Premium. Các trang nhạc thuần như SoundCloud, Zing MP3 thì thường vẫn phát tiếp khi khoá màn hình trên Safari: bấm phát, khoá máy, nếu nhạc dừng thì bấm phát lại ở màn hình khoá.</p>
+    </details>
+  </section>
+
   <!-- Nhạc của Nam -->
-  <section class="card music" aria-labelledby="h-nhac">
+  <details class="card music" id="khoi-nhac">
+    <summary class="card-head sum"><h2 id="h-nhac">Nhạc trong máy</h2><span class="chev" aria-hidden="true">›</span></summary>
     <div class="card-head">
-      <h2 id="h-nhac">Nhạc của Nam</h2>
+      <span class="note" style="margin:0">Phát file nhạc có sẵn, không quảng cáo</span>
       <label class="link-btn" for="chon-nhac">+ Thêm bài</label>
       <input id="chon-nhac" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac" multiple hidden>
     </div>
-    <p class="note">Chọn file nhạc có sẵn trong máy (app Tệp trên iPhone, thư mục trên PC). Nhạc lưu ngay trong trang này, không quảng cáo, khoá màn hình vẫn phát và điều khiển được ở màn hình khoá.</p>
+    <p class="note">Thỉnh thoảng có file nhạc tải về thì dùng chỗ này. Chọn file nhạc có sẵn trong máy (app Tệp trên iPhone, thư mục trên PC). Nhạc lưu ngay trong trang này, không quảng cáo, khoá màn hình vẫn phát và điều khiển được ở màn hình khoá.</p>
 
     <div class="player" id="may-phat" hidden>
       <div class="now">
@@ -74,17 +85,7 @@
     <ol class="playlist" id="danh-sach"></ol>
     <p class="empty" id="chua-co-nhac">Chưa có bài nào. Bấm “+ Thêm bài” để chọn nhạc.</p>
     <audio id="am-thanh" preload="metadata" playsinline></audio>
-  </section>
-
-  <!-- Nhạc trên web -->
-  <section class="card" aria-labelledby="h-nhac-web">
-    <div class="card-head"><h2 id="h-nhac-web">Nghe nhạc trên web</h2></div>
-    <ul class="grid small" id="luoi-nhac-web"></ul>
-    <details class="tip">
-      <summary>Vì sao YouTube tắt màn hình là dừng?</summary>
-      <p>Từ đầu năm 2026, YouTube chủ động chặn phát nền trên trình duyệt (cả Safari) với tài khoản thường. Muốn nghe YouTube khi khoá máy thì chỉ có YouTube Premium. Các trang nhạc thuần như SoundCloud, Zing MP3 thì thường vẫn phát tiếp khi khoá màn hình trên Safari: bấm phát, khoá máy, nếu nhạc dừng thì bấm phát lại ở màn hình khoá.</p>
-    </details>
-  </section>
+  </details>
 
   <!-- Chặn quảng cáo -->
   <section class="card" aria-labelledby="h-chan-qc">

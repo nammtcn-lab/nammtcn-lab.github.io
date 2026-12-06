@@ -141,3 +141,10 @@ button.tile{ background:none; border:0; padding:0; cursor:pointer; }
   .playlist .del:hover{ background:#3A1A1A; }
   .sheet{ background:var(--surface); }
 }
+
+/* Mục nhạc trong máy thu gọn */
+details.card > summary.sum{ list-style:none; cursor:pointer; margin:0; }
+details.card > summary.sum::-webkit-details-marker{ display:none; }
+details.card[open] > summary.sum{ margin-bottom:12px; }
+.chev{ font-size:22px; color:var(--muted); transition:transform .2s; }
+details[open] .chev{ transform:rotate(90deg); }

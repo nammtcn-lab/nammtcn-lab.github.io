@@ -21,7 +21,9 @@
   $('o-tim').addEventListener('submit', e => {
     e.preventDefault();
     const u = lamUrl($('tu-khoa').value);
-    if (u) location.href = u;
+    if (!u) return;
+    if (window.top !== window) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.click(); }
+    else location.href = u;
   });
 
   /* ---------- Lối tắt ---------- */
@@ -158,6 +160,7 @@
     }));
     $('chua-co-nhac').hidden = baiHat.length > 0;
     $('may-phat').hidden = baiHat.length === 0;
+    if (baiHat.length) $('khoi-nhac').open = true;
   }
 
   async function phat(i) {
