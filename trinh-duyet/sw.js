@@ -1,6 +1,6 @@
 // Lưu sẵn khung trang để mở nhanh, mất mạng vẫn mở được và nghe nhạc đã lưu
-const BAN = 'trang-nha-v1';
-const FILES = ['./', 'index.html', 'app.css?v=1', 'app.js?v=1', 'icon-180.png', 'manifest.webmanifest', '../anh/logo-180.png'];
+const BAN = 'trang-nha-v2';
+const FILES = ['./', 'index.html', 'app.css?v=2', 'icons.js?v=2', 'app.js?v=2', 'icon-180.png', 'manifest.webmanifest', '../anh/logo-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(BAN).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== BAN).map(k => caches.delete(k)))));
