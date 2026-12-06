@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trang nhà · Nam</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F8FAFD">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trang nhà">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="../anh/favicon.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<main class="page">
+
+  <header class="top">
+    <img class="logo" src="../anh/logo-180.png" width="36" height="36" alt="">
+    <div class="hello">
+      <p class="eyebrow" id="loi-chao">Chào Nam</p>
+      <h1 class="title">Trang nhà</h1>
+    </div>
+    <span class="clock" id="dong-ho"></span>
+  </header>
+
+  <!-- Ô tìm kiếm -->
+  <form class="search" id="o-tim" role="search" autocomplete="off">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="tu-khoa" type="search" inputmode="search" enterkeyhint="go" placeholder="Tìm Google hoặc gõ địa chỉ" aria-label="Tìm kiếm hoặc địa chỉ web">
+  </form>
+
+  <!-- Lối tắt -->
+  <section class="card" aria-labelledby="h-loi-tat">
+    <div class="card-head">
+      <h2 id="h-loi-tat">Lối tắt</h2>
+      <button class="link-btn" id="nut-sua" type="button">Sửa</button>
+    </div>
+    <ul class="grid" id="luoi-loi-tat"></ul>
+  </section>
+
+  <!-- Nhạc của Nam -->
+  <section class="card music" aria-labelledby="h-nhac">
+    <div class="card-head">
+      <h2 id="h-nhac">Nhạc của Nam</h2>
+      <label class="link-btn" for="chon-nhac">+ Thêm bài</label>
+      <input id="chon-nhac" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac" multiple hidden>
+    </div>
+    <p class="note">Chọn file nhạc có sẵn trong máy (app Tệp trên iPhone, thư mục trên PC). Nhạc lưu ngay trong trang này, không quảng cáo, khoá màn hình vẫn phát và điều khiển được ở màn hình khoá.</p>
+
+    <div class="player" id="may-phat" hidden>
+      <div class="now">
+        <div class="disc" aria-hidden="true"></div>
+        <div class="now-text">
+          <p class="now-title" id="ten-bai">Chưa chọn bài</p>
+          <p class="now-sub" id="thoi-gian">0:00 / 0:00</p>
+        </div>
+      </div>
+      <input class="seek" id="thanh-tua" type="range" min="0" max="1000" value="0" aria-label="Tua bài">
+      <div class="controls">
+        <button type="button" class="ic" id="nut-tron" aria-label="Phát ngẫu nhiên" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+        <button type="button" class="ic" id="nut-truoc" aria-label="Bài trước"><svg viewBox="0 0 24 24"><path d="M19 20 9 12l10-8v16ZM5 19V5"/></svg></button>
+        <button type="button" class="ic big" id="nut-phat" aria-label="Phát"><svg viewBox="0 0 24 24" id="bieu-tuong-phat"><path d="M7 4v16l13-8z"/></svg></button>
+        <button type="button" class="ic" id="nut-sau" aria-label="Bài sau"><svg viewBox="0 0 24 24"><path d="m5 4 10 8-10 8V4ZM19 5v14"/></svg></button>
+        <button type="button" class="ic" id="nut-lap" aria-label="Lặp lại" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+      </div>
+    </div>
+    <ol class="playlist" id="danh-sach"></ol>
+    <p class="empty" id="chua-co-nhac">Chưa có bài nào. Bấm “+ Thêm bài” để chọn nhạc.</p>
+    <audio id="am-thanh" preload="metadata" playsinline></audio>
+  </section>
+
+  <!-- Nhạc trên web -->
+  <section class="card" aria-labelledby="h-nhac-web">
+    <div class="card-head"><h2 id="h-nhac-web">Nghe nhạc trên web</h2></div>
+    <ul class="grid small" id="luoi-nhac-web"></ul>
+    <details class="tip">
+      <summary>Vì sao YouTube tắt màn hình là dừng?</summary>
+      <p>Từ đầu năm 2026, YouTube chủ động chặn phát nền trên trình duyệt (cả Safari) với tài khoản thường. Muốn nghe YouTube khi khoá máy thì chỉ có YouTube Premium. Các trang nhạc thuần như SoundCloud, Zing MP3 thì thường vẫn phát tiếp khi khoá màn hình trên Safari: bấm phát, khoá máy, nếu nhạc dừng thì bấm phát lại ở màn hình khoá.</p>
+    </details>
+  </section>
+
+  <!-- Chặn quảng cáo -->
+  <section class="card" aria-labelledby="h-chan-qc">
+    <div class="card-head"><h2 id="h-chan-qc">Chặn quảng cáo</h2></div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab" id="tab-ios" aria-selected="true" aria-controls="huong-dan-ios">iPhone, iPad</button>
+      <button type="button" role="tab" class="tab" id="tab-pc" aria-selected="false" aria-controls="huong-dan-pc">Máy tính</button>
+    </div>
+    <ol class="steps" id="huong-dan-ios" role="tabpanel" aria-labelledby="tab-ios">
+      <li>Cài app miễn phí <a href="https://apps.apple.com/app/id6745342698" target="_blank" rel="noopener">uBlock Origin Lite</a> từ App Store.</li>
+      <li>Vào <b>Cài đặt › Ứng dụng › Safari › Tiện ích mở rộng</b>, bật uBlock Origin Lite.</li>
+      <li>Chọn “Cho phép trên mọi trang web”. Xong, mở trang nhạc, báo, Facebook trên Safari sẽ sạch quảng cáo hơn hẳn.</li>
+    </ol>
+    <ol class="steps" id="huong-dan-pc" role="tabpanel" aria-labelledby="tab-pc" hidden>
+      <li>Mở Chrome hoặc Edge, cài tiện ích <a href="https://chromewebstore.google.com/search/uBlock%20Origin%20Lite" target="_blank" rel="noopener">uBlock Origin Lite</a>.</li>
+      <li>Ghim biểu tượng tiện ích lên thanh công cụ.</li>
+      <li>Đặt trang này làm trang chủ: Cài đặt › Khi khởi động › Mở trang cụ thể › dán địa chỉ trang này.</li>
+    </ol>
+  </section>
+
+  <!-- Cài lên màn hình chính -->
+  <section class="card soft" aria-labelledby="h-cai">
+    <div class="card-head"><h2 id="h-cai">Gắn ra màn hình chính</h2></div>
+    <p class="note">Trên iPhone, iPad: mở trang này bằng Safari, bấm nút Chia sẻ, chọn <b>Thêm vào MH chính</b>. Trang sẽ có biểu tượng riêng như một app.</p>
+  </section>
+
+  <footer class="foot">Làm riêng cho Nam · lối tắt và nhạc lưu trên từng máy</footer>
+</main>
+
+<!-- Hộp thêm / sửa lối tắt -->
+<dialog class="sheet" id="hop-loi-tat">
+  <form method="dialog" id="form-loi-tat">
+    <h3 id="tieu-de-hop">Thêm lối tắt</h3>
+    <label>Tên<input id="ten-loi-tat" required maxlength="24" placeholder="Ví dụ: Pinterest"></label>
+    <label>Địa chỉ web<input id="url-loi-tat" required inputmode="url" placeholder="pinterest.com"></label>
+    <div class="sheet-actions">
+      <button type="button" class="btn ghost" id="nut-xoa" hidden>Xoá</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="nut-huy">Huỷ</button>
+      <button type="submit" class="btn primary" value="ok">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>
