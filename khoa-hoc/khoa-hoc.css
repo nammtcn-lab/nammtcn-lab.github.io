@@ -254,3 +254,11 @@ h2 .ico, .store-h .ico{ margin-right:12px; position:relative; top:-2px; }
 .btn-try i{ font-style:normal; font-size:.8em; margin-right:4px; }
 .btn-try:hover{ background:rgba(255,255,255,.26); border-color:#fff; text-decoration:none; color:#fff; }
 .buy-row .btn-try, .cta-row .btn-try{ margin:0; }
+
+/* Khối Tập bố trí nội thất nhà ở (app luyện tập miễn phí) */
+.thu-nho{ display:inline-block; margin-top:6px; color:#fff; font-weight:600; font-size:15px; opacity:.92; text-decoration:underline; text-underline-offset:3px; }
+.thu-nho:hover{ opacity:1; color:#fff; }
+.thu-video{ display:block; margin:18px 0 16px; border-radius:16px; overflow:hidden; border:1px solid rgba(0,0,0,.08); box-shadow:0 8px 28px rgba(30,20,90,.12); background:#f6f6fb; }
+.thu-video video{ display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; }
+.btn-thu{ display:inline-block; padding:13px 26px; background:#533afd; color:#fff; font-weight:600; text-decoration:none; }
+.btn-thu:hover{ background:#4128e6; color:#fff; text-decoration:none; }
