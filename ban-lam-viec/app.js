@@ -74,13 +74,6 @@
       { t: 'Canva', u: 'https://www.canva.com' },
       { t: 'Pinterest', u: 'https://www.pinterest.com' },
     ] },
-    { id: 'nhac', ten: 'Nhạc', o: [
-      { t: 'Zing MP3', u: 'https://zingmp3.vn' },
-      { t: 'SoundCloud', u: 'https://soundcloud.com' },
-      { t: 'NhacCuaTui', u: 'https://www.nhaccuatui.com' },
-      { t: 'YT Music', u: 'https://music.youtube.com' },
-      { t: 'Spotify', u: 'https://open.spotify.com' },
-    ] },
   ];
   const TRA_LOI_MAC_DINH = [
     { t: 'Đọc và nghe thử sách', u: SOTAY + '/doc-thu', m: 'Anh em đọc và nghe thử Sổ tay thiết kế thi công nội thất ở đây nhé:' },
@@ -102,7 +95,7 @@
   const doc = (k, md) => { try { return JSON.parse(localStorage.getItem(k)) || md; } catch { return md; } };
   const ghi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const sao = x => JSON.parse(JSON.stringify(x));
-  let nhom = doc(K_NHOM, sao(MAC_DINH)), traLoi = doc(K_TL, sao(TRA_LOI_MAC_DINH));
+  let nhom = doc(K_NHOM, sao(MAC_DINH)).filter(g => g.id !== 'nhac'), traLoi = doc(K_TL, sao(TRA_LOI_MAC_DINH));
   let dangSua = false;
 
   function tenMien(u) { try { return new URL(u).hostname.replace(/^(www|m|open|chat)\./, ''); } catch { return ''; } }
@@ -156,7 +149,7 @@
         const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = x.t;
         el.append(veIcon(x), nm); li.append(el); ul.append(li);
       });
-      if (dangSua) {
+      {
         const li = document.createElement('li');
         li.innerHTML = `<button type="button" class="tile add" data-g="${gi}" data-i="-1"><span class="ico">+</span><span class="name">Thêm</span></button>`;
         ul.append(li);
@@ -199,7 +192,7 @@
     const ten = sel.options[sel.selectedIndex].text;
     return ten + (ma ? '. Anh em mua qua link này là đã gắn sẵn mã giảm giá ' + ma + ':' : '. Anh em mua ở đây nhé:') + '\n' + linkDL();
   }
-  function capNhatDL() { $('link-ra').textContent = linkDL(); ghi(K_MA, maDL()); ghi(K_SP, sel.value); }
+  function capNhatDL() { $('link-ra').textContent = linkDL().replace(/^https:\/\//, ''); ghi(K_MA, maDL()); ghi(K_SP, sel.value); }
   sel.addEventListener('change', capNhatDL);
   selDL.addEventListener('change', () => {
     const v = selDL.value;
@@ -230,7 +223,6 @@
     if (cu) cu.ten = ten || cu.ten; else daiLy.push({ ten, ma });
     ghi(K_DL, daiLy); veDaiLy(ma); maTruoc = ma; capNhatDL(); $('hop-dl').close();
   });
-  $('chep-link').onclick = () => chep(linkDL());
   $('chep-tin').onclick = () => chep(tinDL());
   capNhatDL();
 

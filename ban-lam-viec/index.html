@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
 <main class="page">
@@ -38,17 +38,11 @@
     <h2 class="g-title" id="h-gui">Gửi nhanh</h2>
 
     <div class="maker">
-      <div class="maker-row">
-        <label class="fld"><span>Sản phẩm</span><select id="chon-sp"></select></label>
-        <label class="fld ma"><span>Đại lý</span><select id="ma-dl"></select></label>
-      </div>
-      <p class="maker-out" id="link-ra"></p>
-      <div class="maker-btns">
-        <button type="button" class="btn ghost" id="chep-link">Chép link</button>
-        <button type="button" class="btn primary" id="chep-tin">Chép tin nhắn</button>
-      </div>
+      <div class="r-txt"><b>Link mua có mã</b><span id="link-ra"></span></div>
+      <label class="fld"><span class="sr">Sản phẩm</span><select id="chon-sp" aria-label="Sản phẩm"></select></label>
+      <label class="fld"><span class="sr">Đại lý</span><select id="ma-dl" aria-label="Đại lý"></select></label>
+      <button type="button" class="btn primary sm" id="chep-tin">Chép</button>
     </div>
-
     <ul class="replies" id="tra-loi"></ul>
   </section>
 
@@ -96,6 +90,6 @@
 </dialog>
 
 <script src="icons.js?v=3"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
