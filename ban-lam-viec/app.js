@@ -225,20 +225,29 @@
     if (cu) cu.ten = ten || cu.ten; else daiLy.push({ ten, ma });
     ghi(K_DL, daiLy); veDaiLy(ma); maTruoc = ma; capNhatDL(); $('hop-dl').close();
   });
-  $('chep-tin').onclick = () => chep(tinDL());
+  $('chep-tin').onclick = e => { chep(tinDL()); daChep(e.currentTarget); };
   capNhatDL();
 
   /* ---------- Gửi nhanh: câu trả lời có sẵn ---------- */
+  const ICON_CHEP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+  const ICON_SUA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>';
+  const ICON_XONG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+  // Bấm chép: nút tím, hiện dấu tích một lúc rồi trở lại
+  function daChep(btn) {
+    btn.classList.add('on'); const cu = btn.innerHTML; btn.innerHTML = ICON_XONG;
+    clearTimeout(btn._h); btn._h = setTimeout(() => { btn.classList.remove('on'); btn.innerHTML = cu; }, 2500);
+  }
   function veTraLoi() {
     const ul = $('tra-loi');
     ul.replaceChildren(...traLoi.map((r, i) => {
       const li = document.createElement('li'); li.className = 'reply' + (r.u ? '' : ' cho');
       const txt = document.createElement('div'); txt.className = 'r-txt';
-      const b = document.createElement('b'); b.textContent = r.t;
-      const p = document.createElement('span'); p.textContent = r.u ? r.u.replace(/^https?:\/\//, '') : 'Chưa có link, bấm để dán';
-      txt.append(b, p);
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn ' + (dangSua || !r.u ? 'ghost' : 'primary') + ' sm';
-      btn.textContent = dangSua || !r.u ? 'Sửa' : 'Chép'; btn.dataset.i = i;
+      const b = document.createElement('b'); b.textContent = r.t; txt.append(b);
+      if (!r.u) { const p = document.createElement('span'); p.textContent = 'Chưa có link, bấm để dán'; txt.append(p); }
+      const sua = dangSua || !r.u;
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cp'; btn.dataset.i = i;
+      btn.setAttribute('aria-label', (sua ? 'Sửa ' : 'Chép ') + r.t);
+      btn.innerHTML = sua ? ICON_SUA : ICON_CHEP;
       li.append(txt, btn); return li;
     }));
     if (dangSua) {
@@ -251,7 +260,7 @@
     const b = e.target.closest('button'); if (!b) return;
     const i = +b.dataset.i, r = traLoi[i];
     if (dangSua || i < 0 || !r.u) return moHop('tl', 0, i);
-    chep((r.m ? r.m + '\n' : '') + r.u);
+    chep((r.m ? r.m + '\n' : '') + r.u); daChep(b);
   });
 
   /* ---------- Hộp sửa ---------- */

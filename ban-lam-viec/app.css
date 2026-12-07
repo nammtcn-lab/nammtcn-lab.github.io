@@ -158,3 +158,24 @@ button.tile{ background:none; border:0; padding:0; cursor:pointer; }
 .toast{ position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translate(-50%,20px); background:#061B31; color:#fff; font-size:14px; padding:10px 16px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; box-shadow:var(--shadow-float); max-width:90vw; text-align:center; }
 .toast.on{ opacity:1; transform:translate(-50%,0); }
 @media (min-width:1100px){ .page{ max-width:980px; } }
+
+/* ---------- Gửi nhanh: căn lưới, nút copy tròn ---------- */
+.cp{ flex:none; width:40px; height:40px; border-radius:50%; border:1px solid var(--border); background:var(--surface); color:var(--text-2); display:grid; place-items:center; cursor:pointer; transition:background .15s, color .15s, border-color .15s; }
+.cp svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.cp:hover{ border-color:var(--primary); color:var(--primary); }
+.cp.on{ background:var(--primary); border-color:var(--primary); color:#fff; }
+.reply{ justify-content:space-between; min-height:60px; }
+.reply .r-txt b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.maker{ grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+@media (min-width:700px){
+  .replies{ grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:28px; }
+  .reply .r-txt{ flex:1 1 auto; }
+  .reply, .reply:first-child{ border-top:0; border-bottom:1px solid var(--border); }
+  .maker{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto; column-gap:28px; padding-bottom:10px; }
+  .maker .fld:first-of-type{ grid-column:auto; }
+}
+@media (min-width:700px) and (max-width:899px){
+  .replies{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .maker{ grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+  .maker .r-txt{ grid-column:1/-1; }
+}
