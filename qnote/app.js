@@ -489,6 +489,7 @@ function sxy(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - 
 
 cv.addEventListener('pointerdown', (e) => {
   if (!im()) return;
+  $('#pasteNew').hidden = true;
   closeMenu();
   if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
   try { cv.setPointerCapture(e.pointerId); } catch {}
@@ -1434,8 +1435,7 @@ if (IS_TOUCH && !IN_FRAME) document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (S.screen === 'home') { $('#pasteBig').hidden = false; return; }
   if (S.screen === 'editor' && !editing) {
-    $('#pasteNew').hidden = false;
-    clearTimeout(pasteNewT); pasteNewT = setTimeout(() => { $('#pasteNew').hidden = true; }, 10000);
+    $('#pasteNew').hidden = false;               // giữ nút tới khi dán hoặc bắt đầu vẽ
   }
 });
 $('#pasteBig').addEventListener('click', pasteFromClipboard);
