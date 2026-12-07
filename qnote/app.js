@@ -1420,13 +1420,24 @@ async function pasteFromClipboard() {
     }
     if (!files.length) return toast('Bảng tạm chưa có ảnh – trong Ảnh bấm Chia sẻ → Sao chép ảnh');
     if (location.hash === '#dan') history.replaceState(null, '', location.pathname);
-    $('#pasteBig').hidden = true;
+    $('#pasteBig').hidden = true; $('#pasteNew').hidden = true;
     addFiles(files);
   } catch (e) {
     toast(IS_TOUCH ? 'Chưa dán được – chạm lại và chọn “Dán” nhé' : 'Trình duyệt không cho đọc bảng tạm – bấm Ctrl + V để dán');
   }
 }
 $('#pasteBtn').addEventListener('click', pasteFromClipboard);
+$('#pasteNew').addEventListener('click', pasteFromClipboard);
+// iPhone / iPad: phím tắt chụp → chép ảnh → mở lại Safari (không mở tab mới) → Quicknote hiện nút dán ngay
+let pasteNewT = 0;
+if (IS_TOUCH && !IN_FRAME) document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (S.screen === 'home') { $('#pasteBig').hidden = false; return; }
+  if (S.screen === 'editor' && !editing) {
+    $('#pasteNew').hidden = false;
+    clearTimeout(pasteNewT); pasteNewT = setTimeout(() => { $('#pasteNew').hidden = true; }, 10000);
+  }
+});
 $('#pasteBig').addEventListener('click', pasteFromClipboard);
 // Mở từ icon màn hình chính (chế độ app) → luôn hiện nút Dán to, vì phím tắt đã chép ảnh sẵn
 const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

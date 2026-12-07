@@ -439,3 +439,11 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 
 /* máy tính: bỏ nút Gửi và Gửi Claude Code (đã có Chép, Tải về) */
 body:not(.is-touch) .touch-only { display: none; }
+
+.tbtn.gone { display: none !important; }
+/* iPhone / iPad: quay lại Quicknote sau khi chụp → nút dán ảnh vừa chụp */
+.paste-new { position: absolute; z-index: 6; left: 50%; top: 14px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px;
+  height: 46px; padding: 0 18px; border-radius: 999px; background: var(--pri, #2563eb); color: #fff; font-weight: 700; font-size: 16px;
+  box-shadow: 0 8px 24px rgba(37,99,235,.35); }
+.paste-new svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+.paste-new[hidden] { display: none; }
