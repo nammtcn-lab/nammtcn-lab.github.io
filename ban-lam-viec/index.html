@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bàn làm việc · Nam</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F8FAFD">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bàn làm việc">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" href="../anh/favicon.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=3">
+</head>
+<body>
+<main class="page">
+
+  <header class="top">
+    <p class="greet" id="loi-chao">Chào Nam</p>
+    <span class="clock" id="dong-ho"></span>
+  </header>
+
+  <form class="search" id="o-tim" role="search" autocomplete="off">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="tu-khoa" type="search" inputmode="search" enterkeyhint="go" placeholder="Tìm Google hoặc gõ địa chỉ" aria-label="Tìm kiếm hoặc địa chỉ web">
+  </form>
+
+  <div id="cac-nhom" class="groups"></div>
+
+  <!-- Gửi nhanh cho đại lý, khách -->
+  <section class="card" id="khoi-gui" aria-labelledby="h-gui">
+    <h2 class="g-title" id="h-gui">Gửi nhanh</h2>
+
+    <div class="maker">
+      <div class="maker-row">
+        <label class="fld"><span>Sản phẩm</span><select id="chon-sp"></select></label>
+        <label class="fld ma"><span>Mã đại lý</span><input id="ma-dl" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="VD: VUHIENHAU"></label>
+      </div>
+      <p class="maker-out" id="link-ra"></p>
+      <div class="maker-btns">
+        <button type="button" class="btn ghost" id="chep-link">Chép link</button>
+        <button type="button" class="btn primary" id="chep-tin">Chép tin nhắn</button>
+      </div>
+    </div>
+
+    <ul class="replies" id="tra-loi"></ul>
+  </section>
+
+  <div class="edit-bar">
+    <button type="button" class="link-btn" id="nut-sua">Sửa nút</button>
+    <button type="button" class="link-btn" id="nut-mac-dinh" hidden>Về như ban đầu</button>
+  </div>
+
+  <section class="card soft" id="the-cai" aria-labelledby="h-cai">
+    <h2 id="h-cai">Gắn ra màn hình chính</h2>
+    <p class="note">Trên iPhone, iPad: mở trang này bằng Safari, bấm nút Chia sẻ, chọn <b>Thêm vào MH chính</b>. Trang sẽ có biểu tượng riêng như một app.</p>
+  </section>
+
+</main>
+
+<div class="toast" id="bao" role="status" aria-live="polite"></div>
+
+<!-- Hộp thêm / sửa lối tắt -->
+<dialog class="sheet" id="hop-loi-tat">
+  <form method="dialog" id="form-loi-tat">
+    <h3 id="tieu-de-hop">Thêm lối tắt</h3>
+    <label>Tên<input id="ten-loi-tat" required maxlength="24" placeholder="Ví dụ: Bảng ý tưởng"></label>
+    <label>Địa chỉ web<input id="url-loi-tat" inputmode="url" placeholder="Dán link vào đây"></label>
+    <label id="o-noi-dung" hidden>Tin nhắn (link ở trên tự gắn vào cuối)<textarea id="noi-dung" rows="3"></textarea></label>
+    <div class="sheet-actions">
+      <button type="button" class="btn ghost" id="nut-xoa" hidden>Xoá</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="nut-huy">Huỷ</button>
+      <button type="submit" class="btn primary" value="ok">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="icons.js?v=3"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>
