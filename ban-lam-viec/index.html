@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=3">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <main class="page">
@@ -40,7 +40,7 @@
     <div class="maker">
       <div class="maker-row">
         <label class="fld"><span>Sản phẩm</span><select id="chon-sp"></select></label>
-        <label class="fld ma"><span>Mã đại lý</span><input id="ma-dl" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="VD: VUHIENHAU"></label>
+        <label class="fld ma"><span>Đại lý</span><select id="ma-dl"></select></label>
       </div>
       <p class="maker-out" id="link-ra"></p>
       <div class="maker-btns">
@@ -64,6 +64,19 @@
 
 </main>
 
+<dialog class="sheet" id="hop-dl">
+  <form method="dialog" id="form-dl">
+    <h3>Thêm đại lý</h3>
+    <label>Tên đại lý<input id="ten-dl" maxlength="30" placeholder="Ví dụ: Vũ Hiền"></label>
+    <label>Mã giảm giá<input id="ma-moi" required maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Ví dụ: VUHIENHAU" style="text-transform:uppercase"></label>
+    <div class="sheet-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="huy-dl">Huỷ</button>
+      <button type="submit" class="btn primary">Lưu</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="toast" id="bao" role="status" aria-live="polite"></div>
 
 <!-- Hộp thêm / sửa lối tắt -->
@@ -83,6 +96,6 @@
 </dialog>
 
 <script src="icons.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

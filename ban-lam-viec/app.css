@@ -124,11 +124,9 @@ button.tile{ background:none; border:0; padding:0; cursor:pointer; }
 @media (max-width:420px){ .maker-row{ grid-template-columns:minmax(0,1fr); } }
 .fld{ display:block; font-size:12px; color:var(--text-2); }
 .fld span{ display:block; margin-bottom:4px; }
-.fld select, .fld input{ width:100%; font:inherit; font-size:16px; height:44px; padding:0 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); outline:0; }
+.fld select{ width:100%; font:inherit; font-size:16px; height:44px; padding:0 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); outline:0; }
 .fld select{ appearance:none; -webkit-appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%); background-position:calc(100% - 18px) 19px, calc(100% - 13px) 19px; background-size:5px 5px; background-repeat:no-repeat; padding-right:30px; }
-.fld input{ text-transform:uppercase; }
-.fld input::placeholder{ text-transform:none; }
-.fld select:focus, .fld input:focus{ border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft); }
+.fld select:focus{ border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-soft); }
 .maker-out{ margin:10px 0; font-size:13px; color:var(--primary); overflow-wrap:anywhere; }
 .maker-btns{ display:flex; gap:8px; justify-content:flex-end; }
 .btn{ min-height:40px; }

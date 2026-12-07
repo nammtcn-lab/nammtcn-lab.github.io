@@ -171,22 +171,65 @@
   });
 
   /* ---------- Gửi nhanh: link chiết khấu ---------- */
-  const sel = $('chon-sp');
+  // Danh sách đại lý lưu trên máy. Muốn mọi máy giống nhau thì thêm vào DAI_LY_MAC_DINH.
+  const DAI_LY_MAC_DINH = [{ ten: 'Vũ Hiền', ma: 'VUHIENHAU' }];
+  const K_DL = 'ban-lam-viec.dai-ly.v1';
+  let daiLy = doc(K_DL, sao(DAI_LY_MAC_DINH));
+  const sel = $('chon-sp'), selDL = $('ma-dl');
   sel.replaceChildren(...SAN_PHAM.map(([m, t]) => new Option(t, m)));
   sel.value = doc(K_SP, 'SOTAY-IN');
-  $('ma-dl').value = doc(K_MA, '');
+  function veDaiLy(chon) {
+    selDL.replaceChildren(
+      new Option('Không gắn mã', ''),
+      ...daiLy.map(d => new Option((d.ten ? d.ten + ' · ' : '') + d.ma, d.ma)),
+      new Option('+ Thêm đại lý…', '__them'),
+      ...(daiLy.length ? [new Option('− Xoá đại lý đang chọn', '__xoa')] : []),
+    );
+    selDL.value = daiLy.some(d => d.ma === chon) ? chon : '';
+  }
+  veDaiLy(doc(K_MA, 'VUHIENHAU'));
+  let maTruoc = selDL.value;
+  const maDL = () => selDL.value.startsWith('__') ? '' : selDL.value;
   function linkDL() {
-    const ma = $('ma-dl').value.trim().toUpperCase().replace(/\s+/g, '');
+    const ma = maDL();
     return SOTAY + '/mua?sp=' + encodeURIComponent(sel.value) + (ma ? '&ma=' + encodeURIComponent(ma) : '');
   }
   function tinDL() {
-    const ma = $('ma-dl').value.trim().toUpperCase().replace(/\s+/g, '');
+    const ma = maDL();
     const ten = sel.options[sel.selectedIndex].text;
     return ten + (ma ? '. Anh em mua qua link này là đã gắn sẵn mã giảm giá ' + ma + ':' : '. Anh em mua ở đây nhé:') + '\n' + linkDL();
   }
-  function capNhatDL() { $('link-ra').textContent = linkDL(); ghi(K_MA, $('ma-dl').value.trim().toUpperCase()); ghi(K_SP, sel.value); }
+  function capNhatDL() { $('link-ra').textContent = linkDL(); ghi(K_MA, maDL()); ghi(K_SP, sel.value); }
   sel.addEventListener('change', capNhatDL);
-  $('ma-dl').addEventListener('input', capNhatDL);
+  selDL.addEventListener('change', () => {
+    const v = selDL.value;
+    if (v === '__them') { selDL.value = maTruoc; $('ten-dl').value = ''; $('ma-moi').value = ''; $('hop-dl').showModal(); setTimeout(() => $('ten-dl').focus(), 50); return; }
+    if (v === '__xoa') {
+      const d = daiLy.find(x => x.ma === maTruoc);
+      selDL.value = maTruoc;
+      if (!d) return bao('Chọn một đại lý trước rồi mới xoá');
+      if (!confirmXoa(d)) return;
+      daiLy = daiLy.filter(x => x !== d); ghi(K_DL, daiLy); veDaiLy(''); maTruoc = ''; capNhatDL(); bao('Đã xoá ' + d.ma);
+      return;
+    }
+    maTruoc = v; capNhatDL();
+  });
+  // Xoá cần bấm hai lần trong 4 giây (không dùng hộp xác nhận của trình duyệt)
+  let lanXoa = { ma: '', luc: 0 };
+  function confirmXoa(d) {
+    if (lanXoa.ma === d.ma && Date.now() - lanXoa.luc < 4000) return true;
+    lanXoa = { ma: d.ma, luc: Date.now() }; bao('Chọn “Xoá” lần nữa để xoá ' + d.ma); return false;
+  }
+  $('huy-dl').onclick = () => $('hop-dl').close();
+  $('form-dl').addEventListener('submit', e => {
+    e.preventDefault();
+    const ma = $('ma-moi').value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!ma) return;
+    const ten = $('ten-dl').value.trim();
+    const cu = daiLy.find(x => x.ma === ma);
+    if (cu) cu.ten = ten || cu.ten; else daiLy.push({ ten, ma });
+    ghi(K_DL, daiLy); veDaiLy(ma); maTruoc = ma; capNhatDL(); $('hop-dl').close();
+  });
   $('chep-link').onclick = () => chep(linkDL());
   $('chep-tin').onclick = () => chep(tinDL());
   capNhatDL();
