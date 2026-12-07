@@ -1242,7 +1242,7 @@ $('#ccText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ct
 /* ------------------------------------------------------------------ Bàn phím (máy tính) */
 document.addEventListener('keydown', (e) => {
   if (!im() || $('#editor').hidden) return;
-  if (e.target === ta || !$('#cc').hidden) return;
+  if (e.target === ta || e.target.isContentEditable || !$('#cc').hidden) return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
@@ -1414,6 +1414,7 @@ function ask({ title, text = '', input = null, ok = 'Đồng ý', danger = false
  * iPhone: Ảnh → Chia sẻ → "Sao chép ảnh" (hoặc Phím tắt "Quicknote") → mở Quicknote → Dán ảnh. */
 async function pasteFromClipboard() {
   try {
+    if (!navigator.clipboard?.read) throw new Error('no clipboard.read');
     const items = await navigator.clipboard.read();
     const files = [];
     for (const it of items) {
@@ -1425,9 +1426,42 @@ async function pasteFromClipboard() {
     $('#pasteBig').hidden = true; $('#pasteNew').hidden = true;
     addFiles(files);
   } catch (e) {
-    toast(IS_TOUCH ? 'Chưa dán được – chạm lại và chọn “Dán” nhé' : 'Trình duyệt không cho đọc bảng tạm – bấm Ctrl + V để dán');
+    if (IS_TOUCH) openPasteBox();
+    else toast('Trình duyệt không cho đọc bảng tạm – bấm Ctrl + V để dán');
   }
 }
+// Dự phòng: trình duyệt không cho đọc bộ nhớ tạm → ô để dán tay bằng menu “Dán” của iPhone / iPad
+const pasteBox = $('#pasteBox'), pbArea = $('#pbArea');
+function openPasteBox() {
+  pbArea.innerHTML = ''; pasteBox.hidden = false;
+  try { pbArea.focus({ preventScroll: true }); } catch {}
+}
+function closePasteBox() { pasteBox.hidden = true; pbArea.innerHTML = ''; pbArea.blur(); }
+async function pastedImages(dt) {
+  let files = [...(dt?.files || [])].filter(isImg);
+  if (!files.length) for (const it of dt?.items || []) if (it.kind === 'file' && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) files.push(f); }
+  return files;
+}
+pbArea.addEventListener('paste', async (e) => {
+  e.stopPropagation();
+  const files = await pastedImages(e.clipboardData);
+  if (files.length) {
+    e.preventDefault(); closePasteBox();
+    if (location.hash === '#dan') history.replaceState(null, '', location.pathname);
+    $('#pasteBig').hidden = true; $('#pasteNew').hidden = true;
+    addFiles(files); return;
+  }
+  // một số máy dán ảnh dưới dạng <img> → lấy lại ảnh từ đó
+  setTimeout(async () => {
+    const img = pbArea.querySelector('img');
+    if (img?.src) {
+      try { const b = await (await fetch(img.src)).blob(); closePasteBox(); addFiles([new File([b], 'anh-dan.png', { type: b.type || 'image/png' })]); return; } catch {}
+    }
+    pbArea.innerHTML = ''; toast('Bộ nhớ tạm chưa có ảnh – chụp lại rồi dán nhé');
+  }, 60);
+});
+pbArea.addEventListener('input', () => { if (!pbArea.querySelector('img')) pbArea.textContent = ''; });
+pasteBox.addEventListener('click', (e) => { if (e.target === pasteBox || e.target.closest('[data-pb=close]')) closePasteBox(); });
 $('#pasteBtn').addEventListener('click', pasteFromClipboard);
 $('#pasteNew').addEventListener('click', pasteFromClipboard);
 // iPhone / iPad: phím tắt chụp → chép ảnh → mở lại Safari (không mở tab mới) → Quicknote hiện nút dán ngay

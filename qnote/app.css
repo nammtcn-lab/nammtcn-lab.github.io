@@ -447,3 +447,16 @@ body:not(.is-touch) .touch-only { display: none; }
   box-shadow: 0 8px 24px rgba(37,99,235,.35); }
 .paste-new svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 .paste-new[hidden] { display: none; }
+
+/* ô dán ảnh dự phòng */
+.pastebox { position: fixed; inset: 0; z-index: 20; background: rgba(22,32,44,.4); display: flex; align-items: flex-start; justify-content: center;
+  padding: calc(env(safe-area-inset-top) + 70px) 14px 14px; }
+.pastebox[hidden] { display: none; }
+.pbcard { background: #fff; border-radius: 16px; padding: 16px; width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 12px;
+  box-shadow: 0 20px 50px rgba(0,0,0,.25); text-align: center; }
+.pbcard b { font-size: 17px; }
+.pbarea { min-height: 150px; border: 2.5px dashed var(--pri, #2563eb); border-radius: 14px; background: #eef4ff; outline: none;
+  display: flex; align-items: center; justify-content: center; color: var(--pri, #2563eb); font-weight: 700; font-size: 17px; overflow: hidden;
+  -webkit-user-select: text; user-select: text; caret-color: transparent; }
+.pbarea:empty::before { content: "Chạm giữ vào đây"; }
+.pbhint { margin: 0; font-size: 13px; color: var(--muted, #64707d); }

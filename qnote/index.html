@@ -12,8 +12,9 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=33" />
+  <link rel="stylesheet" href="./app.css?v=34" />
   <title>Quicknote</title>
+  <script>/* luôn dùng https – trang http không được đọc bộ nhớ tạm */ if (location.protocol === 'http:' && !/^(localhost|127\.|192\.168\.)/.test(location.hostname)) location.replace('https:' + location.href.slice(5));</script>
 <style id="hd-css">
 .hd { --pri:#2563eb; --bg:#f4f6f8; --line:#d9dfe5; --text:#16202c; --muted:#64707d; --red:#ef4444; }
 .hd * { box-sizing: border-box; }
@@ -425,8 +426,18 @@
     </div>
   </div>
 
+  <!-- Dán ảnh dự phòng: trình duyệt không cho đọc bộ nhớ tạm (Chrome iPhone / iPad…) → dán tay bằng menu “Dán” của máy -->
+  <div id="pasteBox" class="pastebox" hidden role="dialog" aria-modal="true">
+    <div class="pbcard">
+      <b>Chạm giữ vào ô bên dưới → chọn “Dán”</b>
+      <div id="pbArea" class="pbarea" contenteditable="true" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="none"></div>
+      <p class="pbhint">Trình duyệt này không cho Quicknote tự đọc ảnh vừa chụp, ae dán tay một lần là được.</p>
+      <button class="btn" data-pb="close">Đóng</button>
+    </div>
+  </div>
+
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=40"></script>
+  <script src="./app.js?v=41"></script>
 </body>
 </html>
