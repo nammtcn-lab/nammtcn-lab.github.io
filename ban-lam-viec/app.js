@@ -58,13 +58,15 @@
     { id: 'viec', ten: 'Việc đang làm', o: [
       // Mỗi nút mở thẳng vào dự án tương ứng trên Claude
       { t: 'Namboard', u: 'https://claude.ai/code/project/chan_01U9gYJqjHFsgDgLDL1TBATB', g: 'note', c: '#533AFD' },
+      { t: 'Sổ tay online', u: '', g: 'book', c: '#B42854' },
+      { t: 'Sách sửa nhà', u: '', g: 'note', c: '#D97706' },
       { t: 'EasyPlan', u: '', img: '../ve-hien-trang/app/icon-192.png' },
-      { t: 'Quicknote', u: '', img: '../qnote/apple-touch-icon.png' },
-      { t: 'Mindmap', u: '', g: 'mind', c: '#F44BCC' },
-      { t: 'Bảng ý tưởng', u: '', g: 'board', c: '#FF6118' },
-      { t: 'Bản thảo sách', u: '', g: 'book', c: '#B42854' },
-      { t: 'Thu chi', u: '', g: 'coins', c: '#0E9F6E' },
-      { t: 'Sổ tay online', u: '', g: 'folder', c: '#2563EB' },
+      { t: 'Auto cabinet', u: '', g: 'box', c: '#0E9F6E' },
+      { t: 'Auto cabinet SU', u: '', g: 'box', c: '#2563EB' },
+      { t: 'Cabinet 3D export', u: '', g: 'box', c: '#7F7DFC' },
+      { t: 'archlib.vn', u: '', g: 'folder', c: '#061B31' },
+      { t: 'Đọc lưu tin FB', u: '', g: 'link', c: '#0866FF' },
+      { t: 'Đăng ký KD', u: '', g: 'note', c: '#64748D' },
     ] },
     { id: 'cong-cu', ten: 'Công cụ', o: [
       { t: 'Claude', u: 'https://claude.ai' },
@@ -92,7 +94,7 @@
     ['CB-SU-CHUNG-CU', 'Combo SketchUp + Chung cư'], ['CB-SU-DU-TOAN', 'Combo SketchUp + Dự toán'], ['CB-SU-SALE', 'Combo SketchUp + Sale'],
   ];
 
-  const K_NHOM = 'ban-lam-viec.nhom.v2', K_TL = 'ban-lam-viec.tra-loi.v1', K_MA = 'ban-lam-viec.ma.v1', K_SP = 'ban-lam-viec.sp.v1';
+  const K_NHOM = 'ban-lam-viec.nhom.v3', K_TL = 'ban-lam-viec.tra-loi.v1', K_MA = 'ban-lam-viec.ma.v1', K_SP = 'ban-lam-viec.sp.v1';
   const doc = (k, md) => { try { return JSON.parse(localStorage.getItem(k)) || md; } catch { return md; } };
   const ghi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const sao = x => JSON.parse(JSON.stringify(x));
