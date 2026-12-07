@@ -811,9 +811,20 @@ const taUp = () => { taDrag = null; };
 ta.addEventListener('pointerup', taUp); ta.addEventListener('pointercancel', taUp);
 ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); finishEdit(); } });
 window.visualViewport?.addEventListener('resize', () => setTimeout(keepTAVisible, 50));
+// Bảng màu dời được: kéo nút ⋮ trên cùng; nhớ chỗ đặt (Nam 07/12/2026 – đừng che góc ảnh đang ghi chú)
+let optsPos = (() => { try { return JSON.parse(localStorage.getItem('qnote.optsPos') || 'null'); } catch { return null; } })();
 function fitOpts() {
   const vv = window.visualViewport; if (!vv || !opts) return;
   const r = stage.getBoundingClientRect();
+  if (optsPos && opts.firstChild) {
+    const w = opts.offsetWidth, h = opts.offsetHeight;
+    const x = clamp(optsPos.x, 4, Math.max(4, r.width - w - 4)), y = clamp(optsPos.y, 4, Math.max(4, r.height - h - 4));
+    Object.assign(opts.style, { left: x + 'px', top: y + 'px', right: 'auto', transform: 'none' });
+    opts.classList.toggle('onright', x + w / 2 > r.width / 2);
+    const row = opts.querySelector('.row'); if (row) row.style.maxHeight = Math.max(110, r.height - y - 22) + 'px';
+    return;
+  }
+  Object.assign(opts.style, { left: '', right: '', transform: '' }); opts.classList.remove('onright');
   const top = Math.max(8, vv.offsetTop - r.top + 8);                 // trang bị đẩy lên khi gõ → bám theo
   const bottom = Math.min(r.bottom, vv.offsetTop + vv.height) - r.top - 8;
   opts.style.top = top + 'px';
@@ -868,7 +879,7 @@ function renderOpts() {
   setTimeout(() => { try { fitOpts(); } catch {} }, 0);
   const m = im(); if (!m) { opts.innerHTML = ''; return; }
   if (S.crop) {
-    opts.innerHTML = `<div class="row"><span class="msg">Kéo các góc để cắt ảnh</span>
+    opts.innerHTML = `<div class="row"><button class="grip" title="Kéo để dời bảng màu · chạm đúp để về chỗ cũ" aria-label="Dời bảng màu"><i></i><i></i><i></i></button><span class="msg">Kéo các góc để cắt ảnh</span>
       <button class="btn small" data-o="crop-reset">Toàn ảnh</button><button class="btn small" data-o="crop-cancel">Huỷ</button>
       <button class="btn small primary" data-o="crop-ok">Xong</button></div>`;
     return;
@@ -909,7 +920,7 @@ function renderOpts() {
     r2 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity'));
     r2 += slider('textOpacity', 'Chữ', curVal(o, 'text', 'textOpacity'));
   }
-  opts.innerHTML = `<div class="row">${r1}</div>` + (r2 ? `<div class="row r2">${r2}</div>` : '');
+  opts.innerHTML = `<div class="row"><button class="grip" title="Kéo để dời bảng màu · chạm đúp để về chỗ cũ" aria-label="Dời bảng màu"><i></i><i></i><i></i></button>${r1}</div>` + (r2 ? `<div class="row r2">${r2}</div>` : '');
 }
 function seg(items, on) {
   return `<span class="seg">${items.map(([k, l]) => `<button data-target="${k}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</span>`;
@@ -928,7 +939,23 @@ function applyProp(fn, opt = {}) {
   if (!opt.noRender) renderOpts();
   draw(); if (editing) placeTA();
 }
-opts.addEventListener('pointerdown', (e) => { if (editing && e.target.closest('button')) e.preventDefault(); });
+opts.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.grip')) {                      // kéo bảng màu đi chỗ khác
+    e.preventDefault(); e.stopPropagation();
+    const sr = stage.getBoundingClientRect(), orr = opts.getBoundingClientRect();
+    const d = { id: e.pointerId, px: e.clientX, py: e.clientY, x: orr.left - sr.left, y: orr.top - sr.top };
+    const mv = (ev) => { if (ev.pointerId !== d.id) return; optsPos = { x: d.x + ev.clientX - d.px, y: d.y + ev.clientY - d.py }; fitOpts(); };
+    const end = (ev) => { if (ev.pointerId !== d.id) return; window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      try { localStorage.setItem('qnote.optsPos', JSON.stringify(optsPos)); } catch {} };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    return;
+  }
+  if (editing && e.target.closest('button')) e.preventDefault();
+});
+opts.addEventListener('dblclick', (e) => {               // chạm đúp nút ⋮ = về chỗ mặc định
+  if (!e.target.closest('.grip')) return;
+  optsPos = null; try { localStorage.removeItem('qnote.optsPos'); } catch {} fitOpts();
+});
 opts.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const { o, type } = ctxObj();

@@ -462,3 +462,10 @@ body:not(.is-touch) .touch-only { display: none; }
   -webkit-user-select: text; user-select: text; caret-color: transparent; }
 .pbarea:empty::before { content: "Chạm giữ vào đây"; }
 .pbhint { margin: 0; font-size: 13px; color: var(--muted, #64707d); }
+
+/* nút kéo dời bảng màu */
+#opts .grip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5px; width: 30px; height: 18px; margin: -2px auto 0;
+  padding: 0; border-radius: 6px; cursor: grab; touch-action: none; color: #9aa5b1; flex: none; }
+#opts .grip i { display: block; width: 16px; height: 2px; border-radius: 2px; background: currentColor; }
+#opts .grip:active { cursor: grabbing; color: var(--pri); }
+#opts.onright .r2 { left: auto; right: calc(100% + 8px); }
