@@ -1009,6 +1009,7 @@ $('.topbar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tool) { closeMenu(); return setTool(b.dataset.tool); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
+  if (b.dataset.act === 'paste') { closeMenu(); finishEdit(); pasteFromClipboard(); }
   if (b.dataset.act === 'back') goHome();
   if (b.dataset.act === 'undo') { closeMenu(); if (S.crop) cancelCrop(); else undo(); }
   if (b.dataset.act === 'send') send();
