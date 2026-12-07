@@ -165,9 +165,11 @@
 
   /* ---------- Gửi nhanh: link chiết khấu ---------- */
   // Danh sách đại lý lưu trên máy. Muốn mọi máy giống nhau thì thêm vào DAI_LY_MAC_DINH.
-  const DAI_LY_MAC_DINH = [{ ten: 'Vũ Hiền', ma: 'VUHIENHAU' }];
+  const DAI_LY_MAC_DINH = [{ ten: 'Vũ Hiền', ma: 'VUHIENHAU' }, { ten: '', ma: 'TAICAD' }, { ten: '', ma: 'KHANHDANG' }, { ten: '', ma: 'HUY35' }, { ten: '', ma: 'AICOMPLEX' }, { ten: '', ma: 'LZSTUDIO' }, { ten: '', ma: 'HOANGDONG' }, { ten: '', ma: 'DIEULINH' }, { ten: '', ma: 'D95' }, { ten: '', ma: 'MAISONLEE' }, { ten: '', ma: 'MINHLAM' }];
   const K_DL = 'ban-lam-viec.dai-ly.v1';
-  let daiLy = doc(K_DL, sao(DAI_LY_MAC_DINH));
+  let daiLy = doc(K_DL, []);
+  // Luôn có đủ các mã gắn sẵn, kể cả trên máy đã lưu danh sách cũ
+  DAI_LY_MAC_DINH.forEach(d => { if (!daiLy.some(x => x.ma === d.ma)) daiLy.push({ ...d }); });
   const sel = $('chon-sp'), selDL = $('ma-dl');
   sel.replaceChildren(...SAN_PHAM.map(([m, t]) => new Option(t, m)));
   sel.value = doc(K_SP, 'SOTAY-IN');
