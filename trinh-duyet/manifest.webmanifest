@@ -1,6 +1,6 @@
 {
-  "name": "Trang nhà của Nam",
-  "short_name": "Trang nhà",
+  "name": "Bàn làm việc của Nam",
+  "short_name": "Bàn làm việc",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
