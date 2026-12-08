@@ -18,6 +18,12 @@ const SIZE_K = WIDE ? 0.82 : 1;
 // cỡ chữ mặc định: máy tính / iPad bằng 50% điện thoại (ảnh màn hình máy tính rất to – Nam 02/12/2026)
 const TEXT_BASE = 0.042 * (WIDE ? 0.5 : 1);
 const lwOf = (u, i) => Math.max(2, Math.round(u * WIDTHS[i] * SIZE_K));
+// Cỡ nét / chữ / số tính theo MÀN HÌNH (không theo kích thước ảnh) → ảnh nào, phóng to cỡ nào thì
+// mũi tên, chữ, số cũng cân nhau như nhìn thấy (Nam 08/12/2026: mũi tên to mà chữ bé lít nhít)
+const LW_PX = [2, 3.2, 5.2];                                   // 3 độ dày nét, px trên màn hình
+const scr = () => 1 / (S.view.s || 1);                        // 1px màn hình = ? px ảnh
+const lwScr = (i) => +(LW_PX[i] * scr()).toFixed(2);
+const textPx = () => (WIDE ? 15 : 16) * scr();                 // cỡ chữ mặc định ~15–16px trên màn hình
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', IS_TOUCH);
 
@@ -302,7 +308,7 @@ function drawObj(c, o) {
 }
 function arrowGeom(o) {
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, len = Math.hypot(dx, dy) || 1;
-  const head = Math.min(len * 0.7, (o.lw * 3.2 + 14 * SIZE_K) * (WIDE ? 0.75 : 1));   // iPad / máy tính: đầu mũi tên nhỏ hơn 25%
+  const head = Math.min(len * 0.7, o.hd || (o.lw * 3.2 + 14 * SIZE_K) * (WIDE ? 0.75 : 1));   // hd: cỡ đầu mũi tên theo màn hình lúc vẽ
   const hw = head * 0.58;
   const ux = dx / len, uy = dy / len;
   return { len, head, hw, ux, uy, bx: o.x2 - ux * head, by: o.y2 - uy * head };
@@ -341,7 +347,7 @@ function rectPts(o) { const r = normRect(o), s = o.sk || 0; return [[r.x, r.y], 
 function drawRect(c, o) {
   const r = normRect(o);
   if (o.sk) { const P = rectPts(o); c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) c.lineTo(P[i][0], P[i][1]); c.closePath(); }
-  else rrPath(c, r.x, r.y, r.w, r.h, o.rounded ? o.lw * 2.5 + 6 : 0);
+  else rrPath(c, r.x, r.y, r.w, r.h, o.rounded ? o.lw * 4 : 0);
   if (o.filled) { c.globalAlpha = o.fillOpacity; c.fillStyle = o.fill; c.fill(); c.globalAlpha = 1; }
   c.strokeStyle = o.color; c.lineWidth = o.lw; c.stroke();
 }
@@ -396,7 +402,7 @@ function drawPen(c, o) {
 
 // Số thứ tự ①②③: hình tròn màu, viền trắng, số ở giữa
 const NUM_K = [0.75, 1, 1.4];
-const numR = (m, wl) => Math.max(9, Math.round(unit(m) * 0.032 * SIZE_K * (WIDE ? 0.8 : 1) * NUM_K[wl]));
+const numR = (m, wl) => +((IS_TOUCH ? 13 : 12) * NUM_K[wl] * scr()).toFixed(2);
 // Chữ gắn vào số: luôn nằm ngay sau số, căn giữa theo chiều dọc. Đổi cỡ / độ rộng chữ không ảnh hưởng số.
 function syncAtt(m = im()) {
   if (!m) return;
@@ -406,14 +412,14 @@ function syncAtt(m = im()) {
     if (!n) { delete o.att; continue; }
     if (n.t === 'arrow' && o.free) {          // chữ tự do: ĐẦU mũi tên đứng yên, đuôi bám theo ô chữ (Nam 08/12/2026)
       const t = textMetrics({ ...o, text: o.text || ' ' }), hw = t.bw / 2, hh = t.bh / 2;
-      const cx = o.x + hw, cy = o.y + hh, dx = n.x2 - cx, dy = n.y2 - cy, gap = n.lw * 2 + 8;
+      const cx = o.x + hw, cy = o.y + hh, dx = n.x2 - cx, dy = n.y2 - cy, gap = n.lw * 3.5;
       const k = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
       if (k < 1) { const L = Math.hypot(dx, dy) || 1; n.x1 = cx + dx * k + dx / L * gap; n.y1 = cy + dy * k + dy / L * gap; }
       continue;
     }
     if (n.t === 'arrow') {                    // mũi tên kèm chữ: ô chữ đặt ở đuôi mũi tên, phía ngược hướng mũi tên chỉ
       const c = cropOf(m), t = textMetrics({ ...o, text: o.text || ' ' });
-      const dx = n.x2 - n.x1, dy = n.y2 - n.y1, gap = n.lw * 3 + 14;   // chữ cách đuôi mũi tên rõ hơn (Nam 08/12)
+      const dx = n.x2 - n.x1, dy = n.y2 - n.y1, gap = n.lw * 5;   // chữ cách đuôi mũi tên rõ hơn (Nam 08/12)
       if (Math.abs(dx) >= Math.abs(dy)) { o.x = dx > 0 ? n.x1 - t.bw - gap : n.x1 + gap; o.y = n.y1 - t.bh / 2; }
       else { o.x = n.x1 - t.bw / 2; o.y = dy > 0 ? n.y1 - t.bh - gap : n.y1 + gap; }
       o.x = clamp(o.x, c.x, Math.max(c.x, c.x + c.w - t.bw)); o.y = clamp(o.y, c.y, Math.max(c.y, c.y + c.h - t.bh));
@@ -798,18 +804,18 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('dblclick', (e) => e.preventDefault());
 
 function newObj(tool, p) {
-  const m = im(), u = unit(m), P = prefs[tool];
-  const lw = () => lwOf(u, P.wl);
-  if (tool === 'line') return { id: uid(), t: 'line', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw(), dash: P.dash };
-  if (tool === 'arrow') return { id: uid(), t: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw() };
-  if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(),
+  const m = im(), P = prefs[tool];
+  const lw = () => lwScr(P.wl);
+  if (tool === 'line') return { id: uid(), t: 'line', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw(), wl: P.wl, dash: P.dash };
+  if (tool === 'arrow') return { id: uid(), t: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw(), wl: P.wl, hd: +((10 + LW_PX[P.wl] * 2.6) * scr()).toFixed(2) };
+  if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(), wl: P.wl,
     filled: P.filled, fill: P.fill, fillOpacity: P.fillOpacity, rounded: P.rounded };
   if (tool === 'num') {                       // giữ số nằm trọn trong ảnh
     const r = numR(m, P.wl), c = cropOf(m);
     return { id: uid(), t: 'num', x: clamp(p.x, c.x + r, c.x + c.w - r), y: clamp(p.y, c.y + r, c.y + c.h - r), n: nextNum(m), wl: P.wl, r, color: P.color };
   }
-  if (tool === 'pen') return { id: uid(), t: 'pen', p: [+p.x.toFixed(1), +p.y.toFixed(1)], color: P.color, lw: lw() };
-  const size = Math.round(u * TEXT_BASE * P.sizeK), c = cropOf(m);
+  if (tool === 'pen') return { id: uid(), t: 'pen', p: [+p.x.toFixed(1), +p.y.toFixed(1)], color: P.color, lw: lw(), wl: P.wl };
+  const size = +(textPx() * P.sizeK).toFixed(2), c = cropOf(m);
   const w = Math.round(Math.min(c.w * 0.75, size * 14));
   return { id: uid(), t: 'text', x: clamp(p.x - size * 0.6, c.x, c.x + c.w - size * 2), y: p.y - size * 0.9, w, size,
     text: '', color: P.color, bg: P.bg, bgOpacity: P.bgOpacity, textOpacity: P.textOpacity, align: P.align };
@@ -975,7 +981,7 @@ function ctxObj() {
 function curVal(o, type, key) { return o ? o[key] : prefs[type][key]; }
 function widthLevel(o, type) {
   if (!o) return prefs[type].wl;
-  if (o.t === 'num') return o.wl ?? 1;
+  if (o.wl != null) return o.wl;
   const u = unit(im()); let best = 0, bd = Infinity;
   WIDTHS.forEach((k, i) => { const d = Math.abs(u * k * SIZE_K - o.lw); if (d < bd) { bd = d; best = i; } });
   return best;
@@ -1021,7 +1027,7 @@ function renderOpts() {
     if (filled) r2 += slider('fillOpacity', 'Đậm', curVal(o, 'rect', 'fillOpacity'));
   }
   if (S.more && type === 'text') {
-    const sizeK = o ? o.size / (unit(m) * TEXT_BASE) : prefs.text.sizeK;
+    const sizeK = o ? o.size / textPx() : prefs.text.sizeK;
     r2 += slider('sizeK', 'Cỡ', sizeK, 0.4, 3, 0.05, false);
     r2 += `<button class="ic sm" data-o="align" title="Căn lề">${IC.al[curVal(o, 'text', 'align')]}</button>`;
     r2 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity'));
@@ -1078,7 +1084,13 @@ opts.addEventListener('click', (e) => {
   if (b.dataset.wl) {
     const i = +b.dataset.wl;
     S.eraser = false;
-    applyProp((p, ob) => { if (p) p.wl = i; else if (ob.t === 'num') { ob.wl = i; ob.r = numR(im(), i); } else ob.lw = lwOf(unit(im()), i); });
+    applyProp((p, ob) => {
+      if (p) { p.wl = i; return; }
+      const old = widthLevel(ob, ob.t);                      // đổi độ dày theo tỉ lệ, giữ cỡ đang thấy
+      if (ob.t === 'num') ob.r = ob.r * NUM_K[i] / NUM_K[old];
+      else { ob.lw = ob.lw * LW_PX[i] / LW_PX[old]; if (ob.hd) ob.hd = ob.hd * (10 + LW_PX[i] * 2.6) / (10 + LW_PX[old] * 2.6); }
+      ob.wl = i;
+    });
     return;
   }
   switch (b.dataset.o) {
@@ -1106,7 +1118,7 @@ opts.addEventListener('input', (e) => {
   if (!slBefore) slBefore = snap(im());
   el.nextElementSibling.textContent = key === 'sizeK' ? '×' + v.toFixed(1) : Math.round(v * 100) + '%';
   applyProp((p, ob) => {
-    if (key === 'sizeK') { if (p) p.sizeK = v; else { const ns = Math.round(unit(im()) * TEXT_BASE * v); ob.w = ob.w * ns / ob.size; ob.size = ns; } }
+    if (key === 'sizeK') { if (p) p.sizeK = v; else { const ns = +(textPx() * v).toFixed(2); ob.w = ob.w * ns / ob.size; ob.size = ns; } }
     else (p || ob)[key] = v;
   }, { noUndo: true, noRender: true });
 });
