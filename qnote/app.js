@@ -349,6 +349,14 @@ function syncAtt(m = im()) {
     if (o.t !== 'text' || !o.att) continue;
     const n = m.objects.find((x) => x.id === o.att);
     if (!n) { delete o.att; continue; }
+    if (n.t === 'arrow') {                    // mũi tên kèm chữ: ô chữ đặt ở đuôi mũi tên, phía ngược hướng mũi tên chỉ
+      const c = cropOf(m), t = textMetrics({ ...o, text: o.text || ' ' });
+      const dx = n.x2 - n.x1, dy = n.y2 - n.y1, gap = n.lw * 1.5 + 4;
+      if (Math.abs(dx) >= Math.abs(dy)) { o.x = dx > 0 ? n.x1 - t.bw - gap : n.x1 + gap; o.y = n.y1 - t.bh / 2; }
+      else { o.x = n.x1 - t.bw / 2; o.y = dy > 0 ? n.y1 - t.bh - gap : n.y1 + gap; }
+      o.x = clamp(o.x, c.x, Math.max(c.x, c.x + c.w - t.bw)); o.y = clamp(o.y, c.y, Math.max(c.y, c.y + c.h - t.bh));
+      continue;
+    }
     o.x = n.x + n.r * 1.45;
     // chữ dài: ô chữ không vượt quá mép phải ảnh → tự xuống dòng như chữ thường
     const c = cropOf(m), maxW = c.x + c.w - o.x - n.r * 0.3;
@@ -537,7 +545,7 @@ function beginGesture(q, e) {
     if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
     return { ...g, kind: 'num' };
   }
-  if (S.tool === 'arrow' || S.tool === 'line' || S.tool === 'rect' || S.tool === 'pen') {
+  if (S.tool === 'arrow' || S.tool === 'arrowtext' || S.tool === 'line' || S.tool === 'rect' || S.tool === 'pen') {
     // Chạm vào hình VỪA VẼ (cả trong lòng khung) hoặc vào nét của hình khác → chọn & kéo di chuyển, không vẽ hình mới
     if (sel && S.tool !== 'pen') {
       const bb = bbox(sel), t = (IS_TOUCH ? 14 : 7) / S.view.s;
@@ -584,7 +592,7 @@ function moveGesture(g, q, e) {
     }
     case 'draw': {
       if (first) {
-        const o = newObj(S.tool, g.p0);
+        const o = newObj(S.tool === 'arrowtext' ? 'arrow' : S.tool, g.p0);
         m.objects.push(o); g.obj = o;
         if (S.tool !== 'pen') S.sel = o.id; else S.sel = null;
         S.selTap = false;
@@ -649,6 +657,10 @@ function endGesture(g, cancelled) {
                  (o.t === 'rect' && (Math.abs(o.w) < 4 / S.view.s || Math.abs(o.h) < 4 / S.view.s));
     if (tiny) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; refresh(); return; }
     if (o.t === 'rect') Object.assign(o, normRect(o));
+    if (o.t === 'arrow' && S.tool === 'arrowtext') {     // mũi tên kèm chữ: kéo xong là gõ chữ ngay ở đuôi
+      const t = newObj('text', { x: o.x1, y: o.y1 }); t.att = o.id; m.objects.push(t); syncAtt(m);
+      S.sel = t.id; startEdit(t, g.before); return;
+    }
   }
   if (g.kind === 'handle') { const o = getObj(S.sel); if (o?.t === 'rect') Object.assign(o, normRect(o)); }
   if (g.kind === 'crop') { draw(); return; }
@@ -796,7 +808,7 @@ let taDrag = null;
 ta.addEventListener('pointerdown', (e) => {
   const o = getObj(editing?.id); if (!o) return;
   const d = (o.att && getObj(o.att)) || o;      // chữ gắn số: kéo ô chữ = kéo cả số
-  taDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, d, ox: d.x, oy: d.y, on: false };
+  taDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, d, ox: d.x, oy: d.y, orig: structuredClone(d), on: false };
 });
 ta.addEventListener('pointermove', (e) => {
   if (!taDrag || e.pointerId !== taDrag.id) return;
@@ -805,7 +817,10 @@ ta.addEventListener('pointermove', (e) => {
   if (!taDrag.on) { taDrag.on = true; try { ta.setPointerCapture(e.pointerId); } catch {} }
   e.preventDefault();
   const o = getObj(editing?.id); if (!o) return;
-  taDrag.d.x = taDrag.ox + dx / S.view.s; taDrag.d.y = taDrag.oy + dy / S.view.s; syncAtt(); draw();
+  const d = taDrag.d, a = taDrag.orig, kx = dx / S.view.s, ky = dy / S.view.s;
+  if (d.t === 'arrow') { d.x1 = a.x1 + kx; d.y1 = a.y1 + ky; d.x2 = a.x2 + kx; d.y2 = a.y2 + ky; }
+  else { d.x = taDrag.ox + kx; d.y = taDrag.oy + ky; }
+  syncAtt(); draw();
 });
 const taUp = () => { taDrag = null; };
 ta.addEventListener('pointerup', taUp); ta.addEventListener('pointercancel', taUp);
@@ -865,7 +880,7 @@ function ctxObj() {
   // đối tượng đang chọn (nếu có) và kiểu tùy chọn cần hiển thị
   const o = getObj(S.sel);
   if (o) return { o, type: o.t };
-  return { o: null, type: S.tool };
+  return { o: null, type: S.tool === 'arrowtext' ? 'arrow' : S.tool };
 }
 function curVal(o, type, key) { return o ? o[key] : prefs[type][key]; }
 function widthLevel(o, type) {
@@ -1013,7 +1028,7 @@ function deleteSel() {
   const m = im(), o = getObj(S.sel); if (!o) return;
   if (editing) { editing = null; ta.hidden = true; }
   const before = snap(m);
-  if (o.t === 'num') for (const x of m.objects) if (x.att === o.id) delete x.att;   // xoá số: chữ ở lại
+  for (const x of m.objects) if (x.att === o.id) delete x.att;   // xoá số / mũi tên: chữ ở lại
   m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; pushUndo(before); refresh();
 }
 function clearAll() {
@@ -1029,6 +1044,7 @@ function setTool(t) {
   if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
   S.tool = (t === 'hand' || S.tool === t) ? null : t;
   if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · chạm vào số ① để viết ngay sau số');
+  if (S.tool === 'arrowtext') toast('Kéo mũi tên tới chỗ cần chỉ · thả ra là gõ chữ ngay ở đuôi');
   if (S.tool === 'num') toast('Chạm lên ảnh để đánh số 1, 2, 3… · kéo số để dời chỗ');
   S.sel = null; S.eraser = false; S.target = 'main';
   refresh();
@@ -1280,7 +1296,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
   if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
   if (k === 'enter' && S.crop) { applyCrop(); return; }
-  const map = { a: 'arrow', l: 'line', r: 'rect', t: 'text', n: 'num', c: 'crop', h: 'hand', v: 'hand' };
+  const map = { a: 'arrow', g: 'arrowtext', l: 'line', r: 'rect', t: 'text', n: 'num', h: 'hand', v: 'hand' };
   if (map[k]) setTool(map[k]);
   if (k === '0') fitView();
   if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);
