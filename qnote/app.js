@@ -260,7 +260,7 @@ function paint() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (S.crop) paintCrop(); else paintSelection();
   if (editing) placeTA();
-  placeDel();
+  placeDel(); placeSelDel();
 }
 // nút X ở góc dưới bên trái ảnh: bỏ ảnh này khỏi lượt đang làm
 const delBtn = $('#delImg');
@@ -273,6 +273,23 @@ function placeDel() {
   delBtn.style.top = clamp(q.y - 46, 8, H - 44) + 'px';
 }
 delBtn.addEventListener('click', () => { closeMenu(); deleteImage(); });
+// nút ✕ nhỏ ngay cạnh nét đang chọn: xoá nhanh, khỏi phải tìm thùng rác (Nam 08/12/2026)
+const selDel = $('#selDel');
+function placeSelDel() {
+  const o = getObj(S.sel);
+  if (!o || S.crop || editing || G) { selDel.hidden = true; return; }
+  let q;
+  if (o.t === 'arrow' || o.t === 'line') {                 // đường / mũi tên: bên trái đầu thấp hơn
+    const lo = o.y2 >= o.y1 ? { x: o.x2, y: o.y2 } : { x: o.x1, y: o.y1 };
+    const s = toScr(lo.x, lo.y); q = { x: s.x - 44, y: s.y - 6 };
+  } else {                                                  // nét tự do, khung, chữ, số: góc dưới bên trái
+    const b = bbox(o), s = toScr(b.x, b.y + b.h); q = { x: s.x - 36, y: s.y + 4 };
+  }
+  selDel.hidden = false;
+  selDel.style.left = clamp(q.x, 6, W - 40) + 'px';
+  selDel.style.top = clamp(q.y, 6, H - 40) + 'px';
+}
+selDel.addEventListener('click', () => { deleteSel(); });
 
 function drawObj(c, o) {
   c.save();

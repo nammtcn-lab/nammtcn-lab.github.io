@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./app.css?v=45" />
+  <link rel="stylesheet" href="./app.css?v=46" />
   <title>Quicknote</title>
   <script>/* luôn dùng https – trang http không được đọc bộ nhớ tạm */ if (location.protocol === 'http:' && !/^(localhost|127\.|192\.168\.)/.test(location.hostname)) location.replace('https:' + location.href.slice(5));</script>
 <style id="hd-css">
@@ -153,6 +153,7 @@
       <canvas id="cv"></canvas>
       <textarea id="ta" rows="1" spellcheck="false" autocapitalize="sentences" hidden></textarea>
       <button id="micBtn" class="mic-btn" hidden title="Nói để nhập chữ (tiếng Việt)"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Nói</span></button>
+      <button id="selDel" class="sel-del" hidden title="Xoá nét đang chọn" aria-label="Xoá nét đang chọn"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
       <button id="delImg" class="del-img" hidden title="Bỏ ảnh này khỏi Quicknote" aria-label="Bỏ ảnh này"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <button id="pasteNew" class="paste-new" hidden><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h4"/></svg>Dán ảnh vừa chụp</button>
       <div id="menu" class="menu" hidden></div>
@@ -443,6 +444,6 @@
 
   <div id="dlg" hidden></div>
   <div id="toast" hidden></div>
-  <script src="./app.js?v=49"></script>
+  <script src="./app.js?v=50"></script>
 </body>
 </html>
