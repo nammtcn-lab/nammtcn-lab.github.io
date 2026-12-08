@@ -1052,6 +1052,11 @@ function setTool(t) {
 $('.topbar').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tool) { closeMenu(); return setTool(b.dataset.tool); }
+  // Điện thoại: 1 nút làm 2 việc để bớt biểu tượng (Nam 08/12/2026)
+  //  · Ảnh: chạm 1 lần = mở ảnh, chạm 2 lần = dán ảnh vừa chụp
+  //  · Chép: chạm 1 lần = chép ảnh, chạm 2 lần = lưu / tải ảnh xuống
+  if (!WIDE && b.dataset.act === 'add') { closeMenu(); finishEdit(); return dualTap(b, () => $('#file2').click(), () => pasteFromClipboard()); }
+  if (!WIDE && b.dataset.act === 'copy') { closeMenu(); return dualTap(b, () => copyImage(), () => save()); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
   if (b.dataset.act === 'paste') { closeMenu(); finishEdit(); pasteFromClipboard(); }
   if (b.dataset.act === 'back') goHome();
@@ -1067,6 +1072,13 @@ $('.pager').addEventListener('click', (e) => {
   if (b.dataset.act === 'prev') go(-1);
   if (b.dataset.act === 'next') go(1);
 });
+// chạm 1 lần / chạm 2 lần trên cùng một nút; việc chạm 1 lần chạy sau 280ms (trình duyệt vẫn coi là đang chạm)
+let dualT = 0, dualBtn = null;
+function dualTap(b, single, double) {
+  if (dualBtn === b && dualT) { clearTimeout(dualT); dualT = 0; dualBtn = null; double(); return; }
+  clearTimeout(dualT); dualBtn = b;
+  dualT = setTimeout(() => { dualT = 0; dualBtn = null; single(); }, 280);
+}
 const menu = $('#menu');
 function closeMenu() { menu.hidden = true; }
 menu.addEventListener('click', (e) => {
@@ -1296,7 +1308,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
   if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
   if (k === 'enter' && S.crop) { applyCrop(); return; }
-  const map = { a: 'arrow', g: 'arrowtext', l: 'line', r: 'rect', t: 'text', n: 'num', h: 'hand', v: 'hand' };
+  const map = { a: 'arrowtext', g: 'arrowtext', l: 'line', r: 'rect', t: 'text', n: 'num', h: 'hand', v: 'hand' };
   if (map[k]) setTool(map[k]);
   if (k === '0') fitView();
   if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);

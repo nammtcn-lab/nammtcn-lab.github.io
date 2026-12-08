@@ -513,3 +513,8 @@ body.is-touch #opts .grip { height: 30px; }
 .soc svg { stroke: none; }
 .soc-web svg { fill: none; stroke: #fff; stroke-width: 1.6; }
 .soc-zalo svg text { fill: #fff; stroke: none; }
+
+/* điện thoại: Dán gộp vào nút Ảnh (chạm 2 lần), Lưu gộp vào nút Chép (chạm 2 lần) */
+@media (max-width: 699px) { #editor .topbar [data-act=paste], #editor .topbar [data-act=save] { display: none; } }
+
+.tbtn { touch-action: manipulation; }
