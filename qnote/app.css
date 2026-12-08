@@ -518,3 +518,6 @@ body.is-touch #opts .grip { height: 30px; }
 @media (max-width: 699px) { #editor .topbar [data-act=paste], #editor .topbar [data-act=save] { display: none; } }
 
 .tbtn { touch-action: manipulation; }
+
+.acts .boardbtn { grid-column: 1 / -1; }
+.acts .boardbtn svg { color: var(--pri); }

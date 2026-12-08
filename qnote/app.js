@@ -116,16 +116,17 @@ function releaseImgs() {
 }
 
 /* Thêm ảnh vào thư mục đang mở (chưa có thì tạo thư mục mới theo ngày giờ) rồi mở ngay để chú thích */
-async function addFiles(files, fresh = S.screen === 'home') {
+async function addFiles(files, fresh = S.screen === 'home', board = false) {
   const list = [...files].filter(isImg);
   if (!list.length) return;
   if (fresh || !S.folder) await newSession();   // từ màn hình đầu = bắt đầu lượt ảnh mới
-  let added = 0, firstShown = false;
+  let added = 0, firstShown = false; const newIds = new Set();
   for (const f of list) {
     try {
       const now = Date.now() + added;
       const m = memImage({ id: uid(), folderId: S.folder.id, name: f.name || 'anh', type: f.type || 'image/jpeg', blob: f,
-        crop: null, objects: [], created: now, updated: now });
+        crop: null, objects: [], created: now, updated: now, board });
+      newIds.add(m.id);
       if (!firstShown) await ensureImg(m);          // chỉ giải mã ảnh đầu tiên → mở ra chú thích ngay
       S.images.push(m); added++;
       if (!firstShown) { firstShown = true; S.tool = null; showEditor(S.images.length - 1); }   // mở ảnh không tự chọn công cụ
@@ -133,6 +134,41 @@ async function addFiles(files, fresh = S.screen === 'home') {
     } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
   }
   if (added > 1) toast('Đã mở ' + added + ' ảnh – bấm ‹ › ở dưới để chuyển ảnh');
+  // có ảnh thật rồi → bỏ các trang trắng chưa vẽ gì cho gọn
+  if (added && !board) {
+    const empties = S.images.filter((x) => x.board && !x.objects.length && !newIds.has(x.id)).map((x) => x.id);
+    if (empties.length) { await removeImages(empties); showEditor(Math.max(0, S.images.findIndex((x) => newIds.has(x.id)))); }
+  }
+}
+
+/* ------------------------------------------------------------------ Trang trắng nền chấm để vẽ tự do (kiểu Freeform)
+ * Mở Quicknote là vào thẳng trang trắng. Lượt ảnh cũ vẫn giữ: trang trắng thêm vào cuối, ‹ › để xem ảnh cũ. */
+function boardFile() {
+  const r = stage.getBoundingClientRect();
+  const W0 = 2400, ratio = r.width > 50 && r.height > 50 ? r.height / r.width : 0.7;
+  const H0 = Math.round(W0 * clamp(ratio, 0.45, 2.2));
+  const c = document.createElement('canvas'); c.width = W0; c.height = H0;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, W0, H0);
+  x.fillStyle = '#c9d1db'; const step = 60, rr = 3.2;          // lưới chấm như Freeform
+  for (let yy = step; yy < H0; yy += step) for (let xx = step; xx < W0; xx += step) { x.beginPath(); x.arc(xx, yy, rr, 0, Math.PI * 2); x.fill(); }
+  return new Promise((res) => c.toBlob((b) => res(new File([b], 'trang-trang.png', { type: 'image/png' })), 'image/png'));
+}
+async function openBoard() {
+  if (S.screen === 'editor') { await addFiles([await boardFile()], false, true); return; }
+  const recs = (await DB.all('images')).filter((r) => r.folderId === SESSION);
+  if (recs.length) {                                   // giữ lượt cũ, dọn trang trắng chưa vẽ, thêm 1 trang trắng mới
+    const f = (await DB.all('folders')).find((x) => x.id === SESSION) || { id: SESSION, name: 'Ảnh đang làm', created: Date.now(), updated: Date.now() };
+    await openFolderData(f);
+    const empties = S.images.filter((x) => x.board && !(x.objects || []).length).map((x) => x.id);
+    if (empties.length) await removeImages(empties);
+    show('editor'); resize();
+    await addFiles([await boardFile()], false, true);
+  } else {
+    show('editor'); resize();
+    await addFiles([await boardFile()], true, true);
+  }
+  S.tool = 'pen'; refresh();                           // vào là vẽ được ngay
 }
 
 /* ------------------------------------------------------------------ Màn hình */
@@ -913,10 +949,11 @@ function renderOpts() {
   if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền']], target);
   r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
   if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
-  if (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num') {
+  if (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num' || type === 'pen') {
     const wl = widthLevel(o, type);
     r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
   }
+  if (type === 'pen' && !o) r1 += `<button class="ic sm${S.eraser ? ' on' : ''}" data-o="eraser" title="Tẩy nét bút">${IC.eraser}</button>`;
   if (type === 'line') { const dsh = curVal(o, 'line', 'dash');       // nút hình nét: đứt ⇄ liền
     r1 += `<button class="dashbtn" data-o="dash" title="${dsh ? 'Đang nét đứt – chạm để đổi sang nét liền' : 'Đang nét liền – chạm để đổi sang nét đứt'}"><svg viewBox="0 0 24 24"><path d="M3 12h18"${dsh ? ' stroke-dasharray="4 3"' : ''}/></svg></button>`; }
   if (type === 'text' || type === 'rect') r1 += `<button class="more${S.more ? ' on' : ''}" data-o="more" title="Tuỳ chỉnh thêm">${S.more ? '▾' : '•••'}</button>`;
@@ -1044,6 +1081,7 @@ function setTool(t) {
   if (t === 'crop') { if (S.crop) applyCrop(); else startCrop(); return; }
   S.tool = (t === 'hand' || S.tool === t) ? null : t;
   if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · chạm vào số ① để viết ngay sau số');
+  if (S.tool === 'pen') toast('Bút vẽ tự do · chọn màu, độ dày; nút tẩy để xoá nét');
   if (S.tool === 'arrowtext') toast('Kéo mũi tên tới chỗ cần chỉ · thả ra là gõ chữ ngay ở đuôi');
   if (S.tool === 'num') toast('Chạm lên ảnh để đánh số 1, 2, 3… · kéo số để dời chỗ');
   S.sel = null; S.eraser = false; S.target = 'main';
@@ -1308,7 +1346,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
   if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
   if (k === 'enter' && S.crop) { applyCrop(); return; }
-  const map = { a: 'arrowtext', g: 'arrowtext', l: 'line', r: 'rect', t: 'text', n: 'num', h: 'hand', v: 'hand' };
+  const map = { p: 'pen', b: 'pen', a: 'arrowtext', g: 'arrowtext', l: 'line', r: 'rect', t: 'text', n: 'num', h: 'hand', v: 'hand' };
   if (map[k]) setTool(map[k]);
   if (k === '0') fitView();
   if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);
@@ -1362,7 +1400,7 @@ const DB = {
 let persistAsked = false;
 function askPersist() { if (!persistAsked) { persistAsked = true; navigator.storage?.persist?.().catch(() => {}); } }
 
-const toRecord = (m) => ({ id: m.id, folderId: m.folderId, name: m.name, type: m.type, blob: m.blob, w: m.w, h: m.h,
+const toRecord = (m) => ({ id: m.id, folderId: m.folderId, name: m.name, type: m.type, blob: m.blob, w: m.w, h: m.h, board: !!m.board,
   crop: m.crop, objects: m.objects, created: m.created, updated: m.updated, thumb: m.thumb, out: m.out, outHd: m.outHd });
 
 const pending = new Map();   // id ảnh → hẹn giờ lưu
@@ -1519,6 +1557,7 @@ pbArea.addEventListener('paste', async (e) => {
 pbArea.addEventListener('input', () => { if (!pbArea.querySelector('img')) pbArea.textContent = ''; });
 pasteBox.addEventListener('click', (e) => { if (e.target === pasteBox || e.target.closest('[data-pb=close]')) closePasteBox(); });
 $('#pasteBtn').addEventListener('click', pasteFromClipboard);
+$('#boardBtn').addEventListener('click', () => openBoard());
 $('#pasteNew').addEventListener('click', pasteFromClipboard);
 // iPhone / iPad: phím tắt chụp → chép ảnh → mở lại Safari (không mở tab mới) → Quicknote hiện nút dán ngay
 let pasteNewT = 0;
@@ -1699,6 +1738,8 @@ function toast(msg) {
 
 /* ------------------------------------------------------------------ Khởi động */
 renderHome();
+// Mở Quicknote là vào thẳng trang trắng nền chấm để vẽ (Nam 08/12/2026); phím tắt chụp (#dan) thì hiện sẵn nút Dán
+openBoard().then(() => { if (location.hash === '#dan' || STANDALONE) $('#pasteNew').hidden = false; }).catch(() => {});
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch(() => {});
