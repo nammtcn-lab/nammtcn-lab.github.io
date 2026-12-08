@@ -404,6 +404,13 @@ function syncAtt(m = im()) {
     if (o.t !== 'text' || !o.att) continue;
     const n = m.objects.find((x) => x.id === o.att);
     if (!n) { delete o.att; continue; }
+    if (n.t === 'arrow' && o.free) {          // chữ tự do: ĐẦU mũi tên đứng yên, đuôi bám theo ô chữ (Nam 08/12/2026)
+      const t = textMetrics({ ...o, text: o.text || ' ' }), hw = t.bw / 2, hh = t.bh / 2;
+      const cx = o.x + hw, cy = o.y + hh, dx = n.x2 - cx, dy = n.y2 - cy, gap = n.lw * 2 + 8;
+      const k = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+      if (k < 1) { const L = Math.hypot(dx, dy) || 1; n.x1 = cx + dx * k + dx / L * gap; n.y1 = cy + dy * k + dy / L * gap; }
+      continue;
+    }
     if (n.t === 'arrow') {                    // mũi tên kèm chữ: ô chữ đặt ở đuôi mũi tên, phía ngược hướng mũi tên chỉ
       const c = cropOf(m), t = textMetrics({ ...o, text: o.text || ' ' });
       const dx = n.x2 - n.x1, dy = n.y2 - n.y1, gap = n.lw * 3 + 14;   // chữ cách đuôi mũi tên rõ hơn (Nam 08/12)
@@ -644,10 +651,15 @@ function moveGesture(g, q, e) {
       if (first) {
         S.sel = g.obj.id; renderOpts();
         const n = g.obj.t === 'text' && g.obj.att && getObj(g.obj.att);   // kéo chữ gắn số = kéo cả số
-        if (n) { g.obj = n; g.orig = structuredClone(n); }
+        if (n && n.t === 'arrow') g.obj.free = true;                        // chữ gắn mũi tên: chỉ dời chữ, đầu mũi tên đứng yên
+        else if (n) { g.obj = n; g.orig = structuredClone(n); }
+        if (g.obj.t === 'arrow') {                                           // kéo thân mũi tên: chữ đi cùng
+          const tx = m.objects.find((x) => x.t === 'text' && x.att === g.obj.id);
+          if (tx) g.txo = { o: tx, x: tx.x, y: tx.y };
+        }
       }
       const o = g.obj, a = g.orig;
-      if (o.t === 'arrow' || o.t === 'line') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; }
+      if (o.t === 'arrow' || o.t === 'line') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; if (g.txo) { g.txo.o.x = g.txo.x + dx; g.txo.o.y = g.txo.y + dy; } }
       else if (o.t === 'pen') o.p = a.p.map((v, i) => (i % 2 ? v + dy : v + dx));
       else { o.x = a.x + dx; o.y = a.y + dy; }
       syncAtt(m);
@@ -728,11 +740,12 @@ function endGesture(g, cancelled) {
     if (tiny) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; refresh(); return; }
     if (o.t === 'rect') normRectSk(o);
     if (o.t === 'arrow' && S.tool === 'arrowtext') {     // mũi tên kèm chữ: kéo xong là gõ chữ ngay ở đuôi
-      const t = newObj('text', { x: o.x1, y: o.y1 }); t.att = o.id; m.objects.push(t); syncAtt(m);
+      const t = newObj('text', { x: o.x1, y: o.y1 }); t.att = o.id; m.objects.push(t); syncAtt(m); t.free = true;
       S.sel = t.id; startEdit(t, g.before); return;
     }
   }
-  if (g.kind === 'handle') { const o = getObj(S.sel); if (o?.t === 'rect') normRectSk(o); }
+  if (g.kind === 'handle') { const o = getObj(S.sel); if (o?.t === 'rect') normRectSk(o);
+    if (o?.t === 'arrow') { syncAtt(m); for (const x of m.objects) if (x.t === 'text' && x.att === o.id) x.free = true; } }
   if (g.kind === 'crop') { draw(); return; }
   if (g.kind === 'pan') return;
   pushUndo(g.before); refresh();
@@ -803,7 +816,12 @@ function newObj(tool, p) {
 }
 function dragHandle(o, k, a, p, g) {
   if (!o) return;
-  if (o.t === 'arrow' || o.t === 'line') { if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; } else { o.x2 = p.x; o.y2 = p.y; } return; }
+  if (o.t === 'arrow' || o.t === 'line') {
+    const tx = o.t === 'arrow' && im().objects.find((x) => x.t === 'text' && x.att === o.id);
+    if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; if (tx) tx.free = false; }      // kéo đuôi: chữ đi theo đuôi
+    else { o.x2 = p.x; o.y2 = p.y; }                                            // kéo đầu: chỉ đầu đổi chỗ
+    return;
+  }
   if (o.t === 'rect') {
     if (k === 'sk') { o.sk = Math.round((a.sk || 0) + p.y - g.p0.y); return; }   // vát khung
     const r = normRect(a), py = k.includes('e') ? p.y - (a.sk || 0) : p.y;
@@ -878,7 +896,8 @@ ta.addEventListener('blur', () => { if (!recog && Date.now() - micTouch > 400) f
 let taDrag = null;
 ta.addEventListener('pointerdown', (e) => {
   const o = getObj(editing?.id); if (!o) return;
-  const d = (o.att && getObj(o.att)) || o;      // chữ gắn số: kéo ô chữ = kéo cả số
+  let d = (o.att && getObj(o.att)) || o;        // chữ gắn số: kéo ô chữ = kéo cả số
+  if (d.t === 'arrow') { o.free = true; d = o; } // chữ gắn mũi tên: chỉ dời chữ
   taDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, d, ox: d.x, oy: d.y, orig: structuredClone(d), on: false };
 });
 ta.addEventListener('pointermove', (e) => {
