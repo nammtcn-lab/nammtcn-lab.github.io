@@ -324,6 +324,7 @@ function drawLine(c, o) {
   c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
   c.setLineDash([]);
 }
+function normRectSk(o) { if (o.w < 0 && o.sk) { o.y += o.sk; o.sk = -o.sk; } Object.assign(o, normRect(o)); }
 function normRect(o) {
   return { x: Math.min(o.x, o.x + o.w), y: Math.min(o.y, o.y + o.h), w: Math.abs(o.w), h: Math.abs(o.h) };
 }
@@ -335,9 +336,12 @@ function rrPath(c, x, y, w, h, r) {
   c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
   c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
 }
+// khung vát: cạnh phải đẩy lên / xuống một đoạn sk → hình bình hành (Nam 08/12/2026)
+function rectPts(o) { const r = normRect(o), s = o.sk || 0; return [[r.x, r.y], [r.x + r.w, r.y + s], [r.x + r.w, r.y + r.h + s], [r.x, r.y + r.h]]; }
 function drawRect(c, o) {
   const r = normRect(o);
-  rrPath(c, r.x, r.y, r.w, r.h, o.rounded ? o.lw * 2.5 + 6 : 0);
+  if (o.sk) { const P = rectPts(o); c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) c.lineTo(P[i][0], P[i][1]); c.closePath(); }
+  else rrPath(c, r.x, r.y, r.w, r.h, o.rounded ? o.lw * 2.5 + 6 : 0);
   if (o.filled) { c.globalAlpha = o.fillOpacity; c.fillStyle = o.fill; c.fill(); c.globalAlpha = 1; }
   c.strokeStyle = o.color; c.lineWidth = o.lw; c.stroke();
 }
@@ -434,7 +438,7 @@ function drawNum(c, o) {
 /* ------------------------------------------------------------------ Hộp bao, chạm trúng, tay nắm */
 function bbox(o) {
   if (o.t === 'arrow' || o.t === 'line') { const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2); return { x, y, w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) }; }
-  if (o.t === 'rect') return normRect(o);
+  if (o.t === 'rect') { const r = normRect(o), s = o.sk || 0; return { x: r.x, y: Math.min(r.y, r.y + s), w: r.w, h: r.h + Math.abs(s) }; }
   if (o.t === 'num') return { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 };
   if (o.t === 'text') { const t = textMetrics(o); return { x: o.x, y: o.y, w: t.bw, h: t.bh }; }
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
@@ -455,6 +459,13 @@ function hit(o, p, tol) {
     for (let i = 0; i < q.length - 2; i += 2) if (distSeg(p.x, p.y, q[i], q[i + 1], q[i + 2], q[i + 3]) <= o.lw / 2 + tol) return true;
     return false;
   }
+  if (o.t === 'rect' && o.sk) {                       // khung vát: chạm gần cạnh (hoặc trong lòng nếu tô nền)
+    const P = rectPts(o);
+    for (let i = 0; i < 4; i++) { const a = P[i], b2 = P[(i + 1) % 4]; if (distSeg(p.x, p.y, a[0], a[1], b2[0], b2[1]) <= o.lw / 2 + tol) return true; }
+    if (!o.filled) return false;
+    let inn = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > p.y) !== (yj > p.y) && p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi) inn = !inn; }
+    return inn;
+  }
   const b = bbox(o);
   const inside = p.x >= b.x - tol && p.x <= b.x + b.w + tol && p.y >= b.y - tol && p.y <= b.y + b.h + tol;
   if (!inside) return false;
@@ -469,9 +480,10 @@ function topHit(p) {
 }
 function handles(o) {
   if (o.t === 'arrow' || o.t === 'line') return [{ k: 'p1', x: o.x1, y: o.y1 }, { k: 'p2', x: o.x2, y: o.y2 }];
-  if (o.t === 'rect') { const r = normRect(o); return [
-    { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y },
-    { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h }]; }
+  if (o.t === 'rect') { const r = normRect(o), s = o.sk || 0; return [
+    { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y + s },
+    { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h + s },
+    { k: 'sk', x: r.x + r.w, y: r.y + r.h / 2 + s }]; }   // nút ↕ giữa cạnh phải: kéo lên / xuống để vát khung
   if (o.t === 'text') { const t = textMetrics(o);
     if (WIDE) return [{ k: 'tw', x: o.x + t.bw, y: o.y + t.bh / 2 }, { k: 'ts', x: o.x + t.bw, y: o.y + t.bh }];
     return [{ k: 'tc', x: o.x + t.bw, y: o.y + t.bh }]; }   // iPhone: 1 nút góc, kéo ngang = độ rộng, kéo chéo = cỡ chữ
@@ -492,6 +504,13 @@ function paintSelection() {
   for (const h of handles(o)) {
     const q = toScr(h.x, h.y);
     ctx.beginPath();
+    if (h.k === 'sk') {                                 // nút vát: tròn xanh có mũi tên lên xuống
+      const R = IS_TOUCH ? 13 : 11; ctx.arc(q.x, q.y, R, 0, Math.PI * 2); ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(q.x, q.y - R * 0.55); ctx.lineTo(q.x, q.y + R * 0.55);
+      ctx.moveTo(q.x - R * 0.32, q.y - R * 0.25); ctx.lineTo(q.x, q.y - R * 0.6); ctx.lineTo(q.x + R * 0.32, q.y - R * 0.25);
+      ctx.moveTo(q.x - R * 0.32, q.y + R * 0.25); ctx.lineTo(q.x, q.y + R * 0.6); ctx.lineTo(q.x + R * 0.32, q.y + R * 0.25);
+      ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); continue;
+    }
     if (h.k === 'tw') { const hw = IS_TOUCH ? 6 : 5, hh = IS_TOUCH ? 14 : 11; rrPath(ctx, q.x - hw, q.y - hh, hw * 2, hh * 2, hw); }
     else ctx.arc(q.x, q.y, IS_TOUCH ? 9 : 6, 0, Math.PI * 2);
     ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#2563eb'; ctx.stroke();
@@ -707,13 +726,13 @@ function endGesture(g, cancelled) {
     const tiny = ((o.t === 'arrow' || o.t === 'line') && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 6 / S.view.s) ||
                  (o.t === 'rect' && (Math.abs(o.w) < 4 / S.view.s || Math.abs(o.h) < 4 / S.view.s));
     if (tiny) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; refresh(); return; }
-    if (o.t === 'rect') Object.assign(o, normRect(o));
+    if (o.t === 'rect') normRectSk(o);
     if (o.t === 'arrow' && S.tool === 'arrowtext') {     // mũi tên kèm chữ: kéo xong là gõ chữ ngay ở đuôi
       const t = newObj('text', { x: o.x1, y: o.y1 }); t.att = o.id; m.objects.push(t); syncAtt(m);
       S.sel = t.id; startEdit(t, g.before); return;
     }
   }
-  if (g.kind === 'handle') { const o = getObj(S.sel); if (o?.t === 'rect') Object.assign(o, normRect(o)); }
+  if (g.kind === 'handle') { const o = getObj(S.sel); if (o?.t === 'rect') normRectSk(o); }
   if (g.kind === 'crop') { draw(); return; }
   if (g.kind === 'pan') return;
   pushUndo(g.before); refresh();
@@ -786,9 +805,10 @@ function dragHandle(o, k, a, p, g) {
   if (!o) return;
   if (o.t === 'arrow' || o.t === 'line') { if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; } else { o.x2 = p.x; o.y2 = p.y; } return; }
   if (o.t === 'rect') {
-    const r = normRect(a);
+    if (k === 'sk') { o.sk = Math.round((a.sk || 0) + p.y - g.p0.y); return; }   // vát khung
+    const r = normRect(a), py = k.includes('e') ? p.y - (a.sk || 0) : p.y;
     const fx = k.includes('w') ? r.x + r.w : r.x, fy = k.includes('n') ? r.y + r.h : r.y;
-    o.x = fx; o.y = fy; o.w = p.x - fx; o.h = p.y - fy; return;
+    o.x = fx; o.y = fy; o.w = p.x - fx; o.h = py - fy; return;
   }
   if (o.t === 'text') {
     const dx = p.x - g.p0.x, dy = p.y - g.p0.y, t0 = textMetrics(a);
