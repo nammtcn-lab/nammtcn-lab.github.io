@@ -16,11 +16,8 @@
   chao(); setInterval(chao, 20000);
 
   /* ---------- Mở link, chép chữ, báo nhỏ ---------- */
-  const trongKhung = window.top !== window;
-  function mo(u) {
-    if (trongKhung) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.click(); }
-    else location.href = u;
-  }
+  // Luôn mở sang tab mới (trên iPhone là mở bằng Safari), bàn làm việc vẫn nằm nguyên để quay lại
+  function mo(u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.click(); }
   let hen;
   function bao(t) { const b = $('bao'); b.textContent = t; b.classList.add('on'); clearTimeout(hen); hen = setTimeout(() => b.classList.remove('on'), 1800); }
   async function chep(t) {
@@ -148,7 +145,7 @@
         const cho = !x.u;
         const el = document.createElement(dangSua || cho ? 'button' : 'a');
         el.className = 'tile' + (cho ? ' cho' : '');
-        if (el.tagName === 'A') el.href = x.u; else { el.type = 'button'; el.dataset.g = gi; el.dataset.i = i; }
+        if (el.tagName === 'A') { el.href = x.u; el.target = '_blank'; el.rel = 'noopener'; } else { el.type = 'button'; el.dataset.g = gi; el.dataset.i = i; }
         const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = x.t;
         el.append(veIcon(x), nm); li.append(el); ul.append(li);
       });
