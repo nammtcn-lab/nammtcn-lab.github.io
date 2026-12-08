@@ -527,3 +527,8 @@ body.is-touch #opts .grip { height: 30px; }
   background: #ef4444; color: #fff; border: 2px solid #fff; box-shadow: 0 3px 10px rgba(22,32,44,.25); }
 .sel-del svg { width: 16px; height: 16px; stroke-width: 2.8; }
 .sel-del[hidden] { display: none; }
+
+/* màn hình đầu: hàng 1 = Chọn ảnh | Dán ảnh, hàng 2 = Trang trắng để vẽ (cả hàng) – Nam 08/12/2026 */
+.acts .big { order: 1; grid-column: auto; }
+.acts #pasteBtn { order: 2; }
+.acts .boardbtn { order: 3; grid-column: 1 / -1; }
