@@ -532,3 +532,13 @@ body.is-touch #opts .grip { height: 30px; }
 .acts .big { order: 1; grid-column: auto; }
 .acts #pasteBtn { order: 2; }
 .acts .boardbtn { order: 3; grid-column: 1 / -1; }
+
+/* tông icon kiểu Facebook: xám vừa, nét mảnh; đang chọn = xanh Facebook trên nền xanh rất nhạt (Nam 08/12/2026) */
+#editor .topbar .tbtn { color: #65676b; }
+#editor .topbar .tbtn svg { stroke-width: 1.75; }
+#editor .topbar .tbtn.back svg { stroke-width: 1.85; }
+#editor .topbar .tbtn:hover { background: #f0f2f5; }
+#editor .topbar .tbtn.on { background: #ebf3ff; color: #0866ff; }
+#editor .topbar .tbtn:disabled { color: #bcc0c4; }
+#editor .topbar .sep { background: #e4e6eb; }
+#editor .topbar .tbtn.copy, #editor .topbar .tbtn.save { color: #65676b; }
