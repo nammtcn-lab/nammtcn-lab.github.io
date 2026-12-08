@@ -503,3 +503,10 @@ body.is-touch #opts .grip { height: 30px; }
 .tbtn.copy, .tbtn.save, .tbtn.send { color: #3b4652; }
 .tbtn.back svg { width: 25px; height: 25px; stroke-width: 2; }
 @media (min-width: 700px) { #editor .topbar .tbtn.back svg { width: clamp(22px, calc((100dvh - 180px) / 23), 27px); height: clamp(22px, calc((100dvh - 180px) / 23), 27px); } }
+
+/* thanh dọc hẹp hơn ~20%, hai đầu tròn hẳn hình con nhộng (Nam 08/12/2026) */
+@media (min-width: 700px) {
+  #editor .topbar { width: 62px; padding: 10px 5px; border-radius: 999px; align-self: center; height: auto; max-height: calc(100% - var(--st) - var(--sb) - 20px); }
+  #editor .topbar .tbtn { width: 48px; border-radius: 999px; }
+  #editor .topbar .sep { width: 28px; }
+}
