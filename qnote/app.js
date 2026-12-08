@@ -351,7 +351,7 @@ function syncAtt(m = im()) {
     if (!n) { delete o.att; continue; }
     if (n.t === 'arrow') {                    // mũi tên kèm chữ: ô chữ đặt ở đuôi mũi tên, phía ngược hướng mũi tên chỉ
       const c = cropOf(m), t = textMetrics({ ...o, text: o.text || ' ' });
-      const dx = n.x2 - n.x1, dy = n.y2 - n.y1, gap = n.lw * 1.5 + 4;
+      const dx = n.x2 - n.x1, dy = n.y2 - n.y1, gap = n.lw * 3 + 14;   // chữ cách đuôi mũi tên rõ hơn (Nam 08/12)
       if (Math.abs(dx) >= Math.abs(dy)) { o.x = dx > 0 ? n.x1 - t.bw - gap : n.x1 + gap; o.y = n.y1 - t.bh / 2; }
       else { o.x = n.x1 - t.bw / 2; o.y = dy > 0 ? n.y1 - t.bh - gap : n.y1 + gap; }
       o.x = clamp(o.x, c.x, Math.max(c.x, c.x + c.w - t.bw)); o.y = clamp(o.y, c.y, Math.max(c.y, c.y + c.h - t.bh));

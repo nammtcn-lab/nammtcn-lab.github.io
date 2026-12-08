@@ -362,13 +362,13 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 /* ---------- iPad / máy tính: thanh công cụ DỌC bên phải (Nam 30/11/2026) – vùng ảnh cao hết màn hình ---------- */
 @media (min-width: 700px) {
   #editor { flex-direction: row; }
-  #editor .topbar { order: 2; flex-direction: column; justify-content: flex-start; align-items: center; width: 68px; flex: none;
+  #editor .topbar { order: 2; flex-direction: column; justify-content: flex-start; align-items: center; width: 76px; flex: none;
     padding: calc(var(--st) + 8px) calc(env(safe-area-inset-right, 0px) + 6px) calc(var(--sb) + 8px) 6px;
     border-bottom: 0; border-left: 1px solid var(--line); gap: 1px; overflow-y: auto; scrollbar-width: none; }
   #editor .topbar::-webkit-scrollbar { display: none; }
   /* nút tự co theo chiều cao màn hình để cả thanh vừa khít, không phải cuộn (Nam 07/12/2026) */
-  #editor .topbar .tbtn { flex: none; max-width: none; width: 50px; height: clamp(34px, calc((100dvh - var(--st) - var(--sb) - 40px) / 13.6), 46px); }
-  #editor .topbar .tbtn svg { width: clamp(20px, calc((100dvh - 200px) / 26), 24px); height: clamp(20px, calc((100dvh - 200px) / 26), 24px); }
+  #editor .topbar .tbtn { flex: none; max-width: none; width: 56px; height: clamp(36px, calc((100dvh - var(--st) - var(--sb) - 60px) / 13.2), 52px); }
+  #editor .topbar .tbtn svg { width: clamp(22px, calc((100dvh - 180px) / 23), 27px); height: clamp(22px, calc((100dvh - 180px) / 23), 27px); }
   #editor .topbar .sep { width: 34px; height: 1px; margin: 3px 0; }
   #editor #stage { order: 1; }
   #editor .menu { top: 8px; right: 8px; }
@@ -498,3 +498,8 @@ body.is-touch #opts .grip { height: 30px; }
   #editor .topbar .tbtn { border-radius: 18px; }
 }
 #editor .topbar .tbtn.on { background: #e3edff; color: var(--pri); }
+
+/* các nút Chép / Lưu cùng màu với các nút khác (Nam 08/12/2026) */
+.tbtn.copy, .tbtn.save, .tbtn.send { color: #3b4652; }
+.tbtn.back svg { width: 25px; height: 25px; stroke-width: 2; }
+@media (min-width: 700px) { #editor .topbar .tbtn.back svg { width: clamp(22px, calc((100dvh - 180px) / 23), 27px); height: clamp(22px, calc((100dvh - 180px) / 23), 27px); } }
