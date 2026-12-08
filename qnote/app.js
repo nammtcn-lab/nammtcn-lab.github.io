@@ -149,9 +149,7 @@ function boardFile() {
   const H0 = Math.round(W0 * clamp(ratio, 0.45, 2.2));
   const c = document.createElement('canvas'); c.width = W0; c.height = H0;
   const x = c.getContext('2d');
-  x.fillStyle = '#ffffff'; x.fillRect(0, 0, W0, H0);
-  x.fillStyle = '#c9d1db'; const step = 60, rr = 3.2;          // lưới chấm như Freeform
-  for (let yy = step; yy < H0; yy += step) for (let xx = step; xx < W0; xx += step) { x.beginPath(); x.arc(xx, yy, rr, 0, Math.PI * 2); x.fill(); }
+  // trang trong suốt: trên màn hình thấy luôn nền chấm sẵn của giao diện; xuất ảnh thì tô nền trắng (Nam 08/12/2026)
   return new Promise((res) => c.toBlob((b) => res(new File([b], 'trang-trang.png', { type: 'image/png' })), 'image/png'));
 }
 async function openBoard() {
@@ -246,7 +244,7 @@ function paint() {
   syncAtt(m);
   const { s, tx, ty } = S.view;
   ctx.setTransform(DPR * s, 0, 0, DPR * s, DPR * tx, DPR * ty);
-  { // bóng đổ nhẹ dưới ảnh
+  if (!m.board) { // bóng đổ nhẹ dưới ảnh (trang vẽ tự do thì không – để lộ nền chấm của giao diện)
     const c = S.crop ? fullRect(m) : cropOf(m);
     ctx.save(); ctx.shadowColor = 'rgba(22,32,44,.22)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2;
     ctx.fillStyle = '#fff'; ctx.fillRect(c.x, c.y, c.w, c.h); ctx.restore();
@@ -1173,6 +1171,7 @@ async function renderExport(m, hd, forceType, maxSide) {
   const x = can.getContext('2d');
   x.imageSmoothingQuality = 'high';
   x.setTransform(k, 0, 0, k, -c.x * k, -c.y * k);
+  if (m.board) { x.fillStyle = '#ffffff'; x.fillRect(c.x, c.y, c.w, c.h); }   // trang vẽ tự do: nền trắng khi xuất ảnh
   x.drawImage(m.img, 0, 0, m.w, m.h);
   syncAtt(m);
   for (const o of m.objects) drawObj(x, o);
