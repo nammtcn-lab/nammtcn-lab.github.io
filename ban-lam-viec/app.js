@@ -137,7 +137,7 @@
   function veNhom() {
     const wrap = $('cac-nhom');
     wrap.replaceChildren(...nhom.map((g, gi) => {
-      const sec = document.createElement('section'); sec.className = 'card'; sec.setAttribute('aria-label', g.ten);
+      const sec = document.createElement('section'); sec.className = 'card'; sec.id = 'nhom-' + g.id; sec.setAttribute('aria-label', g.ten);
       const h = document.createElement('h2'); h.className = 'g-title'; h.textContent = g.ten;
       const ul = document.createElement('ul'); ul.className = 'grid' + (dangSua ? ' editing' : '');
       g.o.forEach((x, i) => {
@@ -317,6 +317,30 @@
   };
 
   veNhom(); veTraLoi();
+
+  /* ---------- Thanh biểu tượng nổi dưới đáy ---------- */
+  const tabs = [...document.querySelectorAll('#thanh-duoi a')];
+  function datTab(id) { tabs.forEach(a => a.classList.toggle('on', a.dataset.muc === id)); }
+  tabs.forEach(a => a.addEventListener('click', e => {
+    e.preventDefault();
+    const id = a.dataset.muc, el = document.getElementById(id);
+    datTab(id);
+    if (id === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  // Mục nào đang nằm giữa màn hình thì sáng biểu tượng đó
+  function theoCuon() {
+    if (window.scrollY < 60) return datTab('top');
+    const giua = window.innerHeight * 0.35;
+    let chon = 'top';
+    tabs.forEach(a => { const el = document.getElementById(a.dataset.muc); if (el && a.dataset.muc !== 'top' && el.getBoundingClientRect().top <= giua) chon = a.dataset.muc; });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+      const cuoi = tabs[tabs.length - 1].dataset.muc; if (document.getElementById(cuoi)) chon = cuoi;
+    }
+    datTab(chon);
+  }
+  addEventListener('scroll', () => requestAnimationFrame(theoCuon), { passive: true });
+  theoCuon();
 
   /* ---------- Đã gắn ra màn hình chính thì ẩn hướng dẫn ---------- */
   if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) $('the-cai').hidden = true;
