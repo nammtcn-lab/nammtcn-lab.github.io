@@ -542,3 +542,25 @@ body.is-touch #opts .grip { height: 30px; }
 #editor .topbar .tbtn:disabled { color: #bcc0c4; }
 #editor .topbar .sep { background: #e4e6eb; }
 #editor .topbar .tbtn.copy, #editor .topbar .tbtn.save { color: #65676b; }
+
+/* Bảng màu hình con nhộng tròn đều hai đầu; nền nút đang chọn là hình TRÒN hẳn, không oval (Nam 08/12/2026) */
+#opts { border-radius: 999px; padding: 14px 7px; }
+#opts .row { align-items: center; }
+#opts .grip { border-radius: 999px; }
+#opts .wbtn { width: 32px; height: 32px; border-radius: 50%; border: 0; }
+#opts .wbtn.on { background: #ebf3ff; }
+#opts .wbtn.on i { background: #0866ff; }
+#opts .ic.sm, #opts .dashbtn, #opts .more { width: 34px; height: 34px; border-radius: 50%; }
+#opts .ic.sm.on, #opts .more.on { background: #ebf3ff; color: #0866ff; }
+#opts .seg { border-radius: 999px; }
+#opts .seg button { border-radius: 999px; }
+/* thanh công cụ: nền nút đang chọn / rê chuột là hình tròn đều */
+#editor .topbar .tbtn { background: transparent !important; }
+#editor .topbar .tbtn::before { content: ""; position: absolute; left: 50%; top: 50%; width: min(42px, 100%); aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; background: transparent; transition: background .12s; }
+#editor .topbar .tbtn:hover::before { background: #f0f2f5; }
+#editor .topbar .tbtn.on::before { background: #ebf3ff; }
+#editor .topbar .tbtn svg { position: relative; z-index: 1; }
+#opts .grip { width: 30px; height: 22px; margin: 0 auto; background: transparent; }
+body.is-touch #opts .grip { height: 26px; }
+#opts .row:first-child { padding-top: 2px; }
