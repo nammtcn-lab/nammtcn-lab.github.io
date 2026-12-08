@@ -902,7 +902,8 @@ function renderOpts() {
     const wl = widthLevel(o, type);
     r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
   }
-  if (type === 'line') r1 += `<button class="tg${curVal(o, 'line', 'dash') ? ' on' : ''}" data-o="dash" title="Nét đứt / nét liền">Nét đứt</button>`;
+  if (type === 'line') { const dsh = curVal(o, 'line', 'dash');       // nút hình nét: đứt ⇄ liền
+    r1 += `<button class="dashbtn" data-o="dash" title="${dsh ? 'Đang nét đứt – chạm để đổi sang nét liền' : 'Đang nét liền – chạm để đổi sang nét đứt'}"><svg viewBox="0 0 24 24"><path d="M3 12h18"${dsh ? ' stroke-dasharray="4 3"' : ''}/></svg></button>`; }
   if (type === 'text' || type === 'rect') r1 += `<button class="more${S.more ? ' on' : ''}" data-o="more" title="Tuỳ chỉnh thêm">${S.more ? '▾' : '•••'}</button>`;
   if (o) r1 += `<button class="ic sm del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button>`;
 
@@ -940,7 +941,7 @@ function applyProp(fn, opt = {}) {
   draw(); if (editing) placeTA();
 }
 opts.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.grip')) {                      // kéo bảng màu đi chỗ khác
+  if (e.target.closest('.grip') || e.target === opts || e.target.classList.contains('row')) {   // kéo nút ≡ (hoặc viền bảng) để dời bảng màu
     e.preventDefault(); e.stopPropagation();
     const sr = stage.getBoundingClientRect(), orr = opts.getBoundingClientRect();
     const d = { id: e.pointerId, px: e.clientX, py: e.clientY, x: orr.left - sr.left, y: orr.top - sr.top };

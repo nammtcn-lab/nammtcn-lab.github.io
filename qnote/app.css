@@ -469,3 +469,12 @@ body:not(.is-touch) .touch-only { display: none; }
 #opts .grip i { display: block; width: 16px; height: 2px; border-radius: 2px; background: currentColor; }
 #opts .grip:active { cursor: grabbing; color: var(--pri); }
 #opts.onright .r2 { left: auto; right: calc(100% + 8px); }
+
+/* nút ≡ kéo bảng màu: to hơn cho dễ bấm trên iPad */
+#opts .grip { width: 40px; height: 26px; margin: -4px auto 0; gap: 3px; background: #f1f4f8; }
+#opts .grip i { width: 18px; height: 2.5px; }
+body.is-touch #opts .grip { height: 30px; }
+/* nút nét đứt / nét liền dạng hình */
+#opts .dashbtn { width: 34px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--text); }
+#opts .dashbtn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: butt; }
+#opts .dashbtn:hover { background: #eef2f6; }
