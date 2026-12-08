@@ -478,3 +478,23 @@ body.is-touch #opts .grip { height: 30px; }
 #opts .dashbtn { width: 34px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--text); }
 #opts .dashbtn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: butt; }
 #opts .dashbtn:hover { background: #eef2f6; }
+
+/* ---------- Thanh công cụ NỔI bo tròn kiểu Facebook (Nam 08/12/2026) ----------
+ * Điện thoại: viên thuốc nổi ở đáy màn hình; iPad / máy tính: viên thuốc dọc nổi bên phải.
+ * Công cụ đang dùng: nền xanh nhạt bo tròn. */
+@media (max-width: 699px) {
+  #editor { padding-top: var(--st); }
+  #editor .topbar { position: absolute; z-index: 8; left: 10px; right: 10px; bottom: calc(var(--sb) + 10px); padding: 5px 6px; gap: 0;
+    border: 1px solid var(--line); border-radius: 28px; background: rgba(255,255,255,.95); box-shadow: 0 8px 28px rgba(22,32,44,.18);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  #editor .topbar .tbtn { height: 44px; border-radius: 20px; }
+  #editor .topbar .sep { margin: 9px 2px; }
+  #editor .pager { bottom: calc(var(--sb) + 76px); }
+  #toast { bottom: calc(var(--sb) + 90px); }
+}
+@media (min-width: 700px) {
+  #editor .topbar { margin: calc(var(--st) + 10px) calc(env(safe-area-inset-right, 0px) + 10px) calc(var(--sb) + 10px) 0;
+    padding: 8px 6px; border: 1px solid var(--line); border-radius: 30px; box-shadow: 0 8px 28px rgba(22,32,44,.14); }
+  #editor .topbar .tbtn { border-radius: 18px; }
+}
+#editor .topbar .tbtn.on { background: #e3edff; color: var(--pri); }

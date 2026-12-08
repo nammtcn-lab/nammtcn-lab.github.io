@@ -234,7 +234,7 @@ function placeDel() {
   const c = cropOf(m), q = toScr(c.x, c.y + c.h);
   delBtn.hidden = false;
   delBtn.style.left = clamp(q.x + 10, 8, W - 44) + 'px';
-  delBtn.style.top = clamp(q.y - 46, 8, H - 44) + 'px';
+  delBtn.style.top = clamp(q.y - 46, 8, H - 44 - (WIDE ? 0 : 70)) + 'px';   // điện thoại: tránh thanh công cụ nổi ở đáy
 }
 delBtn.addEventListener('click', () => { closeMenu(); deleteImage(); });
 
@@ -841,7 +841,7 @@ function fitOpts() {
   }
   Object.assign(opts.style, { left: '', right: '', transform: '' }); opts.classList.remove('onright');
   const top = Math.max(8, vv.offsetTop - r.top + 8);                 // trang bị đẩy lên khi gõ → bám theo
-  const bottom = Math.min(r.bottom, vv.offsetTop + vv.height) - r.top - 8;
+  const bottom = Math.min(r.bottom, vv.offsetTop + vv.height) - r.top - 8 - (WIDE ? 0 : 70);
   opts.style.top = top + 'px';
   const row = opts.querySelector('.row');               // cột màu tự co + cuộn khi màn hình còn ít chỗ
   if (row) row.style.maxHeight = Math.max(110, bottom - top - 14) + 'px';
