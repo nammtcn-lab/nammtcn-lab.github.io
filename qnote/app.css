@@ -510,3 +510,8 @@ body.is-touch #opts .grip { height: 30px; }
   #editor .topbar .tbtn { width: 48px; border-radius: 999px; }
   #editor .topbar .sep { width: 28px; }
 }
+
+/* biểu tượng liên kết nhanh: không để nét viền chung của svg làm hỏng hình (Nam 08/12/2026) */
+.soc svg { stroke: none; }
+.soc-web svg { fill: none; stroke: #fff; stroke-width: 1.6; }
+.soc-zalo svg text { fill: #fff; stroke: none; }
