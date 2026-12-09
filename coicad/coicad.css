@@ -1,7 +1,7 @@
 /* coicad: thanh công cụ viên thuốc nổi (kiểu thanh Facebook), bảng nổi bo tròn */
 :root {
-  --blue: #2563eb;
-  --blue-soft: #e3edff;
+  --blue: #7632F7;
+  --blue-soft: #f0e9ff;
   --ink: #16202c;
   --muted: #667085;
   --line: #d9dfe5;
@@ -141,7 +141,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- Bảng nổi ---------- */
 .panel {
   position: fixed; z-index: 25;
-  width: min(330px, calc(100vw - 20px));
+  width: min(297px, calc(100vw - 20px));
   max-height: min(70vh, calc(100dvh - 110px));
   display: flex; flex-direction: column;
   background: var(--glass); border: 1px solid var(--line); border-radius: 24px;
@@ -164,7 +164,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ptools input:focus { border-color: #9db7f5; box-shadow: 0 0 0 3px var(--blue-soft); }
 .pbtns { display: flex; gap: 6px; padding: 0 12px 8px; }
 .pbtns button { flex: 1; height: 32px; border: 1px solid var(--line); background: #fff; border-radius: 999px; font-size: 13px; }
-.pbtns button:hover { background: var(--blue-soft); border-color: #c6d6fb; color: var(--blue); }
+.pbtns button:hover { background: var(--blue-soft); border-color: #d9c8fd; color: var(--blue); }
 .layer-list { overflow: auto; padding: 0 6px 8px; -webkit-overflow-scrolling: touch; }
 .lrow {
   width: 100%; display: flex; align-items: center; gap: 10px;
@@ -238,7 +238,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .drop {
   position: fixed; inset: 10px; z-index: 50; display: grid; place-items: center;
-  border: 3px dashed #7aa2ff; border-radius: 28px; background: rgba(37, 99, 235, .14);
+  border: 3px dashed #a78bfa; border-radius: 28px; background: rgba(118, 50, 247, .12);
   pointer-events: none;
 }
 .drop div { padding: 14px 24px; border-radius: 999px; background: var(--glass); box-shadow: var(--shadow); font-weight: 600; color: var(--blue); }
@@ -268,23 +268,23 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #opts .vsep { flex: none; width: 20px; height: 1px; background: var(--line); }
 #opts .wbtn { flex: none; width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
 #opts .wbtn i { display: block; width: 18px; background: #16202c; border-radius: 4px; }
-#opts .wbtn.on { background: #ebf3ff; }
-#opts .wbtn.on i { background: #0866ff; }
+#opts .wbtn.on { background: #f0e9ff; }
+#opts .wbtn.on i { background: #7632F7; }
 #opts .ic.sm, #opts .dashbtn, #opts .more { flex: none; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
 #opts .ic.sm svg, #opts .dashbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 #opts .dashbtn svg { width: 24px; height: 24px; stroke-width: 2.6; stroke-linecap: butt; }
 #opts .more { background: #eef2f6 !important; color: var(--muted); font-size: 12px; letter-spacing: 1px; }
-#opts .ic.sm.on, #opts .more.on { background: #ebf3ff !important; color: #0866ff; }
+#opts .ic.sm.on, #opts .more.on { background: #f0e9ff !important; color: #7632F7; }
 #opts .del { color: #e5484d; }
 #opts .r2 { position: absolute; left: calc(100% + 8px); top: 0; width: 200px; background: #fff; border: 1px solid var(--line);
   border-radius: 14px; padding: 10px; box-shadow: 0 6px 20px rgba(22,32,44,.16); gap: 10px; align-items: stretch; }
 #opts.onright .r2 { left: auto; right: calc(100% + 8px); }
 #opts .tg { flex: none; width: 100%; padding: 6px 11px; border-radius: 8px; border: 1px solid var(--line) !important; background: #fff; font-size: 13px; color: var(--muted); }
-#opts .tg.on { background: #dde8f6; border-color: #bcd0ee !important; color: var(--blue); font-weight: 600; }
+#opts .tg.on { background: #f0e9ff; border-color: #d9c8fd !important; color: var(--blue); font-weight: 600; }
 #opts .sl { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; font-size: 12.5px; color: var(--muted); }
 #opts .sl input { flex: 1; min-width: 0; accent-color: var(--blue); }
 #opts .sl output { width: 34px; text-align: right; color: #16202c; font-size: 12px; }
-#ta { position: fixed; z-index: 26; margin: 0; border: 0; outline: 2px dashed rgba(37,99,235,.9); resize: none; overflow: hidden;
+#ta { position: fixed; z-index: 26; margin: 0; border: 0; outline: 2px dashed rgba(118,50,247,.9); resize: none; overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Be Vietnam Pro", Arial, sans-serif; font-weight: 600;
   white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; -webkit-user-select: text; user-select: text;
   caret-color: var(--blue); transform-origin: 0 0; touch-action: none; }
@@ -300,7 +300,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .seg { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #eef1f4; }
 .seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; font-size: 13.5px; }
 .seg button.on { background: #fff; color: var(--blue); font-weight: 600; box-shadow: 0 1px 4px rgba(22,32,44,.15); }
-.sl { display: grid; grid-template-columns: 1fr 120px 44px; align-items: center; gap: 8px; padding: 5px 0; font-size: 14px; }
+.sl { display: grid; grid-template-columns: 1fr 104px 40px; align-items: center; gap: 8px; padding: 5px 0; font-size: 14px; }
 .sl input { width: 100%; accent-color: var(--blue); }
 .sl b { font-weight: 600; font-size: 13px; text-align: right; color: var(--blue); }
 .pbtns.flat { padding: 6px 0 4px; }

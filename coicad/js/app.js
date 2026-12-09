@@ -52,6 +52,13 @@ function onWorker(ev) {
     worker.terminate(); makeWorker();
   } else if (m.type === 'done') {
     hideLoading();
+    const inf = m.scene.info;
+    if (!m.rebuild && !inf.entityCount && !m.scene.strokes.length) {   // không đọc ra nét nào → báo rõ, giữ màn hình cũ
+      toast(inf.format === 'DWG' && inf.version === 'AC1009'
+        ? 'File DWG bản R12 cũ quá, coicad chưa đọc được. Xuất lại chọn bản AutoCAD 2013 hoặc 2018 (SketchUp: Options → AutoCAD Version), hoặc xuất DXF.'
+        : 'File không có nét nào để hiện. Thử lưu lại bản DWG 2013 hoặc DXF rồi mở.', 9000);
+      return;
+    }
     loadScene(m.scene, m.rebuild);
   }
 }
@@ -365,8 +372,6 @@ function drawTexts(c, view, dpr, x0, x1, y0, y1) {
       continue;
     }
     const k = hp / 100;
-    c.scale(k * (t.wf || 1), k);
-    if (t.ob) c.transform(1, 0, -Math.tan(t.ob), 1, 0, 0);
     let align, firstY;
     const pitch = 166.7 * (t.ls || 1), n = lines.length;
     if (t.k === 'M') {
@@ -379,6 +384,17 @@ function drawTexts(c, view, dpr, x0, x1, y0, y1) {
       align = t.ha === 1 ? 'center' : t.ha === 2 ? 'right' : 'left';
       firstY = t.va === 1 ? -22 : t.va === 2 ? 50 : t.va === 3 ? 100 : 0;
     }
+    const wf = t.wf || 1, f = set.fileText;
+    if (f !== 1) {
+      // thu / phóng chữ quanh GIỮA khối chữ (không quanh điểm đặt) → số vẫn nằm giữa dim, chữ không trôi khỏi leader
+      if (t._mw == null) t._mw = Math.max(...lines.map((l) => c.measureText(l).width));
+      const xc = align === 'left' ? t._mw / 2 : align === 'right' ? -t._mw / 2 : 0;
+      const yc = firstY + (n - 1) * pitch / 2 - 36;
+      const k0 = k / f;
+      c.translate(xc * wf * (k0 - k), yc * (k0 - k));
+    }
+    c.scale(k * wf, k);
+    if (t.ob) c.transform(1, 0, -Math.tan(t.ob), 1, 0, 0);
     c.textAlign = align;
     for (let i = 0; i < n; i++) c.fillText(lines[i], 0, firstY + i * pitch);
   }
@@ -690,14 +706,14 @@ function paintSelection() {
   const o = getObj(state.nsel); if (!o || (editing && editing.id === o.id)) return;
   const b = bbox(o), a = toScr(b.x, b.y), z = toScr(b.x + b.w, b.y + b.h), pad = 6;
   ctx.save();
-  ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#2563eb';
+  ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#7632F7';
   if (o.t !== 'arrow' && o.t !== 'line') ctx.strokeRect(a.x - pad, a.y - pad, z.x - a.x + pad * 2, z.y - a.y + pad * 2);
   ctx.setLineDash([]);
   for (const h of handles(o)) {
     const q = toScr(h.x, h.y);
     ctx.beginPath();
     if (h.k === 'sk') {
-      const R = IS_TOUCH ? 13 : 11; ctx.arc(q.x, q.y, R, 0, Math.PI * 2); ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      const R = IS_TOUCH ? 13 : 11; ctx.arc(q.x, q.y, R, 0, Math.PI * 2); ctx.fillStyle = '#7632F7'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(q.x, q.y - R * 0.55); ctx.lineTo(q.x, q.y + R * 0.55);
       ctx.moveTo(q.x - R * 0.32, q.y - R * 0.25); ctx.lineTo(q.x, q.y - R * 0.6); ctx.lineTo(q.x + R * 0.32, q.y - R * 0.25);
       ctx.moveTo(q.x - R * 0.32, q.y + R * 0.25); ctx.lineTo(q.x, q.y + R * 0.6); ctx.lineTo(q.x + R * 0.32, q.y + R * 0.25);
@@ -705,7 +721,7 @@ function paintSelection() {
     }
     if (h.k === 'tw') { const hw = IS_TOUCH ? 6 : 5, hh = IS_TOUCH ? 14 : 11; rrPath(ctx, q.x - hw, q.y - hh, hw * 2, hh * 2, hw); }
     else ctx.arc(q.x, q.y, IS_TOUCH ? 9 : 6, 0, Math.PI * 2);
-    ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#2563eb'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#7632F7'; ctx.stroke();
   }
   ctx.restore();
 }
@@ -754,7 +770,7 @@ function drawDelButtons() {
 function drawUi() {
   const dpr = state.dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const blue = '#2f7bff';
+  const blue = '#a78bfa';
   drawDelButtons();
   paintSelection();
   if (editing) placeTA();
@@ -762,7 +778,7 @@ function drawUi() {
   if (state.sel != null && state.layerOn[state.sel]) {
     const v = state.view;
     ctx.setTransform(dpr * v.s, 0, 0, -dpr * v.s, dpr * v.tx, dpr * v.ty);
-    ctx.strokeStyle = 'rgba(47,123,255,.9)'; ctx.lineWidth = 3 / v.s; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(167,139,250,.95)'; ctx.lineWidth = 3 / v.s; ctx.lineJoin = 'round';
     for (const st of state.strokes) if (st.l === state.sel) ctx.stroke(st.path);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
