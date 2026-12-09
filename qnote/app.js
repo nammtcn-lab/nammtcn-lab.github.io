@@ -23,7 +23,11 @@ const lwOf = (u, i) => Math.max(2, Math.round(u * WIDTHS[i] * SIZE_K));
 const LW_PX = [2, 3.2, 5.2];                                   // 3 độ dày nét, px trên màn hình
 const scr = () => 1 / (S.view.s || 1);                        // 1px màn hình = ? px ảnh
 const lwScr = (i) => +(LW_PX[i] * scr()).toFixed(2);
-const textPx = () => (WIDE ? 15 : 16) * scr();                 // cỡ chữ mặc định ~15–16px trên màn hình
+// Nam 09/12/2026: chữ lít nhít → cỡ mặc định to hơn: máy tính chữ hoa cao ~5mm (24px), iPad / điện thoại ~3mm (20px);
+// có mức tối thiểu: chữ mới không bao giờ nhỏ hơn MIN_TPX px trên màn hình lúc viết
+const IS_PC = WIDE && !matchMedia('(pointer: coarse)').matches;
+const TPX = IS_PC ? 24 : 20, MIN_TPX = IS_PC ? 20 : 17;
+const textPx = () => TPX * scr();
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', IS_TOUCH);
 
@@ -830,7 +834,7 @@ function newObj(tool, p) {
     return { id: uid(), t: 'num', x: clamp(p.x, c.x + r, c.x + c.w - r), y: clamp(p.y, c.y + r, c.y + c.h - r), n: nextNum(m), wl: P.wl, r, color: P.color };
   }
   if (tool === 'pen') return { id: uid(), t: 'pen', p: [+p.x.toFixed(1), +p.y.toFixed(1)], color: P.color, lw: lw(), wl: P.wl };
-  const size = +(textPx() * P.sizeK).toFixed(2), c = cropOf(m);
+  const size = +Math.max(textPx() * P.sizeK, MIN_TPX * scr()).toFixed(2), c = cropOf(m);
   const w = Math.round(Math.min(c.w * 0.75, size * 14));
   return { id: uid(), t: 'text', x: clamp(p.x - size * 0.6, c.x, c.x + c.w - size * 2), y: p.y - size * 0.9, w, size,
     text: '', color: P.color, bg: P.bg, bgOpacity: P.bgOpacity, textOpacity: P.textOpacity, align: P.align };
@@ -1057,7 +1061,7 @@ function renderOpts() {
   }
   if (S.more && type === 'text') {
     const sizeK = o ? o.size / textPx() : prefs.text.sizeK;
-    r2 += slider('sizeK', 'Cỡ', sizeK, 0.4, 3, 0.05, false);
+    r2 += slider('sizeK', 'Cỡ', sizeK, +(MIN_TPX / TPX).toFixed(2), 3, 0.05, false);
     r2 += `<button class="ic sm" data-o="align" title="Căn lề">${IC.al[curVal(o, 'text', 'align')]}</button>`;
     r2 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity'));
     r2 += slider('textOpacity', 'Chữ', curVal(o, 'text', 'textOpacity'));
