@@ -101,8 +101,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .brand { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 auto; text-decoration: none; }
 .brand span { font-size: 13.5px; font-weight: 500; color: var(--w-text2); letter-spacing: .01em; }
 .brand img { width: 60px; height: 60px; border-radius: 50%; display: block; }
-.card h1 { margin: 0 0 14px; font-size: 46px; line-height: 1.05; font-weight: 300; letter-spacing: -.03em; color: rgba(0,0,0,.7); }
-.card h1 .grad { font-weight: 500; background: linear-gradient(118deg, #7F7DFC, #F44BCC 55%, #FF6118 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.card h1 { position: relative; display: table; margin: 0 auto 14px; padding-right: .26em; font-family: Outfit, 'Be Vietnam Pro', sans-serif; font-size: 54px; line-height: 1.05; font-weight: 500; letter-spacing: -.02em; color: rgba(0,0,0,.7); }
+.card h1 .dim { position: absolute; right: 0; top: .175em; width: .16em; height: .725em; color: rgba(0,0,0,.55); }
+.card h1 .grad { font-weight: 500; padding-right: .02em; background: linear-gradient(118deg, #7F7DFC, #F44BCC 55%, #FF6118 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lead span, .hints span { display: block; white-space: nowrap; text-align: justify; text-align-last: justify; }
 .lead, .hints { display: table; margin-left: auto; margin-right: auto; }
 .hints { margin-top: 12px; margin-bottom: 0; font-size: 13px; color: var(--w-muted); line-height: 1.6; }
