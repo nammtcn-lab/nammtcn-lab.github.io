@@ -82,17 +82,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .silk i { animation: none; } }
 .card {
   position: relative;
-  width: min(430px, 100%);
+  width: min(400px, 100%);
   background: rgba(255,255,255,.9); border: 1px solid var(--w-border); border-radius: 28px;
   box-shadow: rgba(50,50,93,.25) 0 50px 100px -20px, rgba(0,0,0,.3) 0 30px 60px -30px;
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  padding: 30px 24px 20px; text-align: center;
+  padding: 50px 26px 34px; text-align: center;
 }
-.brand { display: inline-block; margin: 0 auto 6px; }
+.brand { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 auto 22px; text-decoration: none; }
+.brand span { font-size: 13.5px; font-weight: 500; color: var(--w-text2); letter-spacing: .01em; }
 .brand img { width: 60px; height: 60px; border-radius: 50%; display: block; }
-.card h1 { margin: 6px 0 10px; font-size: 46px; line-height: 1.05; font-weight: 300; letter-spacing: -.03em; color: var(--w-text); }
+.card h1 { margin: 0 0 14px; font-size: 46px; line-height: 1.05; font-weight: 300; letter-spacing: -.03em; color: rgba(0,0,0,.7); }
 .card h1 .grad { font-weight: 500; background: linear-gradient(118deg, #7F7DFC, #F44BCC 55%, #FF6118 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.lead { margin: 0 auto 20px; max-width: 340px; color: var(--w-text2); font-size: 15.5px; line-height: 1.55; }
+.lead { margin: 0 auto 30px; max-width: 340px; color: var(--w-text2); font-size: 15.5px; line-height: 1.55; }
 .btn-main {
   display: inline-flex; align-items: center; gap: 8px;
   height: 52px; padding: 0 30px; border: 0; border-radius: 999px;
@@ -104,12 +105,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn-main svg { width: 22px; height: 22px; }
 .btn-main:active { transform: scale(.98); }
 .hint { margin: 10px 0 0; color: var(--w-muted); font-size: 13px; }
-.btn-link { margin-top: 8px; border: 0; background: none; color: var(--w-primary); font-weight: 500; font-size: 14px; padding: 6px 12px; border-radius: 999px; }
+.btn-link { margin-top: 12px; border: 0; background: none; color: var(--w-primary); font-weight: 500; font-size: 14px; padding: 6px 12px; border-radius: 999px; }
 .btn-link:hover { background: #EEF0FF; }
-.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 16px 0 0; }
+.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 26px 0 0; }
 .feats span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; background: #F8FAFD; border: 1px solid var(--w-border); font-size: 13px; color: var(--w-text2); }
 .feats svg { width: 22px; height: 22px; fill: none; stroke: var(--w-primary); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.links { display: flex; justify-content: center; gap: 6px; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--w-border); }
+.links { display: flex; justify-content: center; gap: 6px; margin: 24px 0 0; padding-top: 18px; border-top: 1px solid var(--w-border); }
 .links button, .links a { border: 1px solid #D6D9FC; background: #fff; border-radius: 999px; padding: 6px 14px; font-size: 13.5px; color: var(--w-primary); text-decoration: none; }
 .links button:hover, .links a:hover { border-color: var(--w-primary); }
 .lib { margin: 12px 0 0; font-size: 12px; color: var(--w-muted); }
