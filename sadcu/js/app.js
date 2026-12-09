@@ -256,6 +256,7 @@ function render() {
   if (!tool || tool.grips || (tool.idle && tool.idle())) drawGrips(cx);
   if (proxy && proxy.draw) proxy.draw(cx, V);
   drawRingDrag(cx, V);
+  drawSmart(cx);
   drawSnap(cx);
   posRing();
 }
@@ -450,7 +451,7 @@ function allGrips() { const s = selEnts().filter((e) => !e.lk); if (s.length > 3
 function hitGrip(sp) { const tol = tolPx() + 2; let best = null, bd = tol; for (const g of allGrips()) { const s = toS(g.p); const d = Math.hypot(s[0] - sp[0], s[1] - sp[1]); if (d < bd) { bd = d; best = g; } } return best; }
 let hotGrip = null;
 function drawGrips(c) {
-  const gs = allGrips(); if (!gs.length) return;
+  const gs = allGrips().filter((g) => !hide.has(g.e.id)); if (!gs.length) return;
   const big = lastPT === 'touch' ? 6 : 4.5;
   for (const g of gs) {
     const p = toS(g.p);
@@ -538,7 +539,7 @@ function selTool() {
         for (const e of st.ents) hide.add(e.id);
       }
       if (st.mode === 'drag') {
-        snapRes = snapAt(sp, st.base, null); st.d = sub(snapRes.p, st.base); redraw(); return;
+        snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
       }
       if (st.mode === 'grip') { snapRes = snapAt(sp, st.g.p, null); st.cur = snapRes.p; gripApply(st, false); redraw(); }
     },
@@ -565,7 +566,7 @@ function selTool() {
         updCtx(); refreshPrompt(); redraw(); return;
       }
       if (s.mode === 'drag') {
-        hide.clear();
+        hide.clear(); smartG = null;
         if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); afterChange(); }
         redraw(); return;
       }
@@ -919,6 +920,8 @@ function xformTool({ kind }) {
   const ents = selEnts().filter((e) => !e.lk); if (!ents.length) return null;
   let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0, sk = null;
   const bb0 = ents.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
+  // Copy luôn theo trục X hoặc Y
+  const snapX = (sp, b) => { if (kind !== 'copy' || !b) return snapAt(sp, b); const o = SET.ortho; SET.ortho = true; try { const r = snapAt(sp, b); if (r.k && r.k !== 'trk') { const v = sub(r.p, b); r.p = Math.abs(v[0]) >= Math.abs(v[1]) ? [r.p[0], b[1]] : [b[0], r.p[1]]; } return r; } finally { SET.ortho = o; } };
   const NAMES = { move: 'Move', copy: 'Copy', rotate: 'Xoay', mirror: 'Mirror', scale: 'Scale' };
   const op = (p) => {
     if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }];
@@ -945,9 +948,9 @@ function xformTool({ kind }) {
       return [t, chips];
     },
     down() {},
-    move(sp) { snapRes = snapAt(sp, T.base); cur = snapRes.p; sk = snapRes.k; if (m2p) snapRes.m2pFrom = m2p; redraw(); },
+    move(sp) { snapRes = snapX(sp, T.base); cur = snapRes.p; sk = snapRes.k; if (m2p) snapRes.m2pFrom = m2p; redraw(); },
     up(sp) {
-      const r0 = snapAt(sp, T.base); let p = r0.p; sk = r0.k;
+      const r0 = snapX(sp, T.base); let p = r0.p; sk = r0.k;
       if (m2pOn) { if (!m2p) { m2p = p; refreshPrompt(); redraw(); return; } p = mid(m2p, p); m2p = null; m2pOn = false; }
       if (!base) { base = p; refreshPrompt(); redraw(); return; }
       T.apply(p);
@@ -1055,6 +1058,44 @@ function filletTool({ e, i }) {
 }
 
 
+
+// ---------- đường gióng kiểu Figma khi Move ----------
+let smartG = null; // [{x}|{y}, from, to]
+function smartMove(ents, d0) {
+  const bb = selBB(ents), ids = new Set(ents.map((e) => e.id)), tol = (lastPT === 'touch' ? 12 : 8) / view.z;
+  let d = [d0[0], d0[1]];
+  const mx = [bb[0], (bb[0] + bb[2]) / 2, bb[2]], my = [bb[1], (bb[1] + bb[3]) / 2, bb[3]];
+  const va = toW([0, H]), vb = toW([W, 0]);
+  let bx = null, by = null; const cand = [];
+  for (const e of doc.ents) {
+    if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb;
+    if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue;
+    cand.push(o); if (cand.length > 600) break;
+  }
+  for (const o of cand) {
+    const ox = [o[0], (o[0] + o[2]) / 2, o[2]], oy = [o[1], (o[1] + o[3]) / 2, o[3]];
+    for (const a of mx) for (const b of ox) { const t = b - (a + d0[0]); if (Math.abs(t) < tol && (!bx || Math.abs(t) < Math.abs(bx.t) - 1e-9)) bx = { t, x: b }; }
+    for (const a of my) for (const b of oy) { const t = b - (a + d0[1]); if (Math.abs(t) < tol && (!by || Math.abs(t) < Math.abs(by.t) - 1e-9)) by = { t, y: b }; }
+  }
+  d[0] = bx ? d0[0] + bx.t : gridR(d0[0]); d[1] = by ? d0[1] + by.t : gridR(d0[1]);
+  // gom các đường gióng đang khớp để vẽ
+  const g = [], nb = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]];
+  const nx = [nb[0], (nb[0] + nb[2]) / 2, nb[2]], ny = [nb[1], (nb[1] + nb[3]) / 2, nb[3]];
+  for (const o of cand) {
+    for (const x of [o[0], (o[0] + o[2]) / 2, o[2]]) if (nx.some((v) => Math.abs(v - x) < 1e-6)) g.push({ x, a: Math.min(o[1], nb[1]), b: Math.max(o[3], nb[3]) });
+    for (const y of [o[1], (o[1] + o[3]) / 2, o[3]]) if (ny.some((v) => Math.abs(v - y) < 1e-6)) g.push({ y, a: Math.min(o[0], nb[0]), b: Math.max(o[2], nb[2]) });
+  }
+  smartG = g.slice(0, 12);
+  return d;
+}
+function drawSmart(c) {
+  if (!smartG || !smartG.length) return;
+  c.save(); c.strokeStyle = '#ff3d81'; c.lineWidth = 1; c.setLineDash([]);
+  for (const g of smartG) { const p = g.x != null ? toS([g.x, g.a]) : toS([g.a, g.y]), q = g.x != null ? toS([g.x, g.b]) : toS([g.b, g.y]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
+    for (const s of [p, q]) { c.beginPath(); c.moveTo(s[0] - 3, s[1] - 3); c.lineTo(s[0] + 3, s[1] + 3); c.moveTo(s[0] + 3, s[1] - 3); c.lineTo(s[0] - 3, s[1] + 3); c.stroke(); } }
+  c.restore();
+}
+
 // ================= NÚT QUANH HÌNH ĐANG CHỌN (kiểu EasyPlan) =================
 let ringDrag = null; // {k:'move'|'rot', ents, sp0, base, c, o}
 // rect sau khi lật: đưa về gốc trái dưới, góc 0, để nút bo vẫn ở góc trên trái
@@ -1111,13 +1152,13 @@ $('ring').addEventListener('pointerdown', (ev) => {
   for (const e of es) hide.add(e.id);
   const mv = (e2) => {
     const sp = spOf(e2); if (!ringDrag.moved && Math.hypot(sp[0] - sp0[0], sp[1] - sp0[1]) < 5) return; ringDrag.moved = true;
-    if (k === 'move') { snapRes = snapAt(add(sp, off), base); ringDrag.o = { d: sub(snapRes.p, base) }; }
+    if (k === 'move') { snapRes = null; ringDrag.o = { d: smartMove(ringDrag.ents, sub(toW(sp), toW(sp0))) }; }
     else { let t = ang(sub(toW(sp), base)) - ang(sub(toW(sp0), base)); if (SET.rstep > 0) { const s = SET.rstep * Math.PI / 180; t = Math.round(t / s) * s; } ringDrag.o = { c: base, t }; }
     redraw();
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    const r = ringDrag; ringDrag = null; snapRes = null; hide.clear();
+    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; hide.clear();
     if (!r.moved) { ringAct(k); redraw(); return; }
     if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); afterChange(); }
     redraw();
