@@ -949,8 +949,8 @@ function xformTool({ kind }) {
       if (kind === 'copy' && count) chips.push(finishBtn(() => setTool('sel')));
       let t;
       if (m2pOn) t = m2p ? 'Chạm điểm thứ hai, lấy trung điểm' : 'Giữa 2 điểm: chạm điểm thứ nhất';
-      else if (!base) t = `${NAMES[kind]}: chạm điểm gốc`;
-      else t = kind === 'rotate' ? 'Xoay tay hoặc gõ góc' : kind === 'mirror' ? 'Kéo ngang hay dọc để chọn trục lật, chạm để chốt' : kind === 'scale' ? 'Kéo để phóng to thu nhỏ, hoặc gõ số' : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
+      else if (!base) t = kind === 'mirror' ? 'Lật + copy: chạm điểm 1 của trục' : `${NAMES[kind]}: chạm điểm gốc`;
+      else t = kind === 'rotate' ? 'Xoay tay hoặc gõ góc' : kind === 'mirror' ? 'Chạm điểm 2 của trục (tự khoá ngang hoặc dọc)' : kind === 'scale' ? 'Kéo để phóng to thu nhỏ, hoặc gõ số' : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
       return [t, chips];
     },
     down() {},
@@ -1130,7 +1130,7 @@ function posRing() {
   const m = lastPT === 'touch' ? 34 : 28, cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
   const put = (k, x, y) => { const n = el.querySelector(`[data-r="${k}"]`); n.style.left = Math.round(x) + 'px'; n.style.top = Math.round(y) + 'px'; };
   put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
-  put('mir', a[0] - m, cym); put('copy', b[0] + m, cym);
+  put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 54 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
   const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
@@ -1149,10 +1149,8 @@ $('ring').addEventListener('pointerdown', (ev) => {
   const b = ev.target.closest('[data-r]'); if (!b) return;
   ev.preventDefault(); ev.stopPropagation(); closePops();
   const k = b.dataset.r;
-  if (k === 'mir') { // chạm: lật tại cạnh trái · giữ: lật + copy, tự chọn trục
-    let long = false; const tm = setTimeout(() => { long = true; toast('Lật + copy: chạm điểm gốc, kéo ngang hay dọc để chọn trục'); }, 450);
-    /* chờ thả tay mới vào lệnh, để cú thả không bị tính là điểm gốc */
-    const up = () => { clearTimeout(tm); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!long) ringAct('mir'); else setTimeout(() => setTool('xf', { kind: 'mirror' }), 0); };
+  if (k === 'mirc') { // lật + copy: chờ thả tay rồi mới vào lệnh, để cú thả không bị tính là điểm gốc
+    const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => { setTool('xf', { kind: 'mirror' }); toast('Lật + copy: chạm điểm 1 rồi điểm 2 của trục'); }, 0); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
   }
   if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
