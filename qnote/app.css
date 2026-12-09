@@ -569,3 +569,27 @@ body.is-touch #opts .grip { height: 26px; }
 #autoSaveBtn.on { border-color: var(--pri); background: #eef4ff; color: var(--pri); }
 
 .btn.gone { display: none !important; }
+
+/* ---------- Donate cho tác giả (Nam 09/12/2026) — viền mảnh, tone xanh Quicknote ---------- */
+.donate { display: flex; align-items: center; justify-content: center; gap: 8px; align-self: center; margin: 4px 0 0; padding: 8px 18px 8px 16px; border: 1px solid var(--pri); border-radius: 999px; background: transparent;
+  font: inherit; font-size: 15px; font-weight: 500; color: var(--pri); cursor: pointer; transition: background .15s; }
+.donate:hover { background: rgba(37,99,235,.06); }
+.donate svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.donate .dn-arr { font-size: 18px; line-height: 1; margin-left: 2px; }
+.donate-pop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(22,32,44,.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.donate-pop[hidden] { display: none; }
+.dn-card { position: relative; width: min(300px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: #fff; border-radius: 24px; padding: 34px 20px 30px; text-align: center; color: var(--text);
+  box-shadow: rgba(50,50,93,.25) 0 30px 60px -12px, rgba(0,0,0,.3) 0 18px 36px -18px; }
+.dn-card h3 { margin: 4px 0 6px; padding: 0 30px; font-size: 18px; color: var(--pri); }
+.dn-sub { margin: 0 0 18px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.dn-x { position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 15px; color: var(--text); cursor: pointer; }
+.dn-amts { display: flex; justify-content: center; gap: 6px; margin-bottom: 18px; }
+.dn-amts button { min-width: 56px; padding: 6px 10px; border-radius: 999px; border: 1px solid #cfdcf8; background: #fff; color: var(--pri); font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.dn-amts button.on { background: var(--pri); color: #fff; border-color: transparent; }
+#dnQr { width: 186px; height: 186px; border-radius: 14px; border: 1px solid #eee; padding: 8px; background: #fff; }
+.dn-amt { margin: 14px 0 4px; font-size: 15px; }
+.dn-amt b { color: var(--pri); }
+.dn-acc { margin: 0 0 12px; font-size: 12.5px; line-height: 1.6; color: #475569; }
+.dn-copy { padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; }
+.dn-thanks { margin: 18px 0 0; font-size: 13px; color: #475569; line-height: 1.5; }
+#donate:not([hidden]) ~ #toast { z-index: 61; }
