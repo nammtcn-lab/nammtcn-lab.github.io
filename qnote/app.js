@@ -158,14 +158,18 @@ function boardFile() {
   // trang trong suốt: trên màn hình thấy luôn nền chấm sẵn của giao diện; xuất ảnh thì tô nền trắng (Nam 08/12/2026)
   return new Promise((res) => c.toBlob((b) => res(new File([b], 'trang-trang.png', { type: 'image/png' })), 'image/png'));
 }
+const MAX_KEEP = 30;
 async function openBoard() {
   if (S.screen === 'editor') { await addFiles([await boardFile()], false, true); return; }
-  const recs = (await DB.all('images')).filter((r) => r.folderId === SESSION);
-  if (recs.length) {                                   // giữ lượt cũ, dọn trang trắng chưa vẽ, thêm 1 trang trắng mới
+  // đọc lượt cũ MỘT lần; bỏ trang trắng chưa vẽ; chỉ giữ 30 ảnh mới nhất cho nhẹ máy (iPad từng sập khi lượt có 70 ảnh)
+  const recs = (await DB.byFolder(SESSION)).sort((a, b) => a.created - b.created);
+  if (recs.length) {
     const f = (await DB.all('folders')).find((x) => x.id === SESSION) || { id: SESSION, name: 'Ảnh đang làm', created: Date.now(), updated: Date.now() };
-    await openFolderData(f);
-    const empties = S.images.filter((x) => x.board && !(x.objects || []).length).map((x) => x.id);
-    if (empties.length) await removeImages(empties);
+    const keep = recs.filter((r) => !(r.board && !(r.objects || []).length));
+    const drop = recs.filter((r) => !keep.includes(r));
+    if (keep.length > MAX_KEEP) drop.push(...keep.splice(0, keep.length - MAX_KEEP));
+    for (const r of drop) await DB.del('images', r.id);
+    releaseImgs(); S.folder = f; S.images = keep.map(memImage); S.cur = -1;
     show('editor'); resize();
     await addFiles([await boardFile()], false, true);
   } else {
@@ -1804,9 +1808,15 @@ function toast(msg) {
 }
 
 /* ------------------------------------------------------------------ Khởi động */
-renderHome();
-// Mở Quicknote là vào thẳng trang trắng nền chấm để vẽ (Nam 08/12/2026); phím tắt chụp (#dan) thì hiện sẵn nút Dán
-openBoard().then(() => { if (location.hash === '#dan' || STANDALONE) $('#pasteNew').hidden = false; }).catch(() => {});
+// Mở Quicknote là vào thẳng trang trắng để vẽ (Nam 08/12/2026); phím tắt chụp (#dan) thì hiện sẵn nút Dán.
+// Chống sập lặp lại: nếu lần mở trước chưa xong (trình duyệt sập) thì lần này dừng ở màn hình đầu, không mở lượt cũ.
+(() => {
+  let crashed = false; try { crashed = localStorage.getItem('qnote.boot') === '1'; localStorage.setItem('qnote.boot', '1'); } catch {}
+  const done = () => setTimeout(() => { try { localStorage.removeItem('qnote.boot'); } catch {} }, 5000);
+  if (crashed) { renderHome(); toast('Lần trước Quicknote bị đóng giữa chừng – mở màn hình đầu cho an toàn'); done(); return; }
+  openBoard().then(() => { if (location.hash === '#dan' || STANDALONE) $('#pasteNew').hidden = false; })
+    .catch(() => { show('home'); renderHome(); }).finally(done);
+})();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   const hadSW = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch(() => {});
