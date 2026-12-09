@@ -250,6 +250,8 @@ function render() {
   for (const e of selEnts()) { if (hide.has(e.id)) continue; drawEnt(cx, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); }
   if (hover && !sel.has(hover.id)) drawEnt(cx, V, hover, { color: C_SEL(), extra: 1 });
   if (tool && tool.draw) tool.draw(cx, V);
+  if (fromSt && fromSt.ref) { const s = toS(fromSt.ref); cx.save(); cx.strokeStyle = '#ff8a00'; cx.lineWidth = 2; cx.beginPath(); cx.arc(s[0], s[1], 7, 0, G.TAU); cx.moveTo(s[0] - 12, s[1]); cx.lineTo(s[0] + 12, s[1]); cx.moveTo(s[0], s[1] - 12); cx.lineTo(s[0], s[1] + 12); cx.stroke();
+    if (lastSp) { cx.setLineDash([4, 4]); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(s[0], s[1]); cx.lineTo(lastSp[0], lastSp[1]); cx.stroke(); } cx.restore(); label(cx, s[0], s[1] - 24, 'Mốc From', { bg: 'rgba(255,138,0,.95)' }); }
   if (!tool || tool.grips || (tool.idle && tool.idle())) drawGrips(cx);
   if (proxy && proxy.draw) proxy.draw(cx, V);
   drawRingDrag(cx, V);
@@ -315,6 +317,7 @@ function entSnapPts(e, out) {
 const gridR = (v) => SET.grid > 0 ? Math.round(v / SET.grid) * SET.grid : v;
 // sp: điểm màn hình; base: điểm gốc để bắt vuông góc / polar
 function snapAt(sp, base, extra) {
+  if (forcePt) return { p: forcePt, k: 'from' };
   const wp = toW(sp), tol = tolPx(), r = tol / view.z;
   let best = null, bd = tol;
   const consider = (p, k, pri = 0) => { const s = toS(p); const d = Math.hypot(s[0] - sp[0], s[1] - sp[1]) - pri; if (d < bd) { bd = d; best = { p, k }; } };
@@ -469,8 +472,28 @@ const prompt = (text, chips) => {
     b.onclick = (ev) => { ev.stopPropagation(); ch.f(); }; box.appendChild(b);
   }
 };
-function refreshPrompt() { if (tool && tool.prompt) { const [t, c] = tool.prompt(); prompt(t, c); } else prompt(''); updKeypad(); }
+// ---------- From: lấy điểm lệch từ một điểm mốc (như lệnh from của CAD) ----------
+let fromSt = null, forcePt = null, lastSp = null;
+const fromOK = () => !!(tool && tool.num && (tool.btn !== 'sel' || 'base' in tool));
+function startFrom() { if (!fromOK()) { toast('From dùng khi đang vẽ hoặc Move, Copy'); return; } fromSt = { ref: null }; refreshPrompt(); redraw(); }
+function cancelFrom() { fromSt = null; refreshPrompt(); redraw(); }
+function feedPoint(pt) {
+  const sp = toS(pt), ev = { pointerType: lastPT, button: 0, shiftKey: false, preventDefault() {}, stopPropagation() {} };
+  forcePt = pt; try { tool.down(sp, ev); tool.up(sp, ev); } finally { forcePt = null; }
+  refreshPrompt(); redraw();
+}
+function fromNumber(str) {
+  const ref = fromSt.ref, hv = lastSp ? sub(toW(lastSp), ref) : null;
+  const v = parseVec(str, kpDir || hv); if (!v) return false;
+  fromSt = null; feedPoint(add(ref, v.rel)); return true;
+}
+function refreshPrompt() {
+  if (fromSt) prompt(fromSt.ref ? 'From: gõ khoảng lệch từ điểm mốc (600 + mũi tên, hoặc 300,200)' : 'From: chạm điểm mốc', [{ t: 'Huỷ From', f: cancelFrom }]);
+  else if (tool && tool.prompt) { const [t, c] = tool.prompt(); prompt(t, fromOK() ? [...(c || []), { t: 'From', f: startFrom }] : c); } else prompt('');
+  updKeypad();
+}
 function setTool(name, opts) {
+  fromSt = null;
   if (tool && tool.end) tool.end();
   hide.clear(); snapRes = null; kpBuf = ''; hotGrip = null;
   const mk = TOOLS[name];
@@ -933,9 +956,9 @@ function xformTool({ kind }) {
       if (k === 'move' && len(o.d) < 1e-9) return;
       snapshot();
       if (kind === 'copy' || ((kind === 'mirror' || kind === 'rotate') && keep)) {
-        const nids = []; for (const e of ents) { const n = G.transform(e, k, o); delete n.id; addEnt(n); nids.push(n.id); }
+        const nids = []; for (const e of ents) { const n = k === 'mir' ? normRect(G.transform(e, k, o)) : G.transform(e, k, o); delete n.id; addEnt(n); nids.push(n.id); }
         if (kind !== 'copy') { sel = new Set(nids); }
-      } else for (const e of ents) replaceEnt(e, G.transform(e, k, o));
+      } else for (const e of ents) replaceEnt(e, k === 'mir' ? normRect(G.transform(e, k, o)) : G.transform(e, k, o));
       afterChange();
       if (kind === 'copy') { count++; refreshPrompt(); return; }
       // giữ vùng chọn là đối tượng mới
@@ -1033,6 +1056,15 @@ function filletTool({ e, i }) {
 
 // ================= NÚT QUANH HÌNH ĐANG CHỌN (kiểu EasyPlan) =================
 let ringDrag = null; // {k:'move'|'rot', ents, sp0, base, c, o}
+// rect sau khi lật: đưa về gốc trái dưới, góc 0, để nút bo vẫn ở góc trên trái
+function normRect(n) {
+  if (n.t !== 'rect' || n.k) return n;
+  const a = G.normAng(n.a || 0), q = Math.round(a / (Math.PI / 2));
+  if (Math.abs(a - q * Math.PI / 2) > 1e-9 || q % 2) return n;
+  const c = G.rectCorners(n), xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+  const r6 = (v) => Math.round(v * 1e6) / 1e6;
+  return { ...n, o: [r6(Math.min(...xs)), r6(Math.min(...ys))], w: r6(Math.max(...xs) - Math.min(...xs)), h: r6(Math.max(...ys) - Math.min(...ys)), a: 0 };
+}
 function selBB(es) { return es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]); }
 function posRing() {
   const el = $('ring');
@@ -1055,7 +1087,7 @@ function ringAct(k) {
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   if (k === 'del') { snapshot(); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
   if (k === 'copy') { dupSel(); return; }
-  if (k === 'mir') { const bb = selBB(es), x = (bb[0] + bb[2]) / 2; snapshot(); for (const e of es) replaceEnt(e, G.transform(e, 'mir', { a: [x, 0], b: [x, 1] })); afterChange(); return; }
+  if (k === 'mir') { const bb = selBB(es), x = bb[0]; snapshot(); for (const e of es) replaceEnt(e, normRect(G.transform(e, 'mir', { a: [x, 0], b: [x, 1] }))); afterChange(); return; }
   if (k === 'lay') { openPop('pLop', $('bLop'), true); return; }
   if (k === 'move') { setTool('xf', { kind: 'move' }); return; }
   if (k === 'rot') { setTool('xf', { kind: 'rotate' }); return; }
@@ -1064,6 +1096,11 @@ $('ring').addEventListener('pointerdown', (ev) => {
   const b = ev.target.closest('[data-r]'); if (!b) return;
   ev.preventDefault(); ev.stopPropagation(); closePops();
   const k = b.dataset.r;
+  if (k === 'mir') { // chạm: lật tại cạnh trái · giữ: lật + copy, tự chọn trục
+    let long = false; const tm = setTimeout(() => { long = true; setTool('xf', { kind: 'mirror' }); toast('Lật + copy: chạm 2 điểm của trục lật'); }, 450);
+    const up = () => { clearTimeout(tm); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!long) ringAct('mir'); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
+  }
   if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   const bb = selBB(es), sp0 = spOf(ev);
@@ -1147,10 +1184,11 @@ function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'aut
 function updKeypad() {
   const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
   $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on);
-  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : 'mm') : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao/.test(lab) ? '' : 'mm'; }
+  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : 'mm') : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao/.test(lab) ? '' : 'mm'; }
 }
 function kpKey(k) {
   if (k === 'bs') kpBuf = kpBuf.slice(0, -1);
+  else if (fromSt && fromSt.ref && kpBuf && (k === 'ok' || (k[0] === 'd' && k.length === 2))) { if (k !== 'ok') kpDir = { dL: [-1, 0], dR: [1, 0], dU: [0, 1], dD: [0, -1] }[k]; const ok = fromNumber(kpBuf); kpDir = null; if (ok) kpBuf = ''; else toast('Số chưa đúng'); }
   else if (k === 'ok') { if (kpBuf && tool && tool.number) { if (tool.number(kpBuf)) kpBuf = ''; else toast('Số chưa đúng'); } else if (tool && tool.finish) tool.finish(); }
   else if (k === 'clr') kpBuf = '';
   else if (k[0] === 'd' && k.length === 2) { kpDir = { dL: [-1, 0], dR: [1, 0], dU: [0, 1], dD: [0, -1] }[k]; if (kpBuf && tool && tool.number) { if (tool.number(kpBuf)) kpBuf = ''; else toast('Số chưa đúng'); } else toast('Gõ số trước rồi bấm mũi tên hướng'); kpDir = null; }
@@ -1179,12 +1217,14 @@ cv.addEventListener('pointerdown', (ev) => {
   }
   if (ptrs.size > 2) return;
   if (ev.button === 1 || ev.button === 2 && false || spaceDown) { panM = { sp, v: { ...view } }; ev.preventDefault(); return; }
+  if (ev.button === 2 && (ev.shiftKey || ev.pointerType === 'pen')) { startFrom(); return; }
+  if (fromSt && ev.button === 0) { if (!fromSt.ref) { fromSt.ref = snapAt(sp, tool && tool.base ? tool.base : null).p; fromSt.eat = true; refreshPrompt(); redraw(); return; } fromSt = null; refreshPrompt(); }
   if (ev.button === 2) { if (tool && tool.finish) tool.finish(); else if (tool && tool.cancel) tool.cancel(); else setTool('sel'); return; }
   if (tool && tool.btn !== 'sel' && tool.idle && tool.idle() && sel.size && hitGrip(sp)) { proxy = proxy || selTool(); proxy.down(sp, ev); return; }
   if (tool) tool.down(sp, ev);
 });
 cv.addEventListener('pointermove', (ev) => {
-  const sp = spOf(ev);
+  const sp = spOf(ev); lastSp = sp;
   // loại con trỏ chỉ đổi khi bấm xuống
   if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, sp);
   showCoord(sp);
@@ -1209,6 +1249,7 @@ const endPtr = (ev) => {
   if (!had && ev.pointerType === 'touch') return;
   if (ev.type === 'pointercancel') { if (tool && tool.cancel) tool.cancel(); return; }
   if (ev.button === 2 || ev.button === 1) return;
+  if (fromSt && fromSt.eat) { fromSt.eat = false; redraw(); return; }
   if (proxy && proxy.busy()) { proxy.up(spOf(ev), ev); refreshPrompt(); }
   else if (tool) tool.up(spOf(ev), ev);
   if (ev.pointerType === 'touch') { snapRes = null; hover = null; }
