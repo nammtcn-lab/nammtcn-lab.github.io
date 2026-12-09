@@ -1,7 +1,7 @@
 // Lưu sẵn app + bộ đọc DWG để lần sau mở nhanh và dùng được khi mất mạng.
-const CACHE = 'coicad-v21';
+const CACHE = 'coicad-v30';
 const FILES = [
-  './', 'index.html', 'coicad.css?v=21', 'js/app.js?v=21', 'js/tho-doc.js', 'js/dung-hinh.js', 'js/bang-ma.js',
+  './', 'index.html', 'coicad.css?v=30', 'js/app.js?v=30', 'js/tho-doc.js?v=22', 'js/dung-hinh.js?v=22', 'js/bang-ma.js', 'lib/qrcode.mjs',
   'lib/dist/libredwg-web.js', 'lib/wasm/libredwg-web.js', 'lib/wasm/libredwg-web.wasm',
   'manifest.webmanifest', 'anh/icon-192.png', 'anh/nam-chan-dung.png', 'anh/hocnghenoithat.png', 'anh/song-cong-rong.svg',
 ];
@@ -16,7 +16,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // trang chính: ưu tiên mạng để luôn có bản mới; còn lại: ưu tiên bộ nhớ
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put('index.html', cp)); return r; }).catch(() => caches.match('index.html')));
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put('index.html', cp)); return r; }).catch(() => caches.match('index.html')));
     return;
   }
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request).then((r) => {

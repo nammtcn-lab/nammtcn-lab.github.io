@@ -1,6 +1,6 @@
 // Web Worker: đọc file DWG/DXF bằng LibreDWG (WebAssembly) rồi dựng hình, không làm đứng giao diện.
 import { LibreDwg, Dwg_File_Type } from '../lib/dist/libredwg-web.js';
-import { buildScene } from './dung-hinh.js';
+import { buildScene } from './dung-hinh.js?v=22';
 
 let libPromise = null;
 let lastDb = null, lastMeta = null;
