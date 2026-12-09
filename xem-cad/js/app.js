@@ -57,7 +57,8 @@ function setLibStatus(s) {
   const el = $('libStatus');
   if (!el) return;
   el.dataset.s = s;
-  el.textContent = s === 'ok' ? 'Bộ đọc DWG đã sẵn sàng' : s === 'err' ? 'Không tải được bộ đọc, thử tải lại trang' : 'Đang tải bộ đọc DWG (lần đầu khoảng 8 MB)…';
+  el.hidden = s === 'ok';
+  el.textContent = s === 'err' ? 'Không tải được bộ đọc, thử tải lại trang' : 'Đang tải bộ đọc (lần đầu khoảng 8 MB)…';
 }
 function openBuffer(buf, name) {
   state.lastName = name;
