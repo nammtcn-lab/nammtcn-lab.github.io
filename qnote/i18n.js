@@ -1,5 +1,5 @@
 /* Quicknote – giao diện tiếng Anh (Nam 09/12/2026).
- * Mặc định tiếng Việt. Chọn EN ở màn hình đầu (nút VI/EN) hoặc mở link ?lang=en → nhớ trong máy.
+ * Máy để tiếng Việt thì mặc định tiếng Việt, máy ngôn ngữ khác thì tự mở tiếng Anh. Chọn VI/EN ở màn hình đầu (nút VI/EN) hoặc mở link ?lang=en → nhớ trong máy.
  * Cách làm: giữ nguyên HTML / app.js tiếng Việt, khi chọn EN thì dịch chữ trên trang theo từ điển bên dưới
  * (kể cả chữ app.js sinh ra sau đó: bảng màu, hộp thoại, thông báo). Đổi ngôn ngữ = tải lại trang. */
 (function () {
@@ -7,7 +7,9 @@
   try {
     const q = new URLSearchParams(location.search).get('lang');
     if (q === 'en' || q === 'vi') localStorage.setItem('qnote.lang', q);
-    lang = localStorage.getItem('qnote.lang') || 'vi';
+    // Chưa chọn lần nào: máy để tiếng Việt → VI, máy ngôn ngữ khác → EN (giống coicad)
+    const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'vi'];
+    lang = localStorage.getItem('qnote.lang') || (langs.some((l) => /^vi\b/i.test(l)) ? 'vi' : 'en');
   } catch {}
   window.QN_LANG = lang;
   window.qnSetLang = (l) => { try { localStorage.setItem('qnote.lang', l); } catch {} const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.href); };
