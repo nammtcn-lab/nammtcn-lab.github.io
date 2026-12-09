@@ -1839,7 +1839,7 @@ function openPanel(id, on) {
   const p = $(id);
   const btn = document.querySelector('[data-panel="' + id + '"]');
   const show = on ?? p.hidden;
-  if (show && !WIDE()) for (const other of document.querySelectorAll('.panel')) {
+  if (show) for (const other of document.querySelectorAll('.panel')) {
     if (other !== p && !other.hidden) { other.hidden = true; document.querySelector('[data-panel="' + other.id + '"]')?.classList.remove('on'); }
   }
   p.hidden = !show;
@@ -1847,13 +1847,14 @@ function openPanel(id, on) {
   if (show) placePanel(p);
 }
 function placePanel(p) {
-  const saved = JSON.parse(LS.getItem('xemcad.pos.' + p.id) || 'null');
+  // Hai bảng Layer và Cài đặt dùng chung một vị trí, mở bảng này thì bảng kia tắt
+  const saved = JSON.parse(LS.getItem('xemcad.pos.panels') || 'null');
   const desk = WIDE();
   const tb = $('tb').getBoundingClientRect();
   const pw = p.offsetWidth, ph = p.offsetHeight;
   let x, y;
   if (saved && saved.desk === desk) { x = saved.x; y = saved.y; }
-  else if (desk) { x = tb.left - pw - 12; y = Math.max(12, (state.H - ph) / 2); }
+  else if (desk) { x = tb.left - pw - 12; y = Math.max(12, (state.H - Math.min(720, state.H - 24)) / 2); }
   else { x = 10; y = tb.bottom + 10; }
   p.style.left = clamp(x, 6, state.W - pw - 6) + 'px';
   p.style.top = clamp(y, 6, Math.max(6, state.H - ph - 6)) + 'px';
@@ -1871,7 +1872,7 @@ for (const h of document.querySelectorAll('.panel .grip')) {
     };
     const up = () => {
       h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up);
-      LS.setItem('xemcad.pos.' + p.id, JSON.stringify({ x: parseFloat(p.style.left), y: parseFloat(p.style.top), desk: WIDE() }));
+      LS.setItem('xemcad.pos.panels', JSON.stringify({ x: parseFloat(p.style.left), y: parseFloat(p.style.top), desk: WIDE() }));
     };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
   });
