@@ -1875,7 +1875,7 @@ async function drawDonateQr(amount) {
   $('#dnAmt').textContent = amount.toLocaleString('vi-VN') + ' đ';
   const { default: qrcode } = await import('./qrcode.mjs');
   const q = qrcode(0, 'M'); q.addData(vietQr(amount)); q.make();
-  const cv = $('#dnQr'), n = q.getModuleCount(), px = Math.floor(232 * 2 / n), size = px * n;
+  const cv = $('#dnQr'), n = q.getModuleCount(), px = Math.floor(186 * 2 / n), size = px * n;
   cv.width = cv.height = size;
   const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#16202c';
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(c * px, r * px, px, px);
