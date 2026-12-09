@@ -39,3 +39,8 @@
 .cmp .qn .n { background: #2563eb; }
 .cmp em { color: #64707d; }
 @media (max-width: 600px) { .cmp-pics { grid-template-columns: 1fr 1fr; gap: 10px; } .cmp-pics img { border-width: 4px; border-radius: 16px; } }
+
+/* coicad: chữ coi màu ghi, cad màu chuyển tím → hồng → cam */
+.app-txt h2.cc-wm { font-family: Outfit, "Be Vietnam Pro", sans-serif; font-weight: 500; letter-spacing: -.03em; color: rgba(0,0,0,.7); }
+.app-txt h2.cc-wm span { background: linear-gradient(118deg, #7F7DFC, #F44BCC 55%, #FF6118 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.app-card .cc-btn { background: #7632F7; border-color: #7632F7; }
