@@ -1,4 +1,4 @@
-// Cadview: giao diện, vẽ canvas, kéo / phóng, lớp, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
+// Coicad: giao diện, vẽ canvas, kéo / phóng, lớp, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
 const FG = -1;
 const $ = (id) => document.getElementById(id);
 const cv = $('cv');
@@ -104,7 +104,7 @@ function loadScene(scene, keep) {
   }
   document.body.classList.add('has-file');
   $('empty').hidden = true;
-  document.title = scene.info.name + ' · Cadview';
+  document.title = scene.info.name + ' · Coicad';
   buildLayerList();
   buildInfo();
   if (!keep) {
