@@ -232,12 +232,19 @@ export function transform(e, kind, o) {
       n.p = P(n.p); if (kind === 'rot') n.a = (n.a || 0) + o.t; if (kind === 'scale') n.h *= o.k;
       if (n.ld) { // leader: vai luôn nằm ngang, chữ đứng thẳng, đặt lại chữ theo phía của vai
         n.ld = n.ld.map(P); n.a = 0; const [, k, en] = n.ld; en[1] = k[1];
-        const right = en[0] >= k[0]; n.at = right ? 'ml' : 'mr'; n.p = [en[0] + (right ? 1 : -1) * n.h * 0.4, en[1]];
+        const right = en[0] >= k[0]; n.at = right ? 'tl' : 'tr'; n.p = [en[0] + (right ? 1 : -1) * n.h * 0.4, en[1] + n.h * 0.65];
         break;
       }
       if (kind === 'mir') { // giữ chữ đọc xuôi
         const t = normAng(A(n.a || 0) + Math.PI); n.a = t > Math.PI / 2 && t <= 3 * Math.PI / 2 ? t - Math.PI : t;
       }
+      break;
+    case 'blk': // block thư viện: gốc + góc + lật
+      n.p = P(n.p);
+      if (kind === 'rot') n.a = (n.a || 0) + o.t;
+      if (kind === 'mir') { n.a = 2 * axis - (n.a || 0) + Math.PI; n.mx = (n.mx === -1 ? 1 : -1); }
+      n.a = (((n.a || 0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); if (Math.abs(n.a - 2 * Math.PI) < 1e-9 || Math.abs(n.a) < 1e-9) n.a = 0;
+      if (kind === 'scale') { if (n.w) n.w *= o.k; if (n.d) n.d *= o.k; if (n.u) n.u *= o.k; if (n.th) n.th *= o.k; }
       break;
     case 'dim':
       n.p1 = P(n.p1); n.p2 = P(n.p2); n.q = P(n.q); n.an = A(n.an || 0);

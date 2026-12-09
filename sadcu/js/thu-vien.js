@@ -1,0 +1,88 @@
+// Thư viện block của SADCU: đồ nội thất 2D và ký hiệu bản vẽ.
+// Mỗi block là 1 đối tượng {t:'blk', k, p, a, mx, w, d, u, s, th}; hình vẽ sinh lại từ tham số,
+// nên co kéo, xoay, lật, copy vẫn gọn như 1 đối tượng. Toạ độ mm, gốc ở tâm, trục Y hướng lên (phía lưng / tường).
+import { transform } from './hinh.js';
+
+const H = Math.PI / 2;
+const R = (x0, y0, x1, y1, r = 0) => ({ t: 'rect', o: [Math.min(x0, x1), Math.min(y0, y1)], w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), a: 0, k: 0, r: Math.min(r, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2) });
+const L = (x0, y0, x1, y1) => ({ t: 'line', a: [x0, y0], b: [x1, y1] });
+const C = (x, y, r) => ({ t: 'circle', c: [x, y], r });
+const A = (x, y, r, a0, a1) => ({ t: 'arc', c: [x, y], r, a0, a1 });
+const P = (pts, cl = true) => ({ t: 'pl', v: pts.map(([x, y]) => [x, y, 0, 0]), cl });
+const T = (x, y, h, s, at) => ({ t: 'text', p: [x, y], h, a: 0, s, at });
+// đặt nhóm hình con tại (x, y), xoay t (rad)
+const at = (list, x, y, t = 0) => list.map((e) => { let n = t ? transform(e, 'rot', { c: [0, 0], t }) : e; return transform(n, 'move', { d: [x, y] }); });
+
+// ---------- từng món ----------
+function bed(w, d, n) {
+  const out = [R(-w / 2, -d / 2, w / 2, d / 2), R(-w / 2, d / 2 - 60, w / 2, d / 2)];
+  const g = 70, pw = (w - 2 * g - (n - 1) * g) / n, top = d / 2 - 60 - 70;
+  for (let i = 0; i < n; i++) { const x = -w / 2 + g + i * (pw + g); out.push(R(x, top - 360, x + pw, top, 70)); }
+  const yb = d / 2 - 620; out.push(L(-w / 2, yb, w / 2, yb), L(-w / 2, yb - 110, w / 2, yb - 110), L(w / 2 - 420, -d / 2, w / 2, -d / 2 + 420));
+  return out;
+}
+function chair(w = 450, d = 450) { return [R(-w / 2, -d / 2, w / 2, d / 2, 40), R(-w / 2, d / 2 - 90, w / 2, d / 2, 30)]; }
+function sofa(w, d) {
+  const b = d * 0.25, ar = d * 0.18, out = [R(-w / 2, -d / 2, w / 2, d / 2, 40), R(-w / 2, d / 2 - b, w / 2, d / 2), R(-w / 2, -d / 2, -w / 2 + ar, d / 2 - b), R(w / 2 - ar, -d / 2, w / 2, d / 2 - b)];
+  const n = Math.max(1, Math.round((w - 2 * ar) / 620));
+  for (let i = 1; i < n; i++) { const x = -w / 2 + ar + (w - 2 * ar) * i / n; out.push(L(x, -d / 2 + 40, x, d / 2 - b)); }
+  return out;
+}
+function diningSet(w, d, nx, ends) {
+  const out = [R(-w / 2, -d / 2, w / 2, d / 2, 20)], cy = d / 2 + 225 - 120;
+  for (let i = 0; i < nx; i++) { const x = -w / 2 + w * (i + 0.5) / nx; out.push(...at(chair(), x, cy), ...at(chair(), x, -cy, Math.PI)); }
+  if (ends) { const cx = w / 2 + 225 - 120; out.push(...at(chair(), cx, 0, -H), ...at(chair(), -cx, 0, H)); }
+  return out;
+}
+
+const GEO = {
+  'giuong-doi': (w, d) => bed(w, d, 2),
+  'giuong-don': (w, d) => bed(w, d, 1),
+  'tu-ao': (w, d) => { const o = [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2 + 40, 0, w / 2 - 40, 0), L(-w / 2, -d / 2 + 30, w / 2, -d / 2 + 30)]; for (let x = -w / 2 + 110; x < w / 2 - 60; x += 130) o.push(L(x - 45, -d * 0.3, x + 45, d * 0.3)); return o; },
+  'tab': (w, d) => { const r = Math.min(w, d) * 0.26; return [R(-w / 2, -d / 2, w / 2, d / 2, 20), C(0, 0, r), L(-r * 1.3, 0, r * 1.3, 0), L(0, -r * 1.3, 0, r * 1.3)]; },
+  'ban-trang-diem': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 20), R(-w * 0.32, d / 2 - 30, w * 0.32, d / 2), C(0, -d / 2 - 200, 170)],
+  'sofa-3': sofa, 'sofa-1': sofa,
+  'sofa-l': (w, d) => { const sd = 850; return [...at(sofa(w, sd), 0, d / 2 - sd / 2), R(w / 2 - sd, -d / 2, w / 2, d / 2 - sd, 30), R(w / 2 - sd * 0.18, -d / 2, w / 2, d / 2 - sd)]; },
+  'ban-tra': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 40), R(-w / 2 + 60, -d / 2 + 60, w / 2 - 60, d / 2 - 60, 20)],
+  'ke-tv': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), R(-w * 0.34, d / 2 - 70, w * 0.34, d / 2 - 25), L(-w / 6, -d / 2, -w / 6, d / 2 - 70), L(w / 6, -d / 2, w / 6, d / 2 - 70)],
+  'ban-an-4': (w, d) => diningSet(w, d, 2, false),
+  'ban-an-6': (w, d) => diningSet(w, d, 2, true),
+  'ban-tron': (w) => { const o = [C(0, 0, w / 2)], rr = w / 2 + 225 - 120; for (let i = 0; i < 4; i++) { const t = i * H; o.push(...at(chair(), rr * Math.cos(t + H), rr * Math.sin(t + H), t)); } return o; },
+  'ghe': (w, d) => chair(w, d),
+  'bep-tu': (w, d) => { const r = Math.min(120, w / 6.4, d * 0.36); return [R(-w / 2, -d / 2, w / 2, d / 2, 20), C(-w / 4, 0, r), C(w / 4, 0, r), C(-w / 4, 0, r * 0.45), C(w / 4, 0, r * 0.45)]; },
+  'chau-rua': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 20), R(-w / 2 + 40, -d / 2 + 40, -15, d / 2 - 80, 40), R(15, -d / 2 + 40, w / 2 - 40, d / 2 - 80, 40), C(-w / 4 - 4, -10, 25), C(w / 4 + 4, -10, 25), C(0, d / 2 - 40, 18), L(0, d / 2 - 40, 0, d / 2 - 140)],
+  'tu-lanh': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 2 + 60, w / 2, -d / 2 + 60), L(-w / 2 + 60, d / 2 - 60, w / 2 - 60, -d / 2 + 120)],
+  'may-giat': (w, d) => { const r = Math.min(w, d) * 0.34; return [R(-w / 2, -d / 2, w / 2, d / 2, 30), L(-w / 2, d / 2 - 90, w / 2, d / 2 - 90), C(0, -40, r), C(0, -40, r * 0.72)]; },
+  'bon-cau': (w, d) => [R(-w / 2, d / 2 - 180, w / 2, d / 2, 30), R(-w / 2 + 20, -d / 2, w / 2 - 20, d / 2 - 200, (w - 40) / 2), R(-w / 2 + 70, -d / 2 + 50, w / 2 - 70, d / 2 - 250, (w - 140) / 2)],
+  'lavabo': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 60), R(-w / 2 + 50, -d / 2 + 50, w / 2 - 50, d / 2 - 100, 110), C(0, d / 2 - 60, 18), C(0, -20, 18)],
+  'sen-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, d / 2, w / 2, -d / 2), C(0, 0, 45)],
+  'bon-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 40), R(-w / 2 + 70, -d / 2 + 70, w / 2 - 70, d / 2 - 70, 200), C(w / 2 - 220, 0, 28)],
+  'cua-1': (w) => [R(-w / 2, 0, -w / 2 + 40, w), A(-w / 2, 0, w, 0, H), L(-w / 2, 0, w / 2, 0)],
+  'cua-2': (w) => [R(-w / 2, 0, -w / 2 + 40, w / 2), A(-w / 2, 0, w / 2, 0, H), R(w / 2 - 40, 0, w / 2, w / 2), A(w / 2, 0, w / 2, H, Math.PI), L(-w / 2, 0, w / 2, 0)],
+  'cua-so': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 6, w / 2, -d / 6), L(-w / 2, d / 6, w / 2, d / 6)],
+  'cay': (w) => { const r = w / 2, o = [C(0, 0, r), C(0, 0, r * 0.22)]; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; o.push(L(r * 0.22 * Math.cos(t), r * 0.22 * Math.sin(t), r * 0.92 * Math.cos(t + 0.25), r * 0.92 * Math.sin(t + 0.25))); } return o; },
+  // ký hiệu: u = 1mm giấy theo tỷ lệ bản vẽ, th = cỡ chữ (mm thật)
+  'hoa-gio': (w, d, e) => { const u = e.u, th = e.th || 3 * u; return [C(0, 0, 7 * u), P([[0, 6.6 * u], [2.6 * u, -4.6 * u], [0, -2.6 * u], [-2.6 * u, -4.6 * u]]), L(0, 6.6 * u, 0, -2.6 * u), T(0, 8 * u, th, 'N', 'bc')]; },
+  'cote': (w, d, e) => { const u = e.u, th = e.th || 2.5 * u, y = 2.4 * u; return [P([[0, 0], [-1.6 * u, y], [1.6 * u, y]]), L(-1.6 * u, y, 15 * u, y), T(2.2 * u, y + 0.8 * u, th, e.s || '±0.000', 'bl')]; },
+};
+
+export const LIB = [
+  { cat: 'Phòng ngủ', items: [['giuong-doi', 'Giường đôi', 1600, 2000], ['giuong-don', 'Giường đơn', 1000, 2000], ['tu-ao', 'Tủ áo', 1200, 600], ['tab', 'Tab đầu giường', 450, 400], ['ban-trang-diem', 'Bàn trang điểm', 1000, 450]] },
+  { cat: 'Phòng khách', items: [['sofa-3', 'Sofa 3 chỗ', 2000, 850], ['sofa-1', 'Sofa đơn', 850, 850], ['sofa-l', 'Sofa góc L', 2400, 1600], ['ban-tra', 'Bàn trà', 1000, 600], ['ke-tv', 'Kệ tivi', 1800, 400]] },
+  { cat: 'Bàn ghế', items: [['ban-an-4', 'Bàn ăn 4 ghế', 1200, 800], ['ban-an-6', 'Bàn ăn 6 ghế', 1600, 900], ['ban-tron', 'Bàn tròn 4 ghế', 900, 900], ['ghe', 'Ghế', 450, 450]] },
+  { cat: 'Bếp', items: [['bep-tu', 'Bếp từ', 700, 400], ['chau-rua', 'Chậu rửa đôi', 800, 450], ['tu-lanh', 'Tủ lạnh', 700, 700], ['may-giat', 'Máy giặt', 600, 600]] },
+  { cat: 'Vệ sinh', items: [['bon-cau', 'Bồn cầu', 400, 700], ['lavabo', 'Lavabo', 500, 420], ['sen-tam', 'Khu tắm đứng', 900, 900], ['bon-tam', 'Bồn tắm', 1600, 750]] },
+  { cat: 'Cửa', items: [['cua-1', 'Cửa đi 1 cánh', 900, 900], ['cua-2', 'Cửa đi 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
+  { cat: 'Trang trí', items: [['cay', 'Cây cảnh', 600, 600]] },
+  { cat: 'Ký hiệu', items: [['hoa-gio', 'Hoa gió', 0, 0, true], ['cote', 'Cote cao độ', 0, 0, true]] },
+];
+export const ITEM = {}; for (const g of LIB) for (const [k, name, w, d, ann] of g.items) ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat };
+
+// hình con đã đặt vào toạ độ thật (gốc p, xoay a, lật mx)
+export function blkKids(e) {
+  const f = GEO[e.k]; if (!f) return [];
+  let list = f(e.w, e.d, e);
+  if (e.mx === -1) list = list.map((n) => transform(n, 'mir', { a: [0, 0], b: [0, 1] }));
+  if (e.a) list = list.map((n) => transform(n, 'rot', { c: [0, 0], t: e.a }));
+  return list.map((n) => transform(n, 'move', { d: e.p }));
+}
