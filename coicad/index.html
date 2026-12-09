@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="vi" data-theme="black">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>coicad · Xem bản vẽ CAD ngay trên trình duyệt</title>
+<meta name="description" content="Mở và xem bản vẽ AutoCAD DWG, DXF ngay trên điện thoại hoặc máy tính, không cần cài phần mềm. File được đọc ngay trên máy, không tải lên mạng.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="anh/icon-192.png">
+<link rel="apple-touch-icon" href="anh/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="coicad">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="modulepreload" href="lib/dist/libredwg-web.js">
+<link rel="stylesheet" href="coicad.css?v=16">
+</head>
+<body>
+<canvas id="cv" aria-label="Vùng xem bản vẽ"></canvas>
+
+<!-- Màn hình chào khi chưa mở file -->
+<main class="empty" id="empty">
+  <div class="hero-bg" aria-hidden="true"><span class="hb-net"></span></div>
+  <div class="card">
+    <a class="brand" href="https://hocnghenoithat.vn" target="_blank" rel="noopener" aria-label="hocnghenoithat.vn"><img src="anh/hocnghenoithat.png" alt="" width="60" height="60"><span>hocnghenoithat.vn</span></a>
+    <div class="mid">
+    <h1 class="wm">coi<span class="grad">cad</span><svg class="dim" viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1h10M0 99h10M5 1v98" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/><path d="M5 1 3.3 12h3.4zM5 99 3.3 88h3.4z" fill="currentColor"/></svg></h1>
+    <p class="lead"><span>Xem Cad trên điện thoại, máy tính.</span><span>Dim thêm, ghi chú và gửi ảnh ngay.</span></p>
+    <button class="btn-main" id="emptyOpen" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>
+      Mở bản vẽ
+    </button>
+    <p class="hints"><span class="desk-only">hoặc thả file vào đây</span><span class="ok">dxf và dwg đều okela!</span></p>
+    </div>
+    <div class="bottom">
+    <div class="feats">
+      <span><svg viewBox="0 0 24 24"><path d="M2.4 15.5h19.2M2.4 12.5v6M21.6 12.5v6"/></svg>Kéo dim</span>
+      <span><svg viewBox="0 0 24 24"><path d="M5.5 6h13M12 6v13"/></svg>Ghi chú</span>
+      <span><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>Xuất ảnh</span>
+    </div>
+    <hr class="split">
+    <div class="links">
+      <button type="button" data-open-about="guide">Hướng dẫn</button>
+      <button type="button" data-open-about="about">Giới thiệu</button>
+      <a href="../app/index.html">App khác</a>
+    </div>
+    </div>
+    <p class="lib" id="libStatus" data-s="loading">Đang tải bộ đọc…</p>
+  </div>
+</main>
+
+<!-- Thanh công cụ viên thuốc nổi -->
+<nav class="toolbar" id="tb" aria-label="Thanh công cụ">
+  <button id="bMo" type="button" title="Mở file (Ctrl+O)" aria-label="Mở file (Ctrl+O)">
+    <svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>
+  </button>
+  <button id="bVua" type="button" title="Vừa màn hình (F)" aria-label="Vừa màn hình (F)">
+    <svg viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+  </button>
+  <span class="sep" aria-hidden="true"></span>
+  <button id="bLop" type="button" title="Layer (L)" aria-label="Layer (L)" data-panel="pLop">
+    <svg viewBox="0 0 24 24"><path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M3.5 12.5 12 17l8.5-4.5"/><path d="M3.5 16.5 12 21l8.5-4.5"/></svg>
+  </button>
+  <button id="bDo" type="button" title="Kéo dim đo (D)" aria-label="Kéo dim đo (D)">
+    <svg viewBox="0 0 24 24"><path d="M3.5 14h17M3.5 10.5v7M20.5 10.5v7"/><path d="M3.5 14l3-1.6v3.2zM20.5 14l-3-1.6v3.2z" fill="currentColor"/><path d="M9.5 9h5" stroke-width="2"/></svg>
+  </button>
+  <button id="bGc" type="button" title="Ghi chú, xuất ảnh (G)" aria-label="Ghi chú, xuất ảnh (G)">
+    <svg viewBox="0 0 24 24"><path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/></svg>
+  </button>
+  <span class="sep" aria-hidden="true"></span>
+  <button id="bCd" type="button" title="Cài đặt" aria-label="Cài đặt" data-panel="pCd">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/></svg>
+  </button>
+</nav>
+
+<!-- Thanh ghi chú kiểu Quicknote -->
+<nav class="toolbar" id="tbn" hidden aria-label="Ghi chú">
+  <button id="nBack" type="button" title="Quay lại" aria-label="Quay lại">
+    <svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+  </button>
+  <button id="nUndo" type="button" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác (Ctrl+Z)">
+    <svg viewBox="0 0 24 24"><path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5h10a5 5 0 0 1 0 10H12"/></svg>
+  </button>
+  <span class="sep" aria-hidden="true"></span>
+  <button data-tool="pen" type="button" title="Bút (P)" aria-label="Bút (P)">
+    <svg viewBox="0 0 24 24"><path d="M14.5 5.5l4 4L9 19H5v-4z"/></svg>
+  </button>
+  <button data-tool="arrowtext" type="button" title="Mũi tên kèm chữ (G)" aria-label="Mũi tên kèm chữ (G)">
+    <svg viewBox="0 0 24 24"><path d="M10 14 19.5 4.5M19.5 4.5h-6M19.5 4.5v6"/><path d="M3.5 13h6M6.5 13v7.5" stroke-width="1.9"/></svg>
+  </button>
+  <button data-tool="line" type="button" title="Đường nét đứt (L)" aria-label="Đường nét đứt (L)">
+    <svg viewBox="0 0 24 24"><path d="M4.5 19.5l2.5-2.5M9.5 14.5l2.5-2.5M14.5 9.5 17 7M19 5l.5-.5"/></svg>
+  </button>
+  <button data-tool="rect" type="button" title="Khung (R)" aria-label="Khung (R)">
+    <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5"/></svg>
+  </button>
+  <button data-tool="num" type="button" title="Số thứ tự (N)" aria-label="Số thứ tự (N)">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M10.5 9.5 12.5 8v8"/></svg>
+  </button>
+  <button data-tool="text" type="button" title="Chữ (T)" aria-label="Chữ (T)">
+    <svg viewBox="0 0 24 24"><path d="M5.5 6.5h13M12 6.5v12"/></svg>
+  </button>
+  <span class="sep" aria-hidden="true"></span>
+  <button id="nCopy" type="button" title="Chép ảnh vùng chọn (Ctrl+C)" aria-label="Chép ảnh vùng chọn (Ctrl+C)">
+    <svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>
+  </button>
+  <button id="nSave" type="button" title="Lưu ảnh vùng chọn (Ctrl+S)" aria-label="Lưu ảnh vùng chọn (Ctrl+S)">
+    <svg viewBox="0 0 24 24"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg>
+  </button>
+</nav>
+<div class="opts" id="opts" hidden></div>
+<textarea id="ta" class="ta" hidden rows="2" placeholder="Gõ ghi chú…" enterkeyhint="done"></textarea>
+
+<!-- Bảng layer -->
+<section class="panel" id="pLop" hidden aria-label="Layer">
+  <header>
+    <button class="grip" type="button" aria-label="Kéo để dời bảng">≡</button>
+    <h2>Layer <span class="badge" id="layerCount">0</span></h2>
+    <button class="x" type="button" aria-label="Đóng">×</button>
+  </header>
+  <div class="ptools">
+    <input id="layerSearch" type="search" placeholder="Tìm layer…" autocomplete="off">
+  </div>
+  <div class="pbtns">
+    <button id="lAll" type="button">Bật hết</button>
+    <button id="lNone" type="button">Tắt hết</button>
+    <button id="lInv" type="button">Đảo</button>
+  </div>
+  <div class="layer-list" id="layerList"></div>
+</section>
+
+<!-- Bảng cài đặt -->
+<section class="panel" id="pCd" hidden aria-label="Cài đặt">
+  <header>
+    <button class="grip" type="button" aria-label="Kéo để dời bảng">≡</button>
+    <h2>Cài đặt</h2>
+    <button class="x" type="button" aria-label="Đóng">×</button>
+  </header>
+  <div class="pbody">
+    <div class="srow"><span>Nền</span>
+      <div class="seg">
+        <button type="button" data-theme-btn="black">Đen</button>
+        <button type="button" data-theme-btn="gray">Xám</button>
+        <button type="button" data-theme-btn="white">Trắng</button>
+      </div>
+    </div>
+    <h3 class="sh">Dim</h3>
+    <label class="sl"><span>Cỡ chữ dim</span><input id="sDimText" type="range" min="30" max="150" step="5"><b id="sDimTextV"></b></label>
+    <label class="sl"><span>Cỡ đầu dim</span><input id="sDimArrow" type="range" min="30" max="150" step="5"><b id="sDimArrowV"></b></label>
+    <label class="sl"><span>Số cách dim</span><input id="sDimGap" type="range" min="0" max="150" step="5"><b id="sDimGapV"></b></label>
+    <div class="pbtns flat">
+      <button id="setMine" type="button">Gọn (70 · 70 · 50)</button>
+      <button id="setReset" type="button">Như file (100%)</button>
+    </div>
+    <h3 class="sh">Nét</h3>
+    <label class="sl"><span>Tỉ lệ nét đứt</span><input id="sDash" type="range" min="-16" max="16" step="1"><b id="sDashV"></b></label>
+    <label class="enc">Chữ tiếng Việt
+      <select id="encSel">
+        <option value="auto">Tự nhận theo font</option>
+        <option value="tcvn3">Đổi từ TCVN3 (ABC, .VnTime)</option>
+        <option value="vni">Đổi từ VNI (VNI-Times)</option>
+        <option value="none">Giữ nguyên</option>
+      </select>
+    </label>
+    <h3 class="sh">File đang mở</h3>
+    <div id="infoTable" class="itable"><p class="muted">Chưa mở file nào.</p></div>
+    <div id="infoUnsup" class="unsup" hidden></div>
+    <div class="pbtns flat">
+      <button type="button" data-open-about="guide">Hướng dẫn</button>
+      <button type="button" data-open-about="about">Giới thiệu</button>
+    </div>
+  </div>
+</section>
+
+<!-- Ô trạng thái dim / xuất ảnh -->
+<div class="chip sel" id="selChip" hidden>
+  <span class="lsw" id="selSw"></span><span id="selTxt"></span>
+  <button id="selHide" class="ctext" type="button">Ẩn layer này</button>
+  <button id="selOnly" class="ctext" type="button">Chỉ hiện layer này</button>
+  <button id="selAll" class="ctext" type="button" hidden>Hiện hết</button>
+  <button id="selX" type="button" aria-label="Bỏ chọn">×</button>
+</div>
+<div class="chip" id="chip" hidden>
+  <span id="chipTxt"></span>
+  <button id="chipFull" class="ctext" type="button" hidden>Cả màn hình</button>
+  <button id="chipAll" class="ctext" type="button" hidden>Xoá hết dim</button>
+  <button id="chipUndo" type="button" hidden aria-label="Hoàn tác">↶</button>
+  <button id="chipX" type="button" aria-label="Thoát">×</button>
+</div>
+
+<div id="about" class="about" hidden role="dialog" aria-modal="true">
+    <header class="about-head">
+      <div class="about-tabs"><button class="atab on" data-tab="about">Giới thiệu</button><button class="atab" data-tab="guide">Hướng dẫn</button></div>
+      <button class="about-x" id="aboutX" aria-label="Đóng">✕</button>
+    </header>
+    <div class="about-body" id="aboutBody">
+      <div data-pane="about">
+        <section class="about-hero">
+          <img class="avatar" src="anh/nam-chan-dung.png" alt="Chân dung Nguyễn Thành Nam" width="112" height="112">
+          <div><h2>Nguyễn Thành Nam</h2>
+            <p class="role">Founder <a href="https://hocnghenoithat.vn" target="_blank" rel="noopener">hocnghenoithat.vn</a></p>
+            <p class="role">Tác giả sách · Chuyên gia đào tạo ngành tư vấn thiết kế thi công nội thất</p></div>
+        </section>
+        <section class="about-book">
+          <a href="https://hocnghenoithat.vn/sach/" target="_blank" rel="noopener"><img src="anh/bia-sach.jpg" alt="Bìa sách Sổ tay thiết kế thi công nội thất nhà ở" width="120"></a>
+          <div><span class="muted small">Sách · đã phát hành gần 1.000 cuốn</span>
+            <h3><span class="book-pre">Sổ tay</span>Thiết kế thi công nội thất nhà ở</h3>
+            <p class="small book-sub">Thu hẹp khoảng cách giữa trường lớp và công trình thực tế: từ khảo sát hiện trạng, điện nước, đồ gỗ tới thi công hoàn thiện.</p>
+            <a class="btn small primary" href="https://hocnghenoithat.vn/sach/" target="_blank" rel="noopener">Giá sách 501.000 đ</a></div>
+        </section>
+        <h3 class="about-h">Các khoá học đã phát hành</h3>
+        <ul class="about-courses">
+          <li><a href="https://hocnghenoithat.vn/khoa-hoc/nha-o.html" target="_blank" rel="noopener"><b>Thiết kế nội thất căn hộ chung cư</b><span class="price">2.000.000 đ ›</span></a></li>
+          <li><a href="https://hocnghenoithat.vn/khoa-hoc/do-go.html" target="_blank" rel="noopener"><b>Thiết kế đồ gỗ công nghiệp</b><span class="price">3.000.000 đ ›</span></a></li>
+          <li><a href="https://hocnghenoithat.vn/khoa-hoc/du-toan.html" target="_blank" rel="noopener"><b>Dự toán thi công nội thất</b><span class="price">2.000.000 đ ›</span></a></li>
+          <li><a href="https://hocnghenoithat.vn/khoa-hoc/sale.html" target="_blank" rel="noopener"><b>Tư vấn thiết kế cho sale nội thất</b><span class="price">2.000.000 đ ›</span></a></li>
+        </ul>
+        <div class="funnel-row">
+          <a class="btn zalo-group" href="https://zalo.me/0988504858" target="_blank" rel="noopener">Zalo · góp ý cho Nam</a>
+          <button class="btn coffee-btn" id="coffeeBtn"><svg viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c-.6.8.6 1.7 0 2.5M12 3.5c-.6.8.6 1.7 0 2.5"/></svg>Mời Nam cà phê <span id="coffeeArr">▾</span></button>
+        </div>
+        <section class="coffee" id="coffee" hidden>
+          <h3>Nếu thấy hữu ích, mời Nam một ly cà phê nhé!</h3>
+          <img src="anh/qr-ca-phe.jpg" alt="Mã QR chuyển khoản MB Bank, tài khoản Nguyen Thanh Nam 10988504858" width="220">
+          <p class="small">MB Bank · <b>NGUYEN THANH NAM</b> · <b>10988504858</b></p>
+          <button class="btn small" id="copyAcc">Chép số tài khoản</button>
+          <p class="thanks">Cảm ơn ae đã dùng <b>coicad</b>. Chúc bạn đạt được mọi thành công trong công việc và cuộc sống!<br>— Nam</p>
+        </section>
+        <details class="changelog">
+          <summary><span class="priv-line"><span class="priv-ic"><svg viewBox="0 0 24 24"><path d="M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5"/></svg></span>File chỉ nằm trên máy của ae, không gửi đi đâu</span> · v2 có gì mới</summary>
+          <p class="small muted">coicad không có máy chủ: file DWG, DXF được đọc ngay trong trình duyệt trên máy của ae. Bộ đọc dùng <a href="https://github.com/mlightcad/libredwg-web" target="_blank" rel="noopener">LibreDWG</a> (GPL-3.0).</p>
+          <p class="small muted">v2 · 09/12/2026</p>
+          <ul><li>Kéo dim đo ngay trên bản vẽ, giữ lại như dim trong file.</li><li>Chỉnh cỡ chữ dim, đầu dim, khoảng cách số tới đường dim.</li><li>Ghi chú kiểu Quicknote: bút, mũi tên kèm chữ, nét đứt, khung, số thứ tự, chữ. Chép / lưu ảnh theo vùng chọn.</li><li>Đúng màu nét trong file, hiện nét đứt, nền đen mặc định.</li></ul>
+          <p class="small muted">v1 · 08/12/2026</p>
+          <ul><li>Mở DWG, DXF trên điện thoại và máy tính; bật tắt layer; đo khoảng cách.</li></ul>
+        </details>
+        <div class="social">
+          <a class="soc soc-fb" href="https://www.facebook.com/nguyen.t.nam.5437/" target="_blank" rel="noopener" aria-label="Facebook Nguyễn Thành Nam"><svg viewBox="0 0 24 24"><path fill="#fff" stroke="none" d="M13.4 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.5-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.7v3h2.6V21z"/></svg></a>
+          <a class="soc soc-yt" href="https://www.youtube.com/@nam8677" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24"><path fill="#fff" stroke="none" d="M9.5 7.5v9l7.5-4.5z"/></svg></a>
+          <a class="soc soc-mail" href="mailto:nammtcn@gmail.com" aria-label="Email nammtcn@gmail.com"><svg viewBox="0 0 24 24" stroke="none"><path fill="#4285F4" d="M4 18.5V8l2 1.5v9z"/><path fill="#34A853" d="M18 18.5V9.5L20 8v10.5z"/><path fill="#EA4335" d="M4 8l8 6 8-6-1-1.6-7 5.2-7-5.2z"/><path fill="#FBBC04" d="M18 9.5l2-1.5V7c0-1-1-1.4-1.6-.9L18 6.4z"/><path fill="#C5221F" d="M6 9.5L4 8V7c0-1 1-1.4 1.6-.9l.4.3z"/></svg></a>
+          <a class="soc soc-zalo" href="https://zalo.me/0988504858" target="_blank" rel="noopener" aria-label="Zalo 0988.504.858"><svg viewBox="0 0 24 24" stroke="none"><text x="12" y="15.2" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="7.4" fill="#fff">Zalo</text></svg></a>
+          <a class="soc soc-web" href="https://hocnghenoithat.vn" target="_blank" rel="noopener" aria-label="hocnghenoithat.vn"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6"><circle cx="12" cy="12" r="7.5"/><path d="M4.5 12h15M12 4.5c2.2 2.2 2.2 12.8 0 15M12 4.5c-2.2 2.2-2.2 12.8 0 15"/></svg></a>
+        </div>
+      </div>
+            <div data-pane="guide" hidden>
+        <details class="guide" open><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg></span>Mở và xem bản vẽ</summary>
+          <ul>
+            <li><b>Mở file</b><span>Bấm nút thư mục rồi chọn file .dwg hoặc .dxf. Trên máy tính kéo thả file vào cửa sổ cũng được. Trên iPhone file nằm trong app Tệp, Zalo thì lưu về Tệp trước.</span></li>
+            <li><b>Phóng, kéo</b><span>Điện thoại: hai ngón tay để phóng, một ngón để kéo, chạm đúp để phóng nhanh. Máy tính: lăn chuột để phóng, giữ chuột trái để kéo.</span></li>
+            <li><b>Vừa màn hình</b><span>Nút khung vuông, hoặc phím F.</span></li>
+            <li><b>Layer</b><span>Chạm vào một nét trên bản vẽ: cả layer đó sáng xanh, hiện tên layer và nút Ẩn layer này / Chỉ hiện layer này / Hiện hết. Nút chồng giấy mở danh sách layer, có ô tìm layer.</span></li>
+            <li><b>Bản DWG</b><span>Đọc được từ R14 tới AutoCAD 2018 trở lên. File quá mới hoặc lỗi thì lưu lại dạng DXF hoặc DWG 2013 rồi mở.</span></li>
+          </ul></details>
+        <details class="guide" open><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M4 15.5h16M4 12.5v6M20 12.5v6M7 15.5l-2 0M17 15.5h2"/><path d="M9 9.5h6" stroke-width="2.2"/></svg></span>Kéo dim đo</summary>
+          <ul>
+            <li><b>Ba lần chạm</b><span>Bấm nút Dim. Chạm điểm đầu, chạm điểm cuối (tự bắt vào đầu mút nét, có ô vuông xanh), rồi chạm chỗ muốn đặt đường dim.</span></li>
+            <li><b>Đọc nhanh</b><span>Sau chạm thứ hai, ô dưới màn hình hiện luôn chiều dài và ΔX, ΔY.</span></li>
+            <li><b>Bỏ dim</b><span>Nút ↶ bỏ dim vừa kéo, nút Xoá hết dim để làm lại. Chạm lại nút Dim để thoát.</span></li>
+          </ul></details>
+        <details class="guide" open><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg></span>Ghi chú và gửi ảnh cho người khác</summary>
+          <ul>
+            <li><b>Mở ghi chú</b><span>Bấm nút bút, thanh công cụ đổi sang bộ ghi chú như Quicknote. Nút ‹ để quay lại.</span></li>
+            <li><b>Công cụ</b><span>Bút vẽ tay, mũi tên kèm chữ (thả tay là gõ chữ), đường nét đứt, khung chữ nhật, số thứ tự ①②③, ô chữ. Chạm lại công cụ đang chọn để bỏ chọn.</span></li>
+            <li><b>Màu</b><span>Chọn màu ở viên màu nổi ngay dưới thanh; mỗi công cụ nhớ màu riêng.</span></li>
+            <li><b>Kéo, phóng khi đang vẽ</b><span>Dùng hai ngón tay. Máy tính: giữ phím cách hoặc chuột phải để kéo.</span></li>
+            <li><b>Chép / lưu ảnh</b><span>Bấm nút chép hoặc tải xuống, rồi kéo khung vùng cần lấy (hoặc chọn Cả màn hình). Máy tính: ảnh được chép sẵn, dán thẳng vào Zalo, Claude. Điện thoại: hiện bảng chia sẻ để gửi đi.</span></li>
+          </ul></details>
+        <details class="guide"><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/></svg></span>Cài đặt</summary>
+          <ul>
+            <li><b>Nền</b><span>Đen (mặc định), Xám hoặc Trắng. Nét giữ đúng màu trong file.</span></li>
+            <li><b>Cỡ dim</b><span>Chỉnh cỡ chữ dim, cỡ đầu dim và khoảng cách số tới đường dim. Áp cho cả dim trong file lẫn dim kéo thêm. Mặc định 70% / 70% / 50%, nút 100% để về đúng như file.</span></li>
+            <li><b>Nét đứt</b><span>Nét đứt quá dày hoặc quá thưa thì kéo thanh Tỉ lệ nét đứt.</span></li>
+            <li><b>Chữ lỗi font</b><span>Chữ tiếng Việt bị lỗi thì đổi ô Chữ tiếng Việt sang TCVN3 hoặc VNI.</span></li>
+          </ul></details>
+        <details class="guide"><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h1M10 10h1M13 10h1M16 10h1M8 14h8"/></svg></span>Phím tắt trên máy tính</summary>
+          <ul>
+            <li><b>Ctrl+O</b><span>Mở file</span></li>
+            <li><b>F</b><span>Vừa màn hình</span></li>
+            <li><b>L · D · G</b><span>Layer · Dim · Ghi chú</span></li>
+            <li><b>P G L R N T</b><span>Trong ghi chú: Bút, Mũi tên chữ, Nét đứt, Khung, Số, Chữ</span></li>
+            <li><b>Ctrl+Z</b><span>Hoàn tác</span></li>
+            <li><b>Ctrl+C · Ctrl+S</b><span>Chép ảnh · Lưu ảnh theo vùng chọn</span></li>
+            <li><b>Esc</b><span>Thoát công cụ</span></li>
+          </ul></details>
+        <p class="small muted" style="text-align:center;margin-top:12px"><a href="../app/index.html">← Các app khác của Nam</a></p>
+      </div>
+    </div>
+  </div>
+
+<div class="coord desk-only" id="coord" aria-hidden="true"></div>
+<div class="loading" id="loading" hidden><div class="spin"></div><p id="loadMsg">Đang mở…</p></div>
+<div class="toast" id="toast" hidden role="status"></div>
+<div class="drop" id="drop" hidden><div>Thả file DWG / DXF vào đây</div></div>
+<input type="file" id="file" accept=".dwg,.dxf,image/vnd.dwg,image/vnd.dxf,application/acad,application/dxf" hidden>
+
+<script type="module" src="js/app.js?v=16"></script>
+</body>
+</html>

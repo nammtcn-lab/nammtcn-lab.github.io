@@ -506,7 +506,7 @@ export function buildScene(db, opts = {}) {
 
   // ---------- chỉnh dim: cỡ chữ, cỡ đuôi, khoảng cách số tới nét ----------
   const kText = opts.dimText ?? 1, kArrow = opts.dimArrow ?? 1, kGap = opts.dimGap ?? 1;
-  const dimStats = { txt: [], asz: [], rgb: new Map(), dec: [] };
+  const dimStats = { txt: [], asz: [], rgb: new Map(), dec: [], pts: [] };
   function dimInfo(e) {
     const t = (e.dimensionType || 0) & 7;
     const p = e.definitionPoint, a = e.subDefinitionPoint1, b = e.subDefinitionPoint2;
@@ -713,7 +713,12 @@ export function buildScene(db, opts = {}) {
           const D = dimInfo(e);
           dimStats.rgb.set(r.rgb, (dimStats.rgb.get(r.rgb) || 0) + 1);
           const sub = { m, layer: r.layerName, rgb: r.rgb, ltype: r.ltn, ls: ctx.ls, depth: ctx.depth + 1, stack: ctx.stack, dim: D };
+          const mk = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
           for (const be of blk.entities || []) {
+            if ((be.type === 'MTEXT' || be.type === 'TEXT') && be.textHeight > 0) {
+              const P = be.insertionPoint || be.startPoint;
+              if (P) dimStats.pts.push(m[0] * P.x + m[2] * P.y + m[4], m[1] * P.x + m[3] * P.y + m[5], be.textHeight * mk);
+            }
             let x = be;
             try { x = adjustDimChild(be, D); } catch (_) { x = be; }
             drawEntity(x, sub);
@@ -910,6 +915,7 @@ export function buildScene(db, opts = {}) {
   }
   for (const t of texts) { t.x -= ox; t.y -= oy; }
   for (const f of infinite) { f.x -= ox; f.y -= oy; }
+  for (let i = 0; i < dimStats.pts.length; i += 3) { dimStats.pts[i] -= ox; dimStats.pts[i + 1] -= oy; }
   const pts = new Float32Array(points.length);
   for (let i = 0; i < points.length; i += 4) { pts[i] = points[i] - ox; pts[i + 1] = points[i + 1] - oy; pts[i + 2] = points[i + 2]; pts[i + 3] = points[i + 3]; }
   transfer.push(pts.buffer);
@@ -917,7 +923,8 @@ export function buildScene(db, opts = {}) {
   const med = (a) => { const b = a.filter((v) => v > 0).sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
   const dsc = header.DIMSCALE > 0 ? header.DIMSCALE : 1;
   let dimRgb = FG, dimMax = 0; for (const [c, n] of dimStats.rgb) if (n > dimMax) { dimMax = n; dimRgb = c; }
-  const dimTxt = med(dimStats.txt) || (header.DIMTXT || 2.5) * dsc;
+  const dimHs = []; for (let i = 2; i < dimStats.pts.length; i += 3) dimHs.push(dimStats.pts[i]);
+  const dimTxt = med(dimHs) || med(dimStats.txt) || (header.DIMTXT || 2.5) * dsc;
   const dimStyle = {
     txt: dimTxt, rgb: dimRgb, found: dimStats.txt.length > 0,
     asz: (header.DIMASZ > 0 ? header.DIMASZ * dsc : dimTxt) * (dimStats.txt.length && header.DIMTXT > 0 ? dimTxt / (header.DIMTXT * dsc) : 1),
@@ -935,6 +942,7 @@ export function buildScene(db, opts = {}) {
       textCount: texts.length,
     },
     dimStyle,
+    dimPts: dimStats.pts,
   };
   return { scene, transfer };
 }

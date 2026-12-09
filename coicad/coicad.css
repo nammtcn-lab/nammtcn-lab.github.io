@@ -1,4 +1,4 @@
-/* Xem CAD: thanh công cụ viên thuốc nổi (kiểu thanh Facebook), bảng nổi bo tròn */
+/* coicad: thanh công cụ viên thuốc nổi (kiểu thanh Facebook), bảng nổi bo tròn */
 :root {
   --blue: #2563eb;
   --blue-soft: #e3edff;
@@ -362,3 +362,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media not all and (hover: hover) and (pointer: fine) { .hints .desk-only { display: none; } }
 
 @media (min-width: 768px) { .card { width: 323px; aspect-ratio: auto; height: min(676px, calc(100dvh - 48px)); padding-left: 22px; padding-right: 22px; } .bottom, .split, .links, .feats { max-width: 100%; } }
+
+/* Bảng cài đặt cao gần hết màn hình, đỡ phải cuộn */
+#pCd { max-height: calc(100dvh - 24px - var(--safe-t) - var(--safe-b)); }
+@media (max-width: 767px) { #pCd { max-height: calc(100dvh - 90px - var(--safe-t) - var(--safe-b)); } }
+#pCd .irow { padding: 5px 0; }
+#pCd .sh { margin-top: 10px; }

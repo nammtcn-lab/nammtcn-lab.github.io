@@ -1,4 +1,4 @@
-// coicad: giao diện, vẽ canvas, kéo / phóng, lớp, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
+// coicad: giao diện, vẽ canvas, kéo / phóng, layer, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
 const FG = -1;
 const $ = (id) => document.getElementById(id);
 const cv = $('cv');
@@ -386,15 +386,26 @@ function drawTexts(c, view, dpr, x0, x1, y0, y1) {
 }
 
 // ---------------- Dim đo + ghi chú (vẽ chung cho màn hình và ảnh xuất) ----------------
-function dimStyle() {
+// cỡ chữ dim gần chỗ đang kéo: lấy trung vị các dim có sẵn trong file ở quanh đó
+function localDimH(x, y) {
+  const P = state.scene?.dimPts;
+  if (!P || !P.length) return 0;
+  const near = [];
+  for (let i = 0; i < P.length; i += 3) near.push([(P[i] - x) ** 2 + (P[i + 1] - y) ** 2, P[i + 2]]);
+  near.sort((a, b) => a[0] - b[0]);
+  const hs = near.slice(0, 12).map((v) => v[1]).sort((a, b) => a - b);
+  return hs[Math.floor(hs.length / 2)] || 0;
+}
+function dimStyle(hLocal) {
   const d = state.scene?.dimStyle || {};
   const b = state.scene?.full;
-  let txt = d.txt || 2.5;
-  if (!d.found && b) txt = Math.max(txt, Math.max(b.maxX - b.minX, b.maxY - b.minY) / 120);
+  let base = d.txt || 2.5;
+  if (!d.found && b) base = Math.max(base, Math.max(b.maxX - b.minX, b.maxY - b.minY) / 120);
+  const txt = hLocal > 0 ? hLocal : base;
   const r = txt / (d.txt || txt);
   return {
     h: txt * set.dimText,
-    asz: (d.asz || txt) * r * set.dimArrow,
+    asz: (d.asz || d.txt || txt) * r * set.dimArrow,
     gap: (d.gap ?? txt * 0.25) * r * set.dimGap,
     exo: (d.exo ?? txt * 0.25) * r, exe: (d.exe ?? txt * 0.5) * r,
     tick: !!d.tick, dec: d.dec ?? 0, color: css(d.rgb ?? FG),
@@ -560,19 +571,18 @@ function drawNote(c, o, s) {
 }
 function drawObjs(c, view, dpr) {
   if (!state.scene) return;
-  const st = dimStyle();
   const list = state.draft ? [...state.objs, state.draft] : state.objs.slice();
   const pv = dimPreview();
   if (pv) list.push(pv);
   for (const o of list) {
-    if (o.t === 'dim') { drawDim(c, o, view, dpr, st); continue; }
+    if (o.t === 'dim') { if (o.h == null) o.h = localDimH((o.a.x + o.b.x) / 2, (o.a.y + o.b.y) / 2); drawDim(c, o, view, dpr, dimStyle(o.h)); continue; }
     c.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.tx, dpr * view.ty);
     drawNote(c, o, view.s * dpr);
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
 }
 const normRect = (o) => ({ x: Math.min(o.x, o.x + o.w), y: Math.min(o.y, o.y + o.h), w: Math.abs(o.w), h: Math.abs(o.h) });
-// lớp phủ chỉ hiện trên màn hình: điểm bắt, khung chọn vùng
+// layer phủ chỉ hiện trên màn hình: điểm bắt, khung chọn vùng
 function drawUi() {
   const dpr = state.dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -953,7 +963,7 @@ function onTap(X, Y) {
   selectAt(X, Y);
 }
 
-// ---------------- Chạm vào nét để biết lớp, ẩn / chỉ hiện lớp đó ----------------
+// ---------------- Chạm vào nét để biết layer, ẩn / chỉ hiện layer đó ----------------
 function segDist2(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
   let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
@@ -1010,7 +1020,7 @@ function applyLayers() {
   for (const row of $('layerList').children) syncLayerRow(row, +row.dataset.i);
   state.baseDirty = true; requestDraw(true);
 }
-$('selHide').onclick = () => { const l = state.sel; state.layerOn[l] = false; toast('Đã ẩn lớp ' + state.scene.layers[l].name); state.sel = null; $('selChip').hidden = true; applyLayers(); };
+$('selHide').onclick = () => { const l = state.sel; state.layerOn[l] = false; toast('Đã ẩn layer ' + state.scene.layers[l].name); state.sel = null; $('selChip').hidden = true; applyLayers(); };
 $('selOnly').onclick = () => { const l = state.sel; state.layerOn = state.layerOn.map((_, i) => i === l); applyLayers(); syncSel(); };
 $('selAll').onclick = () => { state.layerOn = state.layerOn.map(() => true); applyLayers(); syncSel(); };
 $('selX').onclick = clearSel;
@@ -1052,7 +1062,7 @@ cv.addEventListener('wheel', (e) => {
 }, { passive: false });
 cv.addEventListener('dblclick', (e) => { if (e.button === 1) fit(); });
 
-// ---------------- Lớp ----------------
+// ---------------- Layer ----------------
 function buildLayerList() {
   const sc = state.scene;
   const list = $('layerList');
@@ -1106,7 +1116,7 @@ function buildInfo() {
     ['Định dạng', inf.format + (VER[inf.version] ? ' · ' + VER[inf.version] : '')],
     ['Đơn vị', inf.units || 'không ghi'],
     ['Số đối tượng', inf.entityCount.toLocaleString('vi-VN')],
-    ['Số lớp', sc.layers.filter((l) => l.count).length],
+    ['Số layer', sc.layers.filter((l) => l.count).length],
   ];
   const tb = $('infoTable');
   tb.innerHTML = '';
@@ -1197,7 +1207,7 @@ function placePanel(p) {
   else if (desk) { x = tb.left - pw - 12; y = Math.max(12, (state.H - ph) / 2); }
   else { x = 10; y = tb.bottom + 10; }
   p.style.left = clamp(x, 6, state.W - pw - 6) + 'px';
-  p.style.top = clamp(y, 6, state.H - Math.min(ph, 80) - 6) + 'px';
+  p.style.top = clamp(y, 6, Math.max(6, state.H - ph - 6)) + 'px';
 }
 for (const h of document.querySelectorAll('.panel .grip')) {
   const p = h.closest('.panel');
