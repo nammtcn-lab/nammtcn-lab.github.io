@@ -438,3 +438,7 @@ body:not(.has-file) #bHome { display: none; }
   body:not(.has-file) .empty { padding-top: calc(var(--safe-t) + 16px); }
   body:not(.has-file) .card { min-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 36px); }
 }
+/* Nút quay lại của thanh ghi chú: tròn, đậm */
+#nBack { flex: 0 0 auto; aspect-ratio: 1; border-radius: 50%; background: var(--blue-soft); color: #7632F7; }
+#nBack svg { width: 26px; height: 26px; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+#nBack:hover { background: #e5d9ff; }
