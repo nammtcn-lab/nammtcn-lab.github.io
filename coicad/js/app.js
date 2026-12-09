@@ -2082,5 +2082,5 @@ if ('launchQueue' in window) {
   window.launchQueue.setConsumer(async (params) => { if (params.files?.length) openFile(await params.files[0].getFile()); });
 }
 if (new URLSearchParams(location.search).get('mau') != null) openSample();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 window.__coicad = state; // để thử tự động
