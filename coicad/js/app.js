@@ -37,7 +37,7 @@ const state = {
 // ---------------- Worker ----------------
 let worker = null;
 function makeWorker() {
-  worker = new Worker(new URL('./tho-doc.js?v=22', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./tho-doc.js?v=23', import.meta.url), { type: 'module' });
   worker.onmessage = onWorker;
   worker.onerror = (e) => { hideLoading(); toast('Lỗi bộ đọc: ' + (e.message || 'không rõ')); setLibStatus('err'); };
   worker.postMessage({ type: 'init' });

@@ -390,6 +390,70 @@ export function buildScene(db, opts = {}) {
     if (/^\*model_space$/i.test(b.name)) modelHandle = b.handle;
   }
 
+  // XCLIP: khối bị cắt bởi khung (SPATIAL_FILTER) → chỉ hiện phần trong khung
+  const clipByInsert = new Map();
+  {
+    const dicts = new Map();
+    for (const d of db.objects?.DICTIONARY || []) dicts.set(d.handle, d);
+    for (const f of db.objects?.SPATIAL_FILTER || []) {
+      let h = f.ownerHandle, guard = 0;
+      while (dicts.has(h) && guard++ < 6) h = dicts.get(h).ownerHandle;
+      const v = f.vertices || [];
+      if (!h || v.length < 2) continue;
+      const poly = v.length === 2
+        ? [v[0].x, v[0].y, v[1].x, v[0].y, v[1].x, v[1].y, v[0].x, v[1].y]
+        : v.flatMap((q) => [q.x, q.y]);
+      clipByInsert.set(h, poly);
+    }
+  }
+  const clipStack = [];
+  const inPoly = (x, y, P) => {
+    let c = false;
+    for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
+      const yi = P[i + 1], yj = P[j + 1];
+      if ((yi > y) !== (yj > y) && x < (P[j] - P[i]) * (y - yi) / (yj - yi) + P[i]) c = !c;
+    }
+    return c;
+  };
+  const inClip = (x, y) => { for (const P of clipStack) if (!inPoly(x, y, P)) return false; return true; };
+  // cắt một nét gấp khúc (toạ độ thế giới) theo các khung cắt → các đoạn nằm trong
+  function clipPoly(arr) {
+    let parts = [arr];
+    for (const P of clipStack) {
+      const out = [];
+      for (const a of parts) {
+        let cur = null;
+        for (let i = 0; i + 3 < a.length; i += 2) {
+          const x0 = a[i], y0 = a[i + 1], x1 = a[i + 2], y1 = a[i + 3];
+          const ts = [0, 1];
+          for (let k = 0, j = P.length - 2; k < P.length; j = k, k += 2) {
+            const ex = P[k] - P[j], ey = P[k + 1] - P[j + 1], dx = x1 - x0, dy = y1 - y0;
+            const den = dx * ey - dy * ex;
+            if (Math.abs(den) < 1e-12) continue;
+            const t = ((P[j] - x0) * ey - (P[j + 1] - y0) * ex) / den;
+            const u = ((P[j] - x0) * dy - (P[j + 1] - y0) * dx) / den;
+            if (t > 0 && t < 1 && u >= 0 && u <= 1) ts.push(t);
+          }
+          ts.sort((p, q) => p - q);
+          for (let k = 0; k + 1 < ts.length; k++) {
+            const ta = ts[k], tb = ts[k + 1];
+            if (tb - ta < 1e-9) continue;
+            const tm = (ta + tb) / 2;
+            const inside = inPoly(x0 + (x1 - x0) * tm, y0 + (y1 - y0) * tm, P);
+            const ax = x0 + (x1 - x0) * ta, ay = y0 + (y1 - y0) * ta, bx = x0 + (x1 - x0) * tb, by = y0 + (y1 - y0) * tb;
+            if (inside) {
+              if (!cur) { cur = [ax, ay]; }
+              cur.push(bx, by);
+            } else if (cur) { if (cur.length >= 4) out.push(cur); cur = null; }
+          }
+        }
+        if (cur && cur.length >= 4) out.push(cur);
+      }
+      parts = out;
+    }
+    return parts;
+  }
+
   // chữ: kiểu chữ → mã hoá TCVN3/VNI
   const styleEnc = new Map();
   for (const st of db.tables?.STYLE?.entries || []) {
@@ -451,9 +515,11 @@ export function buildScene(db, opts = {}) {
     }
     if (closed) { arr[pts.length] = arr[0]; arr[pts.length + 1] = arr[1]; }
     const dash = dashFor(r.ltn, (e.lineTypeScale > 0 ? e.lineTypeScale : 1) * ctx.ls);
-    bucket(buckets, r.li, r.rgb, dash).polys.push(arr);
+    const pieces = clipStack.length ? clipPoly(arr) : [arr];
+    if (!pieces.length) return;
+    const bk = bucket(buckets, r.li, r.rgb, dash);
+    for (const a of pieces) { bk.polys.push(a); floatCount += a.length + 1; }
     layers[r.li].count++;
-    floatCount += arr.length + 1;
     if (floatCount > MAX_FLOATS) truncated = true;
   }
   function emitFill(m, loops, r, alpha = 1) {
@@ -471,12 +537,18 @@ export function buildScene(db, opts = {}) {
       loopsW.push(arr);
       floatCount += arr.length + 1;
     }
+    if (clipStack.length) {                       // vùng tô: bỏ nếu tâm nằm ngoài khung cắt
+      const p = loopsW[0]; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < p.length; i += 2) { if (p[i] < x0) x0 = p[i]; if (p[i] > x1) x1 = p[i]; if (p[i + 1] < y0) y0 = p[i + 1]; if (p[i + 1] > y1) y1 = p[i + 1]; }
+      if (!inClip((x0 + x1) / 2, (y0 + y1) / 2)) return;
+    }
     b.polys.push(loopsW);
     layers[r.li].count++;
   }
   function emitText(m, x, y, h, rotation, str, r, extra) {
     if (!str || !(h > 0)) return;
     const wx = m[0] * x + m[2] * y + m[4], wy = m[1] * x + m[3] * y + m[5];
+    if (clipStack.length && !inClip(wx, wy)) return;
     // hướng trục x và y của chữ sau biến đổi
     const cx = Math.cos(rotation), sx = Math.sin(rotation);
     const ux = m[0] * cx + m[2] * sx, uy = m[1] * cx + m[3] * sx;
@@ -701,7 +773,14 @@ export function buildScene(db, opts = {}) {
               m: mul(mo, bm), layer: r.layerName, rgb: r.rgb, ltype: r.ltn,
               ls: ctx.ls * Math.sqrt(Math.abs(sx * sy)), depth: ctx.depth + 1, stack: ctx.stack,
             };
-            for (const be of blk.entities || []) drawEntity(be, sub);
+            const cp = clipByInsert.get(e.handle);
+            if (cp) {                                   // khung XCLIP (toạ độ khối) → toạ độ thế giới
+              const M = sub.m, w = [];
+              for (let i = 0; i < cp.length; i += 2) w.push(M[0] * cp[i] + M[2] * cp[i + 1] + M[4], M[1] * cp[i] + M[3] * cp[i + 1] + M[5]);
+              clipStack.push(w);
+            }
+            try { for (const be of blk.entities || []) drawEntity(be, sub); }
+            finally { if (cp) clipStack.pop(); }
           }
           ctx.stack.delete(blk);
         } else if (!blk) unsupported['Khối thiếu'] = (unsupported['Khối thiếu'] || 0) + 1;
