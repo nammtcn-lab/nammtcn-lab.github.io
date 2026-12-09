@@ -555,8 +555,9 @@ function applyCrop() {
   m.crop = full ? null : r;
   S.crop = null; if (S.tool === 'crop') S.tool = null;
   pushUndo(c.before); lastCropKey = JSON.stringify(m.crop); fitView(); refresh();
+  if (S.pendingAuto) { S.pendingAuto = false; saveToFolder([m], true); }   // chụp xong lấy vùng → tự lưu vào thư mục
 }
-function cancelCrop() { S.crop = null; S.tool = null; fitView(); refresh(); }
+function cancelCrop() { S.crop = null; S.tool = null; S.pendingAuto = false; fitView(); refresh(); }
 function cropHandles() {
   const c = S.crop, mx = c.x + c.w / 2, my = c.y + c.h / 2;
   return [
@@ -1173,6 +1174,7 @@ $('.topbar').addEventListener('click', (e) => {
   if (!WIDE && b.dataset.act === 'add') { closeMenu(); finishEdit(); return dualTap(b, () => $('#file2').click(), () => pasteFromClipboard()); }
   if (!WIDE && b.dataset.act === 'copy') { closeMenu(); return dualTap(b, () => copyImage(), () => save()); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
+  if (b.dataset.act === 'cap') { closeMenu(); finishEdit(); captureScreen(); }
   if (b.dataset.act === 'paste') { closeMenu(); finishEdit(); pasteFromClipboard(); }
   if (b.dataset.act === 'back') goHome();
   if (b.dataset.act === 'undo') { closeMenu(); if (S.crop) cancelCrop(); else undo(); }
@@ -1281,7 +1283,49 @@ function send() {
 function save() {
   finishEdit(); if (S.crop) applyCrop();
   if (canShare() && IS_TOUCH) { toast('Chọn “Lưu hình ảnh” để lưu vào album'); return shareList([im()], $('[data-act=save]')); }
+  if (canPickDir()) return saveToFolder([im()]);
   return downloadList([im()]);
+}
+
+/* ------------------------------------------------------------------ Máy tính: lưu thẳng vào một thư mục (Chrome / Edge)
+ * Chọn thư mục 1 lần → mỗi lần bấm Lưu / Ctrl+S là ghi ảnh vào đó, không hỏi lại. Cùng một ảnh thì ghi đè bản mới nhất. */
+const canPickDir = () => !IN_FRAME && !IS_TOUCH && 'showDirectoryPicker' in window;
+async function getDir() { try { return (await DB.all('folders')).find((x) => x.id === '__dir')?.handle || null; } catch { return null; } }
+async function pickDir() {
+  try {
+    const h = await window.showDirectoryPicker({ id: 'quicknote', mode: 'readwrite', startIn: 'pictures' });
+    await DB.put('folders', { id: '__dir', handle: h, name: h.name, created: 0, updated: 0 });
+    refreshDirLabel(); return h;
+  } catch { return null; }                                            // bấm Huỷ
+}
+let autoSave = (() => { try { return localStorage.getItem('qnote.autosave') === '1'; } catch { return false; } })();
+async function saveToFolder(list, silent = false) {
+  if (!canPickDir()) { if (!silent) downloadList(list); return; }
+  let h = await getDir();
+  if (!h) { if (silent) return toast('Chưa chọn thư mục lưu ảnh – bấm Ctrl+S để chọn'); toast('Chọn thư mục để Quicknote lưu ảnh vào (chỉ hỏi 1 lần)'); h = await pickDir(); if (!h) return; }
+  try {
+    if ((await h.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+      let ok = false; try { ok = (await h.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch {}
+      if (!ok) { if (silent) return toast('Bấm Ctrl+S một lần để cho phép lưu vào “' + h.name + '”'); return downloadList(list); }
+    }
+    for (const m of list) {
+      const f = await exportFile(m);
+      const w = await (await h.getFileHandle(f.name, { create: true })).createWritable();
+      await w.write(f); await w.close();
+    }
+    toast(`Đã lưu vào thư mục “${h.name}”`);
+  } catch (e) { toast('Không lưu được vào thư mục – tải về thay nhé'); downloadList(list); }
+}
+function refreshAutoSave() {
+  const t = $('#autoSaveTxt'); if (!t) return;
+  t.textContent = autoSave ? 'Đang bật: chụp xong tự lưu vào thư mục' : 'Bật tự lưu ảnh chụp vào thư mục';
+  $('#autoSaveBtn').classList.toggle('on', autoSave);
+}
+async function refreshDirLabel() {
+  refreshAutoSave();
+  const el = $('#dirTxt'); if (!el) return;
+  const h = canPickDir() ? await getDir() : null;
+  el.textContent = h ? 'Thư mục lưu ảnh: ' + h.name : 'Chọn thư mục lưu ảnh';
 }
 const MIC = {
   send: '<svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M5 20h14"/></svg>',
@@ -1418,7 +1462,7 @@ document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
-  if (mod && k === 's') { e.preventDefault(); downloadList([im()]); return; }
+  if (mod && k === 's') { e.preventDefault(); save(); return; }
   if (mod && k === 'c') { e.preventDefault(); copyImage(); return; }
   if (mod) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
@@ -1698,10 +1742,18 @@ async function captureScreen() {
     c.getContext('2d').drawImage(v, 0, 0);
     const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
     stream.getTracks().forEach((t) => t.stop());
-    if (blob) addFiles([new File([blob], 'chup-man-hinh.png', { type: 'image/png' })], S.screen === 'home');
+    if (blob) { await addFiles([new File([blob], 'chup-man-hinh.png', { type: 'image/png' })], S.screen === 'home'); setTimeout(() => { if (S.screen === 'editor' && !S.crop) { startCrop(); S.pendingAuto = autoSave; toast(autoSave ? 'Kéo các góc lấy vùng → Enter là lưu luôn vào thư mục' : 'Kéo các góc để lấy vùng cần chụp → Xong (Enter)'); } }, 250); }
   } catch (e) { stream?.getTracks().forEach((t) => t.stop()); toast('Không chụp được màn hình'); }
 }
 $('#capBtn')?.addEventListener('click', captureScreen);
+$('#dirBtn')?.addEventListener('click', async () => { if (!canPickDir()) return toast('Trình duyệt này chưa chọn được thư mục – dùng Chrome hoặc Edge'); const h = await pickDir(); if (h) toast(`Từ giờ bấm Lưu (Ctrl+S) là ảnh vào “${h.name}”`); });
+setTimeout(refreshDirLabel, 300);
+$('#autoSaveBtn')?.addEventListener('click', async () => {
+  if (!canPickDir()) return toast('Trình duyệt này chưa lưu thẳng vào thư mục được – dùng Chrome hoặc Edge');
+  if (!autoSave && !(await getDir())) { const h = await pickDir(); if (!h) return; }
+  autoSave = !autoSave; try { localStorage.setItem('qnote.autosave', autoSave ? '1' : '0'); } catch {}
+  refreshAutoSave(); toast(autoSave ? 'Đã bật: ảnh chụp mở ra là tự lưu vào thư mục, không cần sửa gì' : 'Đã tắt tự lưu');
+});
 
 let lastClip = (() => { try { return localStorage.getItem('qnote.clip') || ''; } catch { return ''; } })();
 async function clipPermission() {
@@ -1731,8 +1783,9 @@ async function autoClip(force) {
     if (sig === lastClip) return;                                      // ảnh này mở rồi
     lastClip = sig; try { localStorage.setItem('qnote.clip', sig); } catch {}
     const f = new File([b], 'anh-vua-chup.png', { type: b.type });
-    if (S.screen === 'home') addFiles([f], true);
-    else if (S.screen === 'editor') { addFiles([f], false); toast('Đã thêm ảnh vừa chụp'); }
+    if (S.screen === 'home') await addFiles([f], true);
+    else if (S.screen === 'editor') { await addFiles([f], false); toast('Đã thêm ảnh vừa chụp'); }
+    if (autoSave) saveToFolder([im()], true);                           // bật Tự lưu: ảnh vừa chụp vào thẳng thư mục
   } catch {} finally { clipBusy = false; }
 }
 async function refreshAutoBtn() {

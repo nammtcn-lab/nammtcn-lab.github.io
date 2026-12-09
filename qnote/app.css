@@ -564,3 +564,6 @@ body.is-touch #opts .grip { height: 30px; }
 #opts .grip { width: 30px; height: 22px; margin: 0 auto; background: transparent; }
 body.is-touch #opts .grip { height: 26px; }
 #opts .row:first-child { padding-top: 2px; }
+
+.pcacts #dirBtn, .pcacts #autoSaveBtn { flex: 1 1 100%; }
+#autoSaveBtn.on { border-color: var(--pri); background: #eef4ff; color: var(--pri); }
