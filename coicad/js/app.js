@@ -9,7 +9,7 @@ const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 const WIDE = () => matchMedia('(min-width: 768px)').matches;
 
 // ---------------- Cài đặt (nhớ trên máy) ----------------
-const DEF_SET = { theme: 'black', dimText: 0.7, dimArrow: 0.7, dimGap: 0.5, dash: 1, enc: 'auto' };
+const DEF_SET = { theme: 'black', dimText: 0.7, dimArrow: 0.7, dimGap: 0.5, fileText: 1, dash: 1, enc: 'auto' };
 const set = { ...DEF_SET, ...JSON.parse(LS.getItem('xemcad.set') || '{}') };
 const saveSet = () => LS.setItem('xemcad.set', JSON.stringify(set));
 const BG = { black: '#000000', gray: '#1e2329', white: '#ffffff' };
@@ -25,9 +25,10 @@ const state = {
   sel: null,
   tool: null, // null | 'dim' | 'pen' | 'arrowtext' | 'line' | 'rect' | 'num' | 'text' | 'export'
   notes: false,
-  objs: [], // dim + ghi chú, theo thứ tự để hoàn tác
+  objs: [], // dim + ghi chú
+  undo: [], redo: [], nsel: null, selTap: false, eraser: false, target: 'main', more: false,
   draft: null, dimStep: null, hover: null, grid: null,
-  exportAct: null, exportRect: null, textEdit: null,
+  exportAct: null, exportRect: null,
 };
 
 // ---------------- Worker ----------------
@@ -98,7 +99,7 @@ function loadScene(scene, keep) {
   state.baseDirty = true;
   if (!keep) {
     state.sel = null; $('selChip').hidden = true;
-    state.objs = []; state.draft = null; state.dimStep = null;
+    state.objs = []; state.undo = []; state.redo = []; state.nsel = null; state.dimStep = null;
     if (state.notes) setNotes(false);
     setTool(null);
   }
@@ -227,7 +228,7 @@ function frame() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     clearTimeout(fullTimer);
     fullTimer = setTimeout(() => requestDraw(true), 160);
-    drawObjs(ctx, v, dpr);
+    drawObjs(ctx, v, dpr, true);
     drawUi();
     return;
   } else {
@@ -242,7 +243,7 @@ function frame() {
     ctx.drawImage(state.base, 0, 0);
   }
   wantFull = false;
-  drawObjs(ctx, v, dpr);
+  drawObjs(ctx, v, dpr, true);
   drawUi();
 }
 
@@ -345,10 +346,10 @@ function drawTexts(c, view, dpr, x0, x1, y0, y1) {
   let cur = null;
   for (const t of sc.texts) {
     if (!state.layerOn[t.l]) continue;
-    const hp = t.h * s;
+    const hp = t.h * s * set.fileText;   // kéo nhỏ chữ file xuất từ SketchUp bị to
     if (hp < 1.6) continue;
     const lines = wrapLines(t);
-    const R = t._rad;
+    const R = t._rad * Math.max(1, set.fileText);
     if (t.x + R < x0 || t.x - R > x1 || t.y + R < y0 || t.y - R > y1) continue;
     const col = css(t.c);
     if (col !== cur) { c.fillStyle = col; cur = col; }
@@ -465,13 +466,14 @@ function drawDim(c, o, view, dpr, st) {
   c.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+// ---------------- Ghi chú: vẽ (y hệt Quicknote, toạ độ "trang": X = x, Y = −y thế giới) ----------------
 const NOTE_FONT = '600 100px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Be Vietnam Pro", Arial, sans-serif';
 function textMetrics(o) {
   const m = measureCtx();
   m.font = NOTE_FONT;
   const k = o.size / 100;
   const pad = o.size * 0.42, lh = o.size * 1.28;
-  const maxW = Math.max(o.size, (o.w || o.size * 18) - pad * 2);
+  const maxW = Math.max(o.size, o.w - pad * 2);
   const lines = [];
   const fits = (t) => m.measureText(t).width * k <= maxW;
   for (const para of (o.text || '').split('\n')) {
@@ -487,7 +489,7 @@ function textMetrics(o) {
     lines.push(line);
   }
   const widths = lines.map((l) => m.measureText(l).width * k);
-  const bw = Math.max(o.size * 1.2, ...widths) + pad * 2;
+  const bw = Math.min(o.w, Math.max(o.size * 1.2, ...widths) + pad * 2);
   return { lines, widths, pad, lh, bw, bh: lines.length * lh + pad * 2 };
 }
 function rrPath(c, x, y, w, h, r) {
@@ -498,117 +500,241 @@ function rrPath(c, x, y, w, h, r) {
   c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
   c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
 }
-function drawTextBox(c, o, x, y, t) {
-  rrPath(c, x, y, t.bw, t.bh, o.size * 0.4);
-  if (o.bg && o.bg !== 'none') { c.globalAlpha = 0.88; c.fillStyle = o.bg; c.fill(); c.globalAlpha = 1; }
-  c.fillStyle = o.color;
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+function drawText(c, o) {
+  const t = textMetrics(o);
+  if (o.bg && o.bg !== 'none') {
+    rrPath(c, o.x, o.y, t.bw, t.bh, o.size * 0.4);
+    c.globalAlpha = o.bgOpacity ?? 0.8; c.fillStyle = o.bg; c.fill();
+  }
+  c.globalAlpha = o.textOpacity ?? 1; c.fillStyle = o.color;
   c.save();
-  c.translate(x, y);
+  c.translate(o.x, o.y);
   const k = o.size / 100;
   c.scale(k, k);
   c.font = NOTE_FONT; c.textBaseline = 'middle'; c.textAlign = 'left';
-  t.lines.forEach((l, i) => c.fillText(l, t.pad / k, (t.pad + i * t.lh + t.lh / 2) / k));
+  t.lines.forEach((l, i) => {
+    let x = t.pad;
+    if (o.align === 'center') x = (t.bw - t.widths[i]) / 2;
+    else if (o.align === 'right') x = t.bw - t.pad - t.widths[i];
+    c.fillText(l, x / k, (t.pad + i * t.lh + t.lh / 2) / k);
+  });
   c.restore();
+  c.globalAlpha = 1;
 }
 function arrowGeom(o) {
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, len = Math.hypot(dx, dy) || 1;
-  const head = Math.min(len * 0.7, o.lw * 6.8);
+  const head = Math.min(len * 0.7, o.hd || o.lw * 6.8);
   const hw = head * 0.58, ux = dx / len, uy = dy / len;
   return { len, head, hw, ux, uy, bx: o.x2 - ux * head, by: o.y2 - uy * head };
 }
-function labelPos(o, t) {
-  if (o.label && o.label.pos) return o.label.pos; // đã được kéo tay
-  // ô chữ ở đuôi mũi tên, phía ngược hướng mũi tên chỉ (như Quicknote)
-  const dx = o.x2 - o.x1, dy = o.y2 - o.y1, gap = o.lw * 5;
-  if (Math.abs(dx) >= Math.abs(dy)) return { x: dx > 0 ? o.x1 - t.bw - gap : o.x1 + gap, y: o.y1 - t.bh / 2 };
-  return { x: o.x1 - t.bw / 2, y: dy > 0 ? o.y1 - t.bh - gap : o.y1 + gap };
+function drawArrow(c, o) {
+  const g = arrowGeom(o); if (g.len < o.lw * 0.5) return;
+  c.strokeStyle = c.fillStyle = o.color; c.lineWidth = o.lw;
+  c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(g.bx + g.ux * g.head * 0.3, g.by + g.uy * g.head * 0.3); c.stroke();
+  c.beginPath(); c.moveTo(o.x2, o.y2);
+  c.lineTo(g.bx - g.uy * g.hw, g.by + g.ux * g.hw); c.lineTo(g.bx + g.uy * g.hw, g.by - g.ux * g.hw);
+  c.closePath(); c.lineWidth = o.lw * 0.5; c.fill(); c.stroke();
+}
+function drawLine(c, o) {
+  c.strokeStyle = o.color; c.lineWidth = o.lw;
+  if (o.dash !== false) c.setLineDash([o.lw * 3, o.lw * 2.2]);
+  c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
+  c.setLineDash([]);
+}
+const normRect = (o) => ({ x: Math.min(o.x, o.x + o.w), y: Math.min(o.y, o.y + o.h), w: Math.abs(o.w), h: Math.abs(o.h) });
+function normRectSk(o) { if (o.w < 0 && o.sk) { o.y += o.sk; o.sk = -o.sk; } Object.assign(o, normRect(o)); }
+// khung vát: cạnh phải đẩy lên / xuống một đoạn sk → hình bình hành
+function rectPts(o) { const r = normRect(o), s = o.sk || 0; return [[r.x, r.y], [r.x + r.w, r.y + s], [r.x + r.w, r.y + r.h + s], [r.x, r.y + r.h]]; }
+function drawRect(c, o) {
+  const r = normRect(o);
+  if (o.sk) { const P = rectPts(o); c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) c.lineTo(P[i][0], P[i][1]); c.closePath(); }
+  else rrPath(c, r.x, r.y, r.w, r.h, o.rounded !== false ? o.lw * 4 : 0);
+  if (o.filled) { c.globalAlpha = o.fillOpacity; c.fillStyle = o.fill; c.fill(); c.globalAlpha = 1; }
+  c.strokeStyle = o.color; c.lineWidth = o.lw; c.stroke();
+}
+function drawPen(c, o) {
+  const p = o.p; if (p.length < 2) return;
+  c.strokeStyle = o.color; c.lineWidth = o.lw;
+  c.beginPath(); c.moveTo(p[0], p[1]);
+  if (p.length === 2) c.lineTo(p[0] + o.lw * 0.01, p[1]);
+  for (let i = 2; i < p.length - 2; i += 2) c.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
+  if (p.length > 2) c.lineTo(p[p.length - 2], p[p.length - 1]);
+  c.stroke();
+}
+function drawNum(c, o, s) {
+  const r = o.r;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = r * 0.35 * s; c.shadowOffsetY = r * 0.08 * s;
+  c.beginPath(); c.arc(o.x, o.y, r, 0, Math.PI * 2); c.fillStyle = o.color; c.fill(); c.restore();
+  c.lineWidth = r * 0.14; c.strokeStyle = o.color === '#ffffff' ? '#16202c' : '#ffffff'; c.stroke();
+  const light = ['#ffffff', '#ffd60a', '#ff9f0a', '#30d158'].includes(o.color);
+  const t = String(o.n);
+  c.save(); c.translate(o.x, o.y + r * 0.06); const k = r * (t.length > 1 ? 1.05 : 1.25) / 100; c.scale(k, k);
+  c.fillStyle = light ? '#16202c' : '#ffffff';
+  c.font = NOTE_FONT.replace('600', '800'); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(t, 0, 0); c.restore();
+}
+// ảnh dán lên bản vẽ: dữ liệu ảnh để riêng, đối tượng chỉ giữ khoá → hoàn tác nhẹ
+const imgStore = new Map(); // key → { url, el }
+function imgEl(key) {
+  const r = imgStore.get(key); if (!r) return null;
+  if (!r.el) { r.el = new Image(); r.el.onload = () => requestDraw(); r.el.src = r.url; }
+  return r.el.complete && r.el.naturalWidth ? r.el : null;
+}
+function drawImg(c, o, s) {
+  const el = imgEl(o.src);
+  c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 8 * state.dpr; c.shadowOffsetY = 2 * state.dpr;
+  c.fillStyle = '#fff'; c.fillRect(o.x, o.y, o.w, o.h); c.restore();
+  if (el) c.drawImage(el, o.x, o.y, o.w, o.h);
 }
 function drawNote(c, o, s) {
+  c.save();
   c.lineCap = 'round'; c.lineJoin = 'round';
-  c.strokeStyle = c.fillStyle = o.color;
-  if (o.t === 'arrow') {
-    const g = arrowGeom(o);
-    if (g.len < o.lw) return;
-    c.lineWidth = o.lw;
-    c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(g.bx + g.ux * g.head * 0.3, g.by + g.uy * g.head * 0.3); c.stroke();
-    c.beginPath(); c.moveTo(o.x2, o.y2);
-    c.lineTo(g.bx - g.uy * g.hw, g.by + g.ux * g.hw); c.lineTo(g.bx + g.uy * g.hw, g.by - g.ux * g.hw);
-    c.closePath(); c.lineWidth = o.lw * 0.5; c.fill(); c.stroke();
-    if (o.label && o.label.text) {
-      const t = textMetrics(o.label), p = labelPos(o, t);
-      drawTextBox(c, o.label, p.x, p.y, t);
-    }
-  } else if (o.t === 'line') {
-    c.lineWidth = o.lw;
-    c.setLineDash([o.lw * 3, o.lw * 2.2]);
-    c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
-    c.setLineDash([]);
-  } else if (o.t === 'rect') {
-    const x = Math.min(o.x, o.x + o.w), y = Math.min(o.y, o.y + o.h), w = Math.abs(o.w), h = Math.abs(o.h);
-    rrPath(c, x, y, w, h, o.lw * 4);
-    c.lineWidth = o.lw; c.stroke();
-  } else if (o.t === 'pen') {
-    const p = o.p; if (p.length < 2) return;
-    c.lineWidth = o.lw;
-    c.beginPath(); c.moveTo(p[0], p[1]);
-    if (p.length === 2) c.lineTo(p[0] + o.lw * 0.01, p[1]);
-    for (let i = 2; i < p.length - 2; i += 2) c.quadraticCurveTo(p[i], p[i + 1], (p[i] + p[i + 2]) / 2, (p[i + 1] + p[i + 3]) / 2);
-    if (p.length > 2) c.lineTo(p[p.length - 2], p[p.length - 1]);
-    c.stroke();
-  } else if (o.t === 'num') {
-    const r = o.r;
-    c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = r * 0.35 * s; c.shadowOffsetY = r * 0.08 * s;
-    c.beginPath(); c.arc(o.x, o.y, r, 0, Math.PI * 2); c.fillStyle = o.color; c.fill(); c.restore();
-    c.lineWidth = r * 0.14; c.strokeStyle = o.color === '#ffffff' ? '#16202c' : '#ffffff'; c.stroke();
-    const light = ['#ffffff', '#ffd60a', '#ff9f0a', '#30d158'].includes(o.color);
-    const t = String(o.n);
-    c.save(); c.translate(o.x, o.y + r * 0.06); const k = r * (t.length > 1 ? 1.05 : 1.25) / 100; c.scale(k, k);
-    c.fillStyle = light ? '#16202c' : '#ffffff';
-    c.font = NOTE_FONT.replace('600', '800'); c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(t, 0, 0); c.restore();
-  } else if (o.t === 'text') {
-    drawTextBox(c, o, o.x, o.y, textMetrics(o));
-  }
+  if (o.t === 'arrow') drawArrow(c, o);
+  else if (o.t === 'line') drawLine(c, o);
+  else if (o.t === 'rect') drawRect(c, o);
+  else if (o.t === 'text') drawText(c, o);
+  else if (o.t === 'pen') drawPen(c, o);
+  else if (o.t === 'num') drawNum(c, o, s);
+  else if (o.t === 'img') drawImg(c, o, s);
+  c.restore();
 }
-function drawObjs(c, view, dpr) {
+function drawObjs(c, view, dpr, screen) {
   if (!state.scene) return;
-  const list = state.draft ? [...state.objs, state.draft] : state.objs.slice();
+  syncAtt();
+  const list = state.objs.slice();
   const pv = dimPreview();
   if (pv) list.push(pv);
   for (const o of list) {
-    if (o.t === 'dim') { if (o.h == null) o.h = localDimH((o.a.x + o.b.x) / 2, (o.a.y + o.b.y) / 2); drawDim(c, o, view, dpr, dimStyle(o.h)); continue; }
+    if (screen && editing && editing.id === o.id) continue;   // đang gõ: ô gõ chữ thay chỗ
+    if (o.t === 'dim') { if (o.h == null) o.h = localDimH((o.a.x + o.b.x) / 2, (o.a.y + o.b.y) / 2); const st = dimStyle(o.h); if (o.k) for (const q of ['h', 'asz', 'gap', 'exo', 'exe']) st[q] *= o.k; drawDim(c, o, view, dpr, st); continue; }
     c.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.tx, dpr * view.ty);
     drawNote(c, o, view.s * dpr);
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
 }
-const normRect = (o) => ({ x: Math.min(o.x, o.x + o.w), y: Math.min(o.y, o.y + o.h), w: Math.abs(o.w), h: Math.abs(o.h) });
-// layer phủ chỉ hiện trên màn hình: điểm bắt, khung chọn vùng
-// ---------------- Nút × xoá từng ghi chú / dim ----------------
-function objBox(o) {
-  // khung bao theo "toạ độ trang" (Y hướng xuống)
-  let xs = [], ys = [];
-  if (o.t === 'dim') {
-    const A = { x: o.a.x, y: -o.a.y }, B = { x: o.b.x, y: -o.b.y };
-    const L = Math.hypot(B.x - A.x, B.y - A.y) || 1, nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L, off = -o.o;
-    xs = [A.x, B.x, A.x + nx * off, B.x + nx * off]; ys = [A.y, B.y, A.y + ny * off, B.y + ny * off];
-  } else if (o.t === 'arrow' || o.t === 'line') {
-    xs = [o.x1, o.x2]; ys = [o.y1, o.y2];
-    if (o.label && o.label.text) { const t = textMetrics(o.label), p = labelPos(o, t); return { x0: p.x, y1: p.y + t.bh }; } // × nằm ở góc ô chữ
-  } else if (o.t === 'rect') { const r = normRect(o); xs = [r.x, r.x + r.w]; ys = [r.y, r.y + r.h]; }
-  else if (o.t === 'pen') { for (let i = 0; i < o.p.length; i += 2) { xs.push(o.p[i]); ys.push(o.p[i + 1]); } }
-  else if (o.t === 'num') { xs = [o.x - o.r, o.x + o.r]; ys = [o.y - o.r, o.y + o.r]; }
-  else if (o.t === 'text') { const t = textMetrics(o); xs = [o.x, o.x + t.bw]; ys = [o.y, o.y + t.bh]; }
-  return { x0: Math.min(...xs), y1: Math.max(...ys) };
+
+// ---------------- Hộp bao, chạm trúng, tay nắm (như Quicknote) ----------------
+const toScr = (x, y) => ({ x: x * state.view.s + state.view.tx, y: y * state.view.s + state.view.ty }); // trang → màn hình
+function dimPts(o) {
+  const A = { x: o.a.x, y: -o.a.y }, B = { x: o.b.x, y: -o.b.y };
+  const L = Math.hypot(B.x - A.x, B.y - A.y) || 1, nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L, off = -o.o;
+  return [A, B, { x: A.x + nx * off, y: A.y + ny * off }, { x: B.x + nx * off, y: B.y + ny * off }];
 }
-const showDel = () => state.notes || state.tool === 'dim';
+function bbox(o) {
+  if (o.t === 'arrow' || o.t === 'line') { const x = Math.min(o.x1, o.x2), y = Math.min(o.y1, o.y2); return { x, y, w: Math.abs(o.x2 - o.x1), h: Math.abs(o.y2 - o.y1) }; }
+  if (o.t === 'rect') { const r = normRect(o), s = o.sk || 0; return { x: r.x, y: Math.min(r.y, r.y + s), w: r.w, h: r.h + Math.abs(s) }; }
+  if (o.t === 'num') return { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 };
+  if (o.t === 'img') return { x: o.x, y: o.y, w: o.w, h: o.h };
+  if (o.t === 'text') { const t = textMetrics(o); return { x: o.x, y: o.y, w: t.bw, h: t.bh }; }
+  const P = o.t === 'dim' ? dimPts(o).flatMap((q) => [q.x, q.y]) : o.p;
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  for (let i = 0; i < P.length; i += 2) { x1 = Math.min(x1, P[i]); y1 = Math.min(y1, P[i + 1]); x2 = Math.max(x2, P[i]); y2 = Math.max(y2, P[i + 1]); }
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+function distSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy;
+  const t = l ? clamp(((px - x1) * dx + (py - y1) * dy) / l, 0, 1) : 0;
+  return Math.hypot(px - x1 - t * dx, py - y1 - t * dy);
+}
+function hit(o, p, tol) {
+  if (o.t === 'dim') { const [A, B, P1, P2] = dimPts(o); return distSeg(p.x, p.y, P1.x, P1.y, P2.x, P2.y) <= tol * 1.4 || distSeg(p.x, p.y, A.x, A.y, P1.x, P1.y) <= tol || distSeg(p.x, p.y, B.x, B.y, P2.x, P2.y) <= tol; }
+  if (o.t === 'num') return Math.hypot(p.x - o.x, p.y - o.y) <= o.r + tol;
+  if (o.t === 'line') return distSeg(p.x, p.y, o.x1, o.y1, o.x2, o.y2) <= o.lw / 2 + tol;
+  if (o.t === 'arrow') return distSeg(p.x, p.y, o.x1, o.y1, o.x2, o.y2) <= o.lw / 2 + tol + arrowGeom(o).hw * 0.3;
+  if (o.t === 'pen') {
+    const q = o.p; if (q.length === 2) return Math.hypot(p.x - q[0], p.y - q[1]) <= o.lw / 2 + tol;
+    for (let i = 0; i < q.length - 2; i += 2) if (distSeg(p.x, p.y, q[i], q[i + 1], q[i + 2], q[i + 3]) <= o.lw / 2 + tol) return true;
+    return false;
+  }
+  if (o.t === 'rect' && o.sk) {
+    const P = rectPts(o);
+    for (let i = 0; i < 4; i++) { const a = P[i], b2 = P[(i + 1) % 4]; if (distSeg(p.x, p.y, a[0], a[1], b2[0], b2[1]) <= o.lw / 2 + tol) return true; }
+    if (!o.filled) return false;
+    let inn = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > p.y) !== (yj > p.y) && p.x < (xj - xi) * (p.y - yi) / (yj - yi) + xi) inn = !inn; }
+    return inn;
+  }
+  const b = bbox(o);
+  const inside = p.x >= b.x - tol && p.x <= b.x + b.w + tol && p.y >= b.y - tol && p.y <= b.y + b.h + tol;
+  if (!inside) return false;
+  if (o.t === 'text' || o.t === 'img' || o.filled) return true;
+  const e = o.lw / 2 + tol;
+  return p.x <= b.x + e || p.x >= b.x + b.w - e || p.y <= b.y + e || p.y >= b.y + b.h - e;
+}
+function topHit(p) {
+  const tol = (IS_TOUCH ? 14 : 7) / state.view.s;
+  for (let i = state.objs.length - 1; i >= 0; i--) if (hit(state.objs[i], p, tol)) return state.objs[i];
+  return null;
+}
+function handles(o) {
+  if (o.t === 'arrow' || o.t === 'line') return [{ k: 'p1', x: o.x1, y: o.y1 }, { k: 'p2', x: o.x2, y: o.y2 }];
+  if (o.t === 'rect') { const r = normRect(o), s = o.sk || 0; return [
+    { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y + s },
+    { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h + s },
+    { k: 'sk', x: r.x + r.w, y: r.y + r.h / 2 + s }]; }
+  if (o.t === 'img') return [{ k: 'nw', x: o.x, y: o.y }, { k: 'ne', x: o.x + o.w, y: o.y }, { k: 'sw', x: o.x, y: o.y + o.h }, { k: 'se', x: o.x + o.w, y: o.y + o.h }];
+  if (o.t === 'text') { const t = textMetrics(o);
+    if (WIDE()) return [{ k: 'tw', x: o.x + t.bw, y: o.y + t.bh / 2 }, { k: 'ts', x: o.x + t.bw, y: o.y + t.bh }];
+    return [{ k: 'tc', x: o.x + t.bw, y: o.y + t.bh }]; }
+  return [];
+}
+function hitHandle(o, sx, sy) {
+  const R = IS_TOUCH ? 22 : 12;
+  for (const h of handles(o)) { const q = toScr(h.x, h.y); if (Math.hypot(q.x - sx, q.y - sy) <= R) return h.k; }
+  return null;
+}
+function paintSelection() {
+  const o = getObj(state.nsel); if (!o || (editing && editing.id === o.id)) return;
+  const b = bbox(o), a = toScr(b.x, b.y), z = toScr(b.x + b.w, b.y + b.h), pad = 6;
+  ctx.save();
+  ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#2563eb';
+  if (o.t !== 'arrow' && o.t !== 'line') ctx.strokeRect(a.x - pad, a.y - pad, z.x - a.x + pad * 2, z.y - a.y + pad * 2);
+  ctx.setLineDash([]);
+  for (const h of handles(o)) {
+    const q = toScr(h.x, h.y);
+    ctx.beginPath();
+    if (h.k === 'sk') {
+      const R = IS_TOUCH ? 13 : 11; ctx.arc(q.x, q.y, R, 0, Math.PI * 2); ctx.fillStyle = '#2563eb'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(q.x, q.y - R * 0.55); ctx.lineTo(q.x, q.y + R * 0.55);
+      ctx.moveTo(q.x - R * 0.32, q.y - R * 0.25); ctx.lineTo(q.x, q.y - R * 0.6); ctx.lineTo(q.x + R * 0.32, q.y - R * 0.25);
+      ctx.moveTo(q.x - R * 0.32, q.y + R * 0.25); ctx.lineTo(q.x, q.y + R * 0.6); ctx.lineTo(q.x + R * 0.32, q.y + R * 0.25);
+      ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); continue;
+    }
+    if (h.k === 'tw') { const hw = IS_TOUCH ? 6 : 5, hh = IS_TOUCH ? 14 : 11; rrPath(ctx, q.x - hw, q.y - hh, hw * 2, hh * 2, hw); }
+    else ctx.arc(q.x, q.y, IS_TOUCH ? 9 : 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#2563eb'; ctx.stroke();
+  }
+  ctx.restore();
+}
+// nút ✕ đỏ ngay cạnh nét đang chọn: xoá nhanh
+const selDel = $('selDel');
+function placeSelDel() {
+  const o = getObj(state.nsel);
+  if (!o || editing || G || !state.notes) { selDel.hidden = true; return; }
+  let q;
+  if (o.t === 'arrow' || o.t === 'line') {
+    const lo = o.y2 >= o.y1 ? { x: o.x2, y: o.y2 } : { x: o.x1, y: o.y1 };
+    const s = toScr(lo.x, lo.y); q = { x: s.x - 44, y: s.y - 6 };
+  } else { const b = bbox(o), s = toScr(b.x, b.y + b.h); q = { x: s.x - 36, y: s.y + 4 }; }
+  selDel.hidden = false;
+  selDel.style.left = clamp(q.x, 6, state.W - 40) + 'px';
+  selDel.style.top = clamp(q.y, 6, state.H - 40) + 'px';
+}
+selDel.addEventListener('click', () => deleteSel());
+
+// ---------------- Nút × xoá dim khi đang kéo dim ----------------
 function delButtons() {
-  if (!showDel()) return [];
-  const v = state.view;
-  return state.objs.map((o, i) => {
-    const b = objBox(o);
-    return { i, X: b.x0 * v.s + v.tx - 10, Y: b.y1 * v.s + v.ty + 10 };
+  if (state.tool !== 'dim') return [];
+  const out = [];
+  state.objs.forEach((o, i) => {
+    if (o.t !== 'dim') return;
+    const b = bbox(o), q = toScr(b.x, b.y + b.h);
+    out.push({ i, X: q.x - 10, Y: q.y + 10 });
   });
+  return out;
 }
 function hitDel(X, Y) {
   const r = IS_TOUCH ? 16 : 11;
@@ -630,6 +756,9 @@ function drawUi() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const blue = '#2f7bff';
   drawDelButtons();
+  paintSelection();
+  if (editing) placeTA();
+  placeSelDel();
   if (state.sel != null && state.layerOn[state.sel]) {
     const v = state.view;
     ctx.setTransform(dpr * v.s, 0, 0, -dpr * v.s, dpr * v.tx, dpr * v.ty);
@@ -720,8 +849,10 @@ function dimTap(X, Y) {
     D.b = snap(X, Y);
     if (Math.hypot(D.b.x - D.a.x, D.b.y - D.a.y) < 1e-9) D.b = null;
   } else {
-    state.objs.push({ t: 'dim', a: D.a, b: D.b, o: dimOffsetFor(D.a, D.b, toWorld(X, Y)) });
+    const before = snapObjs();
+    state.objs.push({ id: uid(), t: 'dim', a: D.a, b: D.b, o: dimOffsetFor(D.a, D.b, toWorld(X, Y)) });
     state.dimStep = {};
+    pushUndo(before);
   }
   state.hover = null;
   updateChip();
@@ -732,7 +863,7 @@ function updateChip() {
   if (state.tool === 'dim') {
     chip.hidden = false;
     $('chipAll').hidden = !state.objs.some((o) => o.t === 'dim');
-    $('chipUndo').hidden = !state.objs.length && !(state.dimStep && state.dimStep.a);
+    $('chipUndo').hidden = !state.undo.length && !(state.dimStep && state.dimStep.a);
     $('chipFull').hidden = true;
     const D = state.dimStep || {};
     const u = state.scene?.info.units || '';
@@ -749,19 +880,51 @@ function updateChip() {
   } else chip.hidden = true;
 }
 
-// ---------------- Ghi chú kiểu Quicknote ----------------
+// ---------------- Ghi chú kiểu Quicknote (chép nguyên cơ chế) ----------------
 const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#30d158', '#2563eb', '#000000', '#ffffff'];
-const DEF_PREFS = { arrowtext: '#ff3b30', line: '#ff3b30', rect: '#ff3b30', pen: '#ff3b30', num: '#ff3b30', text: '#000000' };
-const prefs = { ...DEF_PREFS, ...JSON.parse(LS.getItem('xemcad.notes') || '{}') };
-const lwW = () => (WIDE() ? 2.6 : 3.2) / state.view.s;
-const textSize = () => (WIDE() ? 15 : 16) / state.view.s;
-function textStyle(color) {
-  // chữ đen nền cam như Quicknote; màu khác thì nền màu đó
-  if (color === '#000000') return { color: '#000000', bg: '#ff9f0a' };
-  if (color === '#ffffff') return { color: '#16202c', bg: '#ffffff' };
-  const light = ['#ffd60a', '#ff9f0a', '#30d158'].includes(color);
-  return { color: light ? '#16202c' : '#ffffff', bg: color };
+const uid = () => Math.random().toString(36).slice(2, 10);
+const LW_PX = [2, 3.2, 5.2];                      // 3 độ dày nét, px trên màn hình
+const NUM_K = [0.75, 1, 1.4];
+const scr = () => 1 / (state.view.s || 1);       // 1px màn hình = ? đơn vị bản vẽ
+const lwScr = (i) => LW_PX[i] * scr();
+const textPx = () => (WIDE() ? 15 : 16) * scr();
+const numR = (wl) => (IS_TOUCH ? 13 : 12) * NUM_K[wl] * scr();
+const DEFAULT_PREFS = {
+  arrow: { color: '#ff3b30', wl: 1 },
+  line: { color: '#ff3b30', wl: 1, dash: true },
+  rect: { color: '#ff3b30', wl: 1, filled: false, fill: '#ffd60a', fillOpacity: 0.3, rounded: true },
+  text: { color: '#000000', bg: '#ff9f0a', bgOpacity: 0.8, textOpacity: 1, sizeK: 1, align: 'left' },
+  pen: { color: '#ff3b30', wl: 1 },
+  num: { color: '#ff3b30', wl: 1 },
+};
+const prefs = (() => {
+  let p = {}; try { p = JSON.parse(LS.getItem('coicad.prefs') || '{}'); } catch { /* */ }
+  const out = {}; for (const k in DEFAULT_PREFS) out[k] = { ...DEFAULT_PREFS[k], ...(p[k] || {}) };
+  return out;
+})();
+const savePrefs = () => { try { LS.setItem('coicad.prefs', JSON.stringify(prefs)); } catch { /* */ } };
+const getObj = (id) => (id ? state.objs.find((o) => o.id === id) : null);
+const snapObjs = () => JSON.stringify(state.objs);
+function pushUndo(before) {
+  if (before === snapObjs()) return;
+  state.undo.push(before); if (state.undo.length > 150) state.undo.shift();
+  state.redo = [];
+  updateChip();
 }
+function undo() {
+  if (editing) { finishEdit(); }
+  if (state.dimStep && state.dimStep.a) { state.dimStep = {}; updateChip(); requestDraw(); return; }
+  if (!state.undo.length) { toast('Chưa có gì để hoàn tác'); return; }
+  state.redo.push(snapObjs()); state.objs = JSON.parse(state.undo.pop());
+  state.nsel = null; updateChip(); refresh();
+}
+function redo() {
+  if (editing) finishEdit();
+  if (!state.redo.length) return;
+  state.undo.push(snapObjs()); state.objs = JSON.parse(state.redo.pop());
+  state.nsel = null; updateChip(); refresh();
+}
+function refresh() { renderOpts(); requestDraw(); }
 function setNotes(on) {
   state.notes = on;
   $('tb').hidden = on; $('tbn').hidden = !on;
@@ -770,112 +933,355 @@ function setNotes(on) {
   for (const p of document.querySelectorAll('.panel')) if (!p.hidden) openPanel(p.id, false);
   requestDraw();
 }
-function setTool(t) {
-  if (t && state.tool === t) t = null; // chạm lại = bỏ chọn
-  closeText(true);
-  if (t && state.sel != null) clearSel();
-  state.tool = t;
-  state.draft = null; state.dimStep = t === 'dim' ? {} : null; state.hover = null; state.exportRect = null;
+function syncToolButtons() {
+  const t = state.tool;
   for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === t);
   $('bDo').classList.toggle('on', t === 'dim');
   cv.style.cursor = t ? 'crosshair' : '';
-  const opts = $('opts');
-  if (t && prefs[t]) {
-    opts.hidden = false;
-    opts.innerHTML = COLORS.map((c) => `<button class="sw${c === prefs[t] ? ' on' : ''}" data-color="${c}" style="background:${c}" aria-label="Màu"></button>`).join('');
-  } else opts.hidden = true;
+}
+function setTool(t) {
+  if (t && state.tool === t) t = null; // chạm lại = bỏ chọn (về chọn / di chuyển)
+  finishEdit();
+  if (t && state.sel != null) clearSel();
+  state.tool = t;
+  state.dimStep = t === 'dim' ? {} : null; state.hover = null; state.exportRect = null;
+  if (t === 'text') toast('Chạm vào bản vẽ để viết chữ · chạm vào số ① để viết ngay sau số');
+  if (t === 'pen') toast('Bút vẽ tự do · chọn màu, độ dày; nút tẩy để xoá nét');
+  if (t === 'arrowtext') toast('Kéo mũi tên tới chỗ cần chỉ · thả ra là gõ chữ ngay ở đuôi');
+  if (t === 'num') toast('Chạm lên bản vẽ để đánh số 1, 2, 3… · kéo số để dời chỗ');
+  state.nsel = null; state.eraser = false; state.target = 'main';
+  syncToolButtons();
   updateChip();
-  requestDraw();
+  refresh();
 }
-$('opts').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-color]');
-  if (!b || !state.tool) return;
-  prefs[state.tool] = b.dataset.color;
-  LS.setItem('xemcad.notes', JSON.stringify(prefs));
-  for (const x of $('opts').children) x.classList.toggle('on', x === b);
-});
-function undo() {
-  if (state.textEdit) { closeText(false); return; }
-  if (state.dimStep && state.dimStep.a) { state.dimStep = {}; updateChip(); requestDraw(); return; }
-  if (!state.objs.length) { toast('Chưa có gì để hoàn tác'); return; }
-  state.objs.pop();
-  updateChip();
-  requestDraw();
+function nextNum() { return state.objs.reduce((a, o) => (o.t === 'num' ? Math.max(a, o.n) : a), 0) + 1; }
+const attOf = (n) => state.objs.find((o) => o.t === 'text' && o.att === n.id);
+function newObj(tool, p) {
+  const P = prefs[tool];
+  const lw = () => lwScr(P.wl);
+  if (tool === 'line') return { id: uid(), t: 'line', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw(), wl: P.wl, dash: P.dash };
+  if (tool === 'arrow') return { id: uid(), t: 'arrow', x1: p.x, y1: p.y, x2: p.x, y2: p.y, color: P.color, lw: lw(), wl: P.wl, hd: (10 + LW_PX[P.wl] * 2.6) * scr() };
+  if (tool === 'rect') return { id: uid(), t: 'rect', x: p.x, y: p.y, w: 0, h: 0, color: P.color, lw: lw(), wl: P.wl,
+    filled: P.filled, fill: P.fill, fillOpacity: P.fillOpacity, rounded: P.rounded };
+  if (tool === 'num') return { id: uid(), t: 'num', x: p.x, y: p.y, n: nextNum(), wl: P.wl, r: numR(P.wl), color: P.color };
+  if (tool === 'pen') return { id: uid(), t: 'pen', p: [p.x, p.y], color: P.color, lw: lw(), wl: P.wl };
+  const size = textPx() * P.sizeK;
+  const w = Math.min(state.W * 0.75 * scr(), size * 14);
+  return { id: uid(), t: 'text', x: p.x - size * 0.6, y: p.y - size * 0.9, w, size,
+    text: '', color: P.color, bg: P.bg, bgOpacity: P.bgOpacity, textOpacity: P.textOpacity, align: P.align };
 }
-function noteDown(P) {
-  const t = state.tool, color = prefs[t], lw = lwW();
-  if (t === 'pen') state.draft = { t: 'pen', p: [P.x, P.y], lw, color };
-  else if (t === 'arrowtext') state.draft = { t: 'arrow', x1: P.x, y1: P.y, x2: P.x, y2: P.y, lw, color };
-  else if (t === 'line') state.draft = { t: 'line', x1: P.x, y1: P.y, x2: P.x, y2: P.y, lw, color };
-  else if (t === 'rect') state.draft = { t: 'rect', x: P.x, y: P.y, w: 0, h: 0, lw, color };
-}
-function noteMove(P, shift) {
-  const d = state.draft; if (!d) return;
-  if (d.t === 'pen') {
-    const n = d.p.length;
-    if (Math.hypot(P.x - d.p[n - 2], P.y - d.p[n - 1]) * state.view.s >= 2) d.p.push(P.x, P.y);
-  } else if (d.t === 'arrow' || d.t === 'line') {
-    let x = P.x, y = P.y;
-    if (shift) { if (Math.abs(x - d.x1) > Math.abs(y - d.y1)) y = d.y1; else x = d.x1; }
-    d.x2 = x; d.y2 = y;
-  } else if (d.t === 'rect') { d.w = P.x - d.x; d.h = P.y - d.y; }
-  requestDraw();
-}
-function noteUp() {
-  const d = state.draft; state.draft = null;
-  if (!d) return;
-  const s = state.view.s;
-  let ok = true;
-  if (d.t === 'arrow' || d.t === 'line') ok = Math.hypot(d.x2 - d.x1, d.y2 - d.y1) * s > 8;
-  else if (d.t === 'rect') ok = Math.abs(d.w) * s > 6 && Math.abs(d.h) * s > 6;
-  if (!ok) { requestDraw(); return; }
-  state.objs.push(d);
-  if (d.t === 'arrow') {
-    // mũi tên kèm chữ: thả tay là gõ chữ ngay ở đuôi
-    d.label = { text: '', size: textSize(), w: 280 / s, ...textStyle('#000000') };
-    const t = textMetrics({ ...d.label, text: 'Ab' }), p = labelPos(d, t);
-    openText(p.x, p.y, (text) => { if (text) d.label.text = text; else delete d.label; requestDraw(); });
+// Chữ gắn vào số / mũi tên
+function syncAtt() {
+  for (const o of state.objs) {
+    if (o.t !== 'text' || !o.att) continue;
+    const n = state.objs.find((x) => x.id === o.att);
+    if (!n) { delete o.att; continue; }
+    if (n.t === 'arrow' && o.free) {          // chữ tự do: ĐẦU mũi tên đứng yên, đuôi bám theo ô chữ
+      const t = textMetrics({ ...o, text: o.text || ' ' }), hw = t.bw / 2, hh = t.bh / 2;
+      const cx = o.x + hw, cy = o.y + hh, dx = n.x2 - cx, dy = n.y2 - cy, gap = n.lw * 3.5;
+      const k = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+      if (k < 1) { const L = Math.hypot(dx, dy) || 1; n.x1 = cx + dx * k + dx / L * gap; n.y1 = cy + dy * k + dy / L * gap; }
+      continue;
+    }
+    if (n.t === 'arrow') {                    // ô chữ ở đuôi mũi tên, phía ngược hướng mũi tên chỉ
+      const t = textMetrics({ ...o, text: o.text || ' ' });
+      const dx = n.x2 - n.x1, dy = n.y2 - n.y1, gap = n.lw * 5;
+      if (Math.abs(dx) >= Math.abs(dy)) { o.x = dx > 0 ? n.x1 - t.bw - gap : n.x1 + gap; o.y = n.y1 - t.bh / 2; }
+      else { o.x = n.x1 - t.bw / 2; o.y = dy > 0 ? n.y1 - t.bh - gap : n.y1 + gap; }
+      continue;
+    }
+    o.x = n.x + n.r * 1.45;
+    const t = textMetrics({ ...o, text: o.text || ' ' });
+    o.y = n.y - t.bh / 2;
   }
-  requestDraw();
 }
-function noteTap(P) {
-  const t = state.tool;
-  if (t === 'num') {
-    const n = state.objs.reduce((a, o) => (o.t === 'num' ? Math.max(a, o.n) : a), 0) + 1;
-    state.objs.push({ t: 'num', x: P.x, y: P.y, r: (IS_TOUCH ? 13 : 12) / state.view.s, n, color: prefs.num });
-    requestDraw();
-  } else if (t === 'text') {
-    const st = textStyle(prefs.text), size = textSize(), w = 280 / state.view.s;
-    openText(P.x, P.y, (text) => {
-      if (text) state.objs.push({ t: 'text', x: P.x, y: P.y, text, size, w, ...st });
-      requestDraw();
+function dragHandle(o, k, a, p, g) {
+  if (!o) return;
+  if (o.t === 'arrow' || o.t === 'line') {
+    const tx = o.t === 'arrow' && state.objs.find((x) => x.t === 'text' && x.att === o.id);
+    if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; if (tx) tx.free = false; }      // kéo đuôi: chữ đi theo đuôi
+    else { o.x2 = p.x; o.y2 = p.y; }                                            // kéo đầu: chỉ đầu đổi chỗ
+    return;
+  }
+  if (o.t === 'img') {
+    const fx = k.includes('w') ? a.x + a.w : a.x, fy = k.includes('n') ? a.y + a.h : a.y, ar = a.h / a.w;
+    const w = Math.max(16 * scr(), Math.max(Math.abs(p.x - fx), Math.abs(p.y - fy) / ar)), h = w * ar;
+    o.w = w; o.h = h; o.x = k.includes('w') ? fx - w : fx; o.y = k.includes('n') ? fy - h : fy; return;
+  }
+  if (o.t === 'rect') {
+    if (k === 'sk') { o.sk = (a.sk || 0) + p.y - g.p0.y; return; }
+    const r = normRect(a), py = k.includes('e') ? p.y - (a.sk || 0) : p.y;
+    const fx = k.includes('w') ? r.x + r.w : r.x, fy = k.includes('n') ? r.y + r.h : r.y;
+    o.x = fx; o.y = fy; o.w = p.x - fx; o.h = py - fy; return;
+  }
+  if (o.t === 'text') {
+    const dx = p.x - g.p0.x, dy = p.y - g.p0.y, t0 = textMetrics(a);
+    if (k === 'tw') g.tmode = 'width';
+    else if (k === 'ts') g.tmode = 'size';
+    else if (!g.tmode && Math.hypot(dx, dy) * state.view.s > 10) g.tmode = Math.abs(dy) < Math.abs(dx) * 0.45 ? 'width' : 'size';
+    if (g.tmode === 'width') { o.w = Math.max(a.size * 2, t0.bw + dx); o.size = a.size; return; }
+    if (g.tmode === 'size') {
+      const k2 = clamp((t0.bw + t0.bh + dx + dy) / (t0.bw + t0.bh), 0.2, 8);
+      o.size = a.size * k2; o.w = a.w * k2;
+    }
+  }
+}
+function erase(p) {
+  const tol = (IS_TOUCH ? 16 : 10) / state.view.s;
+  state.objs = state.objs.filter((o) => !(o.t === 'pen' && hit(o, p, tol)));
+}
+
+// ---------------- Sửa chữ ----------------
+const ta = $('ta');
+let editing = null;  // { id, before }
+function startEdit(o, before) {
+  editing = { id: o.id, before };
+  ta.value = o.text; ta.hidden = false;
+  placeTA(); ta.focus({ preventScroll: true });
+  const n = ta.value.length; ta.setSelectionRange(n, n);
+  refresh(); setTimeout(keepTAVisible, 350);
+}
+function placeTA() {
+  const o = getObj(editing?.id); if (!o) return;
+  const t = textMetrics({ ...o, text: o.text || ' ' }), s = state.view.s, q = toScr(o.x, o.y);
+  // ô gõ luôn dùng cỡ chữ ≥16px để Safari không tự phóng to trang, rồi thu lại bằng transform
+  const fs = o.size * s, k = fs < 16 ? fs / 16 : 1, inv = 1 / k;
+  Object.assign(ta.style, {
+    left: q.x + 'px', top: q.y + 'px', transform: `scale(${k})`,
+    width: (Math.min(o.w, t.bw + o.size) * s * inv) + 'px', height: (t.bh * s * inv) + 'px',
+    fontSize: fs * inv + 'px', lineHeight: t.lh * s * inv + 'px', padding: (t.pad * s * inv) + 'px',
+    borderRadius: (o.size * 0.4 * s * inv) + 'px', color: o.color, textAlign: o.align || 'left',
+    background: !o.bg || o.bg === 'none' ? 'transparent' : hexA(o.bg, o.bgOpacity ?? 0.8),
+    WebkitTextFillColor: hexA(o.color, o.textOpacity ?? 1),
+  });
+}
+function keepTAVisible() {
+  if (!editing) return;
+  const vv = window.visualViewport, r = ta.getBoundingClientRect();
+  const visBottom = vv ? vv.height + vv.offsetTop : innerHeight;
+  const tb = $('tbn').getBoundingClientRect(), topLim = WIDE() ? 8 : tb.bottom + 8;
+  const limit = visBottom - 12;
+  if (r.bottom > limit) { state.view.ty -= r.bottom - limit; requestDraw(); }
+  else if (r.top < topLim) { state.view.ty += topLim - r.top; requestDraw(); }
+}
+ta.addEventListener('input', () => { const o = getObj(editing?.id); if (o) { o.text = ta.value; requestDraw(); } });
+ta.addEventListener('blur', () => finishEdit());
+// đang gõ mà kéo ô chữ → di chuyển chữ luôn (chạm không kéo = đặt con trỏ như bình thường)
+let taDrag = null;
+ta.addEventListener('pointerdown', (e) => {
+  const o = getObj(editing?.id); if (!o) return;
+  let d = (o.att && getObj(o.att)) || o;        // chữ gắn số: kéo ô chữ = kéo cả số
+  if (d.t === 'arrow') { o.free = true; d = o; } // chữ gắn mũi tên: chỉ dời chữ
+  taDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, d, ox: d.x, oy: d.y, on: false };
+});
+ta.addEventListener('pointermove', (e) => {
+  if (!taDrag || e.pointerId !== taDrag.id) return;
+  const dx = e.clientX - taDrag.x, dy = e.clientY - taDrag.y;
+  if (!taDrag.on && Math.hypot(dx, dy) < 8) return;
+  if (!taDrag.on) { taDrag.on = true; try { ta.setPointerCapture(e.pointerId); } catch { /* */ } }
+  e.preventDefault();
+  const d = taDrag.d;
+  d.x = taDrag.ox + dx / state.view.s; d.y = taDrag.oy + dy / state.view.s;
+  syncAtt(); requestDraw();
+});
+const taUp = () => { taDrag = null; };
+ta.addEventListener('pointerup', taUp); ta.addEventListener('pointercancel', taUp);
+ta.addEventListener('keydown', (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); finishEdit(); } });
+window.visualViewport?.addEventListener('resize', () => setTimeout(keepTAVisible, 50));
+function finishEdit() {
+  if (!editing) return;
+  const ed = editing; editing = null;
+  ta.hidden = true; if (document.activeElement === ta) ta.blur();
+  const o = getObj(ed.id);
+  if (o) {
+    o.text = ta.value;
+    if (!o.text.trim()) { state.objs.splice(state.objs.indexOf(o), 1); state.nsel = null; }
+  }
+  pushUndo(ed.before);
+  if (state.tool === 'text') { state.tool = null; syncToolButtons(); }   // viết xong chữ → về chọn / di chuyển
+  refresh();
+}
+
+// ---------------- Bảng tuỳ chọn (màu, độ dày, …) ----------------
+const opts = $('opts');
+const IC = {
+  trash: '<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+  eraser: '<svg viewBox="0 0 24 24"><path d="M20 20H8l-5-5a2 2 0 010-2.8L13 2.4a2 2 0 012.8 0l5.2 5.2a2 2 0 010 2.8L11 20"/><path d="M6 11l7 7"/></svg>',
+  al: { left: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>',
+        center: '<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M5 18h14"/></svg>',
+        right: '<svg viewBox="0 0 24 24"><path d="M4 6h16M10 12h10M7 18h13"/></svg>' },
+};
+function ctxObj() {
+  const o = getObj(state.nsel);
+  if (o) return { o, type: o.t };
+  const t = state.tool === 'arrowtext' ? 'arrow' : state.tool;
+  return { o: null, type: state.notes && prefs[t] ? t : null };
+}
+function curVal(o, type, key) { return o ? o[key] : prefs[type][key]; }
+function widthLevel(o, type) { return o ? (o.wl ?? 1) : prefs[type].wl; }
+let optsPos = (() => { try { return JSON.parse(LS.getItem('coicad.optsPos') || 'null'); } catch { return null; } })();
+function fitOpts() {
+  if (!opts.firstChild) return;
+  const tb = $('tbn').getBoundingClientRect();
+  const top0 = WIDE() ? 8 : tb.bottom + 8;
+  const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : innerHeight;
+  if (optsPos) {
+    const w = opts.offsetWidth, h = opts.offsetHeight;
+    const x = clamp(optsPos.x, 4, Math.max(4, innerWidth - w - 4)), y = clamp(optsPos.y, 4, Math.max(4, vh - h - 4));
+    Object.assign(opts.style, { left: x + 'px', top: y + 'px' });
+    opts.classList.toggle('onright', x + w / 2 > innerWidth / 2);
+    const row = opts.querySelector('.row'); if (row) row.style.maxHeight = Math.max(110, vh - y - 40) + 'px';
+    return;
+  }
+  Object.assign(opts.style, { left: '8px', top: top0 + 'px' }); opts.classList.remove('onright');
+  const row = opts.querySelector('.row');
+  if (row) row.style.maxHeight = Math.max(110, vh - top0 - 40) + 'px';
+}
+window.visualViewport?.addEventListener('resize', fitOpts);
+window.addEventListener('resize', fitOpts);
+const GRIP = '<button class="grip" title="Kéo để dời bảng màu · chạm đúp để về chỗ cũ" aria-label="Dời bảng màu"><i></i><i></i><i></i></button>';
+function renderOpts() {
+  setTimeout(() => { try { fitOpts(); } catch { /* */ } }, 0);
+  const { o, type } = ctxObj();
+  if (!type) { opts.innerHTML = ''; return; }
+  if (type === 'img') { opts.innerHTML = `<div class="row">${GRIP}<button class="ic sm del" data-o="delete" title="Xoá ảnh (Delete)">${IC.trash}</button></div>`; return; }
+  if (type === 'dim') {                         // dim đã kéo: chỉnh cỡ riêng dim này + xoá
+    opts.innerHTML = `<div class="row">${GRIP}<button class="more on" data-o="dimk-" title="Nhỏ hơn">A−</button><button class="more on" data-o="dimk+" title="To hơn">A+</button><button class="ic sm del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button></div>`;
+    return;
+  }
+  // mũi tên / khung / số trên điện thoại: chỉ hiện bảng màu khi chạm chọn một nét đã vẽ
+  if (!WIDE() && (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num') && !(o && state.selTap)) { opts.innerHTML = ''; return; }
+  let target = state.target;
+  if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
+  const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
+  const curColor = curVal(o, type, colorKey);
+  let r1 = '';
+  if (type === 'rect' && curVal(o, 'rect', 'filled')) r1 += seg([['main', 'Viền'], ['fill', 'Nền']], target);
+  if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền']], target);
+  r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
+  if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
+  if (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num' || type === 'pen') {
+    const wl = widthLevel(o, type);
+    r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
+  }
+  if (type === 'pen' && !o) r1 += `<button class="ic sm${state.eraser ? ' on' : ''}" data-o="eraser" title="Tẩy nét bút">${IC.eraser}</button>`;
+  if (type === 'line') { const dsh = curVal(o, 'line', 'dash') !== false;
+    r1 += `<button class="dashbtn" data-o="dash" title="${dsh ? 'Đang nét đứt – chạm để đổi sang nét liền' : 'Đang nét liền – chạm để đổi sang nét đứt'}"><svg viewBox="0 0 24 24"><path d="M3 12h18"${dsh ? ' stroke-dasharray="4 3"' : ''}/></svg></button>`; }
+  if (type === 'text' || type === 'rect') r1 += `<button class="more${state.more ? ' on' : ''}" data-o="more" title="Tuỳ chỉnh thêm">${state.more ? '▾' : '•••'}</button>`;
+  if (o) r1 += `<button class="ic sm del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button>`;
+  let r2 = '';
+  if (state.more && type === 'rect') {
+    const filled = curVal(o, 'rect', 'filled');
+    r2 += `<button class="tg${filled ? ' on' : ''}" data-o="filled">Tô nền</button>`;
+    r2 += `<button class="tg${curVal(o, 'rect', 'rounded') !== false ? ' on' : ''}" data-o="rounded">Bo góc</button>`;
+    if (filled) r2 += slider('fillOpacity', 'Đậm', curVal(o, 'rect', 'fillOpacity'));
+  }
+  if (state.more && type === 'text') {
+    const sizeK = o ? o.size / textPx() : prefs.text.sizeK;
+    r2 += slider('sizeK', 'Cỡ', sizeK, 0.4, 3, 0.05, false);
+    r2 += `<button class="ic sm" data-o="align" title="Căn lề">${IC.al[curVal(o, 'text', 'align') || 'left']}</button>`;
+    r2 += slider('bgOpacity', 'Nền', curVal(o, 'text', 'bgOpacity') ?? 0.8);
+    r2 += slider('textOpacity', 'Chữ', curVal(o, 'text', 'textOpacity') ?? 1);
+  }
+  opts.innerHTML = `<div class="row">${GRIP}${r1}</div>` + (r2 ? `<div class="row r2">${r2}</div>` : '');
+}
+function seg(items, on) {
+  return `<span class="seg">${items.map(([k, l]) => `<button data-target="${k}" class="${k === on ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+}
+function slider(key, label, v, min = 0, max = 1, step = 0.05, pct = true) {
+  return `<label class="sl">${label}<input type="range" data-sl="${key}" min="${min}" max="${max}" step="${step}" value="${v}">
+    <output>${pct ? Math.round(v * 100) + '%' : '×' + (+v).toFixed(1)}</output></label>`;
+}
+// áp một thay đổi lên nét đang chọn + nhớ làm mặc định cho lần sau
+function applyProp(fn, opt = {}) {
+  const { o, type } = ctxObj(); if (!type || !prefs[type]) return;
+  const before = opt.before || snapObjs();
+  fn(prefs[type], null); savePrefs();
+  if (o) { fn(null, o); if (!opt.noUndo) pushUndo(before); }
+  if (!opt.noRender) renderOpts();
+  requestDraw(); if (editing) placeTA();
+}
+opts.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.grip') || e.target === opts || e.target.classList.contains('row')) {
+    e.preventDefault(); e.stopPropagation();
+    const orr = opts.getBoundingClientRect();
+    const d = { id: e.pointerId, px: e.clientX, py: e.clientY, x: orr.left, y: orr.top };
+    const mv = (ev) => { if (ev.pointerId !== d.id) return; optsPos = { x: d.x + ev.clientX - d.px, y: d.y + ev.clientY - d.py }; fitOpts(); };
+    const end = (ev) => { if (ev.pointerId !== d.id) return; window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      try { LS.setItem('coicad.optsPos', JSON.stringify(optsPos)); } catch { /* */ } };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+    return;
+  }
+  if (editing && e.target.closest('button')) e.preventDefault();
+});
+opts.addEventListener('dblclick', (e) => {
+  if (!e.target.closest('.grip')) return;
+  optsPos = null; try { LS.removeItem('coicad.optsPos'); } catch { /* */ } fitOpts();
+});
+opts.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const { o, type } = ctxObj();
+  if (b.dataset.target) { state.target = b.dataset.target; renderOpts(); return; }
+  if (b.dataset.color) {
+    const c = b.dataset.color;
+    let target = state.target; if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
+    const key = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
+    applyProp((p, ob) => { (p || ob)[key] = c; });
+    if (type === 'pen') { state.eraser = false; renderOpts(); }
+    return;
+  }
+  if (b.dataset.wl) {
+    const i = +b.dataset.wl;
+    state.eraser = false;
+    applyProp((p, ob) => {
+      if (p) { p.wl = i; return; }
+      const old = widthLevel(ob, ob.t);                      // đổi độ dày theo tỉ lệ, giữ cỡ đang thấy
+      if (ob.t === 'num') ob.r = ob.r * NUM_K[i] / NUM_K[old];
+      else { ob.lw = ob.lw * LW_PX[i] / LW_PX[old]; if (ob.hd) ob.hd = ob.hd * (10 + LW_PX[i] * 2.6) / (10 + LW_PX[old] * 2.6); }
+      ob.wl = i;
     });
+    return;
   }
-}
-// ô gõ chữ nổi ngay trên bản vẽ
-function openText(x, y, done) {
-  closeText(true);
-  const ta = $('ta');
-  const s = state.view.s;
-  ta.value = '';
-  ta.hidden = false;
-  ta.style.left = clamp(x * s + state.view.tx, 6, state.W - 230) + 'px';
-  ta.style.top = clamp(y * s + state.view.ty, 6, state.H - 60) + 'px';
-  state.textEdit = { done };
-  setTimeout(() => ta.focus(), 30);
-}
-function closeText(commit) {
-  const te = state.textEdit;
-  if (!te) return;
-  state.textEdit = null;
-  $('ta').hidden = true;
-  te.done(commit ? $('ta').value.replace(/\s+$/, '') : '');
-}
-$('ta').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey && !IS_TOUCH) { e.preventDefault(); closeText(true); }
-  if (e.key === 'Escape') { e.preventDefault(); closeText(true); }
+  switch (b.dataset.o) {
+    case 'delete': deleteSel(); break;
+    case 'dimk-': case 'dimk+': {
+      const before = snapObjs(); o.k = clamp((o.k || 1) * (b.dataset.o === 'dimk+' ? 1.25 : 0.8), 0.1, 10);
+      pushUndo(before); requestDraw(); break;
+    }
+    case 'eraser': state.eraser = !state.eraser; renderOpts(); break;
+    case 'more': state.more = !state.more; renderOpts(); break;
+    case 'filled': applyProp((p, ob) => { const t = p || ob; t.filled = !t.filled; }); if (!curVal(getObj(state.nsel), 'rect', 'filled')) state.target = 'main'; renderOpts(); break;
+    case 'dash': applyProp((p, ob) => { const t = p || ob; t.dash = t.dash === false; }); break;
+    case 'rounded': applyProp((p, ob) => { const t = p || ob; t.rounded = t.rounded === false; }); break;
+    case 'align': {
+      const order = ['left', 'center', 'right'];
+      const cur = curVal(o, 'text', 'align') || 'left', nx = order[(order.indexOf(cur) + 1) % 3];
+      applyProp((p, ob) => { (p || ob).align = nx; }); break;
+    }
+  }
 });
-$('ta').addEventListener('blur', () => setTimeout(() => closeText(true), 0));
+let slBefore = null;
+opts.addEventListener('input', (e) => {
+  const el = e.target; if (!el.dataset.sl) return;
+  const key = el.dataset.sl, v = +el.value;
+  if (!slBefore) slBefore = snapObjs();
+  el.nextElementSibling.textContent = key === 'sizeK' ? '×' + v.toFixed(1) : Math.round(v * 100) + '%';
+  applyProp((p, ob) => {
+    if (key === 'sizeK') { if (p) p.sizeK = v; else { const ns = textPx() * v; ob.w = ob.w * ns / ob.size; ob.size = ns; } }
+    else (p || ob)[key] = v;
+  }, { noUndo: true, noRender: true });
+});
+opts.addEventListener('change', (e) => {
+  if (!e.target.dataset.sl) return;
+  if (slBefore) { pushUndo(slBefore); slBefore = null; }
+});
+function deleteSel() {
+  const o = getObj(state.nsel); if (!o) return;
+  if (editing) { editing = null; ta.hidden = true; }
+  const before = snapObjs();
+  for (const x of state.objs) if (x.att === o.id) delete x.att;   // xoá số / mũi tên: chữ ở lại
+  state.objs.splice(state.objs.indexOf(o), 1); state.nsel = null; pushUndo(before); refresh();
+}
 
 // ---------------- Xuất ảnh theo vùng chọn ----------------
 function startExport(act) {
@@ -913,59 +1319,164 @@ async function doExport(r) {
   toast('Đã lưu ảnh ' + name);
 }
 
-// ---------------- Kéo ô chữ / đầu mũi tên ----------------
-// kéo ô chữ của mũi tên: đầu mũi tên giữ nguyên chỗ chỉ, đuôi bám theo mép ô chữ
-function attachTail(o) {
-  const t = textMetrics(o.label), p = o.label.pos;
-  const cx = p.x + t.bw / 2, cy = p.y + t.bh / 2, dx = o.x2 - cx, dy = o.y2 - cy;
-  const gap = o.lw * 2;
-  const k = Math.min(Math.abs(dx) > 1e-9 ? (t.bw / 2 + gap) / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-9 ? (t.bh / 2 + gap) / Math.abs(dy) : Infinity);
-  if (!(k < 1)) { o.x1 = cx; o.y1 = cy; return; }
-  o.x1 = cx + dx * k; o.y1 = cy + dy * k;
+// ---------------- Cử chỉ ghi chú (beginGesture / moveGesture / endGesture như Quicknote) ----------------
+let G = null;        // cử chỉ 1 ngón đang diễn ra trên ghi chú
+const TAP = 8;
+const noteMode = () => state.notes && state.scene && state.tool !== 'export';
+function beginGesture(q, e) {
+  const p = toPage(q.x, q.y);
+  const g = { s0: q, p0: p, last: q, moved: false, before: snapObjs() };
+  if (e.button === 1 || e.button === 2 || spaceDown) return { ...g, kind: 'pan', v0: { ...state.view } };
+  const sel = getObj(state.nsel);
+  if (sel) { const k = hitHandle(sel, q.x, q.y); if (k) return { ...g, kind: 'handle', k, orig: structuredClone(sel) }; }
+  const T = state.tool;
+  if (T === 'pen' && state.eraser) return { ...g, kind: 'erase' };
+  const h = topHit(p);
+  if (T === 'num') {
+    if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: state.nsel === h.id };
+    return { ...g, kind: 'num' };
+  }
+  if (T === 'arrowtext' || T === 'line' || T === 'rect' || T === 'pen') {
+    // chạm vào hình VỪA VẼ hoặc vào nét của hình khác → chọn & kéo di chuyển, không vẽ hình mới
+    if (sel && T !== 'pen') {
+      const bb = bbox(sel), t = (IS_TOUCH ? 14 : 7) / state.view.s;
+      const onIt = (sel.t === 'arrow' || sel.t === 'line') ? hit(sel, p, (IS_TOUCH ? 26 : 14) / state.view.s)
+        : (p.x >= bb.x - t && p.x <= bb.x + bb.w + t && p.y >= bb.y - t && p.y <= bb.y + bb.h + t);
+      if (onIt) return { ...g, kind: 'move', obj: sel, orig: structuredClone(sel), wasSel: true };
+    }
+    if (h && T !== 'pen') return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: state.nsel === h.id };
+    return { ...g, kind: 'draw', hitObj: h };
+  }
+  if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: state.nsel === h.id };
+  return { ...g, kind: 'pan', v0: { ...state.view } };
 }
-function hitDrag(X, Y) {
-  const P = toPage(X, Y), tol = (IS_TOUCH ? 16 : 10) / state.view.s;
-  for (let i = state.objs.length - 1; i >= 0; i--) {
-    const o = state.objs[i];
-    if (o.t === 'arrow') {
-      if (Math.hypot(P.x - o.x2, P.y - o.y2) <= tol) return { o, mode: 'head' };
-      if (o.label && o.label.text) {
-        const t = textMetrics(o.label), p = labelPos(o, t);
-        if (P.x >= p.x && P.x <= p.x + t.bw && P.y >= p.y && P.y <= p.y + t.bh) return { o, mode: 'label' };
-      } else if (Math.hypot(P.x - o.x1, P.y - o.y1) <= tol) return { o, mode: 'tail' };
-    } else if (o.t === 'text') {
-      const t = textMetrics(o);
-      if (P.x >= o.x && P.x <= o.x + t.bw && P.y >= o.y && P.y <= o.y + t.bh) return { o, mode: 'move' };
-    } else if (o.t === 'num') {
-      if (Math.hypot(P.x - o.x, P.y - o.y) <= o.r + tol * 0.3) return { o, mode: 'move' };
+function moveGesture(g, q, e) {
+  const p = toPage(q.x, q.y);
+  if (!g.moved && Math.hypot(q.x - g.s0.x, q.y - g.s0.y) < TAP) return;
+  const first = !g.moved; g.moved = true;
+  const dx = p.x - g.p0.x, dy = p.y - g.p0.y;
+  switch (g.kind) {
+    case 'pan':
+      state.view.tx = g.v0.tx + (q.x - g.s0.x); state.view.ty = g.v0.ty + (q.y - g.s0.y); break;
+    case 'move': {
+      if (first) {
+        state.nsel = g.obj.id; renderOpts();
+        const n = g.obj.t === 'text' && g.obj.att && getObj(g.obj.att);   // kéo chữ gắn số = kéo cả số
+        if (n && n.t === 'arrow') g.obj.free = true;                        // chữ gắn mũi tên: chỉ dời chữ, đầu mũi tên đứng yên
+        else if (n) { g.obj = n; g.orig = structuredClone(n); }
+        if (g.obj.t === 'arrow') {                                           // kéo thân mũi tên: chữ đi cùng
+          const tx = state.objs.find((x) => x.t === 'text' && x.att === g.obj.id);
+          if (tx) g.txo = { o: tx, x: tx.x, y: tx.y };
+        }
+      }
+      const o = g.obj, a = g.orig;
+      if (o.t === 'dim') {                                                   // kéo dim: dời đường dim ra / vào
+        const L = Math.hypot(a.b.x - a.a.x, a.b.y - a.a.y) || 1;
+        o.o = a.o + (dx * -(a.b.y - a.a.y) + -dy * (a.b.x - a.a.x)) / L;
+      } else if (o.t === 'arrow' || o.t === 'line') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; if (g.txo) { g.txo.o.x = g.txo.x + dx; g.txo.o.y = g.txo.y + dy; } }
+      else if (o.t === 'pen') o.p = a.p.map((v, i) => (i % 2 ? v + dy : v + dx));
+      else { o.x = a.x + dx; o.y = a.y + dy; }
+      syncAtt();
+      break;
+    }
+    case 'handle': dragHandle(getObj(state.nsel), g.k, g.orig, p, g); break;
+    case 'erase': erase(p); break;
+    case 'num': {
+      if (first) { g.obj = newObj('num', p); state.objs.push(g.obj); state.nsel = null; }
+      g.obj.x = p.x; g.obj.y = p.y; break;
+    }
+    case 'draw': {
+      if (first) {
+        const o = newObj(state.tool === 'arrowtext' ? 'arrow' : state.tool, g.p0);
+        state.objs.push(o); g.obj = o;
+        state.nsel = state.tool !== 'pen' ? o.id : null;
+        state.selTap = false;
+      }
+      const o = g.obj;
+      if (o.t === 'arrow') { o.x2 = p.x; o.y2 = p.y; }
+      else if (o.t === 'line') {
+        let x = p.x, y = p.y;
+        if (e.shiftKey) { const an = Math.round(Math.atan2(y - o.y1, x - o.x1) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(x - o.x1, y - o.y1); x = o.x1 + l * Math.cos(an); y = o.y1 + l * Math.sin(an); }
+        o.x2 = x; o.y2 = y;
+      } else if (o.t === 'rect') { o.w = p.x - o.x; o.h = p.y - o.y; }
+      else if (o.t === 'pen') { const n = o.p.length; if (Math.hypot(p.x - o.p[n - 2], p.y - o.p[n - 1]) * state.view.s >= 1.5) o.p.push(p.x, p.y); }
+      break;
     }
   }
-  return null;
+  g.last = q; requestDraw();
 }
-function dragMove(P) {
-  const g = gesture.drag, o = g.o, dx = P.x - g.last.x, dy = P.y - g.last.y;
-  g.last = P;
-  if (g.mode === 'head') { o.x2 += dx; o.y2 += dy; if (o.label && o.label.pos) attachTail(o); }
-  else if (g.mode === 'tail') { o.x1 += dx; o.y1 += dy; }
-  else if (g.mode === 'label') {
-    const t = textMetrics(o.label), p = labelPos(o, t);
-    o.label.pos = { x: p.x + dx, y: p.y + dy };
-    attachTail(o);
-  } else { o.x += dx; o.y += dy; }
-  requestDraw();
+function endGesture(g, cancelled) {
+  if (cancelled) { abortGesture(g); return; }
+  if (!g.moved) {
+    if (g.kind === 'draw' || g.kind === 'erase') {
+      if (g.kind === 'draw' && state.tool === 'pen') { state.objs.push(newObj('pen', g.p0)); pushUndo(g.before); requestDraw(); return; }
+      if (g.hitObj) { state.nsel = g.hitObj.id; state.selTap = true; refresh(); return; }
+      if (g.kind === 'erase') { erase(g.p0); pushUndo(g.before); requestDraw(); return; }
+      state.nsel = null; refresh(); return;
+    }
+    if (g.kind === 'num') { state.objs.push(newObj('num', g.p0)); state.nsel = null; pushUndo(g.before); refresh(); return; }
+    if (g.afterEdit) return;                       // chạm ra ngoài để kết thúc gõ chữ
+    const dbl = isDoubleTap(g.s0);
+    if (g.kind === 'move') {
+      if (g.obj.t === 'text' && (dbl || state.tool === 'text')) { state.nsel = g.obj.id; startEdit(g.obj, g.before); return; }
+      if (g.obj.t === 'num' && state.tool === 'text') {
+        let t = attOf(g.obj);
+        if (!t) { t = newObj('text', { x: g.obj.x, y: g.obj.y }); t.att = g.obj.id; state.objs.push(t); syncAtt(); }
+        state.nsel = t.id; startEdit(t, g.before); return;
+      }
+      state.nsel = g.obj.id; state.selTap = true; refresh(); return;
+    }
+    if (g.kind === 'pan') {
+      if (state.tool === 'text') { const o = newObj('text', g.p0); state.objs.push(o); state.nsel = o.id; startEdit(o, g.before); return; }
+      if (state.nsel) { state.nsel = null; refresh(); return; }
+      if (dbl && !state.tool) animateZoom(g.s0.x, g.s0.y, 2);
+      return;
+    }
+    return;
+  }
+  if (g.kind === 'draw') {
+    const o = g.obj;
+    const tiny = ((o.t === 'arrow' || o.t === 'line') && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 6 / state.view.s) ||
+                 (o.t === 'rect' && (Math.abs(o.w) < 4 / state.view.s || Math.abs(o.h) < 4 / state.view.s));
+    if (tiny) { state.objs.splice(state.objs.indexOf(o), 1); state.nsel = null; refresh(); return; }
+    if (o.t === 'rect') normRectSk(o);
+    if (o.t === 'arrow' && state.tool === 'arrowtext') {     // mũi tên kèm chữ: kéo xong là gõ chữ ngay ở đuôi
+      const t = newObj('text', { x: o.x1, y: o.y1 }); t.att = o.id; state.objs.push(t); syncAtt(); t.free = true;
+      state.nsel = t.id; startEdit(t, g.before); return;
+    }
+  }
+  if (g.kind === 'handle') {
+    const o = getObj(state.nsel); if (o?.t === 'rect') normRectSk(o);
+    if (o?.t === 'arrow') { syncAtt(); for (const x of state.objs) if (x.t === 'text' && x.att === o.id) x.free = true; }
+  }
+  if (g.kind === 'pan') return;
+  pushUndo(g.before); refresh();
+}
+let lastTap = null;
+function isDoubleTap(q) {
+  const now = Date.now(), t = lastTap;
+  const dbl = !!t && now - t.time < 380 && Math.hypot(q.x - t.x, q.y - t.y) < 32;
+  lastTap = dbl ? null : { time: now, x: q.x, y: q.y };
+  return dbl;
+}
+function abortGesture(g = G) {
+  if (!g) return;
+  if (g.moved && g.kind !== 'pan') { state.objs = JSON.parse(g.before); if (!getObj(state.nsel)) state.nsel = null; }
+  G = null; requestDraw();
 }
 
 // ---------------- Cử chỉ ----------------
-const gesture = { drag: null, active: false, pointers: new Map(), start: null, moved: false, lastTap: 0, pinch: null, drawing: false, pan: false };
+const gesture = { active: false, pointers: new Map(), start: null, moved: false, lastTap: 0, pinch: null, drawing: false, pan: false };
 let spaceDown = false;
-const drawTool = () => ['pen', 'arrowtext', 'line', 'rect'].includes(state.tool);
+cv.addEventListener('mousedown', (e) => e.preventDefault()); // chạm xong máy còn gửi mousedown giả → ô chữ mất con trỏ
 cv.addEventListener('pointerdown', (e) => {
-  if (state.textEdit) closeText(true);
+  const wasEditing = !!editing;
+  if (editing) finishEdit();
   if (!gesture.pointers.size && e.button === 0) {
     const k = hitDel(e.clientX, e.clientY);
-    if (k >= 0) { e.preventDefault(); state.objs.splice(k, 1); updateChip(); requestDraw(); return; }
+    if (k >= 0) { e.preventDefault(); const before = snapObjs(); state.objs.splice(k, 1); pushUndo(before); updateChip(); requestDraw(); return; }
   }
-  cv.setPointerCapture(e.pointerId);
+  try { cv.setPointerCapture(e.pointerId); } catch { /* */ }
   gesture.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   gesture.active = true;
   if (gesture.pointers.size === 1) {
@@ -973,18 +1484,15 @@ cv.addEventListener('pointerdown', (e) => {
     gesture.moved = false;
     gesture.pan = e.button === 1 || e.button === 2 || spaceDown;
     gesture.drawing = false;
-    gesture.drag = null;
-    if (!gesture.pan && state.scene && state.notes) {
-      const d = hitDrag(e.clientX, e.clientY);
-      if (d) { gesture.drag = { ...d, last: toPage(e.clientX, e.clientY) }; return; }
+    if (noteMode()) {
+      G = beginGesture({ x: e.clientX, y: e.clientY }, e);
+      if (wasEditing) G.afterEdit = true;
+      return;
     }
-    if (!gesture.pan && state.scene) {
-      if (drawTool()) { noteDown(toPage(e.clientX, e.clientY)); gesture.drawing = true; }
-      else if (state.tool === 'export') { state.exportRect = { x: e.clientX, y: e.clientY, w: 0, h: 0 }; gesture.drawing = true; }
-    }
+    if (!gesture.pan && state.scene && state.tool === 'export') { state.exportRect = { x: e.clientX, y: e.clientY, w: 0, h: 0 }; gesture.drawing = true; }
   } else if (gesture.pointers.size === 2) {
-    gesture.drag = null;
-    if (gesture.drawing) { state.draft = null; state.exportRect = null; gesture.drawing = false; }
+    if (G) abortGesture();
+    if (gesture.drawing) { state.exportRect = null; gesture.drawing = false; }
     const [a, b] = [...gesture.pointers.values()];
     gesture.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
     gesture.moved = true;
@@ -996,15 +1504,11 @@ cv.addEventListener('pointermove', (e) => {
   const prev = gesture.pointers.get(e.pointerId);
   gesture.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (gesture.pointers.size === 1) {
+    if (G) { moveGesture(G, { x: e.clientX, y: e.clientY }, e); return; }
     const st = gesture.start;
     if (!gesture.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 6) return;
     gesture.moved = true;
-    if (gesture.drag) { dragMove(toPage(e.clientX, e.clientY)); return; }
-    if (gesture.drawing) {
-      if (state.tool === 'export') { state.exportRect.w = e.clientX - state.exportRect.x; state.exportRect.h = e.clientY - state.exportRect.y; requestDraw(); }
-      else noteMove(toPage(e.clientX, e.clientY), e.shiftKey);
-      return;
-    }
+    if (gesture.drawing) { state.exportRect.w = e.clientX - state.exportRect.x; state.exportRect.h = e.clientY - state.exportRect.y; requestDraw(); return; }
     state.view.tx += e.clientX - prev.x;
     state.view.ty += e.clientY - prev.y;
     requestDraw();
@@ -1028,19 +1532,18 @@ function endPointer(e) {
     gesture.pinch = null;
   }
   if (gesture.pointers.size === 0) {
+    gesture.active = false; gesture.pinch = null;
+    if (G) { const g = G; G = null; endGesture(g, e.type === 'pointercancel'); requestDraw(true); return; }
     const st = gesture.start;
     const isTap = !gesture.moved && st && st.t && performance.now() - st.t < 450 && e.type === 'pointerup';
     const wasDrawing = gesture.drawing;
-    gesture.active = false; gesture.pinch = null; gesture.drawing = false;
-    if (gesture.drag) { gesture.drag = null; requestDraw(true); return; }
+    gesture.drawing = false;
     if (wasDrawing && !isTap) {
-      if (state.tool === 'export') {
-        const r = normRect(state.exportRect);
-        state.exportRect = null;
-        if (r.w > 12 && r.h > 12) doExport(r); else requestDraw();
-      } else noteUp();
+      const r = normRect(state.exportRect);
+      state.exportRect = null;
+      if (r.w > 12 && r.h > 12) doExport(r); else requestDraw();
     } else {
-      if (wasDrawing) { state.draft = null; state.exportRect = null; }
+      if (wasDrawing) state.exportRect = null;
       if (isTap) onTap(e.clientX, e.clientY);
     }
     requestDraw(true);
@@ -1053,7 +1556,6 @@ function onTap(X, Y) {
   if (!state.scene) return;
   const now = performance.now();
   if (state.tool === 'dim') { dimTap(X, Y); gesture.lastTap = 0; return; }
-  if (state.tool === 'num' || state.tool === 'text') { noteTap(toPage(X, Y)); return; }
   if (state.tool) return;
   if (now - gesture.lastTap < 320) { gesture.lastTap = 0; animateZoom(X, Y, 2); return; }
   gesture.lastTap = now;
@@ -1235,7 +1737,7 @@ function buildInfo() {
     box.appendChild(ul);
   } else box.hidden = true;
 }
-const SLIDERS = [['sDimText', 'dimText'], ['sDimArrow', 'dimArrow'], ['sDimGap', 'dimGap']];
+const SLIDERS = [['sFileText', 'fileText'], ['sDimText', 'dimText'], ['sDimArrow', 'dimArrow'], ['sDimGap', 'dimGap']];
 const dashTxt = () => '×' + (+set.dash.toFixed(2)).toString().replace('.', ',');
 function syncSettingsUi() {
   for (const [id, key] of SLIDERS) { $(id).value = Math.round(set[key] * 100); $(id + 'V').textContent = Math.round(set[key] * 100) + '%'; }
@@ -1244,14 +1746,15 @@ function syncSettingsUi() {
   for (const b of document.querySelectorAll('[data-theme-btn]')) b.classList.toggle('on', b.dataset.themeBtn === set.theme);
 }
 for (const [id, key] of SLIDERS) {
-  $(id).addEventListener('input', (e) => { set[key] = e.target.value / 100; $(id + 'V').textContent = e.target.value + '%'; saveSet(); rebuildSoon(); requestDraw(); });
+  $(id).addEventListener('input', (e) => { set[key] = e.target.value / 100; $(id + 'V').textContent = e.target.value + '%'; saveSet();
+    if (key === 'fileText') { state.baseDirty = true; requestDraw(true); } else { rebuildSoon(); requestDraw(); } });
 }
 $('sDash').addEventListener('input', (e) => {
   set.dash = Math.pow(2, e.target.value / 4);
   $('sDashV').textContent = dashTxt();
   saveSet(); state.baseDirty = true; requestDraw(true);
 });
-$('setReset').onclick = () => { Object.assign(set, { dimText: 1, dimArrow: 1, dimGap: 1, dash: 1 }); saveSet(); syncSettingsUi(); rebuildSoon(); state.baseDirty = true; requestDraw(true); };
+$('setReset').onclick = () => { Object.assign(set, { fileText: 1, dimText: 1, dimArrow: 1, dimGap: 1, dash: 1 }); saveSet(); syncSettingsUi(); rebuildSoon(); state.baseDirty = true; requestDraw(true); };
 $('setMine').onclick = () => { Object.assign(set, { dimText: DEF_SET.dimText, dimArrow: DEF_SET.dimArrow, dimGap: DEF_SET.dimGap }); saveSet(); syncSettingsUi(); rebuildSoon(); };
 $('encSel').addEventListener('change', (e) => { set.enc = e.target.value; saveSet(); rebuildSoon(); });
 for (const b of document.querySelectorAll('[data-theme-btn]')) b.onclick = () => setTheme(b.dataset.themeBtn);
@@ -1342,21 +1845,63 @@ $('nSave').onclick = () => startExport('save');
 for (const b of document.querySelectorAll('#tbn [data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('chipX').onclick = () => setTool(null);
 $('chipUndo').onclick = undo;
-$('chipAll').onclick = () => { state.objs = state.objs.filter((o) => o.t !== 'dim'); state.dimStep = {}; updateChip(); requestDraw(); };
+$('chipAll').onclick = () => { const before = snapObjs(); state.objs = state.objs.filter((o) => o.t !== 'dim'); state.dimStep = {}; pushUndo(before); updateChip(); requestDraw(); };
 $('chipFull').onclick = () => doExport({ x: 0, y: 0, w: state.W, h: state.H });
 $('emptyOpen').onclick = () => $('file').click();
+// ---- dán / chèn ảnh lên bản vẽ (cho người xem dễ hiểu hơn)
+async function addImage(file) {
+  if (!file || !/^image\//.test(file.type)) return;
+  if (!state.scene) { toast('Mở bản vẽ trước rồi dán ảnh vào nhé'); return; }
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { toast('Không đọc được ảnh này'); return; }
+  const K = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const cw = Math.max(1, Math.round(bmp.width * K)), ch = Math.max(1, Math.round(bmp.height * K));
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+  c.getContext('2d').drawImage(bmp, 0, 0, cw, ch);
+  const url = file.type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.88);
+  const key = uid(); imgStore.set(key, { url, el: null });
+  if (!state.notes) setNotes(true);
+  else { finishEdit(); if (state.tool) setTool(null); }
+  const sw = Math.min(state.W * (WIDE() ? 0.32 : 0.6), cw), w = sw * scr(), h = w * ch / cw;
+  const P = toPage(state.W / 2, state.H / 2);
+  const o = { id: uid(), t: 'img', src: key, x: P.x - w / 2, y: P.y - h / 2, w, h };
+  const before = snapObjs();
+  state.objs.push(o); state.nsel = o.id; state.selTap = true;
+  pushUndo(before); refresh();
+  toast('Kéo ảnh để dời chỗ · kéo góc để đổi cỡ');
+}
+$('nImg').onclick = () => $('fileImg').click();
+$('fileImg').onchange = (e) => { addImage(e.target.files[0]); e.target.value = ''; };
+document.addEventListener('paste', (e) => {
+  if (e.target === ta || !state.scene) return;
+  const f = [...(e.clipboardData?.files || [])].find((x) => /^image\//.test(x.type));
+  if (f) { e.preventDefault(); addImage(f); }
+});
+// nút ngôi nhà: về màn hình chào ban đầu
+$('bHome').onclick = () => {
+  finishEdit();
+  if (state.notes) setNotes(false); else setTool(null);
+  if (state.sel != null) clearSel();
+  for (const p of document.querySelectorAll('.panel')) if (!p.hidden) openPanel(p.id, false);
+  document.body.classList.remove('has-file');
+  $('empty').hidden = false;
+};
+if (location.hash === '#gioi-thieu') openAbout('about');
+else if (location.hash === '#huong-dan') openAbout('guide');
 // (đã bỏ nút bản vẽ mẫu; vẫn mở được bằng ?mau)
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key === ' ') { spaceDown = true; return; }
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'o') { e.preventDefault(); $('file').click(); return; }
-  if (mod && k === 'z') { e.preventDefault(); undo(); return; }
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod && k === 'c' && state.scene) { e.preventDefault(); startExport('copy'); return; }
   if (mod && k === 's' && state.scene) { e.preventDefault(); startExport('save'); return; }
   if (mod || e.altKey) return;
   if (k === 'escape') {
     if (!$('about').hidden) $('about').hidden = true;
+    else if (state.nsel) { state.nsel = null; refresh(); }
     else if (state.sel != null) clearSel();
     else if (state.tool) setTool(null);
     else if (state.notes) setNotes(false);
@@ -1364,12 +1909,14 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (!state.scene) return;
+  if ((k === 'delete' || k === 'backspace') && state.nsel) { e.preventDefault(); deleteSel(); return; }
   if (k === 'f' || k === 'z') fit();
   else if (k === '+' || k === '=') animateZoom(state.W / 2, state.H / 2, 1.6);
   else if (k === '-') animateZoom(state.W / 2, state.H / 2, 1 / 1.6);
   else if (state.notes) {
-    const map = { p: 'pen', g: 'arrowtext', l: 'line', r: 'rect', n: 'num', t: 'text' };
+    const map = { p: 'pen', b: 'pen', a: 'arrowtext', g: 'arrowtext', l: 'line', r: 'rect', n: 'num', t: 'text' };
     if (map[k]) setTool(map[k]);
+    else if ((k === 'h' || k === 'v') && state.tool) setTool(state.tool);
   } else if (k === 'l') $('bLop').click();
   else if (k === 'd' || k === 'm') $('bDo').click();
   else if (k === 'g') $('bGc').click();
@@ -1384,7 +1931,8 @@ window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth =
 window.addEventListener('drop', (e) => {
   e.preventDefault(); dragDepth = 0; $('drop').hidden = true;
   const f = e.dataTransfer?.files?.[0];
-  if (f) openFile(f);
+  if (f && /^image\//.test(f.type) && state.scene) addImage(f);
+  else if (f) openFile(f);
 });
 
 // ---------------- Thông báo ----------------
@@ -1412,3 +1960,4 @@ if ('launchQueue' in window) {
 }
 if (new URLSearchParams(location.search).get('mau') != null) openSample();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__coicad = state; // để thử tự động

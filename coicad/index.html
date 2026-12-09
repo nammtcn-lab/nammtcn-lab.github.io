@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
 <link rel="modulepreload" href="lib/dist/libredwg-web.js">
-<link rel="stylesheet" href="coicad.css?v=18">
+<link rel="stylesheet" href="coicad.css?v=19">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng xem bản vẽ"></canvas>
@@ -53,6 +53,9 @@
 
 <!-- Thanh công cụ viên thuốc nổi -->
 <nav class="toolbar" id="tb" aria-label="Thanh công cụ">
+  <button id="bHome" type="button" title="Về màn hình chính" aria-label="Về màn hình chính">
+    <svg viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V19a1 1 0 0 0 1 1H10v-5.5h4V20h3.5a1 1 0 0 0 1-1V9.5"/></svg>
+  </button>
   <button id="bMo" type="button" title="Mở file (Ctrl+O)" aria-label="Mở file (Ctrl+O)">
     <svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>
   </button>
@@ -102,6 +105,9 @@
   <button data-tool="text" type="button" title="Chữ (T)" aria-label="Chữ (T)">
     <svg viewBox="0 0 24 24"><path d="M5.5 6.5h13M12 6.5v12"/></svg>
   </button>
+  <button id="nImg" type="button" title="Dán / chèn ảnh (Ctrl+V)" aria-label="Dán / chèn ảnh (Ctrl+V)">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></svg>
+  </button>
   <span class="sep" aria-hidden="true"></span>
   <button id="nCopy" type="button" title="Chép ảnh vùng chọn (Ctrl+C)" aria-label="Chép ảnh vùng chọn (Ctrl+C)">
     <svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>
@@ -110,8 +116,9 @@
     <svg viewBox="0 0 24 24"><path d="M12 4.5v10M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 16.5v2a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg>
   </button>
 </nav>
-<div class="opts" id="opts" hidden></div>
-<textarea id="ta" class="ta" hidden rows="2" placeholder="Gõ ghi chú…" enterkeyhint="done"></textarea>
+<div id="opts"></div>
+<textarea id="ta" rows="1" spellcheck="false" autocapitalize="sentences" hidden></textarea>
+<button id="selDel" class="sel-del" type="button" hidden title="Xoá nét đang chọn" aria-label="Xoá nét đang chọn"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
 
 <!-- Bảng layer -->
 <section class="panel" id="pLop" hidden aria-label="Layer">
@@ -147,8 +154,9 @@
       </div>
     </div>
     <h3 class="sh">Dim</h3>
-    <label class="sl"><span>Cỡ chữ dim</span><input id="sDimText" type="range" min="30" max="150" step="5"><b id="sDimTextV"></b></label>
-    <label class="sl"><span>Cỡ đầu dim</span><input id="sDimArrow" type="range" min="30" max="150" step="5"><b id="sDimArrowV"></b></label>
+    <label class="sl"><span>Chữ trong file</span><input id="sFileText" type="range" min="10" max="150" step="5"><b id="sFileTextV"></b></label>
+    <label class="sl"><span>Cỡ chữ dim</span><input id="sDimText" type="range" min="10" max="150" step="5"><b id="sDimTextV"></b></label>
+    <label class="sl"><span>Cỡ đầu dim</span><input id="sDimArrow" type="range" min="10" max="150" step="5"><b id="sDimArrowV"></b></label>
     <label class="sl"><span>Số cách dim</span><input id="sDimGap" type="range" min="0" max="150" step="5"><b id="sDimGapV"></b></label>
     <div class="pbtns flat">
       <button id="setMine" type="button">Gọn (70 · 70 · 50)</button>
@@ -231,6 +239,8 @@
         <details class="changelog">
           <summary><span class="priv-line"><span class="priv-ic"><svg viewBox="0 0 24 24"><path d="M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5"/></svg></span>File chỉ nằm trên máy của ae, không gửi đi đâu</span> · v2 có gì mới</summary>
           <p class="small muted">coicad không có máy chủ: file DWG, DXF được đọc ngay trong trình duyệt trên máy của ae. Bộ đọc dùng <a href="https://github.com/mlightcad/libredwg-web" target="_blank" rel="noopener">LibreDWG</a> (GPL-3.0).</p>
+          <p class="small muted">v3 · 09/12/2026</p>
+          <ul><li>Ghi chú y hệt Quicknote: chọn, kéo, sửa, đổi màu, độ dày, nút ✕ xoá nhanh.</li><li>Dán ảnh lên bản vẽ.</li><li>Thu nhỏ chữ trong file, chỉnh cỡ riêng từng dim kéo thêm.</li><li>Nút ngôi nhà về màn hình chính.</li></ul>
           <p class="small muted">v2 · 09/12/2026</p>
           <ul><li>Kéo dim đo ngay trên bản vẽ, giữ lại như dim trong file.</li><li>Chỉnh cỡ chữ dim, đầu dim, khoảng cách số tới đường dim.</li><li>Ghi chú kiểu Quicknote: bút, mũi tên kèm chữ, nét đứt, khung, số thứ tự, chữ. Chép / lưu ảnh theo vùng chọn.</li><li>Đúng màu nét trong file, hiện nét đứt, nền đen mặc định.</li></ul>
           <p class="small muted">v1 · 08/12/2026</p>
@@ -262,14 +272,19 @@
         <details class="guide" open><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg></span>Ghi chú và gửi ảnh cho người khác</summary>
           <ul>
             <li><b>Mở ghi chú</b><span>Bấm nút bút, thanh công cụ đổi sang bộ ghi chú như Quicknote. Nút ‹ để quay lại.</span></li>
-            <li><b>Công cụ</b><span>Bút vẽ tay, mũi tên kèm chữ (thả tay là gõ chữ), đường nét đứt, khung chữ nhật, số thứ tự ①②③, ô chữ. Chạm lại công cụ đang chọn để bỏ chọn. Mỗi ghi chú, dim có nút × đỏ ở góc dưới bên trái để xoá riêng. Kéo ô chữ để dời chữ, đầu mũi tên vẫn chỉ đúng chỗ cũ; muốn đổi chỗ chỉ thì kéo đầu mũi tên.</span></li>
-            <li><b>Màu</b><span>Chọn màu ở viên màu nổi ngay dưới thanh; mỗi công cụ nhớ màu riêng.</span></li>
+            <li><b>Công cụ</b><span>Bút vẽ tay, mũi tên kèm chữ (thả tay là gõ chữ), đường nét đứt, khung chữ nhật, số thứ tự ①②③, ô chữ, ảnh. Chạm lại công cụ đang chọn để bỏ chọn.</span></li>
+            <li><b>Chọn, sửa</b><span>Chạm vào một ghi chú để chọn: kéo để dời, kéo chấm tròn để chỉnh, nút ✕ đỏ để xoá. Chạm đúp vào chữ để sửa. Công cụ chữ chạm vào số ① là viết ngay sau số.</span></li>
+            <li><b>Mũi tên kèm chữ</b><span>Kéo ô chữ đi chỗ khác, đầu mũi tên vẫn giữ nguyên chỗ chỉ. Kéo đuôi mũi tên thì chữ đi theo đuôi.</span></li>
+            <li><b>Màu, độ dày</b><span>Bảng màu dọc bên trái: màu, 3 độ dày, nét đứt / liền, ••• để chỉnh cỡ chữ, nền chữ, tô nền khung. Kéo nút ≡ để dời bảng.</span></li>
+            <li><b>Dán ảnh</b><span>Máy tính: chép ảnh rồi bấm Ctrl+V, hoặc kéo thả ảnh vào. Điện thoại: bấm nút ảnh để chọn ảnh. Kéo góc ảnh để đổi cỡ.</span></li>
+            <li><b>Cỡ dim kéo thêm</b><span>Trong ghi chú, chạm vào dim đã kéo: nút A− A+ để thu nhỏ, phóng to riêng dim đó; kéo dim để dời đường dim.</span></li>
             <li><b>Kéo, phóng khi đang vẽ</b><span>Dùng hai ngón tay. Máy tính: giữ phím cách hoặc chuột phải để kéo.</span></li>
             <li><b>Chép / lưu ảnh</b><span>Bấm nút chép hoặc tải xuống, rồi kéo khung vùng cần lấy (hoặc chọn Cả màn hình). Máy tính: ảnh được chép sẵn, dán thẳng vào Zalo, Claude. Điện thoại: hiện bảng chia sẻ để gửi đi.</span></li>
           </ul></details>
         <details class="guide"><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/></svg></span>Cài đặt</summary>
           <ul>
             <li><b>Nền</b><span>Đen (mặc định), Xám hoặc Trắng. Nét giữ đúng màu trong file.</span></li>
+            <li><b>Chữ trong file</b><span>File xuất từ SketchUp chữ to quá thì kéo thanh Chữ trong file nhỏ lại.</span></li>
             <li><b>Cỡ dim</b><span>Chỉnh cỡ chữ dim, cỡ đầu dim và khoảng cách số tới đường dim. Áp cho cả dim trong file lẫn dim kéo thêm. Mặc định 70% / 70% / 50%, nút 100% để về đúng như file.</span></li>
             <li><b>Nét đứt</b><span>Nét đứt quá dày hoặc quá thưa thì kéo thanh Tỉ lệ nét đứt.</span></li>
             <li><b>Chữ lỗi font</b><span>Chữ tiếng Việt bị lỗi thì đổi ô Chữ tiếng Việt sang TCVN3 hoặc VNI.</span></li>
@@ -280,7 +295,9 @@
             <li><b>F</b><span>Vừa màn hình</span></li>
             <li><b>L · D · G</b><span>Layer · Dim · Ghi chú</span></li>
             <li><b>P G L R N T</b><span>Trong ghi chú: Bút, Mũi tên chữ, Nét đứt, Khung, Số, Chữ</span></li>
-            <li><b>Ctrl+Z</b><span>Hoàn tác</span></li>
+            <li><b>Ctrl+Z · Ctrl+Y</b><span>Hoàn tác · Làm lại</span></li>
+            <li><b>Delete</b><span>Xoá ghi chú đang chọn</span></li>
+            <li><b>Ctrl+V</b><span>Dán ảnh lên bản vẽ</span></li>
             <li><b>Ctrl+C · Ctrl+S</b><span>Chép ảnh · Lưu ảnh theo vùng chọn</span></li>
             <li><b>Esc</b><span>Thoát công cụ</span></li>
           </ul></details>
@@ -293,8 +310,9 @@
 <div class="loading" id="loading" hidden><div class="spin"></div><p id="loadMsg">Đang mở…</p></div>
 <div class="toast" id="toast" hidden role="status"></div>
 <div class="drop" id="drop" hidden><div>Thả file DWG / DXF vào đây</div></div>
+<input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="file" accept=".dwg,.dxf,image/vnd.dwg,image/vnd.dxf,application/acad,application/dxf" hidden>
 
-<script type="module" src="js/app.js?v=18"></script>
+<script type="module" src="js/app.js?v=19"></script>
 </body>
 </html>
