@@ -1,3 +1,6 @@
+import { getLang, setLang, applyEn } from './ngon-ngu.js?v=2';
+const LANG = getLang();
+if (LANG === 'en') applyEn();
 // coicad: giao diện, vẽ canvas, kéo / phóng, layer, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
 const FG = -1;
 const $ = (id) => document.getElementById(id);
@@ -1848,6 +1851,10 @@ $('setReset').onclick = () => { Object.assign(set, { fileText: 1, dimText: 1, di
 $('setMine').onclick = () => { Object.assign(set, { dimText: DEF_SET.dimText, dimArrow: DEF_SET.dimArrow, dimGap: DEF_SET.dimGap }); saveSet(); syncSettingsUi(); rebuildSoon(); };
 $('encSel').addEventListener('change', (e) => { set.enc = e.target.value; saveSet(); rebuildSoon(); });
 for (const b of document.querySelectorAll('[data-theme-btn]')) b.onclick = () => setTheme(b.dataset.themeBtn);
+// Ngôn ngữ: Tiếng Việt / English (đổi xong tải lại trang)
+for (const b of document.querySelectorAll('[data-lang-btn]')) { b.classList.toggle('on', b.dataset.langBtn === LANG); b.onclick = () => { if (b.dataset.langBtn !== LANG) setLang(b.dataset.langBtn); }; }
+$('langPill').textContent = LANG === 'en' ? 'VI' : 'EN';
+$('langPill').onclick = () => setLang(LANG === 'en' ? 'vi' : 'en');
 function setTheme(t) {
   set.theme = BG[t] ? t : 'black';
   saveSet();

@@ -442,3 +442,8 @@ body:not(.has-file) #bHome { display: none; }
 #nBack { flex: 0 0 auto; aspect-ratio: 1; border-radius: 50%; background: var(--blue-soft); color: #7632F7; }
 #nBack svg { width: 26px; height: 26px; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 #nBack:hover { background: #e5d9ff; }
+
+/* Nút đổi ngôn ngữ ở góc thẻ chào */
+.card .lang-pill { position: absolute; top: 14px; right: 14px; z-index: 2; height: 30px; min-width: 42px; padding: 0 10px; border-radius: 999px;
+  border: 1px solid #cdb8f6; background: transparent; color: #7632F7; font: 500 12.5px/1 'Be Vietnam Pro', sans-serif; letter-spacing: .04em; }
+.card .lang-pill:hover { background: rgba(118,50,247,.06); }
