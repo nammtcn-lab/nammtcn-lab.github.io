@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 30px 24px 20px; text-align: center;
 }
 .brand { display: inline-block; margin: 0 auto 6px; }
-.brand img { width: 60px; height: 60px; border-radius: 50%; display: block; box-shadow: rgba(50,50,93,.18) 0 6px 16px -4px; }
+.brand img { width: 60px; height: 60px; border-radius: 50%; display: block; }
 .card h1 { margin: 6px 0 10px; font-size: 46px; line-height: 1.05; font-weight: 300; letter-spacing: -.03em; color: var(--w-text); }
 .card h1 .grad { font-weight: 500; background: linear-gradient(118deg, #7F7DFC, #F44BCC 55%, #FF6118 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lead { margin: 0 auto 20px; max-width: 340px; color: var(--w-text2); font-size: 15.5px; line-height: 1.55; }

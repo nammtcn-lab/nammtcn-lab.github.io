@@ -1,4 +1,4 @@
-// Xem CAD: giao diện, vẽ canvas, kéo / phóng, lớp, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
+// Cadview: giao diện, vẽ canvas, kéo / phóng, lớp, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
 const FG = -1;
 const $ = (id) => document.getElementById(id);
 const cv = $('cv');
@@ -102,7 +102,7 @@ function loadScene(scene, keep) {
   }
   document.body.classList.add('has-file');
   $('empty').hidden = true;
-  document.title = scene.info.name + ' · Xem CAD';
+  document.title = scene.info.name + ' · Cadview';
   buildLayerList();
   buildInfo();
   if (!keep) {
