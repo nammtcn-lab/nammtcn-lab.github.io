@@ -15,24 +15,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
 <link rel="modulepreload" href="lib/dist/libredwg-web.js">
-<link rel="stylesheet" href="xem-cad.css?v=5">
+<link rel="stylesheet" href="xem-cad.css?v=8">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng xem bản vẽ"></canvas>
 
 <!-- Màn hình chào khi chưa mở file -->
 <main class="empty" id="empty">
-  <div class="silk" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i></div>
+  <div class="silk-glow" aria-hidden="true"></div>
+  <div class="silk" aria-hidden="true"><span class="silk-net"></span><span class="silk-l silk-a"></span><span class="silk-l silk-b"></span><span class="silk-l silk-c"></span></div>
   <div class="card">
     <a class="brand" href="https://hocnghenoithat.vn" target="_blank" rel="noopener" aria-label="hocnghenoithat.vn"><img src="anh/hocnghenoithat.png" alt="" width="60" height="60"><span>hocnghenoithat.vn</span></a>
+    <div class="mid">
     <h1><span class="grad">Cad</span>view</h1>
-    <p class="lead">Mở bản vẽ AutoCAD ngay trên điện thoại và máy tính. Kéo dim, ghi chú rồi gửi ảnh cho khách, cho thợ.</p>
+    <p class="lead"><span>Mở bản vẽ AutoCAD ngay trên điện thoại, máy tính.</span><span>Kéo dim, ghi chú rồi gửi ảnh cho khách, cho thợ.</span></p>
     <button class="btn-main" id="emptyOpen" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>
       Mở bản vẽ
     </button>
     <p class="hint desk-only">hoặc kéo thả file vào đây</p>
-    <button class="btn-link" id="emptySample" type="button">Xem thử bản vẽ mẫu</button>
+    </div>
     <div class="feats">
       <span><svg viewBox="0 0 24 24"><path d="M4 15.5h16M4 12.5v6M20 12.5v6"/></svg>Kéo dim</span>
       <span><svg viewBox="0 0 24 24"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg>Ghi chú</span>
@@ -171,6 +173,13 @@
 </section>
 
 <!-- Ô trạng thái dim / xuất ảnh -->
+<div class="chip sel" id="selChip" hidden>
+  <span class="lsw" id="selSw"></span><span id="selTxt"></span>
+  <button id="selHide" class="ctext" type="button">Ẩn lớp này</button>
+  <button id="selOnly" class="ctext" type="button">Chỉ hiện lớp này</button>
+  <button id="selAll" class="ctext" type="button" hidden>Hiện hết</button>
+  <button id="selX" type="button" aria-label="Bỏ chọn">×</button>
+</div>
 <div class="chip" id="chip" hidden>
   <span id="chipTxt"></span>
   <button id="chipFull" class="ctext" type="button" hidden>Cả màn hình</button>
@@ -239,7 +248,7 @@
             <li><b>Mở file</b><span>Bấm nút thư mục rồi chọn file .dwg hoặc .dxf. Trên máy tính kéo thả file vào cửa sổ cũng được. Trên iPhone file nằm trong app Tệp, Zalo thì lưu về Tệp trước.</span></li>
             <li><b>Phóng, kéo</b><span>Điện thoại: hai ngón tay để phóng, một ngón để kéo, chạm đúp để phóng nhanh. Máy tính: lăn chuột để phóng, giữ chuột trái để kéo.</span></li>
             <li><b>Vừa màn hình</b><span>Nút khung vuông, hoặc phím F.</span></li>
-            <li><b>Lớp</b><span>Nút chồng giấy: chạm từng lớp để tắt bật, có ô tìm lớp, nút Bật hết / Tắt hết / Đảo.</span></li>
+            <li><b>Lớp</b><span>Chạm vào một nét trên bản vẽ: cả lớp đó sáng xanh, hiện tên lớp và nút Ẩn lớp này / Chỉ hiện lớp này / Hiện hết. Nút chồng giấy mở danh sách lớp, có ô tìm lớp.</span></li>
             <li><b>Bản DWG</b><span>Đọc được từ R14 tới AutoCAD 2018 trở lên. File quá mới hoặc lỗi thì lưu lại dạng DXF hoặc DWG 2013 rồi mở.</span></li>
           </ul></details>
         <details class="guide" open><summary><span class="guide-ic"><svg viewBox="0 0 24 24"><path d="M4 15.5h16M4 12.5v6M20 12.5v6M7 15.5l-2 0M17 15.5h2"/><path d="M9 9.5h6" stroke-width="2.2"/></svg></span>Kéo dim đo</summary>
@@ -284,6 +293,6 @@
 <div class="drop" id="drop" hidden><div>Thả file DWG / DXF vào đây</div></div>
 <input type="file" id="file" accept=".dwg,.dxf,image/vnd.dwg,image/vnd.dxf,application/acad,application/dxf" hidden>
 
-<script type="module" src="js/app.js?v=5"></script>
+<script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

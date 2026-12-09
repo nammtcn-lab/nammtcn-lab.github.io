@@ -1,9 +1,9 @@
 // Lưu sẵn app + bộ đọc DWG để lần sau mở nhanh và dùng được khi mất mạng.
-const CACHE = 'xem-cad-v5';
+const CACHE = 'xem-cad-v8';
 const FILES = [
-  './', 'index.html', 'xem-cad.css?v=5', 'js/app.js?v=5', 'js/tho-doc.js', 'js/dung-hinh.js', 'js/bang-ma.js',
+  './', 'index.html', 'xem-cad.css?v=8', 'js/app.js?v=8', 'js/tho-doc.js', 'js/dung-hinh.js', 'js/bang-ma.js',
   'lib/dist/libredwg-web.js', 'lib/wasm/libredwg-web.js', 'lib/wasm/libredwg-web.wasm',
-  'manifest.webmanifest', 'anh/icon-192.png', 'anh/nam-chan-dung.png', 'anh/hocnghenoithat.png',
+  'manifest.webmanifest', 'anh/icon-192.png', 'anh/nam-chan-dung.png', 'anh/hocnghenoithat.png', 'anh/song-cong.svg',
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

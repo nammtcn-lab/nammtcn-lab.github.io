@@ -22,6 +22,7 @@ const state = {
   lastName: '',
   renderMs: 0,
   base: null, baseView: null, baseDirty: true,
+  sel: null,
   tool: null, // null | 'dim' | 'pen' | 'arrowtext' | 'line' | 'rect' | 'num' | 'text' | 'export'
   notes: false,
   objs: [], // dim + ghi chú, theo thứ tự để hoàn tác
@@ -96,6 +97,7 @@ function loadScene(scene, keep) {
   state.grid = null;
   state.baseDirty = true;
   if (!keep) {
+    state.sel = null; $('selChip').hidden = true;
     state.objs = []; state.draft = null; state.dimStep = null;
     if (state.notes) setNotes(false);
     setTool(null);
@@ -575,6 +577,13 @@ function drawUi() {
   const dpr = state.dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const blue = '#2f7bff';
+  if (state.sel != null && state.layerOn[state.sel]) {
+    const v = state.view;
+    ctx.setTransform(dpr * v.s, 0, 0, -dpr * v.s, dpr * v.tx, dpr * v.ty);
+    ctx.strokeStyle = 'rgba(47,123,255,.9)'; ctx.lineWidth = 3 / v.s; ctx.lineJoin = 'round';
+    for (const st of state.strokes) if (st.l === state.sel) ctx.stroke(st.path);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
   if (state.tool === 'dim') {
     const D = state.dimStep || {};
     const pts = [];
@@ -711,6 +720,7 @@ function setNotes(on) {
 function setTool(t) {
   if (t && state.tool === t) t = null; // chạm lại = bỏ chọn
   closeText(true);
+  if (t && state.sel != null) clearSel();
   state.tool = t;
   state.draft = null; state.dimStep = t === 'dim' ? {} : null; state.hover = null; state.exportRect = null;
   for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === t);
@@ -940,7 +950,70 @@ function onTap(X, Y) {
   if (state.tool) return;
   if (now - gesture.lastTap < 320) { gesture.lastTap = 0; animateZoom(X, Y, 2); return; }
   gesture.lastTap = now;
+  selectAt(X, Y);
 }
+
+// ---------------- Chạm vào nét để biết lớp, ẩn / chỉ hiện lớp đó ----------------
+function segDist2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const x = ax + t * dx - px, y = ay + t * dy - py;
+  return x * x + y * y;
+}
+function hitLayer(X, Y) {
+  const w = toWorld(X, Y), tol = (IS_TOUCH ? 14 : 8) / state.view.s;
+  let best = -1, bd = tol * tol;
+  for (const st of state.strokes) {
+    if (!state.layerOn[st.l]) continue;
+    const bb = st.bb;
+    if (w.x < bb[0] - tol || w.x > bb[2] + tol || w.y < bb[1] - tol || w.y > bb[3] + tol) continue;
+    const d = st.data; let i = 0;
+    while (i < d.length) {
+      const n = d[i++];
+      for (let k = 0; k < n - 1; k++) {
+        const j = i + 2 * k;
+        const dd = segDist2(w.x, w.y, d[j], d[j + 1], d[j + 2], d[j + 3]);
+        if (dd < bd) { bd = dd; best = st.l; }
+      }
+      i += 2 * n;
+    }
+  }
+  if (best < 0) {
+    for (const t of state.scene.texts) {
+      if (!state.layerOn[t.l]) continue;
+      const r = Math.max(t.h * 1.5, tol);
+      if (Math.abs(w.x - t.x) < (t._rad || r) && Math.abs(w.y - t.y) < r) { best = t.l; break; }
+    }
+  }
+  return best;
+}
+function selectAt(X, Y) {
+  const l = hitLayer(X, Y);
+  if (l < 0) { if (state.sel != null) clearSel(); return; }
+  state.sel = l;
+  syncSel();
+  requestDraw();
+}
+function syncSel() {
+  const l = state.sel, sc = state.scene;
+  $('selChip').hidden = l == null;
+  if (l == null) return;
+  $('selSw').style.background = css(sc.layers[l].rgb);
+  $('selTxt').textContent = sc.layers[l].name;
+  const anyOff = state.layerOn.some((v, i) => !v && sc.layers[i].count);
+  $('selAll').hidden = !anyOff;
+  $('selOnly').hidden = state.layerOn.every((v, i) => (i === l) === v || !sc.layers[i].count);
+}
+function clearSel() { state.sel = null; $('selChip').hidden = true; requestDraw(); }
+function applyLayers() {
+  for (const row of $('layerList').children) syncLayerRow(row, +row.dataset.i);
+  state.baseDirty = true; requestDraw(true);
+}
+$('selHide').onclick = () => { const l = state.sel; state.layerOn[l] = false; toast('Đã ẩn lớp ' + state.scene.layers[l].name); state.sel = null; $('selChip').hidden = true; applyLayers(); };
+$('selOnly').onclick = () => { const l = state.sel; state.layerOn = state.layerOn.map((_, i) => i === l); applyLayers(); syncSel(); };
+$('selAll').onclick = () => { state.layerOn = state.layerOn.map(() => true); applyLayers(); syncSel(); };
+$('selX').onclick = clearSel;
 function animateZoom(X, Y, f) {
   const steps = 8; let i = 0;
   const per = Math.pow(f, 1 / steps);
@@ -1165,7 +1238,7 @@ $('chipUndo').onclick = undo;
 $('chipAll').onclick = () => { state.objs = state.objs.filter((o) => o.t !== 'dim'); state.dimStep = {}; updateChip(); requestDraw(); };
 $('chipFull').onclick = () => doExport({ x: 0, y: 0, w: state.W, h: state.H });
 $('emptyOpen').onclick = () => $('file').click();
-$('emptySample').onclick = openSample;
+// (đã bỏ nút bản vẽ mẫu; vẫn mở được bằng ?mau)
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
   if (e.key === ' ') { spaceDown = true; return; }
@@ -1177,6 +1250,7 @@ window.addEventListener('keydown', (e) => {
   if (mod || e.altKey) return;
   if (k === 'escape') {
     if (!$('about').hidden) $('about').hidden = true;
+    else if (state.sel != null) clearSel();
     else if (state.tool) setTool(null);
     else if (state.notes) setNotes(false);
     else for (const p of document.querySelectorAll('.panel')) if (!p.hidden) openPanel(p.id, false);
