@@ -504,6 +504,78 @@ export function buildScene(db, opts = {}) {
     emitText(mm, p.x, p.y, t.textHeight, t.rotation || 0, str, r, { ha, va, wf: (t.xScale || st?.wf || 1), ob: t.obliqueAngle || 0, k: 'T' });
   }
 
+  // ---------- chỉnh dim: cỡ chữ, cỡ đuôi, khoảng cách số tới nét ----------
+  const kText = opts.dimText ?? 1, kArrow = opts.dimArrow ?? 1, kGap = opts.dimGap ?? 1;
+  const dimStats = { txt: [], asz: [], rgb: new Map(), dec: [] };
+  function dimInfo(e) {
+    const t = (e.dimensionType || 0) & 7;
+    const p = e.definitionPoint, a = e.subDefinitionPoint1, b = e.subDefinitionPoint2;
+    if ((t === 0 || t === 1) && p && a && b) {
+      let ux, uy;
+      if (t === 0) { ux = Math.cos(e.rotationAngle || 0); uy = Math.sin(e.rotationAngle || 0); }
+      else { const L = Math.hypot(b.x - a.x, b.y - a.y) || 1; ux = (b.x - a.x) / L; uy = (b.y - a.y) / L; }
+      const proj = (q) => { const k = (q.x - p.x) * ux + (q.y - p.y) * uy; return { x: p.x + ux * k, y: p.y + uy * k }; };
+      const E1 = proj(a), E2 = proj(b);
+      return { lin: true, px: p.x, py: p.y, ux, uy, nx: -uy, ny: ux, E: [E1, E2], len: Math.hypot(E2.x - E1.x, E2.y - E1.y) };
+    }
+    return { lin: false };
+  }
+  function scalePts(pts, cx, cy, k) { return pts.map((q) => ({ ...q, x: cx + (q.x - cx) * k, y: cy + (q.y - cy) * k })); }
+  function adjustDimChild(e, D) {
+    const isText = e.type === 'MTEXT' || e.type === 'TEXT';
+    if (isText) {
+      dimStats.txt.push(e.textHeight || 0);
+      const m = /^\s*\d+(?:[.,](\d+))?\s*$/.exec(mtextPlain(e.text || ''));
+      if (m) dimStats.dec.push(m[1] ? m[1].length : 0);
+    }
+    if (kText === 1 && kArrow === 1 && kGap === 1) return e;
+    if (e.type === 'MTEXT' || e.type === 'TEXT') {
+      const h = e.textHeight || 0, h2 = h * kText;
+      const key = e.type === 'MTEXT' ? 'insertionPoint' : ((e.halign || e.valign) && e.endPoint && !(e.halign === 3 || e.halign === 5) ? 'endPoint' : 'startPoint');
+      const P = e[key];
+      let nP = P;
+      if (D.lin && P) {
+        const rot = e.type === 'MTEXT' ? (e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : e.rotation || 0) : e.rotation || 0;
+        const upn = -Math.sin(rot) * D.nx + Math.cos(rot) * D.ny; // trục "lên" của chữ chiếu lên pháp tuyến dim
+        let k = 0; // tâm chữ = điểm chèn + up * k * h
+        if (e.type === 'MTEXT') { const at = e.attachmentPoint || 1; k = at <= 3 ? -0.5 : at <= 6 ? 0 : 0.5; }
+        else { const va = e.valign || 0; k = va === 3 ? -0.5 : va === 2 ? 0 : 0.5; }
+        const d = (P.x - D.px) * D.nx + (P.y - D.py) * D.ny;
+        const c = d + upn * k * h;
+        const gap = Math.abs(c) - h / 2;
+        if (gap > -h * 0.05) {
+          const sg = c >= 0 ? 1 : -1;
+          const c2 = sg * (Math.max(gap, 0) * kGap + h2 / 2);
+          const d2 = c2 - upn * k * h2;
+          nP = { ...P, x: P.x + (d2 - d) * D.nx, y: P.y + (d2 - d) * D.ny };
+        }
+      }
+      return { ...e, textHeight: h2, [key]: nP, rectWidth: e.rectWidth ? e.rectWidth * kText : e.rectWidth };
+    }
+    if (kArrow === 1) return e;
+    if (e.type === 'INSERT') { dimStats.asz.push(Math.abs(e.xScale || 1)); return { ...e, xScale: (e.xScale || 1) * kArrow, yScale: (e.yScale || 1) * kArrow }; }
+    if (e.type === 'SOLID') {
+      const cs = [e.corner1, e.corner2, e.corner3, e.corner4 || e.corner3];
+      const cx = (cs[0].x + cs[1].x + cs[2].x + cs[3].x) / 4, cy = (cs[0].y + cs[1].y + cs[2].y + cs[3].y) / 4;
+      let tip = cs[0], best = -1;
+      for (const q of cs) { const dd = Math.hypot(q.x - cx, q.y - cy); if (dd > best) { best = dd; tip = q; } }
+      const [c1, c2, c3, c4] = scalePts(cs, tip.x, tip.y, kArrow);
+      return { ...e, corner1: c1, corner2: c2, corner3: c3, corner4: c4 };
+    }
+    if (e.type === 'LINE' && D.lin) {
+      const a = e.startPoint, b = e.endPoint;
+      const L = Math.hypot(b.x - a.x, b.y - a.y);
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const par = Math.abs(((b.x - a.x) * D.ux + (b.y - a.y) * D.uy) / (L || 1));
+      const near = D.E.some((E) => Math.hypot(E.x - mx, E.y - my) < Math.max(L * 0.3, 1e-9));
+      if (L < D.len * 0.3 && par < 0.95 && near) {
+        const [s2, e2] = scalePts([a, b], mx, my, kArrow);
+        return { ...e, startPoint: s2, endPoint: e2 };
+      }
+    }
+    return e;
+  }
+
   function drawEntity(e, ctx) {
     if (e.isVisible === false) return;
     entityCount++;
@@ -638,8 +710,14 @@ export function buildScene(db, opts = {}) {
         const blk = blocksByName.get((e.name || '').toUpperCase());
         if (blk && !ctx.stack.has(blk)) {
           ctx.stack.add(blk);
-          const sub = { m, layer: r.layerName, rgb: r.rgb, ltype: r.ltn, ls: ctx.ls, depth: ctx.depth + 1, stack: ctx.stack };
-          for (const be of blk.entities || []) drawEntity(be, sub);
+          const D = dimInfo(e);
+          dimStats.rgb.set(r.rgb, (dimStats.rgb.get(r.rgb) || 0) + 1);
+          const sub = { m, layer: r.layerName, rgb: r.rgb, ltype: r.ltn, ls: ctx.ls, depth: ctx.depth + 1, stack: ctx.stack, dim: D };
+          for (const be of blk.entities || []) {
+            let x = be;
+            try { x = adjustDimChild(be, D); } catch (_) { x = be; }
+            drawEntity(x, sub);
+          }
           ctx.stack.delete(blk);
         } else if (e.textPoint && e.measurement != null) {
           emitText(m, e.textPoint.x, e.textPoint.y, 2.5, 0, String(+e.measurement.toFixed(2)), r, { ha: 1, va: 2, k: 'T' });
@@ -836,6 +914,18 @@ export function buildScene(db, opts = {}) {
   for (let i = 0; i < points.length; i += 4) { pts[i] = points[i] - ox; pts[i + 1] = points[i + 1] - oy; pts[i + 2] = points[i + 2]; pts[i + 3] = points[i + 3]; }
   transfer.push(pts.buffer);
 
+  const med = (a) => { const b = a.filter((v) => v > 0).sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
+  const dsc = header.DIMSCALE > 0 ? header.DIMSCALE : 1;
+  let dimRgb = FG, dimMax = 0; for (const [c, n] of dimStats.rgb) if (n > dimMax) { dimMax = n; dimRgb = c; }
+  const dimTxt = med(dimStats.txt) || (header.DIMTXT || 2.5) * dsc;
+  const dimStyle = {
+    txt: dimTxt, rgb: dimRgb, found: dimStats.txt.length > 0,
+    asz: (header.DIMASZ > 0 ? header.DIMASZ * dsc : dimTxt) * (dimStats.txt.length && header.DIMTXT > 0 ? dimTxt / (header.DIMTXT * dsc) : 1),
+    gap: (header.DIMGAP > 0 ? header.DIMGAP / (header.DIMTXT || 2.5) : 0.25) * dimTxt,
+    exo: (header.DIMEXO > 0 ? header.DIMEXO / (header.DIMTXT || 2.5) : 0.25) * dimTxt,
+    exe: (header.DIMEXE > 0 ? header.DIMEXE / (header.DIMTXT || 2.5) : 0.5) * dimTxt,
+    tick: header.DIMTSZ > 0, dec: dimStats.dec.length ? Math.round(med(dimStats.dec.map((v) => v + 1))) - 1 : (header.INSUNITS === 4 ? 0 : 2),
+  };
   const UNITS = { 0: '', 1: 'inch', 2: 'feet', 3: 'dặm', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'microinch', 9: 'mil', 10: 'yard', 14: 'dm' };
   const scene = {
     layers, origin: { x: ox, y: oy }, full, main, strokes, fills, texts, points: pts, infinite,
@@ -844,6 +934,7 @@ export function buildScene(db, opts = {}) {
       entityCount, unsupported, truncated, acadver: header.ACADVER || '',
       textCount: texts.length,
     },
+    dimStyle,
   };
   return { scene, transfer };
 }
