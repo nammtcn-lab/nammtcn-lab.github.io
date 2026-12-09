@@ -2,6 +2,7 @@
 // Mỗi block là 1 đối tượng {t:'blk', k, p, a, mx, w, d, u, s, th}; hình vẽ sinh lại từ tham số,
 // nên co kéo, xoay, lật, copy vẫn gọn như 1 đối tượng. Toạ độ mm, gốc ở tâm, trục Y hướng lên (phía lưng / tường).
 import { transform } from './hinh.js';
+import { TBT } from './thu-vien-tbt.js';
 
 const H = Math.PI / 2;
 const R = (x0, y0, x1, y1, r = 0) => ({ t: 'rect', o: [Math.min(x0, x1), Math.min(y0, y1)], w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), a: 0, k: 0, r: Math.min(r, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2) });
@@ -66,16 +67,29 @@ const GEO = {
   'cote': (w, d, e) => { const u = e.u, th = e.th || 2.5 * u, y = 2.4 * u; return [P([[0, 0], [-1.6 * u, y], [1.6 * u, y]]), L(-1.6 * u, y, 15 * u, y), T(2.2 * u, y + 0.8 * u, th, e.s || '±0.000', 'bl')]; },
 };
 
+// đồ nội thất lấy nguyên hình từ "Tập bố trí cùng Nam"; cửa và ký hiệu bản vẽ là của SADCU
+const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – giặt', 'Trang trí', 'Người'];
 export const LIB = [
-  { cat: 'Phòng ngủ', items: [['giuong-doi', 'Giường đôi', 1600, 2000], ['giuong-don', 'Giường đơn', 1000, 2000], ['tu-ao', 'Tủ áo', 1200, 600], ['tab', 'Tab đầu giường', 450, 400], ['ban-trang-diem', 'Bàn trang điểm', 1000, 450]] },
-  { cat: 'Phòng khách', items: [['sofa-3', 'Sofa 3 chỗ', 2000, 850], ['sofa-1', 'Sofa đơn', 850, 850], ['sofa-l', 'Sofa góc L', 2400, 1600], ['ban-tra', 'Bàn trà', 1000, 600], ['ke-tv', 'Kệ tivi', 1800, 400]] },
-  { cat: 'Bàn ghế', items: [['ban-an-4', 'Bàn ăn 4 ghế', 1200, 800], ['ban-an-6', 'Bàn ăn 6 ghế', 1600, 900], ['ban-tron', 'Bàn tròn 4 ghế', 900, 900], ['ghe', 'Ghế', 450, 450]] },
-  { cat: 'Bếp', items: [['bep-tu', 'Bếp từ', 700, 400], ['chau-rua', 'Chậu rửa đôi', 800, 450], ['tu-lanh', 'Tủ lạnh', 700, 700], ['may-giat', 'Máy giặt', 600, 600]] },
-  { cat: 'Vệ sinh', items: [['bon-cau', 'Bồn cầu', 400, 700], ['lavabo', 'Lavabo', 500, 420], ['sen-tam', 'Khu tắm đứng', 900, 900], ['bon-tam', 'Bồn tắm', 1600, 750]] },
+  ...CATS.map((cat) => ({ cat, items: TBT.filter((it) => it.cat === cat).map((it) => [it.k, it.name, it.w, it.d]) })),
   { cat: 'Cửa', items: [['cua-1', 'Cửa đi 1 cánh', 900, 900], ['cua-2', 'Cửa đi 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
-  { cat: 'Trang trí', items: [['cay', 'Cây cảnh', 600, 600]] },
   { cat: 'Ký hiệu', items: [['hoa-gio', 'Hoa gió', 0, 0, true], ['cote', 'Cote cao độ', 0, 0, true]] },
 ];
+/* hình Tập bố trí → đối tượng SADCU, co giãn theo rộng w, sâu d */
+function tbtGeo(it) {
+  return (w, d) => {
+    const kx = w / it.w, ky = d / it.d, km = Math.min(kx, ky), S = ([x, y]) => [x * kx, y * ky];
+    return it.p.map((q) => {
+      const lt = q.dash ? { lt: 'dash' } : {};
+      if (q.t === 'line') return { t: 'line', a: S(q.a), b: S(q.b), ...lt };
+      if (q.t === 'circle') return { t: 'circle', c: S(q.c), r: q.r * km };
+      if (q.t === 'rect') return { t: 'rect', o: S(q.o), w: q.w * kx, h: q.h * ky, a: 0, k: 0, r: (q.r || 0) * km, ...lt };
+      if (q.t === 'pl') return { t: 'pl', v: q.v.map((v) => [...S(v), 0, 0]), cl: !!q.cl, ...lt };
+      if (q.t === 'text') return { t: 'text', p: S(q.p), h: q.h * km, a: 0, s: q.s, at: 'bc' };
+      return null;
+    }).filter(Boolean);
+  };
+}
+for (const it of TBT) GEO[it.k] = tbtGeo(it);
 export const ITEM = {}; for (const g of LIB) for (const [k, name, w, d, ann] of g.items) ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat };
 
 // hình con đã đặt vào toạ độ thật (gốc p, xoay a, lật mx)

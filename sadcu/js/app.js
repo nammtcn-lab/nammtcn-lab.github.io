@@ -13,10 +13,11 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: true, v: 3 };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
+if (!(SET.v >= 4)) { SET.step = 100; SET.v = 4; } // dim cách vật theo nấc 10cm
 const KHUNG = Object.assign({ ct: '', ten: '', nv: '', so: '' }, JSON.parse(LS.getItem('sadcu-khung') || '{}'));
 const SCALES = [10, 20, 25, 30, 50, 75, 100];
 const DEF_LAYERS = () => ({
@@ -111,7 +112,8 @@ function dimGeo(d) {
     const v = sub(dp, p), L = len(v);
     if (L < 1e-6) continue;
     const e = mul(v, 1 / L);
-    lines.push([add(p, mul(e, Math.min(exo, L))), add(dp, mul(e, exe))]);
+    const st = d.xl > 0 && d.xl < L - Math.min(exo, L) ? sub(dp, mul(e, d.xl)) : add(p, mul(e, Math.min(exo, L))); // chân dim đã cắt đều
+    lines.push([st, add(dp, mul(e, exe))]);
   }
   const ud = norm(sub(d2, d1)); const has = dist(d1, d2) > 1e-6;
   const ext = SET.end === 'tick' ? 1.2 * S : 0;
@@ -472,7 +474,7 @@ function gripsOf(e) {
     const tm = mid(c[2], c[3]), vv = norm(sub(c[3], c[0])); g(add(tm, mul(vv, 22 / view.z)), 'rc-k', { diamond: true });
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
   else if (e.t === 'arc') { g(e.c, 'ci-c'); }
-  else if (e.t === 'blk') g(e.p, 'bk-p');
+  else if (e.t === 'blk') { g(e.p, 'bk-p'); if (e.w && e.d) { const ux = dir(e.a || 0), uy = perp(ux); g(add(e.p, mul(ux, e.w / 2)), 'bk-w'); g(add(e.p, mul(uy, e.d / 2)), 'bk-d'); } }
   else if (e.t === 'text') { g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); } }
   else if (e.t === 'dim') { const G2 = info(e).g; g(e.p1, 'dm-1'); g(e.p2, 'dm-2'); g(mid(G2.d1, G2.d2), 'dm-q'); }
   return out;
@@ -571,7 +573,7 @@ function selTool() {
       if (st.mode === 'drag') {
         snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
       }
-      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k', 'ld-t'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); st.cur = snapRes.p; gripApply(st, false); redraw(); }
+      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); st.cur = snapRes.p; gripApply(st, false); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
@@ -685,9 +687,13 @@ function gripApply(st, final) {
   else if (k === 'tx-p') { const d = sub(p, o.p); n.p = p; if (o.ld) n.ld = [o.ld[0], add(o.ld[1], d), add(o.ld[2], d)]; }
   else if (k === 'ld-t') { n.ld = [p, o.ld[1], o.ld[2]]; }
   else if (k === 'bk-p') n.p = p;
+  else if (k === 'bk-w' || k === 'bk-d') { // co giãn block đối xứng qua tâm, tròn 10mm
+    const ux = dir(o.a || 0), u = k === 'bk-w' ? ux : perp(ux); const v = Math.max(50, Math.round(2 * Math.abs(dot(sub(p, o.p), u)) / 10) * 10);
+    if (k === 'bk-w') n.w = v; else n.d = v; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `${fmtNum(n.w)} × ${fmtNum(n.d)}`); };
+  }
   else if (k === 'ld-e') { const d = sub(p, o.ld[1]); n.ld = [o.ld[0], p, add(o.ld[2], d)]; n.p = add(o.p, d); }
   else if (k === 'dm-1') n.p1 = p; else if (k === 'dm-2') n.p2 = p;
-  else if (k === 'dm-q') { n.q = dimOffsetSnap(o, p).q; }
+  else if (k === 'dm-q') { const r = dimOffsetSnap(o, p); n.q = r.q; lab = (cc) => { dimGuide(cc, n); const s = toS(n.q); label(cc, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); }; }
   if (!lab && (k === 'ln-a' || k === 'ln-b' || k === 'ln-m')) lab = (cc) => ghostDim(cc, n.a, n.b, 1);
   if (!lab && k === 'pl-v') lab = (cc) => { const L = n.v.length; const i = g.i; if (i > 0 || n.cl) ghostDim(cc, n.v[(i - 1 + L) % L], n.v[i], 1); if (i < L - 1 || n.cl) ghostDim(cc, n.v[i], n.v[(i + 1) % L], 1); };
   st.prev = n; st.lab = lab; cache.delete(n);
@@ -850,6 +856,21 @@ function textTool() {
     up(sp) { const p = snapAt(sp).p; askText(sp, '', (s) => { if (!s.trim()) return; snapshot(); addEnt({ t: 'text', p, s, h: SET.txt * SET.sc, a: 0, at: 'bl' }, 'text'); afterChange(); }); },
   };
 }
+// ---------- kéo cắt chân dim: chạm 1 chỗ, chân các dim đang chọn cắt đều tới đó ----------
+function dimCutTool() {
+  const ds = selEnts().filter((e) => e.t === 'dim' && !e.lk); if (!ds.length) return null;
+  let cur = null;
+  const cut = (d, p) => { const n = perp(dir(d.an || 0)); return Math.abs(dot(sub(p, d.q), n)); };
+  return {
+    btn: 'sel', idle: () => true,
+    prompt: () => ['Chạm chỗ muốn cắt chân dim cho đều', [{ t: 'Bỏ cắt', f: () => { snapshot(); for (const d of ds) { const n = { ...d }; delete n.xl; replaceEnt(d, n); } afterChange(); setTool('sel'); } }]],
+    down() {},
+    move(sp) { snapRes = snapAt(sp); cur = snapRes.p; redraw(); },
+    up(sp) { const p = snapAt(sp).p; snapshot(); for (const d of ds) replaceEnt(d, { ...d, xl: cut(d, p) }); afterChange(); sel = new Set(ds.map((d) => d.id)); setTool('sel'); },
+    cancel() { setTool('sel'); },
+    draw(c, V) { if (!cur) return; for (const d of ds) { const g = { ...d, xl: cut(d, cur) }; drawEnt(c, V, g, { color: C_PRE() }); } const u = dir(ds[0].an || 0), a = toS(add(cur, mul(u, -1e6))), b = toS(add(cur, mul(u, 1e6))); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); },
+  };
+}
 // ---------- đặt block thư viện ----------
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
@@ -926,25 +947,34 @@ function askText(sp, init, done) {
   box.hidden = false; ta.value = init;
   box.style.left = Math.min(Math.max(8, sp[0] - 20), W - 300) + 'px'; box.style.top = Math.min(Math.max(70, sp[1] - 60), H - 120) + 'px';
   setTimeout(() => ta.focus(), 30);
-  const ok = () => { box.hidden = true; ta.blur(); $('tOk').onclick = null; ta.onkeydown = null; done(ta.value); };
+  // bấm ra ngoài ô chữ = Xong (cú bấm đó chỉ để chốt chữ, không vẽ thêm)
+  const out = (ev) => { if (box.contains(ev.target)) return; ev.stopPropagation(); ev.preventDefault();
+    const eat = (e2) => { e2.stopPropagation(); e2.preventDefault(); document.removeEventListener('pointerup', eat, true); };
+    if (ev.target.tagName === 'CANVAS') document.addEventListener('pointerup', eat, true); ok(); };
+  const off = () => { document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; };
+  const ok = () => { if (box.hidden) return; box.hidden = true; ta.blur(); off(); done(ta.value); };
   $('tOk').onclick = ok;
-  ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { box.hidden = true; ta.blur(); } ev.stopPropagation(); };
+  setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+  ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { box.hidden = true; ta.blur(); off(); } ev.stopPropagation(); };
 }
 function editText(e) { const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? '±0.000' : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
 
 // ---------- dim ----------
+/* đường gióng dọc theo đường dim, hồng tím, đứt */
+function dimGuide(c, d) { const u = dir(d.an || 0), a = toS(add(d.q, mul(u, -1e6))), b = toS(add(d.q, mul(u, 1e6))); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); }
 function dimOffsetSnap(d, q) {
-  // nấc cách vật + dóng thẳng hàng với dim khác cùng góc
-  const u = dir(d.an || 0), n = perp(u);
+  // ưu tiên: thẳng hàng dim khác > cách dim khác 1 khoảng đẹp (3mm giấy) > nấc cách vật (10cm một)
+  const u = dir(d.an || 0), n = perp(u), S = d.sc || SET.sc;
   const s1 = dot(sub(d.p1, q), n), s2 = dot(sub(d.p2, q), n);
   const ref = Math.abs(s1) < Math.abs(s2) ? d.p1 : d.p2; // điểm gần đường dim nhất
   let off = dot(sub(q, ref), n);
-  const tol = tolPx() / view.z; let snapped = null;
+  const tol = tolPx() / view.z, gap = 3 * S; let snapped = null, best = tol;
   for (const o of doc.ents) {
     if (o.t !== 'dim' || o === d || Math.abs(Math.sin((o.an || 0) - (d.an || 0))) > 1e-6) continue;
-    const c = dot(sub(o.q, ref), n); if (Math.abs(c - off) < tol) { off = c; snapped = 'line'; break; }
+    const c = dot(sub(o.q, ref), n);
+    for (const [v, k] of [[c, 'line'], [c + gap, 'stack'], [c - gap, 'stack']]) { const dd = Math.abs(v - off) - (k === 'line' ? 0.5 * tol : 0); if (dd < best && Math.abs(v) > 1e-6) { best = dd; snapped = k; off = v; } }
   }
-  if (!snapped && SET.step > 0) { const st = SET.step; const r = Math.round(off / st) * st; if (Math.abs(r - off) < tol && r !== 0) { off = r; snapped = 'step'; } }
+  if (!snapped && SET.step > 0) { const st = SET.step; let r = Math.round(off / st) * st; if (r === 0) r = Math.sign(off || 1) * st; off = r; snapped = 'step'; }
   return { q: add(ref, mul(n, off)), off: Math.abs(off), snapped };
 }
 function dimTool() {
@@ -1009,7 +1039,7 @@ function dimTool() {
     undoStep() { if (p2) { p2 = null; } else if (p1) p1 = null; else if (last) last = null; else return false; refreshPrompt(); return true; },
     cancel() { if (p1 || p2) { p1 = p2 = null; } else last = null; refreshPrompt(); },
     draw(c, V) {
-      if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : `Cách ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(11,143,85,.92)' }); } }
+      if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { dimGuide(c, d); const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); } }
       else if (p1 && cur && !p2) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(p1), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, p1, cur, 1); }
       else if (last && cur && realSnap(snapRes)) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
       for (const p of [p1, p2]) if (p) { const s = toS(p); c.fillStyle = C_PRE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); }
@@ -1191,6 +1221,30 @@ function smartMove(ents, d0) {
     for (const a of my) for (const b of oy) { const t = b - (a + d0[1]); if (Math.abs(t) < tol && (!by || Math.abs(t) < Math.abs(by.t) - 1e-9)) by = { t, y: b }; }
   }
   d[0] = bx ? d0[0] + bx.t : gridR(d0[0]); d[1] = by ? d0[1] + by.t : gridR(d0[1]);
+  // hít đỉnh: đỉnh của vật đang kéo chạm gần đỉnh/điểm bắt của vật khác thì dính luôn vào nhau
+  const mp = []; for (const e of ents) { entSnapPts(e, mp); if (mp.length > 400) break; }
+  const sp = []; for (const e of doc.ents) { if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb; if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue; entSnapPts(e, sp); if (sp.length > 4000) break; }
+  const tolV = (lastPT === 'touch' ? 18 : 12) / view.z; let bv = null, bvd = tolV;
+  for (const a of mp) { const q = add(a.p, d0); for (const b of sp) { const dd = Math.hypot(b.p[0] - q[0], b.p[1] - q[1]); if (dd < bvd) { bvd = dd; bv = { a: a.p, b: b.p }; } } }
+  const near2 = []; // các điểm bắt quanh đỉnh đang kéo, để hiện cho dễ nhắm
+  const tolN = 60 / view.z;
+  for (const a of mp.slice(0, 120)) { const q = add(a.p, d0); for (const b of sp) if (Math.abs(b.p[0] - q[0]) < tolN && Math.abs(b.p[1] - q[1]) < tolN) { near2.push(b.p); if (near2.length > 80) break; } }
+  smartPts = near2; smartHit = null; smartEdge = null;
+  if (bv) { d = sub(bv.b, bv.a); smartHit = bv.b; smartG = []; return d; }
+  // hít cạnh: đỉnh vật đang kéo chạm cạnh vật khác (và đỉnh vật khác chạm cạnh vật đang kéo)
+  const segsOf = (list, skip) => { const o = []; for (const e of list) { if (skip && (ids.has(e.id) || !visible(e))) continue; const b = info(e).bb; if (skip && (b[2] < va[0] || b[0] > vb[0] || b[3] < va[1] || b[1] > vb[1])) continue; for (const g of info(e).segs) if (g.k === 'L') o.push(g); if (o.length > 3000) break; } return o; };
+  const sSeg = segsOf(doc.ents, true), mSeg = segsOf(ents, false);
+  let be = null, bed = tolV;
+  const tryE = (q, g, sign) => { const f = G.nearestOnSeg(q, g); const dd = dist(f, q); if (dd < bed) { bed = dd; be = { v: mul(sub(f, q), sign), g, f }; } };
+  for (const a of mp) { if (a.k !== 'end') continue; const q = add(a.p, d0); for (const g of sSeg) tryE(q, g, 1); }
+  for (const b of sp) { if (b.k !== 'end') continue; const q = sub(b.p, d0); for (const g of mSeg) tryE(q, g, -1); }
+  if (be) {
+    const gd = sub(be.g.b, be.g.a); const hz = Math.abs(gd[1]) < 1e-6 * len(gd), vt = Math.abs(gd[0]) < 1e-6 * len(gd);
+    if (hz) d = [d[0], d0[1] + be.v[1]]; else if (vt) d = [d0[0] + be.v[0], d[1]]; else d = add(d0, be.v);
+    smartEdge = [be.g.a, be.g.b];
+    smartG = smartG ? smartG.filter((x) => hz ? x.x != null : vt ? x.y != null : false) : [];
+    return d;
+  }
   // gom các đường gióng đang khớp để vẽ
   const g = [], nb = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]];
   const nx = [nb[0], (nb[0] + nb[2]) / 2, nb[2]], ny = [nb[1], (nb[1] + nb[3]) / 2, nb[3]];
@@ -1201,7 +1255,9 @@ function smartMove(ents, d0) {
   smartG = g.slice(0, 12);
   return d;
 }
+let smartPts = null, smartHit = null, smartEdge = null;
 function drawSmart(c) {
+  if (ringDrag && smartPts) { c.save(); c.strokeStyle = C_SNAP(); c.lineWidth = 1; for (const p of smartPts) { const s = toS(p); c.strokeRect(s[0] - 3.5, s[1] - 3.5, 7, 7); } if (smartHit) { const s = toS(smartHit); c.lineWidth = 2; c.strokeRect(s[0] - 7, s[1] - 7, 14, 14); } if (smartEdge) { const a = toS(smartEdge[0]), b = toS(smartEdge[1]); c.lineWidth = 3; c.globalAlpha = 0.8; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } c.restore(); }
   if (!smartG || !smartG.length) return;
   c.save(); c.strokeStyle = '#ff3d81'; c.lineWidth = 1; c.setLineDash([]);
   for (const g of smartG) { const p = g.x != null ? toS([g.x, g.a]) : toS([g.a, g.y]), q = g.x != null ? toS([g.x, g.b]) : toS([g.b, g.y]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
@@ -1234,7 +1290,11 @@ function posRing() {
   put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
   put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 54 : 46));
   const allTx = es.every((e) => e.t === 'text'); // chữ: không cần gương, không đổi layer (mặc định CHU)
-  for (const k of ['mir', 'mirc', 'lay']) el.querySelector(`[data-r="${k}"]`).hidden = allTx;
+  const allDim = es.every((e) => e.t === 'dim'); // dim: chỉ xoá, dời và kéo cắt chân dim
+  for (const k of ['mir', 'mirc', 'lay']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim;
+  const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
+  el.querySelector('[data-r="rot"]').hidden = allDim || allLd; el.querySelector('[data-r="copy"]').hidden = allDim;
+  el.querySelector('[data-r="cut"]').hidden = !allDim; if (allDim) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.some((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 54 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
@@ -1255,6 +1315,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   const b = ev.target.closest('[data-r]'); if (!b) return;
   ev.preventDefault(); ev.stopPropagation(); closePops();
   const k = b.dataset.r;
+  if (k === 'cut') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('dimcut'), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k === 'off') { // offset: cũng chờ thả tay rồi mới vào lệnh
     const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('offset'), 0); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
@@ -1278,7 +1339,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; hide.clear();
+    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartPts = smartHit = smartEdge = null; hide.clear();
     if (!r.moved) { ringAct(k); redraw(); return; }
     if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); afterChange(); }
     redraw();
@@ -1294,7 +1355,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
+  dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool,
 };
 
