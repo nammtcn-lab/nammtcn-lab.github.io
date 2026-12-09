@@ -80,10 +80,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
     radial-gradient(35% 45% at 100% 20%, rgba(190,160,255,.45), rgba(190,160,255,0) 70%),
     radial-gradient(circle, rgba(120,132,150,.22) 0.9px, transparent 1.2px) 0 0 / 20px 20px,
     #fff; }
-.hb-net { position: absolute; inset: -8% -15%; background: url(anh/song-cong-rong.svg) center / 100% 100% no-repeat; animation: song 16s ease-in-out infinite alternate; }
-.hb-net::after { content: ""; position: absolute; inset: 0; background: url(anh/song-cong-rong.svg) center / 100% 100% no-repeat; opacity: .5; transform: translateY(12%); animation: song2b 20s ease-in-out infinite alternate; }
+.hb-net { position: absolute; inset: -8% -15%; background: url(anh/song-cong-rong.svg) center / 100% 100% no-repeat; transform: translate3d(-2%, 0, 0) rotate(-1deg); animation: song-x 18s ease-in-out infinite alternate; }
+.hb-net::after { content: ""; position: absolute; inset: 0; background: url(anh/song-cong-rong.svg) center / 100% 100% no-repeat; opacity: .5; transform: translateY(12%); }
 .hero-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.55) 30%, rgba(255,255,255,0) 55%); }
 @keyframes song { from { transform: translate3d(-6%, 2%, 0) rotate(-2deg); } to { transform: translate3d(6%, -3%, 0) rotate(2deg); } }
+@keyframes song-x { from { transform: translate3d(-3%, 0, 0) rotate(-1deg); } to { transform: translate3d(3%, 0, 0) rotate(-1deg); } }
 @keyframes song2b { from { transform: translate3d(4%, 10%, 0); } to { transform: translate3d(-5%, 14%, 0); } }
 @media (prefers-reduced-motion: reduce) { .hb-net, .hb-net::after { animation: none; } }
 .card {
@@ -358,3 +359,5 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #selTxt { font-weight: 600; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 520px) { .chip.sel { flex-wrap: wrap; justify-content: center; border-radius: 24px; padding: 8px; row-gap: 6px; } .chip.sel .ctext { padding: 0 10px; font-size: 13px; } #selTxt { max-width: calc(100vw - 80px); } .chip.sel .lsw { margin-left: 6px; } #selTxt { flex: 1 1 calc(100% - 40px); text-align: left; } }
 @media not all and (hover: hover) and (pointer: fine) { .hints .desk-only { display: none; } }
+
+@media (min-width: 768px) { .card { width: 323px; aspect-ratio: auto; height: min(676px, calc(100dvh - 48px)); padding-left: 22px; padding-right: 22px; } .bottom, .split, .links, .feats { max-width: 100%; } }
