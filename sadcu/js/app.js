@@ -1262,8 +1262,9 @@ cv.addEventListener('pointerdown', (ev) => {
     if (tool && tool.cancelPress) tool.cancelPress();
     if (tool && tool.btn === 'sel' && tool.cancel) tool.cancel();
     const [a, b] = [...ptrs.values()];
-    gest = { a, b, v: { ...view }, w: toW(mid(a, b)) }; snapRes = null; redraw(); return;
+    gest = { a, b, v: { ...view }, w: toW(mid(a, b)), t0: performance.now(), n: 2, moved: false }; snapRes = null; redraw(); return;
   }
+  if (gest && ptrs.size === 3) gest.n = 3;
   if (ptrs.size > 2) return;
   if (ev.button === 1 || ev.button === 2 && false || spaceDown) { panM = { sp, v: { ...view } }; ev.preventDefault(); return; }
   if (ev.button === 2 && (ev.shiftKey || ev.pointerType === 'pen')) { startFrom(); return; }
@@ -1281,6 +1282,7 @@ cv.addEventListener('pointermove', (ev) => {
     if (ptrs.size < 2) return;
     const [a, b] = [...ptrs.values()];
     const d0 = dist(gest.a, gest.b), d1 = dist(a, b);
+    if (!gest.moved && (Math.abs(d1 - d0) > 14 || dist(mid(a, b), mid(gest.a, gest.b)) > 14)) gest.moved = true;
     const z = Math.min(200, Math.max(0.0005, gest.v.z * (d1 / (d0 || 1))));
     const m = mid(a, b);
     view.z = z; view.cx = gest.w[0] - (m[0] - W / 2) / z; view.cy = gest.w[1] + (m[1] - H / 2) / z;
@@ -1293,7 +1295,10 @@ cv.addEventListener('pointermove', (ev) => {
 });
 const endPtr = (ev) => {
   const had = ptrs.has(ev.pointerId); ptrs.delete(ev.pointerId);
-  if (gest) { if (ptrs.size === 0) { gest = null; saveDoc(); } return; }
+  if (gest) { if (ptrs.size === 0) { const g = gest; gest = null; saveDoc();
+    // chạm 2 ngón = hoàn tác, 3 ngón = làm lại (như Procreate)
+    if (!g.moved && performance.now() - g.t0 < 350) { view.z = g.v.z; view.cx = g.v.cx; view.cy = g.v.cy; $(g.n === 3 ? 'bRedo' : 'bUndo').click(); toast(g.n === 3 ? 'Làm lại' : 'Hoàn tác'); }
+  } return; }
   if (panM) { panM = null; saveDoc(); return; }
   if (!had && ev.pointerType === 'touch') return;
   if (ev.type === 'pointercancel') { if (tool && tool.cancel) tool.cancel(); return; }
