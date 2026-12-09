@@ -204,15 +204,16 @@ function drawEnt(c, V, e, o = {}) {
 function drawGrid(c) {
   const light = isLight();
   const targetPx = 22;
-  const steps = [1, 5, 10, 50, 100, 500, 1000, 5000, 10000, 50000];
-  let st = steps.find((s) => s * view.z >= targetPx) || 50000;
+  // bước lưới 1, 5, 10, 50cm, tự đổi khi zoom
+  const steps = [10, 50, 100, 500];
+  let st = steps.find((s) => s * view.z >= targetPx); if (!st) { if (500 * view.z < 7) return; st = 500; }
   const a = toW([0, H]), b = toW([W, 0]);
   const x0 = Math.floor(a[0] / st) * st, y0 = Math.floor(a[1] / st) * st;
-  const big = st * 5;
+  const big = st === 10 ? 50 : st === 50 ? 100 : st === 100 ? 500 : 5000;
   const nx = (b[0] - x0) / st, ny = (b[1] - y0) / st;
   if (nx * ny > 40000) return;
-  const dotC = light ? 'rgba(80,92,110,.3)' : 'rgba(255,255,255,.2)';
-  const bigC = light ? 'rgba(80,92,110,.55)' : 'rgba(255,255,255,.38)';
+  const dotC = light ? 'rgba(70,80,96,.16)' : 'rgba(255,255,255,.11)';
+  const bigC = light ? 'rgba(70,80,96,.32)' : 'rgba(255,255,255,.24)';
   for (let x = x0; x <= b[0]; x += st) for (let y = y0; y <= b[1]; y += st) {
     const s = toS([x, y]); const isB = Math.abs(x / big - Math.round(x / big)) < 1e-6 && Math.abs(y / big - Math.round(y / big)) < 1e-6;
     c.fillStyle = isB ? bigC : dotC; const r = isB ? 1.4 : 1;
@@ -232,7 +233,7 @@ const C_SNAP = () => isLight() ? '#0b8f55' : '#2bf598';
 
 function render() {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cx.fillStyle = SET.bg === 'den' ? '#000' : SET.bg === 'ghi' ? '#e9eaec' : '#fff';
+  cx.fillStyle = SET.bg === 'den' ? '#0b0b0d' : SET.bg === 'ghi' ? '#e9eaec' : '#f2f2ef';
   cx.fillRect(0, 0, W, H);
   drawGrid(cx);
   const V = screenV();
@@ -250,8 +251,9 @@ function render() {
   if (tool && tool.draw) tool.draw(cx, V);
   if (!tool || tool.grips || (tool.idle && tool.idle())) drawGrips(cx);
   if (proxy && proxy.draw) proxy.draw(cx, V);
+  drawRingDrag(cx, V);
   drawSnap(cx);
-  posCtx();
+  posRing();
 }
 function loop() { if (dirty) { dirty = false; render(); } requestAnimationFrame(loop); }
 
@@ -424,13 +426,14 @@ function gripsOf(e) {
     e.v.forEach((v, i) => g([v[0], v[1]], 'pl-v', { i }));
     const n = e.v.length, m = e.cl ? n : n - 1;
     for (let i = 0; i < m; i++) { const a = e.v[i], b = e.v[(i + 1) % n]; if (!(a[2])) g(mid(a, b), 'pl-e', { i }); }
+    if (plPick && plPick.id === e.id && e.v[plPick.i]) { const h = plFilHandle(e, plPick.i); if (h) g(h.p, 'pl-r', { i: plPick.i, round: true }); }
   } else if (e.t === 'rect') {
     const c = G.rectCorners(e);
     c.forEach((p, i) => g(p, 'rc-c', { i }));
     for (let i = 0; i < 4; i++) g(mid(c[i], c[(i + 1) % 4]), 'rc-e', { i });
     const u = dir(e.a || 0); const sw = Math.sign(e.w) || 1;
     const rr = Math.max(e.r || 0, 22 / view.z);
-    g(add(c[0], mul(u, Math.min(rr, Math.abs(e.w) / 2) * sw)), 'rc-r', { round: true });
+    g(add(c[3], mul(u, Math.min(rr, Math.abs(e.w) / 2) * sw)), 'rc-r', { round: true });
     const tm = mid(c[2], c[3]), vv = norm(sub(c[3], c[0])); g(add(tm, mul(vv, 22 / view.z)), 'rc-k', { diamond: true });
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
   else if (e.t === 'arc') { g(e.c, 'ci-c'); }
@@ -588,6 +591,7 @@ function gripApply(st, final) {
   if (k === 'ln-a') n.a = p; else if (k === 'ln-b') n.b = p;
   else if (k === 'ln-m') { const d = sub(p, g.p); n.a = add(o.a, d); n.b = add(o.b, d); }
   else if (k === 'pl-v') { n.v[g.i][0] = p[0]; n.v[g.i][1] = p[1]; }
+  else if (k === 'pl-r') { const h = plFilHandle(o, g.i); if (h) { const t = Math.max(0, dot(sub(p, h.v), h.d)); const r = filStep(Math.min(t * h.tan, h.maxr), h.maxr); n.v[g.i][3] = r; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, r ? `Bo góc R ${r}` : 'Góc vuông'); }; } }
   else if (k === 'pl-e') { const d = sub(p, g.p); const j = (g.i + 1) % o.v.length; for (const i of [g.i, j]) { n.v[i][0] = o.v[i][0] + d[0]; n.v[i][1] = o.v[i][1] + d[1]; } }
   else if (k === 'rc-c' || k === 'rc-e') {
     const u = dir(o.a || 0), v = perp(u), c = G.rectCorners(o);
@@ -596,8 +600,13 @@ function gripApply(st, final) {
     const loc = (q) => [dot(sub(q, o.o), u), dot(sub(q, o.o), v)];
     let x0 = 0, y0 = 0, x1 = o.w, y1 = o.h; const lp = loc(p); const k2 = o.k || 0;
     const kk = (y) => o.h ? k2 * y / o.h : 0;
-    if (k === 'rc-c') {
-      if (i === 0) { x0 = lp[0]; y0 = lp[1]; } else if (i === 1) { x1 = lp[0] - 0; y0 = lp[1]; } else if (i === 2) { x1 = lp[0] - kk(o.h); y1 = lp[1]; } else { x0 = lp[0] - kk(o.h); y1 = lp[1]; }
+    if (k === 'rc-c') { // kéo góc: theo đường chéo, giữ tỷ lệ 2 cạnh
+      const L = [[0, 0], [o.w, 0], [o.w, o.h], [0, o.h]], Lc = L[i], Lo = L[(i + 2) % 4];
+      const dv = sub(Lc, Lo), dd = dot(dv, dv) || 1; let s = dot(sub(lp, Lo), dv) / dd;
+      if (SET.grid > 0 && Math.abs(o.w) > 1e-9) s = Math.round(Math.abs(o.w) * s / SET.grid) * SET.grid / Math.abs(o.w);
+      s = Math.max(s, 0.001); const nc = add(Lo, mul(dv, s));
+      if (i === 0 || i === 3) x0 = nc[0]; else x1 = nc[0];
+      if (i === 0 || i === 1) y0 = nc[1]; else y1 = nc[1];
     } else {
       if (i === 0) y0 = lp[1]; else if (i === 2) y1 = lp[1]; else if (i === 1) x1 = lp[0] - kk(lp[1]); else x0 = lp[0] - kk(lp[1]);
     }
@@ -607,9 +616,8 @@ function gripApply(st, final) {
     lab = (cc) => { ghostDim(cc, C[0], C[1], -Math.sign(n.h || 1)); ghostDim(cc, C[1], C[2], -Math.sign(n.w || 1) * Math.sign(n.h || 1)); };
   } else if (k === 'rc-r') {
     const u = dir(o.a || 0); const sw = Math.sign(o.w) || 1;
-    let r = dot(sub(p, o.o), u) * sw; const maxr = Math.min(Math.abs(o.w), Math.abs(o.h)) / 2;
-    r = Math.max(0, Math.min(r, maxr)); if (r < 3 / view.z) r = 0;
-    r = Math.round(r); n.r = r;
+    let r = dot(sub(p, G.rectCorners(o)[3]), u) * sw; const maxr = Math.min(Math.abs(o.w), Math.abs(o.h)) / 2;
+    r = filStep(Math.max(0, Math.min(r, maxr)), maxr); n.r = r;
     lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, r ? `Bo góc R ${r}` : 'Góc vuông'); };
   } else if (k === 'rc-k') {
     const u = dir(o.a || 0);
@@ -626,9 +634,23 @@ function gripApply(st, final) {
   st.prev = n; st.lab = lab; cache.delete(n);
   return final ? n : null;
 }
+// nấc bo góc: 5, 10, 15, 20, 30, 40, 50cm
+const FIL_STEPS = [0, 50, 100, 150, 200, 300, 400, 500];
+function filStep(r, maxr) { let b = 0; for (const s of FIL_STEPS) if (s <= maxr + 1e-6 && Math.abs(s - r) < Math.abs(b - r)) b = s; return r > 500 ? Math.min(maxr, Math.round(r / 100) * 100) : b; }
+let plPick = null; // đỉnh polyline đang chọn để bo
+function plFilHandle(e, i) {
+  const n = e.v.length; if (!e.cl && (i === 0 || i === n - 1)) return null;
+  const v = e.v[i], a = e.v[(i - 1 + n) % n], b = e.v[(i + 1) % n];
+  const da = norm(sub(a, v)), db = norm(sub(b, v)); const th = Math.acos(Math.max(-1, Math.min(1, dot(da, db))));
+  if (th < 0.02 || th > Math.PI - 0.02) return null;
+  const tan = Math.tan(th / 2), r = v[3] || 0, t = r ? r / tan : 26 / view.z;
+  const maxt = Math.min(dist(a, v), dist(b, v)) * 0.5;
+  return { v: [v[0], v[1]], d: db, tan, maxr: maxt * tan, p: add([v[0], v[1]], mul(db, Math.min(t, maxt))) };
+}
 function gripTap(g) {
   const e = g.e;
-  if (g.kind === 'pl-v') { const i = g.i; if (!e.cl && (i === 0 || i === e.v.length - 1)) return; setTool('fillet', { e, i }); }
+  if (g.kind === 'pl-v') { const i = g.i; if (!e.cl && (i === 0 || i === e.v.length - 1)) return; plPick = plPick && plPick.id === e.id && plPick.i === i ? null : { id: e.id, i }; redraw(); return; }
+  if (g.kind === 'pl-r') { setTool('fillet', { e, i: g.i }); return; }
   else if (g.kind === 'rc-c' || g.kind === 'rc-r') setTool('fillet', { e, i: -1 });
 }
 
@@ -998,13 +1020,77 @@ function filletTool({ e, i }) {
   };
   const T = {
     btn: 'sel', num: true, grips: true, kpLab: () => 'Bo góc R',
-    prompt: () => [i < 0 ? 'Bo 4 góc rectang: gõ R hoặc chọn nhanh' : 'Bo góc đỉnh này: gõ R hoặc chọn nhanh', [0, 10, 20, 50, 100].map((v) => ({ t: v ? 'R' + v : 'Vuông', on: r === v, f: () => apply(v) }))],
+    prompt: () => [i < 0 ? 'Bo 4 góc rectang: gõ R hoặc chọn nhanh' : 'Bo góc đỉnh này: gõ R hoặc chọn nhanh', FIL_STEPS.map((v) => ({ t: v ? 'R' + v : 'Vuông', on: r === v, f: () => apply(v) }))],
     down() {}, move() {}, up() { setTool('sel'); },
     number(str) { const n = Number(str); if (!(n >= 0)) return false; apply(n); return true; },
     cancel() { setTool('sel'); },
     draw(c, V) { const o = byId(id); if (!o) return; const p = toS(i < 0 ? G.rectCorners(o)[0] : o.v[i]); c.save(); c.strokeStyle = '#F44BCC'; c.lineWidth = 2; c.beginPath(); c.arc(p[0], p[1], 14, 0, G.TAU); c.stroke(); c.restore(); },
   };
   return T;
+}
+
+
+// ================= NÚT QUANH HÌNH ĐANG CHỌN (kiểu EasyPlan) =================
+let ringDrag = null; // {k:'move'|'rot', ents, sp0, base, c, o}
+function selBB(es) { return es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]); }
+function posRing() {
+  const el = $('ring');
+  const es = selEnts().filter((e) => !e.lk);
+  const show = es.length > 0 && tool && tool.btn === 'sel' && tool.grips !== false && !gest && (ringDrag || !hide.size);
+  el.hidden = !show; if (!show) return;
+  el.classList.toggle('dragging', !!ringDrag);
+  const bb = selBB(ringDrag ? ringDrag.ents : es);
+  const a = toS([bb[0], bb[3]]), b = toS([bb[2], bb[1]]);
+  const m = lastPT === 'touch' ? 34 : 28, cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
+  const put = (k, x, y) => { const n = el.querySelector(`[data-r="${k}"]`); n.style.left = Math.round(x) + 'px'; n.style.top = Math.round(y) + 'px'; };
+  put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
+  put('mir', a[0] - m, cym); put('copy', b[0] + m, cym);
+  const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
+  if (lay.textContent !== nm) lay.textContent = nm;
+  const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
+  put('lay', cxm, small ? a[1] - m : cym);
+}
+function ringAct(k) {
+  const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
+  if (k === 'del') { snapshot(); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
+  if (k === 'copy') { dupSel(); return; }
+  if (k === 'mir') { const bb = selBB(es), x = (bb[0] + bb[2]) / 2; snapshot(); for (const e of es) replaceEnt(e, G.transform(e, 'mir', { a: [x, 0], b: [x, 1] })); afterChange(); return; }
+  if (k === 'lay') { openPop('pLop', $('bLop'), true); return; }
+  if (k === 'move') { setTool('xf', { kind: 'move' }); return; }
+  if (k === 'rot') { setTool('xf', { kind: 'rotate' }); return; }
+}
+$('ring').addEventListener('pointerdown', (ev) => {
+  const b = ev.target.closest('[data-r]'); if (!b) return;
+  ev.preventDefault(); ev.stopPropagation(); closePops();
+  const k = b.dataset.r;
+  if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
+  const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
+  const bb = selBB(es), sp0 = spOf(ev);
+  const base = k === 'move' ? [bb[2], bb[1]] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  const off = sub(toS(base), sp0); // giữ khoảng lệch ngón tay so với góc hình
+  ringDrag = { k, ents: es, sp0, base, off, moved: false, o: null };
+  for (const e of es) hide.add(e.id);
+  const mv = (e2) => {
+    const sp = spOf(e2); if (!ringDrag.moved && Math.hypot(sp[0] - sp0[0], sp[1] - sp0[1]) < 5) return; ringDrag.moved = true;
+    if (k === 'move') { snapRes = snapAt(add(sp, off), base); ringDrag.o = { d: sub(snapRes.p, base) }; }
+    else { let t = ang(sub(toW(sp), base)) - ang(sub(toW(sp0), base)); if (SET.rstep > 0) { const s = SET.rstep * Math.PI / 180; t = Math.round(t / s) * s; } ringDrag.o = { c: base, t }; }
+    redraw();
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    const r = ringDrag; ringDrag = null; snapRes = null; hide.clear();
+    if (!r.moved) { ringAct(k); redraw(); return; }
+    if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); afterChange(); }
+    redraw();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+function drawRingDrag(c, V) {
+  const r = ringDrag; if (!r || !r.o) return;
+  const kind = r.k === 'move' ? 'move' : 'rot';
+  for (const e of r.ents) drawEnt(c, V, G.transform(e, kind, r.o), { color: C_PRE() });
+  const s = toS(r.base);
+  label(c, s[0] + 50, s[1] - 30, kind === 'move' ? `${fmtNum(len(r.o.d))} · ${fmtNum(G.normAng(ang(r.o.d)) * 180 / Math.PI)}°` : `${fmtNum(Math.round(r.o.t * 1800 / Math.PI) / 10)}°`);
 }
 
 const TOOLS = {
@@ -1016,37 +1102,26 @@ const TOOLS = {
 const LT_ORDER = ['', 'dash', 'dot', 'dashdot'];
 const LT_ICON = { '': 'M3 12h18', dash: 'M3 12h4.5M9.75 12h4.5M16.5 12H21', dot: 'M3.5 12h.01M7.5 12h.01M11.5 12h.01M15.5 12h.01M19.5 12h.01', dashdot: 'M3 12h6M11.5 12h.01M14 12h7' };
 function updCtx() {
+  if (plPick && !sel.has(plPick.id)) plPick = null;
   const show = sel.size > 0 && (!tool || tool.btn === 'sel' || (tool.idle && tool.idle())) && !(tool && tool.grips === false);
   $('ctx').hidden = !show;
   if (show) {
     const es = selEnts(), lk = es.every((e) => e.lk);
     $('ctx').classList.toggle('locked', lk);
-    const lb = $('ctx').querySelector('[data-cmd="lock"]'); lb.classList.toggle('on', lk); lb.title = lk ? 'Mở khoá' : 'Khoá (chống chạm nhầm)'; lb.querySelector('i').textContent = lk ? 'Mở khoá' : 'Khoá';
+    const lb = $('ctx').querySelector('[data-cmd="lock"]'); lb.classList.toggle('on', lk); lb.title = lk ? 'Mở khoá' : 'Khoá (chống chạm nhầm)'; 
     lb.querySelector('svg').innerHTML = lk ? '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' : '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.8"/>';
     const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
-  posCtx();
-}
-// thanh nổi bám trên vùng chọn, kiểu Canva
-function posCtx() {
-  const el = $('ctx'); if (el.hidden) return;
-  const es = selEnts(); if (!es.length) return;
-  const bb = es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
-  const tl = toS([bb[0], bb[3]]), br = toS([bb[2], bb[1]]);
-  const w = el.offsetWidth, h = el.offsetHeight, gap = 26;
-  let x = (tl[0] + br[0]) / 2 - w / 2, y = tl[1] - h - gap;
-  if (y < 70) y = br[1] + gap;
-  if (y + h > H - 80) y = Math.max(70, Math.min(H - h - 80, tl[1] - h - gap));
-  x = Math.max(8, Math.min(W - w - 8, x));
-  el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
 function dupSel() {
   const es = selEnts(); if (!es.length) return;
   const bb = es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.max(b[1], x[2])]; }, [Infinity, -Infinity]);
-  const wd = bb[1] - bb[0], dx = Math.max(100, Math.round((wd + Math.max(100, wd * 0.15)) / 10) * 10);
+  const dx = Math.round((bb[1] - bb[0] + 100) / 10) * 10; // ra khỏi hình 10cm
   snapshot(); const nids = [];
   for (const e of es) { const n = G.transform(e, 'move', { d: [dx, 0] }); delete n.id; delete n.lk; addEnt(n); nids.push(n.id); }
-  sel = new Set(nids); afterChange(); refreshPrompt(); toast(`Đã nhân bản, đặt bên phải cách ${fmtNum(dx)}`);
+  sel = new Set(nids);
+  { const nb = selBB(selEnts()), r = toS([nb[2], nb[3]]); const over = r[0] - (W - 90); if (over > 0) view.cx += over / view.z; } // giữ bản copy trong màn hình
+  afterChange(); refreshPrompt();
 }
 $('ctx').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cmd]'); if (!b) return;
@@ -1151,7 +1226,34 @@ cv.addEventListener('wheel', (ev) => {
   if (tool && !ptrs.size) tool.move(sp, ev);
   redraw(); saveDoc();
 }, { passive: false });
-function showCoord(sp) { const w = toW(sp); $('coord').textContent = `X ${fmtNum(w[0])}   Y ${fmtNum(w[1])}`; }
+function showCoord(sp) { const w = toW(sp); const st = [10, 50, 100, 500].find((s) => s * view.z >= 22); $('coord').textContent = `X ${fmtNum(w[0])}   Y ${fmtNum(w[1])}   ·   lưới ${st ? st / 10 + 'cm' : '—'}`; }
+
+
+// ================= THANH KÉO ĐẶT CHỖ THUẬN TAY =================
+const POS = JSON.parse(LS.getItem('sadcu-pos') || '{}');
+function placeBar(el, x, y) {
+  const r = el.getBoundingClientRect(); x = Math.max(4, Math.min(innerWidth - r.width - 4, x)); y = Math.max(4, Math.min(innerHeight - r.height - 4, y));
+  el.classList.add('moved'); el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+}
+for (const id of ['barL', 'barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
+  const el = $(id); if (!el) continue;
+  const h = document.createElement('span'); h.className = 'hdl'; h.title = 'Kéo để đặt thanh này chỗ thuận tay (chạm 2 lần để về chỗ cũ)';
+  el.insertBefore(h, el.firstChild);
+  if (POS[id]) requestAnimationFrame(() => { if (!el.hidden) placeBar(el, POS[id][0], POS[id][1]); else { el.classList.add('moved'); el.style.left = POS[id][0] + 'px'; el.style.top = POS[id][1] + 'px'; } });
+  let lastT = 0;
+  h.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    const now = performance.now();
+    if (now - lastT < 350) { delete POS[id]; LS.setItem('sadcu-pos', JSON.stringify(POS)); el.classList.remove('moved'); el.style.left = el.style.top = ''; lastT = 0; return; }
+    lastT = now;
+    const r = el.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+    try { h.setPointerCapture(ev.pointerId); } catch { /* */ }
+    const mv = (e) => placeBar(el, e.clientX - dx, e.clientY - dy);
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (el.classList.contains('moved')) { POS[id] = [parseFloat(el.style.left), parseFloat(el.style.top)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); } };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+}
+addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
 const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'text', v: 'sel' };
