@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
 <link rel="modulepreload" href="lib/dist/libredwg-web.js">
-<link rel="stylesheet" href="coicad.css?v=24">
+<link rel="stylesheet" href="coicad.css?v=27">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng xem bản vẽ"></canvas>
@@ -203,13 +203,13 @@
   <div class="dn-card">
     <button class="dn-x" id="dnX" type="button" aria-label="Đóng">✕</button>
     <h3>Cảm ơn ae đã ủng hộ coicad!</h3>
-    <p class="dn-sub">Quét mã bằng app ngân hàng, số tiền và lời nhắn đã điền sẵn. Mỗi ly cà phê là thêm động lực để Nam làm tiếp tính năng mới.</p>
-    <div class="dn-amts" id="dnAmts"><button data-amt="20000">20k</button><button data-amt="50000" class="on">50k</button><button data-amt="100000">100k</button><button data-amt="200000">200k</button></div>
+    <p class="dn-sub">Mỗi ly cà phê là thêm động lực<br>để Nam làm nhiều app mới hay hơn.</p>
+    <div class="dn-amts" id="dnAmts"><button data-amt="50000" class="on">50k</button><button data-amt="100000">100k</button><button data-amt="200000">200k</button></div>
     <canvas id="dnQr" width="232" height="232" aria-label="Mã QR chuyển khoản"></canvas>
     <p class="dn-amt"><b id="dnAmt">50.000 đ</b> · Goodjob man!</p>
-    <p class="dn-acc">MB Bank · <b>NGUYEN THANH NAM</b> · <b>10988504858</b></p>
+    <p class="dn-acc">MB Bank · <b>NGUYEN THANH NAM</b><br><b>10988504858</b></p>
     <button class="dn-copy" id="dnCopy" type="button">Chép số tài khoản</button>
-    <p class="dn-thanks">Chúc ae đạt được mọi thành công trong công việc và cuộc sống!<br>— Nam</p>
+    <p class="dn-thanks">Chúc ae đạt được mọi thành công<br>trong công việc và cuộc sống!</p>
   </div>
 </div>
 
@@ -247,7 +247,7 @@
         <section class="coffee" id="coffee" hidden>
           <h3>Nếu thấy hữu ích, mời Nam một ly cà phê nhé!</h3>
           <img src="anh/qr-ca-phe.jpg" alt="Mã QR chuyển khoản MB Bank, tài khoản Nguyen Thanh Nam 10988504858" width="220">
-          <p class="small">MB Bank · <b>NGUYEN THANH NAM</b> · <b>10988504858</b></p>
+          <p class="small">MB Bank · <b>NGUYEN THANH NAM</b><br><b>10988504858</b></p>
           <button class="btn small" id="copyAcc">Chép số tài khoản</button>
           <p class="thanks">Cảm ơn ae đã dùng <b>coicad</b>. Chúc bạn đạt được mọi thành công trong công việc và cuộc sống!<br>— Nam</p>
         </section>
@@ -328,6 +328,6 @@
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="file" accept=".dwg,.dxf,image/vnd.dwg,image/vnd.dxf,application/acad,application/dxf" hidden>
 
-<script type="module" src="js/app.js?v=24"></script>
+<script type="module" src="js/app.js?v=27"></script>
 </body>
 </html>

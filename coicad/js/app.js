@@ -731,7 +731,7 @@ function paintSelection() {
 const selDel = $('selDel');
 function placeSelDel() {
   const o = getObj(state.nsel);
-  if (!o || editing || G || !state.notes) { selDel.hidden = true; return; }
+  if (!o || editing || G || (!state.notes && o.t !== 'dim')) { selDel.hidden = true; return; }
   let q;
   if (o.t === 'arrow' || o.t === 'line') {
     const lo = o.y2 >= o.y1 ? { x: o.x2, y: o.y2 } : { x: o.x1, y: o.y1 };
@@ -794,7 +794,8 @@ function drawUi() {
       const P = toScreen(p.x, p.y);
       ctx.fillStyle = '#fff'; ctx.strokeStyle = blue; ctx.lineWidth = 2;
       ctx.beginPath();
-      if (p.snap) ctx.rect(P.X - 6, P.Y - 6, 12, 12); else ctx.arc(P.X, P.Y, 5, 0, Math.PI * 2);
+      if (p.snap) { drawSnapMark(P.X, P.Y, p.k); continue; }
+      ctx.arc(P.X, P.Y, 5, 0, Math.PI * 2);
       ctx.fill(); ctx.stroke();
     }
     if (D.a && !D.b && state.hover) {
@@ -802,6 +803,7 @@ function drawUi() {
       ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(A.X, A.Y); ctx.lineTo(B.X, B.Y); ctx.stroke(); ctx.setLineDash([]);
     }
   }
+  if (state.snapMark && noteMode() && SNAP_TOOLS.has(state.tool)) { const q = toScr(state.snapMark.x, state.snapMark.y); drawSnapMark(q.x, q.y, state.snapMark.k); }
   if (state.tool === 'export' && state.exportRect) {
     const r = normRect(state.exportRect);
     ctx.fillStyle = 'rgba(0,0,0,.45)';
@@ -813,40 +815,81 @@ function drawUi() {
 }
 
 // ---------------- Bắt điểm ----------------
+// Lưới bắt điểm kiểu CAD: k = 0 đầu mút / đỉnh, 1 trung điểm, 2 tâm cung tròn
 function buildGrid() {
   const b = state.scene.full;
   const span = Math.max(b.maxX - b.minX, b.maxY - b.minY, 1e-6);
   const cell = span / 512;
   const map = new Map();
-  const put = (x, y) => {
-    const k = Math.floor(x / cell) * 73856093 ^ Math.floor(y / cell) * 19349663;
-    let a = map.get(k); if (!a) { a = []; map.set(k, a); }
-    a.push(x, y);
+  const put = (x, y, k) => {
+    const key = Math.floor(x / cell) * 73856093 ^ Math.floor(y / cell) * 19349663;
+    let a = map.get(key); if (!a) { a = []; map.set(key, a); }
+    a.push(x, y, k);
   };
   for (const st of state.strokes) {
     const d = st.data; let i = 0;
-    while (i < d.length) { const n = d[i++]; for (let k = 0; k < n; k++) put(d[i + 2 * k], d[i + 2 * k + 1]); i += 2 * n; }
+    while (i < d.length) {
+      const n = d[i++], P = (k) => [d[i + 2 * k], d[i + 2 * k + 1]];
+      const c = n >= 8 ? arcFit(d, i, n) : null;
+      if (c) {
+        put(c.x, c.y, 2);
+        if (!c.closed) { const a = P(0), z = P(n - 1), m = P(n >> 1); put(a[0], a[1], 0); put(z[0], z[1], 0); put(m[0], m[1], 1); }
+      } else {
+        for (let k = 0; k < n; k++) {
+          const a = P(k); put(a[0], a[1], 0);
+          if (k + 1 < n) { const z = P(k + 1); put((a[0] + z[0]) / 2, (a[1] + z[1]) / 2, 1); }
+        }
+      }
+      i += 2 * n;
+    }
   }
   return { cell, map };
+}
+// Nét nhiều đỉnh nằm trên một đường tròn (cung, hình tròn đã chia nét) → trả về tâm
+function arcFit(d, i, n) {
+  const P = (k) => [d[i + 2 * k], d[i + 2 * k + 1]];
+  const a = P(0), z = P(n - 1);
+  const closed = Math.hypot(a[0] - z[0], a[1] - z[1]) < 1e-9;
+  const b = P(Math.floor(n / 3)), c = P(Math.floor(2 * n / 3));
+  const D = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+  if (Math.abs(D) < 1e-12) return null;
+  const s1 = a[0] * a[0] + a[1] * a[1], s2 = b[0] * b[0] + b[1] * b[1], s3 = c[0] * c[0] + c[1] * c[1];
+  const x = (s1 * (b[1] - c[1]) + s2 * (c[1] - a[1]) + s3 * (a[1] - b[1])) / D;
+  const y = (s1 * (c[0] - b[0]) + s2 * (a[0] - c[0]) + s3 * (b[0] - a[0])) / D;
+  const r = Math.hypot(a[0] - x, a[1] - y);
+  if (!(r > 0)) return null;
+  for (let k = 0; k < n; k++) { const p = P(k); if (Math.abs(Math.hypot(p[0] - x, p[1] - y) - r) > r * 0.02) return null; }
+  return { x, y, closed };
 }
 function snap(X, Y) {
   const w = toWorld(X, Y);
   if (!state.grid) state.grid = buildGrid();
   const { cell, map } = state.grid;
-  const rad = 14 / state.view.s;
+  const rad = (IS_TOUCH ? 18 : 14) / state.view.s;
   const r = Math.ceil(rad / cell);
-  if (r > 6) return { ...w, snap: false };
+  if (r > 16) return { ...w, snap: false };
   const cx = Math.floor(w.x / cell), cy = Math.floor(w.y / cell);
   let best = null, bd = rad * rad;
   for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
     const a = map.get((cx + i) * 73856093 ^ (cy + j) * 19349663);
     if (!a) continue;
-    for (let k = 0; k < a.length; k += 2) {
-      const dx = a[k] - w.x, dy = a[k + 1] - w.y, d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = { x: a[k], y: a[k + 1], snap: true }; }
+    for (let k = 0; k < a.length; k += 3) {
+      const dx = a[k] - w.x, dy = a[k + 1] - w.y, d = (dx * dx + dy * dy) * (a[k + 2] === 0 ? 0.8 : 1);   // ưu tiên đầu mút
+      if (d < bd) { bd = d; best = { x: a[k], y: a[k + 1], snap: true, k: a[k + 2] }; }
     }
   }
   return best || { ...w, snap: false };
+}
+// Bắt điểm trong toạ độ trang (ghi chú dùng Y ngược)
+function snapPage(X, Y) { const s = snap(X, Y); return { x: s.x, y: -s.y, snap: s.snap, k: s.k }; }
+// Ký hiệu bắt điểm như CAD: □ đầu mút, △ trung điểm, ○ tâm
+function drawSnapMark(X, Y, k) {
+  ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.strokeStyle = '#a78bfa'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (k === 1) { ctx.moveTo(X, Y - 8); ctx.lineTo(X + 7.5, Y + 5.5); ctx.lineTo(X - 7.5, Y + 5.5); ctx.closePath(); }
+  else if (k === 2) ctx.arc(X, Y, 7, 0, Math.PI * 2);
+  else ctx.rect(X - 6, Y - 6, 12, 12);
+  ctx.fill(); ctx.stroke(); ctx.restore();
 }
 
 // ---------------- Công cụ dim ----------------
@@ -885,9 +928,9 @@ function updateChip() {
     $('chipFull').hidden = true;
     const D = state.dimStep || {};
     const u = state.scene?.info.units || '';
-    if (!D.a) { txt.innerHTML = 'Chạm điểm đầu để kéo dim<span class="sub">Tự bắt vào đầu mút nét</span>'; return; }
+    if (!D.a) { txt.innerHTML = 'Chạm điểm đầu để kéo dim<span class="sub">Tự bắt đầu mút, trung điểm, tâm</span>'; return; }
     const B = D.b || state.hover;
-    if (!B) { txt.innerHTML = 'Chạm điểm cuối<span class="sub">Tự bắt vào đầu mút nét</span>'; return; }
+    if (!B) { txt.innerHTML = 'Chạm điểm cuối<span class="sub">Tự bắt đầu mút, trung điểm, tâm</span>'; return; }
     const dx = B.x - D.a.x, dy = B.y - D.a.y, d = Math.hypot(dx, dy);
     const extra = u === 'mm' && d >= 1000 ? ' (' + nf(d / 1000, 3) + ' m)' : '';
     txt.innerHTML = '<b>' + nf(d) + (u ? ' ' + u : '') + '</b>' + extra + '<span class="sub">' + (D.b ? 'Chạm chỗ đặt đường dim' : 'ΔX ' + nf(Math.abs(dx)) + ' · ΔY ' + nf(Math.abs(dy))) + '</span>';
@@ -966,8 +1009,9 @@ function setTool(t) {
   if (t === 'text') toast('Chạm vào bản vẽ để viết chữ · chạm vào số ① để viết ngay sau số');
   if (t === 'pen') toast('Bút vẽ tự do · chọn màu, độ dày; nút tẩy để xoá nét');
   if (t === 'arrowtext') toast('Kéo mũi tên tới chỗ cần chỉ · thả ra là gõ chữ ngay ở đuôi');
+  if (t === 'line' || t === 'arrow') toast('Tự bắt điểm như CAD: □ đầu mút · △ trung điểm · ○ tâm');
   if (t === 'num') toast('Chạm lên bản vẽ để đánh số 1, 2, 3… · kéo số để dời chỗ');
-  state.nsel = null; state.eraser = false; state.target = 'main';
+  state.nsel = null; state.eraser = false; state.target = 'main'; state.snapMark = null;
   syncToolButtons();
   updateChip();
   refresh();
@@ -1341,6 +1385,14 @@ async function doExport(r) {
 let G = null;        // cử chỉ 1 ngón đang diễn ra trên ghi chú
 const TAP = 8;
 const noteMode = () => state.notes && state.scene && state.tool !== 'export';
+const SNAP_TOOLS = new Set(['line', 'arrow', 'arrowtext']);   // nét đứt, mũi tên: bắt điểm như CAD
+// Điểm đang kéo của nét / mũi tên: hút vào đầu mút, trung điểm, tâm gần nhất
+function snapQ(q, e) {
+  if (e && (e.altKey)) { state.snapMark = null; return toPage(q.x, q.y); }
+  const sp = snapPage(q.x, q.y);
+  state.snapMark = sp.snap ? sp : null;
+  return { x: sp.x, y: sp.y };
+}
 function beginGesture(q, e) {
   const p = toPage(q.x, q.y);
   const g = { s0: q, p0: p, last: q, moved: false, before: snapObjs() };
@@ -1363,6 +1415,7 @@ function beginGesture(q, e) {
       if (onIt) return { ...g, kind: 'move', obj: sel, orig: structuredClone(sel), wasSel: true };
     }
     if (h && T !== 'pen') return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: state.nsel === h.id };
+    if (SNAP_TOOLS.has(T)) { const sp = snapPage(q.x, q.y); if (sp.snap) { g.p0 = { x: sp.x, y: sp.y }; state.snapMark = sp; } }
     return { ...g, kind: 'draw', hitObj: h };
   }
   if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: state.nsel === h.id };
@@ -1397,7 +1450,7 @@ function moveGesture(g, q, e) {
       syncAtt();
       break;
     }
-    case 'handle': dragHandle(getObj(state.nsel), g.k, g.orig, p, g); break;
+    case 'handle': { const ho = getObj(state.nsel); dragHandle(ho, g.k, g.orig, ho && (ho.t === 'arrow' || ho.t === 'line') && !e.shiftKey ? snapQ(q, e) : p, g); break; }
     case 'erase': erase(p); break;
     case 'num': {
       if (first) { g.obj = newObj('num', p); state.objs.push(g.obj); state.nsel = null; }
@@ -1411,9 +1464,10 @@ function moveGesture(g, q, e) {
         state.selTap = false;
       }
       const o = g.obj;
-      if (o.t === 'arrow') { o.x2 = p.x; o.y2 = p.y; }
+      const sp = (o.t === 'arrow' || o.t === 'line') && !e.shiftKey ? snapQ(q, e) : p;
+      if (o.t === 'arrow') { o.x2 = sp.x; o.y2 = sp.y; }
       else if (o.t === 'line') {
-        let x = p.x, y = p.y;
+        let x = sp.x, y = sp.y;
         if (e.shiftKey) { const an = Math.round(Math.atan2(y - o.y1, x - o.x1) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(x - o.x1, y - o.y1); x = o.x1 + l * Math.cos(an); y = o.y1 + l * Math.sin(an); }
         o.x2 = x; o.y2 = y;
       } else if (o.t === 'rect') { o.w = p.x - o.x; o.h = p.y - o.y; }
@@ -1424,6 +1478,7 @@ function moveGesture(g, q, e) {
   g.last = q; requestDraw();
 }
 function endGesture(g, cancelled) {
+  state.snapMark = null;
   if (cancelled) { abortGesture(g); return; }
   if (!g.moved) {
     if (g.kind === 'draw' || g.kind === 'erase') {
@@ -1502,7 +1557,7 @@ cv.addEventListener('pointerdown', (e) => {
     gesture.moved = false;
     gesture.pan = e.button === 1 || e.button === 2 || spaceDown;
     gesture.drawing = false;
-    if (noteMode()) {
+    if (noteMode() || dimPick(e)) {
       G = beginGesture({ x: e.clientX, y: e.clientY }, e);
       if (wasEditing) G.afterEdit = true;
       return;
@@ -1517,6 +1572,18 @@ cv.addEventListener('pointerdown', (e) => {
   }
 });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
+// Ngoài chế độ ghi chú: chạm vào nét dim đã kéo → chọn để kéo dời, đổi cỡ, xoá
+function dimPick(e) {
+  if (!state.scene || state.notes || e.button !== 0 || spaceDown) return false;
+  if (state.tool && state.tool !== 'dim') return false;
+  if (state.tool === 'dim' && state.dimStep && state.dimStep.a) return false;
+  const sel = getObj(state.nsel);
+  if (sel && sel.t === 'dim' && hitHandle(sel, e.clientX, e.clientY)) return true;
+  const h = topHit(toPage(e.clientX, e.clientY));
+  if (h && h.t === 'dim') return true;
+  if (state.nsel) { state.nsel = null; refresh(); }
+  return false;
+}
 cv.addEventListener('pointermove', (e) => {
   if (!gesture.pointers.has(e.pointerId)) { if (e.pointerType === 'mouse') onHover(e.clientX, e.clientY); return; }
   const prev = gesture.pointers.get(e.pointerId);
@@ -1658,6 +1725,11 @@ function onHover(X, Y) {
     const [hx, hy] = hoverPos;
     const w = toWorld(hx, hy), o = state.scene.origin;
     $('coord').textContent = 'X ' + nf(w.x + o.x, 2) + '   Y ' + nf(w.y + o.y, 2);
+    if (noteMode() && SNAP_TOOLS.has(state.tool) && !G) {
+      const sp = snapPage(hx, hy), prev = state.snapMark;
+      state.snapMark = sp.snap ? sp : null;
+      if (prev !== state.snapMark) requestDraw();
+    }
     if (state.tool === 'dim') {
       const D = state.dimStep || {};
       state.hover = D.b ? toWorld(hx, hy) : snap(hx, hy);
@@ -1839,7 +1911,7 @@ function openPanel(id, on) {
   const p = $(id);
   const btn = document.querySelector('[data-panel="' + id + '"]');
   const show = on ?? p.hidden;
-  if (show && !WIDE()) for (const other of document.querySelectorAll('.panel')) {
+  if (show) for (const other of document.querySelectorAll('.panel')) {
     if (other !== p && !other.hidden) { other.hidden = true; document.querySelector('[data-panel="' + other.id + '"]')?.classList.remove('on'); }
   }
   p.hidden = !show;
@@ -1847,13 +1919,14 @@ function openPanel(id, on) {
   if (show) placePanel(p);
 }
 function placePanel(p) {
-  const saved = JSON.parse(LS.getItem('xemcad.pos.' + p.id) || 'null');
+  // Hai bảng Layer và Cài đặt dùng chung một vị trí, mở bảng này thì bảng kia tắt
+  const saved = JSON.parse(LS.getItem('xemcad.pos.panels') || 'null');
   const desk = WIDE();
   const tb = $('tb').getBoundingClientRect();
   const pw = p.offsetWidth, ph = p.offsetHeight;
   let x, y;
   if (saved && saved.desk === desk) { x = saved.x; y = saved.y; }
-  else if (desk) { x = tb.left - pw - 12; y = Math.max(12, (state.H - ph) / 2); }
+  else if (desk) { x = tb.left - pw - 12; y = Math.max(12, (state.H - Math.min(720, state.H - 24)) / 2); }
   else { x = 10; y = tb.bottom + 10; }
   p.style.left = clamp(x, 6, state.W - pw - 6) + 'px';
   p.style.top = clamp(y, 6, Math.max(6, state.H - ph - 6)) + 'px';
@@ -1871,7 +1944,7 @@ for (const h of document.querySelectorAll('.panel .grip')) {
     };
     const up = () => {
       h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up);
-      LS.setItem('xemcad.pos.' + p.id, JSON.stringify({ x: parseFloat(p.style.left), y: parseFloat(p.style.top), desk: WIDE() }));
+      LS.setItem('xemcad.pos.panels', JSON.stringify({ x: parseFloat(p.style.left), y: parseFloat(p.style.top), desk: WIDE() }));
     };
     h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
   });
