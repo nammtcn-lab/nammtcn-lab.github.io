@@ -101,8 +101,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .brand { display: inline-flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 auto; text-decoration: none; }
 .brand span { font-size: 13.5px; font-weight: 500; color: var(--w-text2); letter-spacing: .01em; }
 .brand img { width: 60px; height: 60px; border-radius: 50%; display: block; }
-.card h1 { position: relative; display: table; margin: 0 auto 14px; padding-right: .26em; font-family: Outfit, 'Be Vietnam Pro', sans-serif; font-size: 54px; line-height: 1.05; font-weight: 500; letter-spacing: -.02em; color: rgba(0,0,0,.7); }
-.card h1 .dim { position: absolute; right: 0; top: .175em; width: .16em; height: .725em; color: rgba(0,0,0,.55); }
+.card h1 { position: relative; display: table; margin: 0 auto 14px; padding-right: .32em; font-family: Outfit, 'Be Vietnam Pro', sans-serif; font-size: 54px; line-height: 1.05; font-weight: 500; letter-spacing: -.045em; color: rgba(0,0,0,.7); }
+.card h1 .dim { position: absolute; right: -.04em; top: .175em; width: .28em; height: .725em; color: rgba(0,0,0,.55); }
 .card h1 .grad { font-weight: 500; padding-right: .02em; background: linear-gradient(118deg, #7F7DFC, #F44BCC 55%, #FF6118 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lead span, .hints span { display: block; white-space: nowrap; text-align: justify; text-align-last: justify; }
 .lead, .hints { display: table; margin-left: auto; margin-right: auto; }
@@ -111,14 +111,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bottom { width: 100%; max-width: 300px; display: flex; flex-direction: column; gap: 18px; }
 .lead { margin: 0 auto 30px; font-size: clamp(12px, 3.45vw, 13.2px) !important; color: var(--w-text2); font-size: 15.5px; line-height: 1.55; }
 .btn-main {
-  display: inline-flex; align-items: center; gap: 8px;
-  height: 52px; padding: 0 30px; border: 0; border-radius: 999px;
-  background: var(--w-primary); color: #fff; font-size: 16px; font-weight: 500;
-  box-shadow: rgba(83,58,253,.35) 0 10px 24px -6px;
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 42px; padding: 0 24px; border: 0; border-radius: 999px;
+  background: #7632F7; color: #fff; font-size: 14.5px; font-weight: 500;
+  box-shadow: rgba(118,50,247,.28) 0 8px 18px -6px;
   transition: background .15s, transform .15s;
 }
-.btn-main:hover { background: var(--w-hover); }
-.btn-main svg { width: 22px; height: 22px; }
+.btn-main:hover { background: #6a28e8; }
+.btn-main svg { width: 18px; height: 18px; }
 .btn-main:active { transform: scale(.98); }
 .hint.ok { margin-top: 4px; font-weight: 500; color: var(--w-primary); }
 .hint { margin: 10px 0 0; color: var(--w-muted); font-size: 13px; }
