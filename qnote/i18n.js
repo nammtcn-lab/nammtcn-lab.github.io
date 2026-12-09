@@ -381,7 +381,7 @@
     'Màu, nét': 'Color, width',
     'Khi vẽ hoặc chọn một nét: bảng màu nổi — màu, 3 độ dày, nút xoá; đường thẳng có nút hình nét đứt ⇄ nét liền. Bảng màu che ảnh thì kéo nút ≡ trên cùng để dời đi (nhớ chỗ đặt), chạm đúp ≡ để về chỗ cũ.': 'While drawing or with a mark selected: a floating palette — colors, 3 widths, delete; lines get a dashed ⇄ solid button. Palette in the way? Drag the ≡ handle at the top to move it (position is remembered), double-tap ≡ to reset.',
     'Nút góc ô chữ': 'Text box handles',
-    'iPad / máy tính: nút dẹt ở giữa cạnh phải = kéo đổi độ rộng ô (chữ tự xuống dòng); nút tròn ở góc dưới = to / nhỏ cỡ chữ. iPhone: 1 nút góc, kéo ngang = độ rộng, kéo chéo = cỡ chữ.': 'iPad / computer: the flat handle on the right edge = box width (text wraps); the round corner handle = font size. iPhone: one corner handle, drag sideways = width, drag diagonally = font size.',
+    'iPad / máy tính: nút dẹt giữa cạnh phải hoặc cạnh trái = kéo đổi độ rộng ô (chữ tự xuống dòng); nút tròn ở góc dưới phải hoặc góc trên trái = to / nhỏ cỡ chữ – kéo được cả 2 chiều. iPhone: nút góc dưới phải và góc trên trái, kéo ngang = độ rộng, kéo chéo = cỡ chữ.': 'iPad / computer: the flat handle on the right or left edge = box width (text wraps); the round handle at the bottom-right or top-left corner = font size – drag from either side. iPhone: bottom-right and top-left corner handles, drag sideways = width, diagonally = font size.',
     'Chữ / Nền': 'Text / Fill',
     'Công cụ chữ: chọn Chữ hoặc Nền rồi chọn màu; ▾ = cỡ chữ, căn lề, độ mờ nền và chữ riêng.': 'Text tool: choose Text or Fill, then a color; ▾ = font size, alignment, separate fill and text opacity.',
     'Xoá': 'Delete',

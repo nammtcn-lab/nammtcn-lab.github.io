@@ -509,8 +509,11 @@ function handles(o) {
     { k: 'sw', x: r.x, y: r.y + r.h }, { k: 'se', x: r.x + r.w, y: r.y + r.h + s },
     { k: 'sk', x: r.x + r.w, y: r.y + r.h / 2 + s }]; }   // nút ↕ giữa cạnh phải: kéo lên / xuống để vát khung
   if (o.t === 'text') { const t = textMetrics(o);
-    if (WIDE) return [{ k: 'tw', x: o.x + t.bw, y: o.y + t.bh / 2 }, { k: 'ts', x: o.x + t.bw, y: o.y + t.bh }];
-    return [{ k: 'tc', x: o.x + t.bw, y: o.y + t.bh }]; }   // iPhone: 1 nút góc, kéo ngang = độ rộng, kéo chéo = cỡ chữ
+    // Nam 09/12/2026: thêm nút bên trái để kéo được 2 chiều (chữ gắn số thì vị trí theo số nên không có)
+    const left = !(o.att && getObj(o.att)?.t === 'num');
+    if (WIDE) return [{ k: 'tw', x: o.x + t.bw, y: o.y + t.bh / 2 }, { k: 'ts', x: o.x + t.bw, y: o.y + t.bh },
+      ...(left ? [{ k: 'tw2', x: o.x, y: o.y + t.bh / 2 }, { k: 'ts2', x: o.x, y: o.y }] : [])];
+    return [{ k: 'tc', x: o.x + t.bw, y: o.y + t.bh }, ...(left ? [{ k: 'tc2', x: o.x, y: o.y }] : [])]; }   // iPhone: 1 nút góc, kéo ngang = độ rộng, kéo chéo = cỡ chữ
   return [];
 }
 function hitHandle(o, sx, sy) {
@@ -535,7 +538,7 @@ function paintSelection() {
       ctx.moveTo(q.x - R * 0.32, q.y + R * 0.25); ctx.lineTo(q.x, q.y + R * 0.6); ctx.lineTo(q.x + R * 0.32, q.y + R * 0.25);
       ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); continue;
     }
-    if (h.k === 'tw') { const hw = IS_TOUCH ? 6 : 5, hh = IS_TOUCH ? 14 : 11; rrPath(ctx, q.x - hw, q.y - hh, hw * 2, hh * 2, hw); }
+    if (h.k === 'tw' || h.k === 'tw2') { const hw = IS_TOUCH ? 6 : 5, hh = IS_TOUCH ? 14 : 11; rrPath(ctx, q.x - hw, q.y - hh, hw * 2, hh * 2, hw); }
     else ctx.arc(q.x, q.y, IS_TOUCH ? 9 : 6, 0, Math.PI * 2);
     ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#2563eb'; ctx.stroke();
   }
@@ -847,7 +850,21 @@ function dragHandle(o, k, a, p, g) {
     o.x = fx; o.y = fy; o.w = p.x - fx; o.h = py - fy; return;
   }
   if (o.t === 'text') {
-    const dx = p.x - g.p0.x, dy = p.y - g.p0.y, t0 = textMetrics(a);
+    const L2 = k.endsWith('2'), kk = L2 ? k.slice(0, -1) : k;   // nút bên trái: kéo ngược chiều, giữ cố định góc đối diện
+    const dx = (p.x - g.p0.x) * (L2 ? -1 : 1), dy = (p.y - g.p0.y) * (L2 ? -1 : 1), t0 = textMetrics(a);
+    if (L2) {
+      if (a.att && !a.free && getObj(a.att)?.t === 'arrow') o.free = true;
+      dragText(o, a, kk, g, dx, dy, t0);
+      const t1 = textMetrics({ ...o, text: o.text || ' ' }), ta0 = textMetrics({ ...a, text: a.text || ' ' });
+      o.x = a.x + ta0.bw - t1.bw;
+      if (g.tmode === 'size') o.y = a.y + ta0.bh - t1.bh;
+      syncAtt(); return;
+    }
+    dragText(o, a, kk, g, dx, dy, t0);
+  }
+}
+function dragText(o, a, k, g, dx, dy, t0) {
+  {
     // hướng kéo quyết định việc làm (chốt 1 lần mỗi lượt kéo): gần như ngang = độ rộng, có xuống/lên = cỡ chữ
     if (k === 'tw') g.tmode = 'width';            // nút cạnh phải: chỉ đổi độ rộng
     else if (k === 'ts') g.tmode = 'size';         // nút góc: chỉ đổi cỡ chữ
@@ -1921,4 +1938,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   });
   window.__reloadIfNeeded = () => { if (needReload) location.reload(); };
 }
-window.NAM = { S, prefs, renderExport, DB, handles, hitHandle, getObj }; // để kiểm thử
+window.NAM = { S, prefs, renderExport, DB, handles, hitHandle, getObj, toScr }; // để kiểm thử
