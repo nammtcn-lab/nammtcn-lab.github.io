@@ -266,7 +266,10 @@ h2 { font-size: 18px; margin: 8px 0 -6px; }
 #ta { touch-action: none; }
 
 /* ---------- v1.8: ⓘ Giới thiệu · Hướng dẫn (cùng kiểu EasyPlan) ---------- */
-.brand .info-btn { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--text); display: flex; align-items: center; justify-content: center; }
+.brand .lang-sw { margin-left: auto; display: flex; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; padding: 3px; gap: 2px; }
+.brand .lang-sw button { border: 0; background: none; font: 700 13px/1 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--muted, #64707d); padding: 0 10px; height: 34px; border-radius: 999px; cursor: pointer; }
+.brand .lang-sw button.on { background: var(--pri); color: #fff; }
+.brand .info-btn { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--text); display: flex; align-items: center; justify-content: center; }
 .brand .info-btn:hover { border-color: var(--pri); color: var(--pri); }
 .note .lock svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 4px; }
 .guidelink .gi svg { width: 22px; height: 22px; color: var(--pri); }
