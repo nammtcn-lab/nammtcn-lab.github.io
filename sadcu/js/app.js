@@ -232,6 +232,7 @@ const toW = (s) => [(s[0] - W / 2) / view.z + view.cx, (H / 2 - s[1]) / view.z +
 const C_PRE = () => isLight() ? '#7632F7' : '#c4b5fd';
 const C_SEL = () => isLight() ? '#7632F7' : '#b79cff';
 const C_SNAP = () => isLight() ? '#0b8f55' : '#2bf598';
+const C_GUIDE = () => isLight() ? '#c026d3' : '#e879f9'; // nét gióng hồng tím
 
 function render() {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -393,6 +394,7 @@ function drawSnap(c) {
   const p = toS(s.p), col = C_SNAP();
   c.save(); c.strokeStyle = col; c.lineWidth = 2; c.setLineDash([]);
   if (s.guides) {
+    c.strokeStyle = C_GUIDE();
     c.save(); c.setLineDash([4, 5]); c.lineWidth = 1; c.globalAlpha = 0.8;
     for (const g of s.guides) { const a = toS(add(g.o, mul(g.d, -1e6))), b = toS(add(g.o, mul(g.d, 1e6))); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); if (g.trk) { const o = toS(g.o); c.beginPath(); c.moveTo(o[0] - 4, o[1] - 4); c.lineTo(o[0] + 4, o[1] + 4); c.moveTo(o[0] + 4, o[1] - 4); c.lineTo(o[0] - 4, o[1] + 4); c.stroke(); } }
     c.restore();
@@ -791,18 +793,19 @@ function circleTool() {
     get base() { return c0; },
     prompt: () => [c0 ? 'Chạm để chốt bán kính, hoặc gõ số' : 'Chạm tâm, hoặc kéo từ tâm ra', c0 ? [{ t: 'Gõ R', on: !dia, f: () => { dia = false; refreshPrompt(); } }, { t: 'Gõ Ø', on: dia, f: () => { dia = true; refreshPrompt(); } }] : []],
     down(sp) { down = { sp, p: snapAt(sp).p }; },
-    move(sp) { snapRes = snapAt(sp, c0); cur = snapRes.p; redraw(); },
+    move(sp) { if (c0) { snapRes = null; cur = T.rPt(sp); } else { snapRes = snapAt(sp); cur = snapRes.p; } redraw(); },
+    /* bán kính chỉ kéo theo phương X hoặc Y (0/90/180/270°), không bắt điểm, tròn theo bước lưới */
+    rPt(sp) { const w = toW(sp), v = sub(w, c0), x = Math.abs(v[0]) >= Math.abs(v[1]); const L = gridR(Math.abs(x ? v[0] : v[1])) || 0, sg = Math.sign(x ? v[0] : v[1]) || 1; return x ? [c0[0] + sg * L, c0[1]] : [c0[0], c0[1] + sg * L]; },
     up(sp) {
-      const p = snapAt(sp, c0).p;
-      if (!c0 && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { c0 = down.p; T.make(dist(p, c0)); return; }
-      if (!c0) { c0 = p; refreshPrompt(); redraw(); return; }
-      T.make(dist(p, c0));
+      if (!c0 && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { c0 = down.p; T.make(dist(T.rPt(sp), c0)); return; }
+      if (!c0) { c0 = snapAt(sp).p; refreshPrompt(); redraw(); return; }
+      T.make(dist(T.rPt(sp), c0));
     },
-    make(r) { if (r < 1e-6) return; snapshot(); addEnt({ t: 'circle', c: c0, r }, 'circle'); afterChange(); c0 = null; refreshPrompt(); redraw(); },
+    make(r) { if (r < 1e-6) return; snapshot(); const e = addEnt({ t: 'circle', c: c0, r }, 'circle'); afterChange(); c0 = null; sel = new Set([e.id]); setTool('sel'); },
     number(str) { if (!c0) { const v = parseVec(str); if (!v || !v.abs) return false; c0 = v.abs; refreshPrompt(); redraw(); return true; } const r = Number(str); if (!(r > 0)) return false; T.make(dia ? r / 2 : r); return true; },
     undoStep() { if (!c0) return false; c0 = null; refreshPrompt(); return true; },
     cancel() { c0 = null; refreshPrompt(); },
-    draw(c, V) { if (c0 && cur) { const r = dist(c0, cur); drawEnt(c, V, { t: 'circle', c: c0, r }, { color: C_PRE(), lwpx: 1.3 }); const s = toS(cur); label(c, s[0] + 46, s[1] - 28, `R ${fmtNum(r)} · Ø ${fmtNum(r * 2)}`); } },
+    draw(c, V) { if (c0 && cur) { const r = dist(c0, cur); drawEnt(c, V, { t: 'circle', c: c0, r }, { color: C_PRE(), lwpx: 1.3 }); const s = toS(cur), o = toS(c0); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 5]); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(s[0], s[1]); c.stroke(); c.restore(); label(c, s[0] + 46, s[1] - 28, `R ${fmtNum(r)} · Ø ${fmtNum(r * 2)}`); } },
   };
   return T;
 }
@@ -929,14 +932,14 @@ function xformTool({ kind }) {
   const op = (p) => {
     if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }];
     if (kind === 'rotate') { let t = ang(sub(p, base)); if (SET.rstep > 0 && (!sk || sk === 'trk')) { const s = SET.rstep * Math.PI / 180; t = Math.round(t / s) * s; } return ['rot', { c: base, t }]; }
-    if (kind === 'mirror') return ['mir', { a: base, b: p }];
+    if (kind === 'mirror') { const v = sub(p, base); return ['mir', { a: base, b: add(base, Math.abs(v[0]) >= Math.abs(v[1]) ? [1, 0] : [0, 1]) }]; } // chỉ lật theo trục X hoặc Y
     const ref = Math.max(dist(base, [bb0[0], bb0[1]]), dist(base, [bb0[2], bb0[3]]), dist(base, [bb0[0], bb0[3]]), dist(base, [bb0[2], bb0[1]])) || 1;
     return ['scale', { c: base, k: Math.max(0.001, dist(p, base) / ref) }];
   };
-  for (const e of ents) if (kind !== 'copy') hide.add(e.id);
+  for (const e of ents) if (kind !== 'copy' && !keep) hide.add(e.id);
   const T = {
     btn: 'sel', num: true, grips: false,
-    kpLab: () => !base ? 'Điểm gốc x,y' : kind === 'rotate' ? 'Góc (độ)' : kind === 'scale' ? (byW ? 'Rộng mới (mm)' : 'Hệ số') : kind === 'mirror' ? 'Góc trục (độ)' : 'Khoảng dời',
+    kpLab: () => !base ? 'Điểm gốc x,y' : kind === 'rotate' ? 'Góc (độ)' : kind === 'scale' ? (byW ? 'Rộng mới (mm)' : 'Hệ số') : kind === 'mirror' ? 'Trục lật' : 'Khoảng dời',
     get base() { return m2p || base; },
     prompt: () => {
       const chips = [{ t: 'Giữa 2 điểm', on: m2pOn, f: () => { m2pOn = !m2pOn; m2p = null; refreshPrompt(); } }];
@@ -947,7 +950,7 @@ function xformTool({ kind }) {
       let t;
       if (m2pOn) t = m2p ? 'Chạm điểm thứ hai, lấy trung điểm' : 'Giữa 2 điểm: chạm điểm thứ nhất';
       else if (!base) t = `${NAMES[kind]}: chạm điểm gốc`;
-      else t = kind === 'rotate' ? 'Xoay tay hoặc gõ góc' : kind === 'mirror' ? 'Chạm điểm thứ hai của trục lật' : kind === 'scale' ? 'Kéo để phóng to thu nhỏ, hoặc gõ số' : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
+      else t = kind === 'rotate' ? 'Xoay tay hoặc gõ góc' : kind === 'mirror' ? 'Kéo ngang hay dọc để chọn trục lật, chạm để chốt' : kind === 'scale' ? 'Kéo để phóng to thu nhỏ, hoặc gõ số' : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
       return [t, chips];
     },
     down() {},
@@ -976,7 +979,7 @@ function xformTool({ kind }) {
       if (!base) { const v = parseVec(str); if (!v || !v.abs) return false; base = v.abs; refreshPrompt(); return true; }
       const n = Number(str); sk = 'num';
       if (kind === 'rotate') { if (!isFinite(n)) return false; T.apply(add(base, dir(n * Math.PI / 180))); return true; }
-      if (kind === 'mirror') { if (!isFinite(n)) return false; T.apply(add(base, dir(n * Math.PI / 180))); return true; }
+      if (kind === 'mirror') return false;
       if (kind === 'scale') {
         if (!(n > 0)) return false; const w = bb0[2] - bb0[0]; const k = byW ? n / (w || 1) : n;
         const [, o0] = op(add(base, [1, 0])); void o0;
@@ -993,6 +996,7 @@ function xformTool({ kind }) {
       if (!base || !cur || dist(base, cur) < 1e-9) return;
       const [k, o] = op(cur);
       for (const e of ents) drawEnt(c, V, G.transform(e, k, o), { color: C_PRE() });
+      if (k === 'mir') { const a = toS(add(o.a, mul(sub(o.b, o.a), -1e6))), b = toS(add(o.a, mul(sub(o.b, o.a), 1e6))); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([6, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); return; }
       const a = toS(base), b = toS(cur);
       c.save(); c.strokeStyle = C_PRE(); c.setLineDash([4, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
       let txt;
@@ -1146,8 +1150,9 @@ $('ring').addEventListener('pointerdown', (ev) => {
   ev.preventDefault(); ev.stopPropagation(); closePops();
   const k = b.dataset.r;
   if (k === 'mir') { // chạm: lật tại cạnh trái · giữ: lật + copy, tự chọn trục
-    let long = false; const tm = setTimeout(() => { long = true; setTool('xf', { kind: 'mirror' }); toast('Lật + copy: chạm 2 điểm của trục lật'); }, 450);
-    const up = () => { clearTimeout(tm); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!long) ringAct('mir'); };
+    let long = false; const tm = setTimeout(() => { long = true; toast('Lật + copy: chạm điểm gốc, kéo ngang hay dọc để chọn trục'); }, 450);
+    /* chờ thả tay mới vào lệnh, để cú thả không bị tính là điểm gốc */
+    const up = () => { clearTimeout(tm); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!long) ringAct('mir'); else setTimeout(() => setTool('xf', { kind: 'mirror' }), 0); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
   }
   if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
