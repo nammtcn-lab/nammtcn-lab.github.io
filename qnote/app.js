@@ -1831,7 +1831,7 @@ function startMic() {
   const o = getObj(editing?.id); if (!o) return;
   micBase = ta.value;
   const r = new SR();
-  r.lang = 'vi-VN'; r.interimResults = true; r.continuous = true;
+  r.lang = window.QN_LANG === 'en' ? (navigator.language && !/^vi/i.test(navigator.language) ? navigator.language : 'en-US') : 'vi-VN'; r.interimResults = true; r.continuous = true;
   r.onresult = (ev) => {
     let txt = '';
     for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
