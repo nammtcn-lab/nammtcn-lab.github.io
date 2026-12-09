@@ -185,13 +185,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ring.dragging > button { opacity: .25; }
 @media (pointer: coarse) { .ring > button { width: 44px; height: 44px; } }
 /* ---------- thanh kéo được ---------- */
-.hdl { flex: none; width: 14px; height: 30px; margin: 0 2px; border-radius: 8px; cursor: grab; touch-action: none; background: radial-gradient(circle, #b3bac5 1.2px, transparent 1.6px) 0 0/7px 7px; opacity: .8; }
-.tools .hdl { width: 30px; height: 14px; margin: 2px 0; }
 .hdl:active { cursor: grabbing; background-color: rgba(118,50,247,.1); }
 .moved { transform: none !important; right: auto !important; bottom: auto !important; }
 .brand-b .lg { width: 30px; height: 30px; margin: 0; }
 .brand-b { padding: 0 6px !important; }
-.keypad .hdl { display: block; width: 44px; height: 12px; margin: 0 auto 5px; }
 .sr { display: flex; gap: 6px; align-items: center; } .sr .seg { flex: 1; }
 .stp { flex: none; display: flex; align-items: center; height: 34px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
 .stp button { width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; font-size: 17px; color: var(--pri); }
@@ -201,3 +198,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* màn hẹp (iPad dọc): dòng nhắc xuống dưới thanh trên để không đè nút */
 @media (max-width: 1180px) and (min-width: 768px) { .prompt { top: calc(var(--safe-t) + 70px); max-width: calc(100vw - 150px); } }
 .prompt .chips { flex-wrap: wrap; }
+/* chấm kéo: 3 chấm nhỏ một hàng */
+.hdl { flex: none; align-self: center; width: 10px; height: 22px; margin: 0 0 0 2px; border-radius: 6px; cursor: grab; touch-action: none; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) center top/10px 7.33px repeat-y; opacity: .75; }
+.tools .hdl, .keypad .hdl { width: 22px; height: 10px; margin: 2px auto 0; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) left center/7.33px 10px repeat-x; }
+.keypad .hdl { display: block; margin: 0 auto 5px; }
+.hdl:active { cursor: grabbing; opacity: 1; }
+/* logo: chỉ cái mặt vuông trên nền ghi bo tròn */
+.top-l { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.top-l .brand-b { justify-content: center; align-items: center; width: 46px; height: 46px; min-width: 0; padding: 0 !important; border-radius: 15px; background: #e4e6ea; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
+.top-l .brand-b:hover { background: #dcdfe4; }
+.top-l .brand-b .lg { width: 32px; height: 32px; }

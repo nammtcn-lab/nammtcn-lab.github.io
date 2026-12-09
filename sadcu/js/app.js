@@ -1007,8 +1007,8 @@ function xformTool({ kind }) {
 function offsetTool() {
   const ents = selEnts().filter((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   if (!ents.length) { toast('Offset dùng cho line, polyline, rectang, circle'); return null; }
-  let fixed = SET.lastOff || null, cur = null, free = !fixed, forceCur = null;
-  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...ents.map((e) => G.distEntity(cur, e))); const st = view.z > 2 ? 1 : view.z > 0.3 ? 5 : 10; return Math.max(st, Math.round(d / st) * st); };
+  let fixed = null, cur = null, free = true, forceCur = null; // luôn bắt đầu kéo tự do
+  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...ents.map((e) => G.distEntity(cur, e))); return Math.max(5, Math.round(d / 5) * 5); // bước 5 ly };
   const make = (d) => ents.map((e) => G.offsetEntity(e, d, cur)).filter(Boolean);
   const closed = ents.every((e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl));
   // iPad: gõ số xong bấm Ra ngoài / Vào trong, khỏi chạm chọn phía
@@ -1024,7 +1024,7 @@ function offsetTool() {
       cur = forceCur || toW(sp); forceCur = null; const d = dNow(); if (!(d > 0)) return;
       const out = make(d); if (!out.length) return toast('Offset quá lớn, hình bị triệt tiêu');
       snapshot(); const ids = out.map((n) => { delete n.id; return addEnt(n, null).id; }); afterChange();
-      SET.lastOff = d; saveSet(); sel = new Set(ids); setTool('sel');
+      sel = new Set(ids); setTool('sel');
     },
     number(str) { const n = Number(str); if (!(n > 0)) return false; fixed = n; free = false; refreshPrompt(); redraw(); return true; },
     cancel() { setTool('sel'); },
@@ -1318,12 +1318,12 @@ function showCoord(sp) { const w = toW(sp); const st = [10, 50, 100, 500].find((
 
 
 // ================= THANH KÉO ĐẶT CHỖ THUẬN TAY =================
-const POS = JSON.parse(LS.getItem('sadcu-pos') || '{}');
+const POS = JSON.parse(LS.getItem('sadcu-pos') || '{}'); delete POS.barL;
 function placeBar(el, x, y) {
   const r = el.getBoundingClientRect(); x = Math.max(4, Math.min(innerWidth - r.width - 4, x)); y = Math.max(4, Math.min(innerHeight - r.height - 4, y));
   el.classList.add('moved'); el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
-for (const id of ['barL', 'barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
+for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
   const el = $(id); if (!el) continue;
   const h = document.createElement('span'); h.className = 'hdl'; h.title = 'Kéo để đặt thanh này chỗ thuận tay (chạm 2 lần để về chỗ cũ)';
   el.insertBefore(h, el.firstChild);
