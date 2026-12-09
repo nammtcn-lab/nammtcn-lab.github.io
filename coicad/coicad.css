@@ -413,7 +413,7 @@ body:not(.has-file) #bHome { display: none; }
 .dn-amts { display: flex; justify-content: center; gap: 6px; margin-bottom: 12px; }
 .dn-amts button { min-width: 56px; padding: 6px 10px; border-radius: 999px; border: 1px solid #e2d6fb; background: #fff; color: #7632F7; font-weight: 600; font-size: 13.5px; }
 .dn-amts button.on { background: linear-gradient(120deg, #7A4FE0, #D8558F); color: #fff; border-color: transparent; }
-#dnQr { width: 232px; height: 232px; border-radius: 14px; border: 1px solid #eee; padding: 8px; background: #fff; }
+#dnQr { width: 186px; height: 186px; border-radius: 14px; border: 1px solid #eee; padding: 8px; background: #fff; }
 .dn-amt { margin: 8px 0 2px; font-size: 15px; }
 .dn-amt b { color: #7632F7; }
 .dn-acc { margin: 0 0 10px; font-size: 12.5px; color: #475569; }
@@ -424,3 +424,11 @@ body:not(.has-file) #bHome { display: none; }
 .donate { margin-top: 0; }
 @media (max-width: 767px) { .card { padding-top: 26px; padding-bottom: 18px; } .lead { margin-bottom: 22px !important; } }
 @media (max-width: 767px) { .card { aspect-ratio: auto; min-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 92px); } .mid { margin: 18px 0; } }
+
+/* popup donate thanh hơn */
+.dn-card { width: min(310px, 100%); padding: 30px 22px 26px; }
+.dn-sub { margin: 2px 4px 18px; }
+.dn-amts { margin-bottom: 18px; }
+.dn-amt { margin-top: 14px; }
+.dn-acc { margin-bottom: 14px; }
+.dn-thanks { margin-top: 18px; }
