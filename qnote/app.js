@@ -140,10 +140,17 @@ async function addFiles(files, fresh = S.screen === 'home', board = false) {
     } catch (e) { toast('Không mở được ảnh ' + (f.name || '') + ' (định dạng không hỗ trợ)'); }
   }
   if (added > 1) toast('Đã mở ' + added + ' ảnh – bấm ‹ › ở dưới để chuyển ảnh');
-  // có ảnh thật rồi → bỏ các trang trắng chưa vẽ gì cho gọn
-  if (added && !board) {
-    const empties = S.images.filter((x) => x.board && !x.objects.length && !newIds.has(x.id)).map((x) => x.id);
-    if (empties.length) { await removeImages(empties); showEditor(Math.max(0, S.images.findIndex((x) => newIds.has(x.id)))); }
+  // có ảnh thật rồi → bỏ các trang trắng chưa vẽ gì cho gọn; quá 10 ảnh thì xoá ảnh cũ nhất
+  if (added) {
+    const drop = board ? [] : S.images.filter((x) => x.board && !x.objects.length && !newIds.has(x.id)).map((x) => x.id);
+    const rest = S.images.filter((x) => !drop.includes(x.id));
+    const over = rest.length - MAX_KEEP;
+    if (over > 0) {                                   // xoá ảnh cũ trước; chọn quá 10 ảnh một lúc thì giữ 10 ảnh cuối
+      const old = rest.filter((x) => !newIds.has(x.id)), fresh = rest.filter((x) => newIds.has(x.id));
+      drop.push(...old.concat(fresh).slice(0, over).map((x) => x.id));
+      if (over > old.length) toast('Quicknote giữ tối đa ' + MAX_KEEP + ' ảnh – đã mở ' + MAX_KEEP + ' ảnh cuối');
+    }
+    if (drop.length) { await removeImages(drop); showEditor(Math.max(0, S.images.findIndex((x) => newIds.has(x.id)))); }
   }
 }
 
@@ -158,10 +165,10 @@ function boardFile() {
   // trang trong suốt: trên màn hình thấy luôn nền chấm sẵn của giao diện; xuất ảnh thì tô nền trắng (Nam 08/12/2026)
   return new Promise((res) => c.toBlob((b) => res(new File([b], 'trang-trang.png', { type: 'image/png' })), 'image/png'));
 }
-const MAX_KEEP = 30;
+const MAX_KEEP = 10;                                 // lượt ảnh giữ 10 ảnh mới nhất – thêm mới thì xoá cái cũ nhất (Nam 09/12/2026)
 async function openBoard() {
   if (S.screen === 'editor') { await addFiles([await boardFile()], false, true); return; }
-  // đọc lượt cũ MỘT lần; bỏ trang trắng chưa vẽ; chỉ giữ 30 ảnh mới nhất cho nhẹ máy (iPad từng sập khi lượt có 70 ảnh)
+  // đọc lượt cũ MỘT lần; bỏ trang trắng chưa vẽ; chỉ giữ 10 ảnh mới nhất cho nhẹ máy (iPad từng sập khi lượt có 70 ảnh)
   const recs = (await DB.byFolder(SESSION)).sort((a, b) => a.created - b.created);
   if (recs.length) {
     const f = (await DB.all('folders')).find((x) => x.id === SESSION) || { id: SESSION, name: 'Ảnh đang làm', created: Date.now(), updated: Date.now() };
