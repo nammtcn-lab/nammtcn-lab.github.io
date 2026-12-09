@@ -1553,9 +1553,10 @@ function colorPick(anchor, cur, done) {
     bar.appendChild(b);
   }
   document.body.appendChild(bar);
-  const r = anchor.getBoundingClientRect(), h = bar.offsetHeight;
-  bar.style.left = Math.round(r.left - bar.offsetWidth - 10) + 'px';
-  bar.style.top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2))) + 'px';
+  /* đặt ngoài mép trái bảng layer, cách ~3mm (11px), cạnh trên ngang cạnh trên bảng */
+  const pan = anchor.closest('.pop') || anchor, r = pan.getBoundingClientRect(), h = bar.offsetHeight;
+  bar.style.left = Math.round(Math.max(8, r.left - bar.offsetWidth - 11)) + 'px';
+  bar.style.top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, r.top))) + 'px';
   const off = (ev) => { if (!bar.contains(ev.target) && ev.target !== anchor) { bar.remove(); removeEventListener('pointerdown', off, true); } };
   setTimeout(() => addEventListener('pointerdown', off, true), 0);
 }
