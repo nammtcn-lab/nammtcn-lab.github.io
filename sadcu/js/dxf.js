@@ -390,6 +390,13 @@ export function writeDxf(doc, opts = {}) {
         ent('MTEXT', MS, L, 'AcDbMText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(41, 0);
         const am = { tl: 1, tc: 2, tr: 3, ml: 4, mc: 5, mr: 6, bl: 7, bc: 8, br: 9 }[e.at || 'bl'] || 7;
         w(71, am); w(72, 1); w(1, encode(lines.join('\\P'))); w(7, 'Standard'); w(11, Math.cos(e.a || 0)); w(21, Math.sin(e.a || 0)); w(31, 0);
+        if (e.ld) { // leader: 2 nét + mũi tên đặc
+          const [t, k, en] = e.ld, ux = t[0] - k[0], uy = t[1] - k[1], ul = Math.hypot(ux, uy) || 1, AL = e.h * 0.6, W = AL * 0.36;
+          const dx = ux / ul, dy = uy / ul, bx = t[0] - dx * AL, by = t[1] - dy * AL;
+          for (const [a, b] of [[[bx, by], k], [k, en]]) { ent('LINE', MS, L, 'AcDbLine', e); w(10, a[0]); w(20, a[1]); w(30, 0); w(11, b[0]); w(21, b[1]); w(31, 0); }
+          const q = [t, [bx - dy * W, by + dx * W], [bx + dy * W, by - dx * W]]; q.push(q[2]);
+          ent('SOLID', MS, L, 'AcDbTrace', e); for (let i = 0; i < 4; i++) { w(10 + i, q[i][0]); w(20 + i, q[i][1]); w(30 + i, 0); }
+        }
         break;
       }
       case 'dim': {
