@@ -1,0 +1,19 @@
+{
+  "name": "Xem CAD · DWG, DXF",
+  "short_name": "Xem CAD",
+  "description": "Xem bản vẽ DWG, DXF ngay trên trình duyệt",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1e2329",
+  "theme_color": "#1e2329",
+  "icons": [
+    { "src": "anh/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "anh/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "anh/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "image/vnd.dwg": [".dwg"], "image/vnd.dxf": [".dxf"] } }
+  ]
+}
