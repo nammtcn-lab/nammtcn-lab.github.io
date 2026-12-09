@@ -115,7 +115,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; max-width: 300px; margin: 0 auto; }
 .feats span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 2px; border-radius: 14px; background: #F8FAFD; border: 1px solid var(--w-border); font-size: 13px; color: var(--w-text2); }
 .feats svg { width: 22px; height: 22px; fill: none; stroke: var(--w-primary); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.links { width: 100%; max-width: 300px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding-top: 18px; border-top: 1px solid var(--w-border); }
+.links { width: 100%; max-width: 300px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.split { width: 100%; max-width: 300px; height: 1px; margin: 0; border: 0; background: #D9DEE5; }
 .links button, .links a { white-space: nowrap; text-align: center; padding-left: 4px !important; padding-right: 4px !important; border: 1px solid #D6D9FC; background: #fff; border-radius: 999px; padding: 6px 14px; font-size: 13.5px; color: var(--w-primary); text-decoration: none; }
 .links button:hover, .links a:hover { border-color: var(--w-primary); }
 .lib { margin: 12px 0 0; font-size: 12px; color: var(--w-muted); }
