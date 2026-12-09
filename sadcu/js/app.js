@@ -426,6 +426,16 @@ function hitEnt(sp) {
   });
   return best;
 }
+/* bắt điểm nhưng chỉ cho đi theo trục X hoặc Y tính từ b (không polar 15°, không gióng xiên) */
+function snapAxis(sp, b) {
+  const o = SET.ortho; SET.ortho = true;
+  try {
+    const r = snapAt(sp, b, null); if (r.k === 'from') return r;
+    const v = sub(r.p, b); r.p = Math.abs(v[0]) >= Math.abs(v[1]) ? [r.p[0], b[1]] : [b[0], r.p[1]];
+    if (r.guides) r.guides = r.guides.filter((g) => Math.abs(g.d[0]) < 1e-9 || Math.abs(g.d[1]) < 1e-9);
+    return r;
+  } finally { SET.ortho = o; }
+}
 function gripsOf(e) {
   const out = [];
   const g = (p, kind, data) => out.push({ p, kind, e, ...data });
@@ -543,7 +553,7 @@ function selTool() {
       if (st.mode === 'drag') {
         snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
       }
-      if (st.mode === 'grip') { snapRes = snapAt(sp, st.g.p, null); st.cur = snapRes.p; gripApply(st, false); redraw(); }
+      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); st.cur = snapRes.p; gripApply(st, false); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
@@ -927,7 +937,7 @@ function xformTool({ kind }) {
   let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0, sk = null;
   const bb0 = ents.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
   // Copy luôn theo trục X hoặc Y
-  const snapX = (sp, b) => { if (kind !== 'copy' || !b) return snapAt(sp, b); const o = SET.ortho; SET.ortho = true; try { const r = snapAt(sp, b); if (r.k && r.k !== 'trk') { const v = sub(r.p, b); r.p = Math.abs(v[0]) >= Math.abs(v[1]) ? [r.p[0], b[1]] : [b[0], r.p[1]]; } return r; } finally { SET.ortho = o; } };
+  const snapX = (sp, b) => kind !== 'copy' || !b ? snapAt(sp, b) : snapAxis(sp, b);
   const NAMES = { move: 'Move', copy: 'Copy', rotate: 'Xoay', mirror: 'Mirror', scale: 'Scale' };
   const op = (p) => {
     if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }];
