@@ -1857,6 +1857,40 @@ micBtn.addEventListener('click', () => {
   if (editing) ta.focus({ preventScroll: true });
 });
 
+/* ------------------------------------------------------------------ Donate cho tác giả (Nam 09/12/2026) */
+// Mã VietQR (MB Bank) điền sẵn số tiền + lời nhắn, tự tạo ngay trên máy – giống coicad.
+const DN = { bin: '970422', acc: '10988504858', msg: 'Goodjob man' };
+function dnCrc16(str) {
+  let c = 0xFFFF;
+  for (const ch of new TextEncoder().encode(str)) { c ^= ch << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+const dnTlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+function vietQr(amount) {
+  const acct = dnTlv('00', 'A000000727') + dnTlv('01', dnTlv('00', DN.bin) + dnTlv('01', DN.acc)) + dnTlv('02', 'QRIBFTTA');
+  const body = dnTlv('00', '01') + dnTlv('01', '12') + dnTlv('38', acct) + dnTlv('53', '704') + dnTlv('54', String(amount)) + dnTlv('58', 'VN') + dnTlv('62', dnTlv('08', DN.msg)) + '6304';
+  return body + dnCrc16(body);
+}
+async function drawDonateQr(amount) {
+  $('#dnAmt').textContent = amount.toLocaleString('vi-VN') + ' đ';
+  const { default: qrcode } = await import('./qrcode.mjs');
+  const q = qrcode(0, 'M'); q.addData(vietQr(amount)); q.make();
+  const cv = $('#dnQr'), n = q.getModuleCount(), px = Math.floor(232 * 2 / n), size = px * n;
+  cv.width = cv.height = size;
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#16202c';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(c * px, r * px, px, px);
+}
+$('#donateBtn').onclick = () => { $('#donate').hidden = false; drawDonateQr(+$('#dnAmts .on').dataset.amt); };
+$('#dnX').onclick = () => { $('#donate').hidden = true; };
+$('#donate').addEventListener('click', (e) => { if (e.target.id === 'donate') $('#donate').hidden = true; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#donate').hidden) $('#donate').hidden = true; });
+$('#dnAmts').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-amt]'); if (!b) return;
+  for (const x of $('#dnAmts').children) x.classList.toggle('on', x === b);
+  drawDonateQr(+b.dataset.amt);
+});
+$('#dnCopy').onclick = () => { navigator.clipboard?.writeText(DN.acc); toast('Đã chép số tài khoản ' + DN.acc + ' (MB Bank)'); };
+
 /* ------------------------------------------------------------------ Thông báo */
 let toastT = 0;
 function toast(msg) {
