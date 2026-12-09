@@ -517,6 +517,7 @@ function arrowGeom(o) {
   return { len, head, hw, ux, uy, bx: o.x2 - ux * head, by: o.y2 - uy * head };
 }
 function labelPos(o, t) {
+  if (o.label && o.label.pos) return o.label.pos; // đã được kéo tay
   // ô chữ ở đuôi mũi tên, phía ngược hướng mũi tên chỉ (như Quicknote)
   const dx = o.x2 - o.x1, dy = o.y2 - o.y1, gap = o.lw * 5;
   if (Math.abs(dx) >= Math.abs(dy)) return { x: dx > 0 ? o.x1 - t.bw - gap : o.x1 + gap, y: o.y1 - t.bh / 2 };
@@ -593,7 +594,7 @@ function objBox(o) {
     xs = [A.x, B.x, A.x + nx * off, B.x + nx * off]; ys = [A.y, B.y, A.y + ny * off, B.y + ny * off];
   } else if (o.t === 'arrow' || o.t === 'line') {
     xs = [o.x1, o.x2]; ys = [o.y1, o.y2];
-    if (o.label && o.label.text) { const t = textMetrics(o.label), p = labelPos(o, t); xs.push(p.x, p.x + t.bw); ys.push(p.y, p.y + t.bh); }
+    if (o.label && o.label.text) { const t = textMetrics(o.label), p = labelPos(o, t); return { x0: p.x, y1: p.y + t.bh }; } // × nằm ở góc ô chữ
   } else if (o.t === 'rect') { const r = normRect(o); xs = [r.x, r.x + r.w]; ys = [r.y, r.y + r.h]; }
   else if (o.t === 'pen') { for (let i = 0; i < o.p.length; i += 2) { xs.push(o.p[i]); ys.push(o.p[i + 1]); } }
   else if (o.t === 'num') { xs = [o.x - o.r, o.x + o.r]; ys = [o.y - o.r, o.y + o.r]; }
@@ -912,8 +913,50 @@ async function doExport(r) {
   toast('Đã lưu ảnh ' + name);
 }
 
+// ---------------- Kéo ô chữ / đầu mũi tên ----------------
+// kéo ô chữ của mũi tên: đầu mũi tên giữ nguyên chỗ chỉ, đuôi bám theo mép ô chữ
+function attachTail(o) {
+  const t = textMetrics(o.label), p = o.label.pos;
+  const cx = p.x + t.bw / 2, cy = p.y + t.bh / 2, dx = o.x2 - cx, dy = o.y2 - cy;
+  const gap = o.lw * 2;
+  const k = Math.min(Math.abs(dx) > 1e-9 ? (t.bw / 2 + gap) / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-9 ? (t.bh / 2 + gap) / Math.abs(dy) : Infinity);
+  if (!(k < 1)) { o.x1 = cx; o.y1 = cy; return; }
+  o.x1 = cx + dx * k; o.y1 = cy + dy * k;
+}
+function hitDrag(X, Y) {
+  const P = toPage(X, Y), tol = (IS_TOUCH ? 16 : 10) / state.view.s;
+  for (let i = state.objs.length - 1; i >= 0; i--) {
+    const o = state.objs[i];
+    if (o.t === 'arrow') {
+      if (Math.hypot(P.x - o.x2, P.y - o.y2) <= tol) return { o, mode: 'head' };
+      if (o.label && o.label.text) {
+        const t = textMetrics(o.label), p = labelPos(o, t);
+        if (P.x >= p.x && P.x <= p.x + t.bw && P.y >= p.y && P.y <= p.y + t.bh) return { o, mode: 'label' };
+      } else if (Math.hypot(P.x - o.x1, P.y - o.y1) <= tol) return { o, mode: 'tail' };
+    } else if (o.t === 'text') {
+      const t = textMetrics(o);
+      if (P.x >= o.x && P.x <= o.x + t.bw && P.y >= o.y && P.y <= o.y + t.bh) return { o, mode: 'move' };
+    } else if (o.t === 'num') {
+      if (Math.hypot(P.x - o.x, P.y - o.y) <= o.r + tol * 0.3) return { o, mode: 'move' };
+    }
+  }
+  return null;
+}
+function dragMove(P) {
+  const g = gesture.drag, o = g.o, dx = P.x - g.last.x, dy = P.y - g.last.y;
+  g.last = P;
+  if (g.mode === 'head') { o.x2 += dx; o.y2 += dy; if (o.label && o.label.pos) attachTail(o); }
+  else if (g.mode === 'tail') { o.x1 += dx; o.y1 += dy; }
+  else if (g.mode === 'label') {
+    const t = textMetrics(o.label), p = labelPos(o, t);
+    o.label.pos = { x: p.x + dx, y: p.y + dy };
+    attachTail(o);
+  } else { o.x += dx; o.y += dy; }
+  requestDraw();
+}
+
 // ---------------- Cử chỉ ----------------
-const gesture = { active: false, pointers: new Map(), start: null, moved: false, lastTap: 0, pinch: null, drawing: false, pan: false };
+const gesture = { drag: null, active: false, pointers: new Map(), start: null, moved: false, lastTap: 0, pinch: null, drawing: false, pan: false };
 let spaceDown = false;
 const drawTool = () => ['pen', 'arrowtext', 'line', 'rect'].includes(state.tool);
 cv.addEventListener('pointerdown', (e) => {
@@ -930,11 +973,17 @@ cv.addEventListener('pointerdown', (e) => {
     gesture.moved = false;
     gesture.pan = e.button === 1 || e.button === 2 || spaceDown;
     gesture.drawing = false;
+    gesture.drag = null;
+    if (!gesture.pan && state.scene && state.notes) {
+      const d = hitDrag(e.clientX, e.clientY);
+      if (d) { gesture.drag = { ...d, last: toPage(e.clientX, e.clientY) }; return; }
+    }
     if (!gesture.pan && state.scene) {
       if (drawTool()) { noteDown(toPage(e.clientX, e.clientY)); gesture.drawing = true; }
       else if (state.tool === 'export') { state.exportRect = { x: e.clientX, y: e.clientY, w: 0, h: 0 }; gesture.drawing = true; }
     }
   } else if (gesture.pointers.size === 2) {
+    gesture.drag = null;
     if (gesture.drawing) { state.draft = null; state.exportRect = null; gesture.drawing = false; }
     const [a, b] = [...gesture.pointers.values()];
     gesture.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
@@ -950,6 +999,7 @@ cv.addEventListener('pointermove', (e) => {
     const st = gesture.start;
     if (!gesture.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 6) return;
     gesture.moved = true;
+    if (gesture.drag) { dragMove(toPage(e.clientX, e.clientY)); return; }
     if (gesture.drawing) {
       if (state.tool === 'export') { state.exportRect.w = e.clientX - state.exportRect.x; state.exportRect.h = e.clientY - state.exportRect.y; requestDraw(); }
       else noteMove(toPage(e.clientX, e.clientY), e.shiftKey);
@@ -982,6 +1032,7 @@ function endPointer(e) {
     const isTap = !gesture.moved && st && st.t && performance.now() - st.t < 450 && e.type === 'pointerup';
     const wasDrawing = gesture.drawing;
     gesture.active = false; gesture.pinch = null; gesture.drawing = false;
+    if (gesture.drag) { gesture.drag = null; requestDraw(true); return; }
     if (wasDrawing && !isTap) {
       if (state.tool === 'export') {
         const r = normRect(state.exportRect);

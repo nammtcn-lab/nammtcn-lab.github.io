@@ -1,7 +1,7 @@
 // Lưu sẵn app + bộ đọc DWG để lần sau mở nhanh và dùng được khi mất mạng.
-const CACHE = 'coicad-v17';
+const CACHE = 'coicad-v18';
 const FILES = [
-  './', 'index.html', 'coicad.css?v=17', 'js/app.js?v=17', 'js/tho-doc.js', 'js/dung-hinh.js', 'js/bang-ma.js',
+  './', 'index.html', 'coicad.css?v=18', 'js/app.js?v=18', 'js/tho-doc.js', 'js/dung-hinh.js', 'js/bang-ma.js',
   'lib/dist/libredwg-web.js', 'lib/wasm/libredwg-web.js', 'lib/wasm/libredwg-web.wasm',
   'manifest.webmanifest', 'anh/icon-192.png', 'anh/nam-chan-dung.png', 'anh/hocnghenoithat.png', 'anh/song-cong-rong.svg',
 ];
