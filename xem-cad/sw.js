@@ -1,7 +1,7 @@
 // Lưu sẵn app + bộ đọc DWG để lần sau mở nhanh và dùng được khi mất mạng.
-const CACHE = 'xem-cad-v10';
+const CACHE = 'xem-cad-v11';
 const FILES = [
-  './', 'index.html', 'xem-cad.css?v=10', 'js/app.js?v=10', 'js/tho-doc.js', 'js/dung-hinh.js', 'js/bang-ma.js',
+  './', 'index.html', 'xem-cad.css?v=11', 'js/app.js?v=11', 'js/tho-doc.js', 'js/dung-hinh.js', 'js/bang-ma.js',
   'lib/dist/libredwg-web.js', 'lib/wasm/libredwg-web.js', 'lib/wasm/libredwg-web.wasm',
   'manifest.webmanifest', 'anh/icon-192.png', 'anh/nam-chan-dung.png', 'anh/hocnghenoithat.png',
 ];
