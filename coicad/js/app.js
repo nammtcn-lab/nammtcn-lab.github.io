@@ -34,7 +34,7 @@ const state = {
 // ---------------- Worker ----------------
 let worker = null;
 function makeWorker() {
-  worker = new Worker(new URL('./tho-doc.js', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./tho-doc.js?v=22', import.meta.url), { type: 'module' });
   worker.onmessage = onWorker;
   worker.onerror = (e) => { hideLoading(); toast('Lỗi bộ đọc: ' + (e.message || 'không rõ')); setLibStatus('err'); };
   worker.postMessage({ type: 'init' });
@@ -386,10 +386,12 @@ function drawTexts(c, view, dpr, x0, x1, y0, y1) {
     }
     const wf = t.wf || 1, f = set.fileText;
     if (f !== 1) {
-      // thu / phóng chữ quanh GIỮA khối chữ (không quanh điểm đặt) → số vẫn nằm giữa dim, chữ không trôi khỏi leader
+      // thu / phóng chữ quanh giữa khối chữ theo chiều ngang → số vẫn nằm giữa dim, chữ không trôi khỏi leader
       if (t._mw == null) t._mw = Math.max(...lines.map((l) => c.measureText(l).width));
       const xc = align === 'left' ? t._mw / 2 : align === 'right' ? -t._mw / 2 : 0;
-      const yc = firstY + (n - 1) * pitch / 2 - 36;
+      // dọc: giữ mép bám (đáy chữ đặt trên đường dim vẫn nằm trên đường dim); ngang: giữ giữa
+      const vpos = t.k === 'M' ? ((t.at || 1) <= 3 ? 0 : (t.at || 1) <= 6 ? 1 : 2) : (t.va === 3 ? 0 : t.va === 2 ? 1 : 2);
+      const yc = vpos === 0 ? firstY - 72 : vpos === 1 ? firstY + (n - 1) * pitch / 2 - 36 : firstY + (n - 1) * pitch;
       const k0 = k / f;
       c.translate(xc * wf * (k0 - k), yc * (k0 - k));
     }
