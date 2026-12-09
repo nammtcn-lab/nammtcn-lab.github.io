@@ -72,7 +72,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* ---------- dòng nhắc ---------- */
-.prompt { position: fixed; z-index: 19; top: calc(var(--safe-t) + 12px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 340px);
+.prompt { position: fixed; z-index: 19; top: calc(var(--safe-t) + 12px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 340px); flex-wrap: wrap; row-gap: 6px; border-radius: 22px !important;
   display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 16px; border-radius: 999px; background: rgba(22,32,44,.86); color: #fff; font-size: 13.5px; box-shadow: var(--shadow); white-space: nowrap; }
 .prompt #pText { overflow: hidden; text-overflow: ellipsis; }
 .prompt .chips { display: flex; gap: 4px; }
@@ -197,3 +197,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stp button { width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; font-size: 17px; color: var(--pri); }
 .stp button:active { background: var(--pri-soft); }
 .stp output { min-width: 46px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* màn hẹp (iPad dọc): dòng nhắc xuống dưới thanh trên để không đè nút */
+@media (max-width: 1180px) and (min-width: 768px) { .prompt { top: calc(var(--safe-t) + 70px); max-width: calc(100vw - 150px); } }
+.prompt .chips { flex-wrap: wrap; }

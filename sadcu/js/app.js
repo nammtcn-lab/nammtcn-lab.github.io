@@ -1007,17 +1007,21 @@ function xformTool({ kind }) {
 function offsetTool() {
   const ents = selEnts().filter((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   if (!ents.length) { toast('Offset dùng cho line, polyline, rectang, circle'); return null; }
-  let fixed = SET.lastOff || null, cur = null, free = !fixed;
+  let fixed = SET.lastOff || null, cur = null, free = !fixed, forceCur = null;
   const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...ents.map((e) => G.distEntity(cur, e))); const st = view.z > 2 ? 1 : view.z > 0.3 ? 5 : 10; return Math.max(st, Math.round(d / st) * st); };
   const make = (d) => ents.map((e) => G.offsetEntity(e, d, cur)).filter(Boolean);
+  const closed = ents.every((e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl));
+  // iPad: gõ số xong bấm Ra ngoài / Vào trong, khỏi chạm chọn phía
+  const side = (out) => { const bb = selBB(ents); forceCur = out ? [bb[2] + (bb[2] - bb[0]) + 1000, bb[3] + (bb[3] - bb[1]) + 1000] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]; T.up([0, 0]); };
   const T = {
     btn: 'sel', num: true, grips: false, kpLab: () => 'Khoảng offset',
-    prompt: () => [free ? 'Kéo tay ra phía cần offset (hoặc gõ số), chạm để chốt' : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`,
-      [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } }]],
+    prompt: () => [free ? 'Kéo tay ra phía cần offset, hoặc gõ số vào ô dưới rồi ↵' : closed ? `Offset ${fmtNum(fixed)}: chạm phía cần offset, hoặc chọn` : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`,
+      [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } },
+        ...(closed && !free && fixed ? [{ t: 'Ra ngoài', go: true, f: () => side(true) }, { t: 'Vào trong', go: true, f: () => side(false) }] : [])]],
     down() {},
     move(sp) { cur = toW(sp); snapRes = null; redraw(); },
     up(sp) {
-      cur = toW(sp); const d = dNow(); if (!(d > 0)) return;
+      cur = forceCur || toW(sp); forceCur = null; const d = dNow(); if (!(d > 0)) return;
       const out = make(d); if (!out.length) return toast('Offset quá lớn, hình bị triệt tiêu');
       snapshot(); const ids = out.map((n) => { delete n.id; return addEnt(n, null).id; }); afterChange();
       SET.lastOff = d; saveSet(); sel = new Set(ids); setTool('sel');
