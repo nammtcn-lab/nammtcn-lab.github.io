@@ -47,7 +47,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tools { left: 10px; top: 50%; transform: translateY(-50%); flex-direction: column; padding: 5px; }
 .tools .sep { width: 24px; height: 1px; margin: 2px 0; }
 .tools button { width: 46px; height: 46px; }
-.ctx { left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 14px); }
+.ctx { left: 50%; top: 80px; }
+.ctx.locked button:not([data-cmd="lock"]) { opacity: .35; }
+.ctx .x { color: #ef4444 !important; }
+.ctx [data-cmd="lock"].on { color: var(--pri); }
 .ctx button { min-width: 48px; height: 48px; display: flex; flex-direction: column; gap: 1px; padding: 0 6px; }
 .ctx button i { display: block; font-style: normal; font-size: 10.5px; font-weight: 500; line-height: 1; }
 .ctx button svg { width: 21px; height: 21px; }
@@ -169,3 +172,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dn-copy { padding: 7px 16px; border-radius: 999px; border: 1px solid #e3e6ea; background: #fff; font-size: 13.5px; }
 
 .toast { position: fixed; z-index: 80; left: 50%; bottom: calc(var(--safe-b) + 80px); transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: rgba(22,32,44,.92); color: #fff; font-size: 13.5px; box-shadow: var(--shadow); max-width: calc(100vw - 30px); text-align: center; }
+
+.brand-b .lg { width: 26px; height: 26px; margin-right: 4px; }
+.hlogo { display: block; margin: 0 auto 8px; }

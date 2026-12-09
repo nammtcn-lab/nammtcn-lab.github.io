@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>sadcu · Vẽ CAD nhanh bằng ngón tay</title>
+<meta name="claude:search" content="sadcu là app vẽ bản vẽ CAD 2D bằng ngón tay, bút và chuột trên iPad, máy tính và điện thoại. Vẽ line, polyline, rectang bo góc, circle, tường, dim, chữ; bắt điểm như AutoCAD, gõ số trên thanh nhập con nhộng. Nền đen kiểu CAD hoặc ghi kiểu SketchUp, lưu DXF và xuất ảnh có khung tên.">
 <meta name="description" content="Vẽ nhanh bản vẽ nội thất 2D ngay trên iPad, điện thoại, máy tính: line, rectang bo góc, offset, dim theo tỷ lệ, xuất DXF mở tiếp bằng AutoCAD, SketchUp.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="anh/icon-192.png">
@@ -14,14 +15,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=1">
+<link rel="stylesheet" href="sadcu.css?v=2">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
 
 <!-- Thanh trên: logo + menu file -->
 <nav class="pill top-l" aria-label="Tệp">
-  <button id="bMenu" class="brand-b" type="button" aria-label="Menu tệp" data-pop="pMenu"><span class="wm">sad<span class="grad">cu</span></span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+  <button id="bMenu" class="brand-b" type="button" aria-label="Menu tệp" data-pop="pMenu"><img class="lg" src="anh/logo-trong.svg" alt=""><span class="wm">sad<span class="grad">cu</span></span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
 </nav>
 
 <!-- Dòng nhắc lệnh -->
@@ -62,7 +63,10 @@
   <span class="sep"></span>
   <button data-cmd="ltype" title="Đổi nét: liền, đứt, chấm, trục"><svg viewBox="0 0 24 24" id="ltIc"><path d="M3 12h18"/></svg><i>Nét</i></button>
   <button data-cmd="layer" title="Chuyển layer"><svg viewBox="0 0 24 24"><path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M3.5 12.5 12 17l8.5-4.5"/></svg><i>Layer</i></button>
-  <button data-cmd="del" class="danger" title="Xoá (Del)"><svg viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13"/></svg><i>Xoá</i></button>
+  <span class="sep"></span>
+  <button data-cmd="dup" title="Nhân bản (Ctrl+D)"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2M14 11.5v5M11.5 14h5"/></svg><i>Nhân bản</i></button>
+  <button data-cmd="lock" title="Khoá (chống chạm nhầm)"><svg viewBox="0 0 24 24"></svg><i>Khoá</i></button>
+  <button data-cmd="del" class="danger x" title="Xoá (Del)"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke-width="2.6"/></svg><i>Xoá</i></button>
 </nav>
 
 <!-- Góc dưới phải: tỷ lệ + vừa màn hình -->
@@ -128,6 +132,8 @@
   <div class="row"><span>Số dim</span><div class="seg" data-set="tdir"><button data-v="al">Theo đường dim</button><button data-v="scr">Luôn nằm ngang</button></div></div>
   <div class="row"><span>Chân dim cách vật</span><div class="seg" data-set="exo"><button data-v="5">5</button><button data-v="10">10</button><button data-v="20">20</button><button data-v="50">50</button></div></div>
   <div class="row"><span>Nấc kéo dim</span><div class="seg" data-set="step"><button data-v="50">5cm</button><button data-v="100">10cm</button><button data-v="0">Tự do</button></div></div>
+  <div class="row"><span>Bước nét (vẽ, dời, sửa)</span><div class="seg" data-set="grid"><button data-v="10">1cm</button><button data-v="5">5mm</button><button data-v="1">1mm</button><button data-v="0">Tự do</button></div></div>
+  <div class="row"><span>Bước xoay</span><div class="seg" data-set="rstep"><button data-v="15">15°</button><button data-v="5">5°</button><button data-v="0">Tự do</button></div></div>
   <div class="row"><span>Cỡ chữ (mm giấy)</span><div class="seg" data-set="txt"><button data-v="2">2</button><button data-v="2.5">2.5</button><button data-v="3">3</button><button data-v="3.5">3.5</button></div></div>
   <div class="row"><span>Bắt điểm</span><div class="seg multi" data-set="osnap"><button data-v="end">Đầu</button><button data-v="mid">Giữa</button><button data-v="cen">Tâm</button><button data-v="int">Giao</button><button data-v="per">Vuông</button><button data-v="nea">Gần</button></div></div>
   <div class="row"><span>Bàn phím số</span><div class="seg" data-set="kp"><button data-v="auto">Tự hiện</button><button data-v="off">Tắt</button></div></div>
@@ -148,6 +154,7 @@
 <!-- Màn chào lần đầu -->
 <div class="modal hello" id="hello" hidden>
   <div class="mcard hcard">
+    <img class="hlogo" src="anh/logo.svg" alt="" width="84" height="84">
     <h1 class="wm big">sad<span class="grad">cu</span></h1>
     <p class="lead">Vẽ CAD nhanh bằng ngón tay, bút, chuột.<br>Vẽ xong lưu DXF, mở tiếp bằng CAD, SU.</p>
     <ul class="tips">
@@ -177,6 +184,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=1"></script>
+<script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>
