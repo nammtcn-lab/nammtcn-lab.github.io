@@ -1954,6 +1954,8 @@ for (const b of document.querySelectorAll('.panel .x')) b.onclick = () => openPa
 // ---------------- Nút ----------------
 function needFile() { if (!state.scene) { toast('Mở một file DWG hoặc DXF trước nhé'); return true; } return false; }
 $('bMo').onclick = () => $('file').click();
+// Android: bộ lọc đuôi file làm máy mở thư viện ảnh thay vì trình quản lý file → bỏ lọc, app tự kiểm tra đuôi
+if (/Android/i.test(navigator.userAgent)) $('file').removeAttribute('accept');
 $('file').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
 $('bVua').onclick = () => { if (!needFile()) fit(); };
 $('bLop').onclick = () => { if (!needFile()) openPanel('pLop'); };
