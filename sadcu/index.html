@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=4">
+<link rel="stylesheet" href="sadcu.css?v=5">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -83,7 +83,9 @@
   <button data-r="del" class="del" type="button" title="Xoá" aria-label="Xoá"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
   <button data-r="rot" type="button" title="Giữ kéo để xoay (bước 15°), chạm để gõ góc" aria-label="Xoay"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
   <button data-r="move" type="button" title="Giữ kéo để dời, chạm để Move theo điểm gốc" aria-label="Dời"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
-  <button data-r="mir" type="button" title="Chạm: lật tại cạnh trái · Giữ: lật + copy, tự chọn trục" aria-label="Lật ngang"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg></button>
+  <button data-r="mirc" type="button" title="Lật + copy: chọn 2 điểm lấy trục (ngang hoặc dọc)" aria-label="Lật và copy"><svg viewBox="0 0 24 24"><path d="M10 4v16" stroke-dasharray="2 2"/><path d="M7.5 8 3 16h4.5zM12.5 8 17 16h-4.5z"/><path d="M19.5 3v5M17 5.5h5"/></svg></button>
+  <button data-r="mir" type="button" title="Lật tại cạnh trái" aria-label="Lật ngang"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg></button>
+  <button data-r="off" type="button" title="Offset" aria-label="Offset"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></button>
   <button data-r="copy" type="button" title="Copy sang phải, cách 10cm" aria-label="Copy sang phải"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-r="lay" class="lay" type="button" title="Đổi layer">NOI-THAT</button>
 </div>
@@ -195,6 +197,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=4"></script>
+<script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
