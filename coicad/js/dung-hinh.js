@@ -669,7 +669,9 @@ export function buildScene(db, opts = {}) {
         textEntity(e, m, r, ctx, e);
         break;
       case 'MTEXT': {
-        const mm = withOcs(m, e.extrusionDirection, 0);
+        // MTEXT: điểm chèn + hướng chữ là toạ độ THẾ GIỚI (không qua OCS). SketchUp ghi pháp tuyến 0,1,0
+        // → nếu đổi theo OCS thì chữ bị lật, cao = 0, chạy lung tung (lỗi file xuất từ SketchUp)
+        const mm = m;
         const p = e.insertionPoint;
         let ang = e.rotation || 0;
         if (e.direction && (e.direction.x || e.direction.y)) ang = Math.atan2(e.direction.y, e.direction.x);

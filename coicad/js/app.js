@@ -34,7 +34,7 @@ const state = {
 // ---------------- Worker ----------------
 let worker = null;
 function makeWorker() {
-  worker = new Worker(new URL('./tho-doc.js', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./tho-doc.js?v=22', import.meta.url), { type: 'module' });
   worker.onmessage = onWorker;
   worker.onerror = (e) => { hideLoading(); toast('Lỗi bộ đọc: ' + (e.message || 'không rõ')); setLibStatus('err'); };
   worker.postMessage({ type: 'init' });
@@ -386,10 +386,12 @@ function drawTexts(c, view, dpr, x0, x1, y0, y1) {
     }
     const wf = t.wf || 1, f = set.fileText;
     if (f !== 1) {
-      // thu / phóng chữ quanh GIỮA khối chữ (không quanh điểm đặt) → số vẫn nằm giữa dim, chữ không trôi khỏi leader
+      // thu / phóng chữ quanh giữa khối chữ theo chiều ngang → số vẫn nằm giữa dim, chữ không trôi khỏi leader
       if (t._mw == null) t._mw = Math.max(...lines.map((l) => c.measureText(l).width));
       const xc = align === 'left' ? t._mw / 2 : align === 'right' ? -t._mw / 2 : 0;
-      const yc = firstY + (n - 1) * pitch / 2 - 36;
+      // dọc: giữ mép bám (đáy chữ đặt trên đường dim vẫn nằm trên đường dim); ngang: giữ giữa
+      const vpos = t.k === 'M' ? ((t.at || 1) <= 3 ? 0 : (t.at || 1) <= 6 ? 1 : 2) : (t.va === 3 ? 0 : t.va === 2 ? 1 : 2);
+      const yc = vpos === 0 ? firstY - 72 : vpos === 1 ? firstY + (n - 1) * pitch / 2 - 36 : firstY + (n - 1) * pitch;
       const k0 = k / f;
       c.translate(xc * wf * (k0 - k), yc * (k0 - k));
     }
@@ -1798,6 +1800,37 @@ function showTab(tab) {
 for (const b of document.querySelectorAll('.atab')) b.onclick = () => showTab(b.dataset.tab);
 for (const b of document.querySelectorAll('[data-open-about]')) b.onclick = () => openAbout(b.dataset.openAbout);
 $('aboutX').onclick = () => { $('about').hidden = true; };
+// ---- Donate: mã VietQR (MB Bank) điền sẵn số tiền + lời nhắn, tự tạo ngay trên máy
+const DN = { bin: '970422', acc: '10988504858', msg: 'Goodjob man' };
+function crc16(str) {
+  let c = 0xFFFF;
+  for (const ch of new TextEncoder().encode(str)) { c ^= ch << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
+function vietQr(amount) {
+  const acct = tlv('00', 'A000000727') + tlv('01', tlv('00', DN.bin) + tlv('01', DN.acc)) + tlv('02', 'QRIBFTTA');
+  const body = tlv('00', '01') + tlv('01', '12') + tlv('38', acct) + tlv('53', '704') + tlv('54', String(amount)) + tlv('58', 'VN') + tlv('62', tlv('08', DN.msg)) + '6304';
+  return body + crc16(body);
+}
+async function drawDonateQr(amount) {
+  const { default: qrcode } = await import('../lib/qrcode.mjs');
+  const q = qrcode(0, 'M'); q.addData(vietQr(amount)); q.make();
+  const cvq = $('dnQr'), n = q.getModuleCount(), px = Math.floor(232 * 2 / n), size = px * n;
+  cvq.width = cvq.height = size;
+  const g = cvq.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#16202c';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(c * px, r * px, px, px);
+  $('dnAmt').textContent = amount.toLocaleString('vi-VN') + ' đ';
+}
+$('donateBtn').onclick = () => { $('donate').hidden = false; drawDonateQr(+document.querySelector('#dnAmts .on').dataset.amt); };
+$('dnX').onclick = () => { $('donate').hidden = true; };
+$('donate').addEventListener('click', (e) => { if (e.target.id === 'donate') $('donate').hidden = true; });
+$('dnAmts').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-amt]'); if (!b) return;
+  for (const x of $('dnAmts').children) x.classList.toggle('on', x === b);
+  drawDonateQr(+b.dataset.amt);
+});
+$('dnCopy').onclick = () => { navigator.clipboard?.writeText(DN.acc); toast('Đã chép số tài khoản ' + DN.acc + ' (MB Bank)'); };
 $('coffeeBtn').onclick = () => { const c = $('coffee'); c.hidden = !c.hidden; $('coffeeArr').textContent = c.hidden ? '▾' : '▴'; };
 $('copyAcc').onclick = () => { navigator.clipboard?.writeText('10988504858'); toast('Đã chép số tài khoản'); };
 
@@ -1916,7 +1949,8 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 's' && state.scene) { e.preventDefault(); startExport('save'); return; }
   if (mod || e.altKey) return;
   if (k === 'escape') {
-    if (!$('about').hidden) $('about').hidden = true;
+    if (!$('donate').hidden) $('donate').hidden = true;
+    else if (!$('about').hidden) $('about').hidden = true;
     else if (state.nsel) { state.nsel = null; refresh(); }
     else if (state.sel != null) clearSel();
     else if (state.tool) setTool(null);
