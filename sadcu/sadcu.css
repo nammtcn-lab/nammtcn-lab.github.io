@@ -213,7 +213,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top-l { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .top-l .brand-b { justify-content: center; align-items: center; width: 55px; height: 55px; min-width: 0; padding: 0 !important; border-radius: 50%; background: #e4e6ea; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
 .top-l .brand-b:hover { background: #dcdfe4; }
-.top-l .brand-b .lg { width: 40px; height: 40px; }
+.top-l .brand-b .lg { width: 50px; height: 50px; }
 .kp-rz { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; border-radius: 0 0 20px 0;
   background: linear-gradient(135deg, transparent 52%, #aeb5c0 52%, #aeb5c0 58%, transparent 58%, transparent 70%, #aeb5c0 70%, #aeb5c0 76%, transparent 76%); opacity: .8; }
 .keypad { padding-bottom: 14px; }
@@ -229,7 +229,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .ring > button svg { width: 16px; height: 16px; }
   .ring > .lay { height: 22px; font-size: 10.5px; padding: 0 9px; }
   .top-l .brand-b { width: 48px; height: 48px; border-radius: 50%; }
-  .top-l .brand-b .lg { width: 35px; height: 35px; }
+  .top-l .brand-b .lg { width: 44px; height: 44px; }
   .numbar { height: 44px; padding: 4px 4px 4px 14px; gap: 6px; }
   .nb-field { height: 34px; width: 130px; }
   .nb-field output { font-size: 16px; }
@@ -237,3 +237,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .ctx button { min-width: 37px; height: 37px; }
   .tools button { width: 38px; height: 38px; }
 }
+
+/* thư viện block */
+.pop.lib { width: 340px; height: 470px; min-width: 240px; min-height: 260px; max-width: calc(100vw - 20px); resize: both; display: flex; flex-direction: column; }
+.lib-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; flex: none; }
+.lib-tabs::-webkit-scrollbar { display: none; }
+.lib-tabs button { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: 500 12.5px/1 "Be Vietnam Pro", sans-serif; color: #344054; cursor: pointer; }
+.lib-tabs button.on { background: var(--pri-soft, #efe8ff); border-color: #c9b6ff; color: #7632F7; font-weight: 600; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; overflow: auto; flex: 1; align-content: start; padding: 2px; }
+.lib-it { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 7px; border-radius: 16px; border: 1px solid var(--line); background: #fff; cursor: pointer; font: 500 11.5px/1.25 "Be Vietnam Pro", sans-serif; color: #1d2939; text-align: center; }
+.lib-it:hover { border-color: #c9b6ff; background: #faf7ff; }
+.lib-it canvas { display: block; }
+.lib-it i { font-style: normal; font-size: 10.5px; color: #98a2b3; }
