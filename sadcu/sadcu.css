@@ -208,3 +208,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top-l .brand-b { justify-content: center; align-items: center; width: 46px; height: 46px; min-width: 0; padding: 0 !important; border-radius: 15px; background: #e4e6ea; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
 .top-l .brand-b:hover { background: #dcdfe4; }
 .top-l .brand-b .lg { width: 32px; height: 32px; }
+.kp-rz { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; border-radius: 0 0 20px 0;
+  background: linear-gradient(135deg, transparent 52%, #aeb5c0 52%, #aeb5c0 58%, transparent 58%, transparent 70%, #aeb5c0 70%, #aeb5c0 76%, transparent 76%); opacity: .8; }
+.keypad { padding-bottom: 14px; }
+.keypad { transform-origin: 50% 100%; }
+.keypad.moved { transform-origin: 0 0; }

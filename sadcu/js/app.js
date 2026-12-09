@@ -853,6 +853,7 @@ function dimTool() {
     if (q[0] > x1 || q[0] < x0) return Math.PI / 2;
     return ang(sub(b, a));
   };
+  const realSnap = (s) => !!(s && s.k && s.k !== 'trk' && s.k !== 'nea');
   const mkDim = (q) => { const an = autoAn(p1, p2, q); const d = { t: 'dim', p1, p2, q, an, sc: SET.sc }; const r = dimOffsetSnap(d, q); d.q = r.q; return { d, r }; };
   const T = {
     btn: 'dim', num: true, idle: () => !p1 && !last, kpLab: () => p2 ? 'Cách vật (mm)' : 'Dài (mm)',
@@ -861,7 +862,7 @@ function dimTool() {
       const chips = [['auto', 'Tự động'], ['h', 'Ngang'], ['v', 'Đứng'], ['al', 'Xiên']].map(([k, t]) => ({ t, on: mode === k, f: () => { mode = k; refreshPrompt(); redraw(); } }));
       chips.push({ t: 'Nối tiếp', on: chain, f: () => { chain = !chain; if (!chain) last = null; refreshPrompt(); } });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
-      const t = last ? 'Chạm điểm tiếp để dim nối tiếp' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
+      const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
     },
     down(sp) { down = { sp, s: snapAt(sp, T.base) }; },
@@ -871,8 +872,10 @@ function dimTool() {
     },
     up(sp) {
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
-      if (last && !p1) { // nối tiếp
-        const p = snapAt(sp).p; const d = { t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc };
+      if (last && !p1) { // nối tiếp: chỉ khi chạm vào điểm bắt được, chạm chỗ trống là ngắt
+        const s0 = snapAt(sp);
+        if (!realSnap(s0)) { last = null; refreshPrompt(); redraw(); return; }
+        const p = s0.p; const d = { t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc };
         if (Math.abs(dot(sub(p, last.p2), dir(last.an))) < 1e-6) return;
         snapshot(); addEnt(d, 'dim'); afterChange(); last = d; refreshPrompt(); return;
       }
@@ -903,7 +906,7 @@ function dimTool() {
     draw(c, V) {
       if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : `Cách ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(11,143,85,.92)' }); } }
       else if (p1 && cur && !p2) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(p1), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, p1, cur, 1); }
-      else if (last && cur) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
+      else if (last && cur && realSnap(snapRes)) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
       for (const p of [p1, p2]) if (p) { const s = toS(p); c.fillStyle = C_PRE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); }
     },
   };
@@ -1008,7 +1011,7 @@ function offsetTool() {
   const ents = selEnts().filter((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   if (!ents.length) { toast('Offset dùng cho line, polyline, rectang, circle'); return null; }
   let fixed = null, cur = null, free = true, forceCur = null; // luôn bắt đầu kéo tự do
-  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...ents.map((e) => G.distEntity(cur, e))); return Math.max(5, Math.round(d / 5) * 5); // bước 5 ly };
+  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...ents.map((e) => G.distEntity(cur, e))); return Math.max(5, Math.round(d / 5) * 5); /* bước 5 ly */ };
   const make = (d) => ents.map((e) => G.offsetEntity(e, d, cur)).filter(Boolean);
   const closed = ents.every((e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl));
   // iPad: gõ số xong bấm Ra ngoài / Vào trong, khỏi chạm chọn phía
@@ -1339,6 +1342,21 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
     const mv = (e) => placeBar(el, e.clientX - dx, e.clientY - dy);
     const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (el.classList.contains('moved')) { POS[id] = [parseFloat(el.style.left), parseFloat(el.style.top)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); } };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+}
+// bàn phím số phóng to thu nhỏ: kéo góc dưới phải
+{
+  const kp = $('keypad'); let ks = +LS.getItem('sadcu-kps') || 1; kp.style.scale = ks;
+  const rz = document.createElement('span'); rz.className = 'kp-rz'; rz.title = 'Kéo để phóng to, thu nhỏ bàn phím (chạm 2 lần về cỡ gốc)'; kp.appendChild(rz);
+  let lastT = 0;
+  rz.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    const now = performance.now(); if (now - lastT < 350) { ks = 1; kp.style.scale = 1; LS.setItem('sadcu-kps', '1'); lastT = 0; return; } lastT = now;
+    const r = kp.getBoundingClientRect(), s0 = ks, w0 = r.width, x0 = ev.clientX, y0 = ev.clientY;
+    try { rz.setPointerCapture(ev.pointerId); } catch { /* */ }
+    const mv = (e) => { const d = Math.max(e.clientX - x0, e.clientY - y0); ks = Math.max(0.7, Math.min(1.8, s0 * (w0 + d) / w0)); kp.style.scale = ks.toFixed(3); };
+    const up = () => { rz.removeEventListener('pointermove', mv); rz.removeEventListener('pointerup', up); rz.removeEventListener('pointercancel', up); LS.setItem('sadcu-kps', String(ks)); };
+    rz.addEventListener('pointermove', mv); rz.addEventListener('pointerup', up); rz.addEventListener('pointercancel', up);
   });
 }
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
