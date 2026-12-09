@@ -12,9 +12,10 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: false };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: true, v: 3 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
+if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
 const KHUNG = Object.assign({ ct: '', ten: '', nv: '', so: '' }, JSON.parse(LS.getItem('sadcu-khung') || '{}'));
 const SCALES = [10, 20, 25, 30, 50, 75, 100];
 const DEF_LAYERS = () => ({
@@ -1326,7 +1327,7 @@ document.addEventListener('keyup', (ev) => { if (ev.key === ' ') spaceDown = fal
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('bSnap').classList.toggle('on', SET.snap); $('bOrtho').classList.toggle('on', SET.ortho);
 $('bSnap').onclick = () => { SET.snap = !SET.snap; saveSet(); $('bSnap').classList.toggle('on', SET.snap); toast(SET.snap ? 'Bật bắt điểm' : 'Tắt bắt điểm'); };
-$('bOrtho').onclick = () => { SET.ortho = !SET.ortho; saveSet(); $('bOrtho').classList.toggle('on', SET.ortho); toast(SET.ortho ? 'Bật thẳng góc' : 'Tắt thẳng góc, vẫn hít góc 15°'); };
+$('bOrtho').onclick = () => { SET.ortho = !SET.ortho; saveSet(); $('bOrtho').classList.toggle('on', SET.ortho); toast(SET.ortho ? 'Khoá phương X, Y' : 'Trục tự do, vẫn hít góc 15°'); };
 $('bUndo').onclick = undo; $('bRedo').onclick = redo;
 $('bFit').onclick = () => fit();
 
