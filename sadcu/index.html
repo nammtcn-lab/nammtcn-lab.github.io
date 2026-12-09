@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="vi" data-bg="den">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>sadcu · Vẽ CAD nhanh bằng ngón tay</title>
+<meta name="description" content="Vẽ nhanh bản vẽ nội thất 2D ngay trên iPad, điện thoại, máy tính: line, rectang bo góc, offset, dim theo tỷ lệ, xuất DXF mở tiếp bằng AutoCAD, SketchUp.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="anh/icon-192.png">
+<link rel="apple-touch-icon" href="anh/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="sadcu">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="sadcu.css?v=1">
+</head>
+<body>
+<canvas id="cv" aria-label="Vùng vẽ"></canvas>
+
+<!-- Thanh trên: logo + menu file -->
+<nav class="pill top-l" aria-label="Tệp">
+  <button id="bMenu" class="brand-b" type="button" aria-label="Menu tệp" data-pop="pMenu"><span class="wm">sad<span class="grad">cu</span></span><svg class="chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+</nav>
+
+<!-- Dòng nhắc lệnh -->
+<div class="prompt" id="prompt" hidden><span id="pText"></span><span class="chips" id="pChips"></span></div>
+
+<!-- Thanh trên phải -->
+<nav class="pill top-r" aria-label="Lệnh chung">
+  <button id="bUndo" type="button" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác"><svg viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+  <button id="bRedo" type="button" title="Làm lại (Ctrl+Y)" aria-label="Làm lại"><svg viewBox="0 0 24 24"><path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+  <span class="sep"></span>
+  <button id="bLop" type="button" title="Layer" aria-label="Layer" data-pop="pLop"><svg viewBox="0 0 24 24"><path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M3.5 12.5 12 17l8.5-4.5"/><path d="M3.5 16.5 12 21l8.5-4.5"/></svg></button>
+  <button id="bCd" type="button" title="Cài đặt" aria-label="Cài đặt" data-pop="pCd"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.5M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2 18 18M6 18l1.8-1.8M16.2 7.8 18 6"/></svg></button>
+</nav>
+
+<!-- Thanh công cụ vẽ -->
+<nav class="pill tools" id="tools" aria-label="Công cụ vẽ">
+  <button data-tool="sel" class="on" title="Chọn (V / Esc)" aria-label="Chọn"><svg viewBox="0 0 24 24"><path d="M6 3.5 18.5 12l-5.6 1.3 3.2 6.2-2.3 1.2-3.2-6.2L6 18.5z"/></svg><i>Chọn</i></button>
+  <button data-tool="line" title="Line, tự nối thành polyline (L)" aria-label="Line"><svg viewBox="0 0 24 24"><path d="M4.5 18.5 10 8l9.5 3.5"/><circle cx="4.5" cy="18.5" r="1.6" class="f"/><circle cx="10" cy="8" r="1.6" class="f"/><circle cx="19.5" cy="11.5" r="1.6" class="f"/></svg><i>Line</i></button>
+  <button data-tool="rect" title="Rectang (R)" aria-label="Rectang"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="3"/></svg><i>Rec</i></button>
+  <button data-tool="circle" title="Circle (C)" aria-label="Circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 12h7.5"/><circle cx="12" cy="12" r="1.2" class="f"/></svg><i>Circle</i></button>
+  <button data-tool="wall" title="Tường: nét cắt 0.35 (W)" aria-label="Tường"><svg viewBox="0 0 24 24"><path d="M4 19V6.5h15.5" stroke-width="3.2"/></svg><i>Tường</i></button>
+  <span class="sep"></span>
+  <button data-tool="dim" title="Dim (D)" aria-label="Dim"><svg viewBox="0 0 24 24"><path d="M3.5 14h17M3.5 10.5v7M20.5 10.5v7"/><path d="m2.4 15.1 2.2-2.2M19.4 15.1l2.2-2.2" stroke-width="2"/></svg><i>Dim</i></button>
+  <button data-tool="text" title="Chữ (T)" aria-label="Chữ"><svg viewBox="0 0 24 24"><path d="M5.5 6h13M12 6v13"/></svg><i>Chữ</i></button>
+  <span class="sep"></span>
+  <button id="bSnap" class="on" title="Bắt điểm (F3)" aria-label="Bắt điểm"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><i>Bắt</i></button>
+  <button id="bOrtho" title="Thẳng góc (F8)" aria-label="Thẳng góc"><svg viewBox="0 0 24 24"><path d="M5 4.5v15h15"/><path d="M5 12h7.5v7.5" stroke-dasharray="2 2.2"/></svg><i>Ortho</i></button>
+</nav>
+
+<!-- Thanh lệnh khi chọn đối tượng -->
+<nav class="pill ctx" id="ctx" hidden aria-label="Lệnh với đối tượng đang chọn">
+  <button data-cmd="move" title="Move (M)"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg><i>Move</i></button>
+  <button data-cmd="copy" title="Copy (Co)"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg><i>Copy</i></button>
+  <button data-cmd="rotate" title="Rotate (Ro)"><svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4.5H15"/></svg><i>Xoay</i></button>
+  <button data-cmd="mirror" title="Mirror (Mi)"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg><i>Mirror</i></button>
+  <button data-cmd="offset" title="Offset (O)"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><i>Offset</i></button>
+  <button data-cmd="scale" title="Scale (Sc)"><svg viewBox="0 0 24 24"><rect x="3.5" y="11" width="9.5" height="9.5"/><path d="M11 3.5h9.5V13M20.5 3.5 13 11"/></svg><i>Scale</i></button>
+  <span class="sep"></span>
+  <button data-cmd="ltype" title="Đổi nét: liền, đứt, chấm, trục"><svg viewBox="0 0 24 24" id="ltIc"><path d="M3 12h18"/></svg><i>Nét</i></button>
+  <button data-cmd="layer" title="Chuyển layer"><svg viewBox="0 0 24 24"><path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M3.5 12.5 12 17l8.5-4.5"/></svg><i>Layer</i></button>
+  <button data-cmd="del" class="danger" title="Xoá (Del)"><svg viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13h9l1-13"/></svg><i>Xoá</i></button>
+</nav>
+
+<!-- Góc dưới phải: tỷ lệ + vừa màn hình -->
+<nav class="pill bot-r" aria-label="Tỷ lệ">
+  <button id="bScale" class="sc-b" type="button" title="Tỷ lệ bản vẽ (dim, chữ)" data-pop="pScale"><b id="scText">1/50</b></button>
+  <button id="bFit" type="button" title="Vừa màn hình (F)" aria-label="Vừa màn hình"><svg viewBox="0 0 24 24"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></svg></button>
+  <button id="bKey" type="button" title="Bàn phím số" aria-label="Bàn phím số"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M7 9.5h.01M10.3 9.5h.01M13.6 9.5h.01M17 9.5h.01M7 12.5h.01M10.3 12.5h.01M13.6 12.5h.01M17 12.5h.01M8.5 15.5h7" stroke-width="2"/></svg></button>
+</nav>
+<div class="coord" id="coord"></div>
+
+<!-- Bàn phím số nổi -->
+<div class="keypad" id="keypad" hidden>
+  <div class="kp-top"><span class="kp-lab" id="kpLab">Nhập số</span><output id="kpOut"></output></div>
+  <div class="kp-keys" id="kpKeys">
+    <button>7</button><button>8</button><button>9</button><button data-k="bs" class="fn">⌫</button>
+    <button>4</button><button>5</button><button>6</button><button data-k="," class="fn">,</button>
+    <button>1</button><button>2</button><button>3</button><button data-k="-" class="fn">−</button>
+    <button data-k="0" class="wide">0</button><button>.</button><button data-k="ok" class="ok">↵</button>
+    <button data-k="dL" class="ar" title="Sang trái">←</button><button data-k="dU" class="ar" title="Lên">↑</button><button data-k="dD" class="ar" title="Xuống">↓</button><button data-k="dR" class="ar" title="Sang phải">→</button>
+  </div>
+</div>
+
+<!-- Ô nhập chữ -->
+<div class="tinput" id="tinput" hidden><textarea id="tArea" rows="1" placeholder="Gõ chữ…"></textarea><button id="tOk" type="button">Xong</button></div>
+
+<!-- Bảng nổi: menu tệp -->
+<div class="pop" id="pMenu" hidden>
+  <button data-act="new"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M12 11v6M9 14h6"/></svg>Bản vẽ mới</button>
+  <button data-act="open"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>Mở file DXF</button>
+  <button data-act="dxf"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>Lưu DXF (CAD, SU mở tiếp)</button>
+  <button data-act="png"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>Xuất ảnh có khung tên</button>
+  <button data-act="khung"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M12 14.5h8.5M12 14.5v4M16 14.5v4"/></svg>Sửa khung tên</button>
+  <hr>
+  <button data-act="donate" class="dn"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Đô nết động viên tác giả</button>
+  <a href="../app/index.html"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>App khác của Nam</a>
+  <p class="ver">sadcu · bản thử 0.1 · hocnghenoithat.vn</p>
+</div>
+
+<!-- Bảng tỷ lệ -->
+<div class="pop" id="pScale" hidden>
+  <p class="ph">Tỷ lệ dim và chữ</p>
+  <div class="chipset" id="scales"></div>
+  <p class="small muted">Đổi tỷ lệ khi đang chọn dim, chữ thì đổi luôn cho chúng.</p>
+</div>
+
+<!-- Bảng layer -->
+<div class="pop wide" id="pLop" hidden>
+  <p class="ph" id="lopHead">Layer</p>
+  <div class="lop-list" id="lopList"></div>
+  <p class="small muted" id="lopNote">Layer tự xếp: vẽ thường vào NOI-THAT, tường vào TUONG (0.35), dim vào DIM, chữ vào CHU.</p>
+</div>
+
+<!-- Bảng cài đặt -->
+<div class="pop wide" id="pCd" hidden>
+  <p class="ph">Cài đặt</p>
+  <div class="row"><span>Nền</span><div class="seg" data-set="bg"><button data-v="den">Đen CAD</button><button data-v="ghi">Ghi SU</button><button data-v="trang">Trắng lưới</button></div></div>
+  <div class="row"><span>Đầu dim</span><div class="seg" data-set="end"><button data-v="tick">Gạch chéo</button><button data-v="dot">Chấm</button><button data-v="arrow">Mũi tên</button></div></div>
+  <div class="row"><span>Số dim</span><div class="seg" data-set="tdir"><button data-v="al">Theo đường dim</button><button data-v="scr">Luôn nằm ngang</button></div></div>
+  <div class="row"><span>Chân dim cách vật</span><div class="seg" data-set="exo"><button data-v="5">5</button><button data-v="10">10</button><button data-v="20">20</button><button data-v="50">50</button></div></div>
+  <div class="row"><span>Nấc kéo dim</span><div class="seg" data-set="step"><button data-v="50">5cm</button><button data-v="100">10cm</button><button data-v="0">Tự do</button></div></div>
+  <div class="row"><span>Cỡ chữ (mm giấy)</span><div class="seg" data-set="txt"><button data-v="2">2</button><button data-v="2.5">2.5</button><button data-v="3">3</button><button data-v="3.5">3.5</button></div></div>
+  <div class="row"><span>Bắt điểm</span><div class="seg multi" data-set="osnap"><button data-v="end">Đầu</button><button data-v="mid">Giữa</button><button data-v="cen">Tâm</button><button data-v="int">Giao</button><button data-v="per">Vuông</button><button data-v="nea">Gần</button></div></div>
+  <div class="row"><span>Bàn phím số</span><div class="seg" data-set="kp"><button data-v="auto">Tự hiện</button><button data-v="off">Tắt</button></div></div>
+</div>
+
+<!-- Khung tên -->
+<div class="modal" id="mKhung" hidden>
+  <div class="mcard">
+    <h3>Khung tên</h3>
+    <label>Công trình<input id="kCt" placeholder="VD: Căn hộ A12 Vinhomes"></label>
+    <label>Tên bản vẽ<input id="kTen" placeholder="VD: Mặt bằng tủ bếp"></label>
+    <label>Người vẽ<input id="kNv" placeholder="VD: Nam"></label>
+    <label>Số bản vẽ<input id="kSo" placeholder="NT-01"></label>
+    <div class="mbtn"><button id="kHuy" type="button">Đóng</button><button id="kOk" class="pri" type="button">Lưu</button></div>
+  </div>
+</div>
+
+<!-- Màn chào lần đầu -->
+<div class="modal hello" id="hello" hidden>
+  <div class="mcard hcard">
+    <h1 class="wm big">sad<span class="grad">cu</span></h1>
+    <p class="lead">Vẽ CAD nhanh bằng ngón tay, bút, chuột.<br>Vẽ xong lưu DXF, mở tiếp bằng CAD, SU.</p>
+    <ul class="tips">
+      <li><b>Kéo</b> một phát là ra line, rectang, circle. Chạm từng điểm để vẽ polyline.</li>
+      <li><b>Chạm</b> chọn hình: hiện ngay Move, Copy, Xoay, Mirror, Offset.</li>
+      <li><b>Rectang</b> có nút tròn bo góc và nút thoi bóp méo, kéo là thấy số.</li>
+      <li><b>Gõ số</b> bằng bàn phím nổi: 600 ↵ là line dài 600, 600,720 ↵ là rectang.</li>
+      <li><b>Hai ngón</b> để kéo, phóng to thu nhỏ. Chuột: lăn để zoom, giữ nút giữa để kéo.</li>
+    </ul>
+    <div class="mbtn"><button id="hOpen" type="button">Mở DXF</button><button id="hGo" class="pri" type="button">Vẽ luôn</button></div>
+  </div>
+</div>
+
+<!-- Donate -->
+<div id="donate" class="modal" hidden role="dialog" aria-modal="true" aria-label="Donate cho tác giả">
+  <div class="mcard dn-card">
+    <button class="dn-x" id="dnX" type="button" aria-label="Đóng">✕</button>
+    <h3 class="dn-h">Cảm ơn ae đã ủng hộ sadcu!</h3>
+    <p class="dn-sub">Mỗi ly cà phê là thêm động lực<br>để Nam làm nhiều app mới hay hơn.</p>
+    <div class="dn-amts" id="dnAmts"><button data-amt="50000" class="on">50k</button><button data-amt="100000">100k</button><button data-amt="200000">200k</button></div>
+    <canvas id="dnQr" width="232" height="232" aria-label="Mã QR chuyển khoản"></canvas>
+    <p class="dn-amt"><b id="dnAmt">50.000 đ</b> · Goodjob man!</p>
+    <p class="dn-acc">MB Bank · <b>NGUYEN THANH NAM</b><br><b>10988504858</b></p>
+    <button class="dn-copy" id="dnCopy" type="button">Chép số tài khoản</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="file" accept=".dxf" hidden>
+<script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>

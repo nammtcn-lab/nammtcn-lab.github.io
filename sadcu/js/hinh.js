@@ -1,0 +1,347 @@
+// SADCU · hình học: điểm, bo góc, offset, giao điểm, biến đổi đối tượng.
+// Toạ độ thế giới tính bằng mm, trục Y hướng lên như CAD.
+export const TAU = Math.PI * 2;
+export const EPS = 1e-9;
+
+export const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+export const mul = (a, k) => [a[0] * k, a[1] * k];
+export const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+export const crs = (a, b) => a[0] * b[1] - a[1] * b[0];
+export const len = (a) => Math.hypot(a[0], a[1]);
+export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const norm = (a) => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+export const perp = (a) => [-a[1], a[0]];
+export const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+export const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+export const ang = (a) => Math.atan2(a[1], a[0]);
+export const dir = (t) => [Math.cos(t), Math.sin(t)];
+export const rotP = (p, c, t) => { const s = Math.sin(t), k = Math.cos(t), x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * k - y * s, c[1] + x * s + y * k]; };
+export function reflP(p, a, b) { // đối xứng p qua đường thẳng ab
+  const d = norm(sub(b, a)), v = sub(p, a), t = dot(v, d);
+  const f = add(a, mul(d, t));
+  return [2 * f[0] - p[0], 2 * f[1] - p[1]];
+}
+export const normAng = (t) => { t %= TAU; return t < 0 ? t + TAU : t; };
+
+// ---------- cung từ bulge ----------
+export function bulgeArc(p, q, b) {
+  const th = 4 * Math.atan(b), c = dist(p, q);
+  const r = c / (2 * Math.sin(Math.abs(th) / 2));
+  const m = mid(p, q), d = norm(sub(q, p));
+  const h = r * Math.cos(th / 2) * Math.sign(b); // từ trung điểm dây tới tâm
+  const cen = add(m, mul(perp(d), h));
+  const a0 = ang(sub(p, cen)), a1 = ang(sub(q, cen));
+  return { c: cen, r: Math.abs(r), a0, a1, ccw: b > 0 };
+}
+export function arcMidPt(p, q, b) {
+  const m = mid(p, q), d = norm(sub(q, p)), s = dist(p, q) / 2 * b;
+  return add(m, mul(perp(d), -s));
+}
+// góc t có nằm trong cung (a0 → a1 theo chiều ccw?) không
+export function inSweep(t, a0, a1, ccw) {
+  if (!ccw) [a0, a1] = [a1, a0];
+  const sw = normAng(a1 - a0), dt = normAng(t - a0);
+  return dt <= sw + 1e-9;
+}
+
+// ---------- hình chữ nhật (tham số) → đỉnh ----------
+export function rectCorners(e) {
+  const u = dir(e.a || 0), v = perp(u), o = e.o, k = e.k || 0;
+  const p1 = add(o, mul(u, e.w));
+  const p2 = add(add(p1, mul(v, e.h)), mul(u, k));
+  const p3 = add(add(o, mul(v, e.h)), mul(u, k));
+  return [o, p1, p2, p3];
+}
+
+// ---------- bo góc: [x,y,bulge,r] → danh sách đỉnh [x,y,bulge] ----------
+export function expand(verts, closed) {
+  const n = verts.length;
+  if (n < 2) return verts.map((v) => [v[0], v[1], v[2] || 0]);
+  const t = new Array(n).fill(0), tb = new Array(n).fill(0), D1 = [], D2 = [];
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const r = verts[i][3] || 0;
+    if (r <= 0 || (!closed && (i === 0 || i === n - 1))) continue;
+    const pv = verts[(i - 1 + n) % n], nx = verts[(i + 1) % n], v = verts[i];
+    if ((pv[2] || 0) !== 0 || (v[2] || 0) !== 0) continue;
+    const d1 = sub(v, pv), d2 = sub(nx, v), l1 = len(d1), l2 = len(d2);
+    if (l1 < EPS || l2 < EPS) continue;
+    const u1 = mul(d1, 1 / l1), u2 = mul(d2, 1 / l2);
+    const turn = Math.atan2(crs(u1, u2), dot(u1, u2));
+    if (Math.abs(turn) < 1e-6 || Math.abs(Math.abs(turn) - Math.PI) < 1e-6) continue;
+    const half = (Math.PI - Math.abs(turn)) / 2;
+    t[i] = r / Math.tan(half); tb[i] = Math.tan(turn / 4); D1[i] = u1; D2[i] = u2; any = true;
+  }
+  if (!any) return verts.map((v) => [v[0], v[1], v[2] || 0]);
+  // không cho hai góc bo chồng lên nhau trên cùng một cạnh
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n; if (!closed && j === 0) break;
+    const L = dist(verts[i], verts[j]), s = t[i] + t[j];
+    if (s > L && s > 0) { const k = L / s; t[i] *= k; t[j] *= k; }
+  }
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const v = verts[i];
+    if (t[i] > 0) {
+      const a = sub(v, mul(D1[i], t[i])), b = add(v, mul(D2[i], t[i]));
+      out.push([a[0], a[1], tb[i]], [b[0], b[1], v[2] || 0]);
+    } else out.push([v[0], v[1], v[2] || 0]);
+  }
+  return out;
+}
+// bán kính bo thực tế sau khi bị giới hạn (để hiện số)
+
+// ---------- đường bao của đối tượng: danh sách đoạn ----------
+// {k:'L', a, b} | {k:'A', c, r, a0, a1, ccw, p, q}
+export function segsOfVerts(pts, closed) {
+  const s = [], n = pts.length;
+  const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const p = pts[i], q = pts[(i + 1) % n], b = p[2] || 0;
+    if (Math.abs(b) < 1e-9) s.push({ k: 'L', a: [p[0], p[1]], b: [q[0], q[1]] });
+    else { const A = bulgeArc(p, q, b); s.push({ k: 'A', ...A, p: [p[0], p[1]], q: [q[0], q[1]] }); }
+  }
+  return s;
+}
+export function shapeOf(e) { // trả về {pts:[[x,y,b]], closed} cho pl/rect
+  if (e.t === 'rect') {
+    const c = rectCorners(e);
+    return { pts: expand(c.map((p) => [p[0], p[1], 0, e.r || 0]), true), closed: true };
+  }
+  if (e.t === 'pl') return { pts: expand(e.v, e.cl), closed: !!e.cl };
+  return null;
+}
+export function segsOf(e) {
+  switch (e.t) {
+    case 'line': return [{ k: 'L', a: e.a, b: e.b }];
+    case 'pl': case 'rect': { const s = shapeOf(e); return segsOfVerts(s.pts, s.closed); }
+    case 'circle': return [{ k: 'C', c: e.c, r: e.r }];
+    case 'arc': return [{ k: 'A', c: e.c, r: e.r, a0: e.a0, a1: e.a1, ccw: true, p: add(e.c, mul(dir(e.a0), e.r)), q: add(e.c, mul(dir(e.a1), e.r)) }];
+    default: return [];
+  }
+}
+
+// ---------- khoảng cách điểm → đoạn ----------
+export function distSeg(p, s) {
+  if (s.k === 'L') {
+    const d = sub(s.b, s.a), L2 = dot(d, d);
+    let t = L2 ? dot(sub(p, s.a), d) / L2 : 0; t = Math.max(0, Math.min(1, t));
+    return dist(p, add(s.a, mul(d, t)));
+  }
+  if (s.k === 'C') return Math.abs(dist(p, s.c) - s.r);
+  const t = ang(sub(p, s.c));
+  if (inSweep(t, s.a0, s.a1, s.ccw)) return Math.abs(dist(p, s.c) - s.r);
+  return Math.min(dist(p, s.p), dist(p, s.q));
+}
+export function nearestOnSeg(p, s) {
+  if (s.k === 'L') {
+    const d = sub(s.b, s.a), L2 = dot(d, d);
+    let t = L2 ? dot(sub(p, s.a), d) / L2 : 0; t = Math.max(0, Math.min(1, t));
+    return add(s.a, mul(d, t));
+  }
+  const t = ang(sub(p, s.c));
+  if (s.k === 'C' || inSweep(t, s.a0, s.a1, s.ccw)) return add(s.c, mul(dir(t), s.r));
+  return dist(p, s.p) < dist(p, s.q) ? s.p : s.q;
+}
+export function perpFoot(p, s) { // chân đường vuông góc (nếu nằm trên đoạn)
+  if (s.k === 'L') {
+    const d = sub(s.b, s.a), L2 = dot(d, d); if (!L2) return null;
+    const t = dot(sub(p, s.a), d) / L2; if (t < -1e-6 || t > 1 + 1e-6) return null;
+    return add(s.a, mul(d, t));
+  }
+  const t = ang(sub(p, s.c));
+  if (s.k === 'C' || inSweep(t, s.a0, s.a1, s.ccw)) return add(s.c, mul(dir(t), s.r));
+  return null;
+}
+
+// ---------- giao điểm ----------
+function lineLine(a, b, c, d, seg = true) {
+  const r = sub(b, a), s = sub(d, c), den = crs(r, s);
+  if (Math.abs(den) < 1e-12) return [];
+  const t = crs(sub(c, a), s) / den, u = crs(sub(c, a), r) / den;
+  if (seg && (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9)) return [];
+  return [add(a, mul(r, t))];
+}
+function lineCircle(a, b, c, R) {
+  const d = sub(b, a), f = sub(a, c);
+  const A = dot(d, d), B = 2 * dot(f, d), C = dot(f, f) - R * R;
+  let disc = B * B - 4 * A * C; if (disc < 0 || !A) return [];
+  disc = Math.sqrt(disc);
+  const out = [];
+  for (const t of [(-B - disc) / (2 * A), (-B + disc) / (2 * A)]) if (t >= -1e-9 && t <= 1 + 1e-9) out.push(add(a, mul(d, t)));
+  return out;
+}
+function circCirc(c1, r1, c2, r2) {
+  const d = dist(c1, c2); if (d < 1e-12 || d > r1 + r2 || d < Math.abs(r1 - r2)) return [];
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+  const u = norm(sub(c2, c1)), m = add(c1, mul(u, a));
+  return [add(m, mul(perp(u), h)), sub(m, mul(perp(u), h))];
+}
+const onArc = (p, s) => s.k !== 'A' || inSweep(ang(sub(p, s.c)), s.a0, s.a1, s.ccw);
+export function intersect(s1, s2) {
+  let pts;
+  if (s1.k === 'L' && s2.k === 'L') return lineLine(s1.a, s1.b, s2.a, s2.b);
+  if (s1.k === 'L') pts = lineCircle(s1.a, s1.b, s2.c, s2.r).filter((p) => onArc(p, s2));
+  else if (s2.k === 'L') pts = lineCircle(s2.a, s2.b, s1.c, s1.r).filter((p) => onArc(p, s1));
+  else pts = circCirc(s1.c, s1.r, s2.c, s2.r).filter((p) => onArc(p, s1) && onArc(p, s2));
+  return pts;
+}
+export const lineX = (a, b, c, d) => lineLine(a, b, c, d, false)[0] || null;
+
+// ---------- khung bao ----------
+export function bboxSegs(segs, bb = [Infinity, Infinity, -Infinity, -Infinity]) {
+  const ext = (p) => { if (p[0] < bb[0]) bb[0] = p[0]; if (p[1] < bb[1]) bb[1] = p[1]; if (p[0] > bb[2]) bb[2] = p[0]; if (p[1] > bb[3]) bb[3] = p[1]; };
+  for (const s of segs) {
+    if (s.k === 'L') { ext(s.a); ext(s.b); }
+    else if (s.k === 'C') { ext([s.c[0] - s.r, s.c[1] - s.r]); ext([s.c[0] + s.r, s.c[1] + s.r]); }
+    else { ext(s.p); ext(s.q); for (let k = 0; k < 4; k++) { const t = k * Math.PI / 2; if (inSweep(t, s.a0, s.a1, s.ccw)) ext(add(s.c, mul(dir(t), s.r))); } }
+  }
+  return bb;
+}
+
+// ---------- biến đổi đối tượng ----------
+// f: hàm biến điểm; kind: 'move'|'rot'|'mir'|'scale'; info: {d, c, t, a, b, k}
+export function transform(e, kind, o) {
+  const n = structuredClone(e);
+  const P = (p) => {
+    if (kind === 'move') return add(p, o.d);
+    if (kind === 'rot') return rotP(p, o.c, o.t);
+    if (kind === 'mir') return reflP(p, o.a, o.b);
+    return add(o.c, mul(sub(p, o.c), o.k));
+  };
+  const axis = kind === 'mir' ? ang(sub(o.b, o.a)) : 0;
+  const A = (t) => kind === 'rot' ? t + o.t : kind === 'mir' ? 2 * axis - t : t;
+  switch (n.t) {
+    case 'line': n.a = P(n.a); n.b = P(n.b); break;
+    case 'pl':
+      n.v = n.v.map((v) => { const p = P(v); return [p[0], p[1], kind === 'mir' ? -(v[2] || 0) : (v[2] || 0), (v[3] || 0) * (kind === 'scale' ? o.k : 1)]; });
+      break;
+    case 'rect':
+      n.o = P(n.o); n.a = A(n.a || 0);
+      if (kind === 'mir') n.h = -n.h;
+      if (kind === 'scale') { n.w *= o.k; n.h *= o.k; n.k = (n.k || 0) * o.k; n.r = (n.r || 0) * o.k; }
+      break;
+    case 'circle': n.c = P(n.c); if (kind === 'scale') n.r *= o.k; break;
+    case 'arc':
+      n.c = P(n.c); if (kind === 'scale') n.r *= o.k;
+      if (kind === 'rot') { n.a0 += o.t; n.a1 += o.t; }
+      if (kind === 'mir') { const a0 = 2 * axis - n.a1, a1 = 2 * axis - n.a0; n.a0 = a0; n.a1 = a1; }
+      break;
+    case 'text':
+      n.p = P(n.p); if (kind === 'rot') n.a = (n.a || 0) + o.t; if (kind === 'scale') n.h *= o.k;
+      if (kind === 'mir') { // giữ chữ đọc xuôi
+        const t = normAng(A(n.a || 0) + Math.PI); n.a = t > Math.PI / 2 && t <= 3 * Math.PI / 2 ? t - Math.PI : t;
+      }
+      break;
+    case 'dim':
+      n.p1 = P(n.p1); n.p2 = P(n.p2); n.q = P(n.q); n.an = A(n.an || 0);
+      break;
+  }
+  return n;
+}
+
+// ---------- offset ----------
+function offsetVerts(pts, closed, d) {
+  // pts: [x,y,b,(r)] — d > 0: lệch về bên trái chiều đi
+  const n = pts.length, segs = [];
+  const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const p = pts[i], q = pts[(i + 1) % n], b = p[2] || 0;
+    if (Math.abs(b) < 1e-9) {
+      const nv = mul(perp(norm(sub(q, p))), d);
+      segs.push({ k: 'L', a: add(p, nv), b: add(q, nv), b0: 0 });
+    } else {
+      const A = bulgeArc(p, q, b);
+      const R = A.r + (A.ccw ? -d : d);
+      if (R <= 1e-6) return null;
+      const a = add(A.c, mul(dir(A.a0), R)), bb = add(A.c, mul(dir(A.a1), R));
+      segs.push({ k: 'A', a, b: bb, b0: b, c: A.c, R });
+    }
+  }
+  const out = [];
+  const join = (s1, s2) => {
+    if (s1.k === 'L' && s2.k === 'L') return lineX(s1.a, s1.b, s2.a, s2.b) || mid(s1.b, s2.a);
+    if (dist(s1.b, s2.a) < 1e-6) return s1.b;
+    // nối thẳng cung với đoạn: lấy giao điểm nếu có
+    const L = s1.k === 'L' ? s1 : s2.k === 'L' ? s2 : null, C = s1.k === 'A' ? s1 : s2;
+    if (L) {
+      const d2 = sub(L.b, L.a), f = sub(L.a, C.c), A = dot(d2, d2), B = 2 * dot(f, d2), Cc = dot(f, f) - C.R * C.R, disc = B * B - 4 * A * Cc;
+      if (disc >= 0 && A) {
+        const r = Math.sqrt(disc), cand = [(-B - r) / (2 * A), (-B + r) / (2 * A)].map((t) => add(L.a, mul(d2, t)));
+        const ref = s1.b; return dist(cand[0], ref) < dist(cand[1], ref) ? cand[0] : cand[1];
+      }
+    }
+    return mid(s1.b, s2.a);
+  };
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    let start;
+    if (i === 0) start = closed ? join(segs[segs.length - 1], s) : s.a;
+    else start = join(segs[i - 1], s);
+    out.push([start[0], start[1], 0, 0]);
+  }
+  if (!closed) { const l = segs[segs.length - 1]; out.push([l.b[0], l.b[1], 0, 0]); }
+  // tính lại bulge cho cung (góc chắn giữ nguyên)
+  for (let i = 0; i < segs.length; i++) if (segs[i].k === 'A') out[i][2] = segs[i].b0;
+  return out;
+}
+// d > 0 = lệch về phía điểm side
+export function offsetEntity(e, d, side) {
+  if (e.t === 'line') {
+    const u = norm(sub(e.b, e.a)), nv = perp(u), s = Math.sign(dot(sub(side, e.a), nv)) || 1;
+    const o = mul(nv, d * s); return { ...structuredClone(e), id: undefined, a: add(e.a, o), b: add(e.b, o) };
+  }
+  if (e.t === 'circle' || e.t === 'arc') {
+    const out = dist(side, e.c) > e.r; const r = e.r + (out ? d : -d);
+    if (r <= 0) return null; return { ...structuredClone(e), id: undefined, r };
+  }
+  if (e.t === 'rect') {
+    const inside = pointInPoly(side, rectCorners(e));
+    const s = inside ? -1 : 1, dd = d * s;
+    // dịch gốc ra ngoài theo hai pháp tuyến; với hình bị xiên dùng offset tổng quát
+    const sign = Math.sign(e.w * e.h) || 1;
+    if (!(e.k)) {
+      const u = dir(e.a || 0), v = perp(u), sw = Math.sign(e.w) || 1, sh = Math.sign(e.h) || 1;
+      const w = e.w + 2 * dd * sw, h = e.h + 2 * dd * sh; if (w * e.w <= 0 || h * e.h <= 0) return null;
+      const o = sub(sub(e.o, mul(u, dd * sw)), mul(v, dd * sh));
+      return { ...structuredClone(e), id: undefined, o, w, h, r: Math.max(0, (e.r || 0) + (e.r ? dd : 0)) };
+    }
+    const c = rectCorners(e).map((p) => [p[0], p[1], 0, e.r || 0]);
+    const vv = offsetVerts(c, true, -dd * sign);
+    if (!vv) return null;
+    return { t: 'pl', L: e.L, lt: e.lt, v: vv.map((p) => [p[0], p[1], 0, Math.max(0, (e.r || 0) + (e.r ? dd : 0))]), cl: true };
+  }
+  if (e.t === 'pl') {
+    // tìm bên: so khoảng cách
+    const segs = segsOf(e);
+    let best = null, bd = Infinity;
+    for (let i = 0; i < segs.length; i++) { const dd = distSeg(side, segs[i]); if (dd < bd) { bd = dd; best = i; } }
+    const s = segs[best];
+    let sgn;
+    if (s.k === 'L') sgn = Math.sign(crs(sub(s.b, s.a), sub(side, s.a))) || 1;
+    else sgn = (dist(side, s.c) < s.r) === s.ccw ? 1 : -1;
+    // dùng đỉnh gốc (chưa bo) để offset, sau đó chỉnh bán kính bo
+    const turnSign = e.cl ? Math.sign(polyArea(e.v)) : 0;
+    const vv = offsetVerts(e.v, e.cl, d * sgn);
+    if (!vv) return null;
+    vv.forEach((p, i) => { const r = e.v[i][3] || 0; if (r) { const inner = turnSign ? (sgn === turnSign) : false; p[3] = Math.max(0, inner ? r - d : r + d); } });
+    return { ...structuredClone(e), id: undefined, v: vv };
+  }
+  return null;
+}
+export function polyArea(v) { let a = 0; for (let i = 0; i < v.length; i++) { const p = v[i], q = v[(i + 1) % v.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; }
+export function pointInPoly(p, poly) {
+  let ins = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins;
+  }
+  return ins;
+}
+// khoảng cách có hướng từ điểm tới đối tượng (dùng cho offset kéo tay)
+export function distEntity(p, e) {
+  const s = segsOf(e); let d = Infinity;
+  for (const g of s) d = Math.min(d, distSeg(p, g));
+  return d;
+}

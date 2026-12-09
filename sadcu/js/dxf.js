@@ -1,0 +1,434 @@
+// SADCU · đọc và ghi DXF.
+// Ghi ra DXF AutoCAD 2000 (AC1015) có handle đầy đủ để AutoCAD, SketchUp, coicad đều mở được.
+import { ACI } from './bang-ma.js';
+import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid } from './hinh.js';
+
+// =============== ĐỌC ===============
+function pairs(txt) {
+  const L = txt.split(/\r?\n/), out = [];
+  for (let i = 0; i + 1 < L.length; i += 2) out.push([parseInt(L[i], 10), L[i + 1]]);
+  return out;
+}
+const UNIT = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 14: 100, 0: 1 };
+function cleanMtext(s) {
+  return s.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\P/g, '\n').replace(/\\[ACcFfHhQTWp][^;]*;/g, '').replace(/\\[LlOoKk]/g, '')
+    .replace(/\\S([^;]*);/g, (_, a) => a.replace(/[#^]/, '/')).replace(/[{}]/g, '').replace(/\\~/g, ' ').replace(/\\\\/g, '\\');
+}
+const cleanText = (s) => s.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  .replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%[uUoO]/g, '');
+
+export function readDxf(txt) {
+  const P = pairs(txt);
+  let i = 0;
+  const header = {}, layers = {}, blocks = {}, ents = [];
+  const readEnt = () => { // đọc một đối tượng từ P[i] (code 0)
+    const type = P[i][1].trim(); const g = []; i++;
+    while (i < P.length && P[i][0] !== 0) { g.push(P[i]); i++; }
+    return { type, g };
+  };
+  while (i < P.length) {
+    const [c, v] = P[i];
+    if (c === 0 && v.trim() === 'SECTION') {
+      const name = P[i + 1][1].trim(); i += 2;
+      if (name === 'HEADER') {
+        let key = null;
+        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
+          if (P[i][0] === 9) key = P[i][1].trim(); else if (key && !(key in header)) header[key] = P[i][1].trim();
+          i++;
+        }
+      } else if (name === 'TABLES') {
+        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
+          if (P[i][0] === 0 && P[i][1].trim() === 'LAYER') {
+            const e = readEnt(); const o = {};
+            for (const [k, val] of e.g) { if (k === 2) o.name = val.trim(); if (k === 62) o.c = +val; if (k === 6) o.lt = val.trim(); if (k === 370) o.lw = +val; if (k === 420) o.tc = +val; if (k === 70) o.fl = +val; }
+            if (o.name) layers[o.name] = o;
+          } else i++;
+        }
+      } else if (name === 'BLOCKS') {
+        let cur = null;
+        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
+          if (P[i][0] !== 0) { i++; continue; }
+          const e = readEnt();
+          if (e.type === 'BLOCK') { cur = { name: '', base: [0, 0], ents: [] }; for (const [k, val] of e.g) { if (k === 2) cur.name = val.trim(); if (k === 10) cur.base[0] = +val; if (k === 20) cur.base[1] = +val; } }
+          else if (e.type === 'ENDBLK') { if (cur) blocks[cur.name] = cur; cur = null; }
+          else if (cur) cur.ents.push(e);
+        }
+      } else if (name === 'ENTITIES') {
+        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
+          if (P[i][0] !== 0) { i++; continue; }
+          ents.push(readEnt());
+        }
+      }
+    }
+    i++;
+  }
+  const k = UNIT[+header.$INSUNITS] || 1;
+  const out = [], usedLayers = new Set();
+  const M0 = [1, 0, 0, 1, 0, 0];
+  const ap = (m, p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
+  const mm = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  const scaleOf = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  const rotOf = (m) => Math.atan2(m[1], m[0]);
+  const mirrored = (m) => m[0] * m[3] - m[1] * m[2] < 0;
+  // pl có biến đổi: đổi dấu bulge nếu lật
+  function conv(e, m, parentLayer, depth) {
+    const g = e.g; const get = (code, d) => { const f = g.find((x) => x[0] === code); return f ? f[1] : d; };
+    const num = (code, d = 0) => { const f = g.find((x) => x[0] === code); return f ? +f[1] : d; };
+    let L = (get(8, '0') || '0').trim(); if (L === '0' && parentLayer) L = parentLayer;
+    const col = num(62, 256), ltn = (get(6, '') || '').trim().toUpperCase();
+    const base = { L };
+    if (col !== 256 && col !== 0) base.ci = Math.abs(col);
+    const tc = num(420, -1); if (tc >= 0) base.tc = tc;
+    if (/DASH|HIDDEN|DOT|CENTER|PHANTOM|DIVIDE|BORDER/.test(ltn)) base.lt = /CENTER|DASHDOT|PHANTOM|DIVIDE/.test(ltn) ? 'dashdot' : /DOT/.test(ltn) ? 'dot' : 'dash';
+    const lw = num(370, -1); if (lw > 0) base.lw = lw / 100;
+    const s = scaleOf(m), fl = mirrored(m);
+    const P2 = (x, y) => ap(m, [x * k, y * k]);
+    usedLayers.add(L);
+    switch (e.type) {
+      case 'LINE': out.push({ t: 'line', ...base, a: P2(num(10), num(20)), b: P2(num(11), num(21)) }); break;
+      case 'LWPOLYLINE': {
+        const v = []; let cur = null;
+        for (const [c, val] of g) {
+          if (c === 10) { cur = [+val, 0, 0, 0]; v.push(cur); }
+          else if (c === 20 && cur) cur[1] = +val; else if (c === 42 && cur) cur[2] = +val;
+        }
+        const cl = (num(70) & 1) === 1;
+        out.push({ t: 'pl', ...base, cl, v: v.map((p) => { const q = P2(p[0], p[1]); return [q[0], q[1], fl ? -p[2] : p[2], 0]; }) });
+        break;
+      }
+      case 'CIRCLE': out.push({ t: 'circle', ...base, c: P2(num(10), num(20)), r: num(40) * k * s }); break;
+      case 'ARC': {
+        const c0 = [num(10), num(20)], r0 = num(40), t0 = num(50) * Math.PI / 180, t1 = num(51) * Math.PI / 180;
+        const c = P2(c0[0], c0[1]);
+        const ps = P2(c0[0] + r0 * Math.cos(t0), c0[1] + r0 * Math.sin(t0)), pe = P2(c0[0] + r0 * Math.cos(t1), c0[1] + r0 * Math.sin(t1));
+        let a0 = ang(sub(ps, c)), a1 = ang(sub(pe, c));
+        if (fl) [a0, a1] = [a1, a0];
+        out.push({ t: 'arc', ...base, c, r: r0 * k * s, a0, a1 });
+        break;
+      }
+      case 'ELLIPSE': {
+        const c = [num(10), num(20)], mj = [num(11), num(21)], ratio = num(40, 1);
+        let t0 = num(41, 0), t1 = num(42, TAU); if (t1 <= t0) t1 += TAU;
+        const mn = mul(perp(mj), ratio), v = [], N = Math.max(8, Math.ceil((t1 - t0) / TAU * 64));
+        for (let j = 0; j <= N; j++) { const t = t0 + (t1 - t0) * j / N; const p = add(c, add(mul(mj, Math.cos(t)), mul(mn, Math.sin(t)))); const q = P2(p[0], p[1]); v.push([q[0], q[1], 0, 0]); }
+        const full = Math.abs(t1 - t0 - TAU) < 1e-6; if (full) v.pop();
+        out.push({ t: 'pl', ...base, cl: full, v });
+        break;
+      }
+      case 'SPLINE': {
+        const fit = [], ctrl = []; let cur = null, curF = null;
+        for (const [c, val] of g) {
+          if (c === 10) { cur = [+val, 0]; ctrl.push(cur); } else if (c === 20 && cur) cur[1] = +val;
+          if (c === 11) { curF = [+val, 0]; fit.push(curF); } else if (c === 21 && curF) curF[1] = +val;
+        }
+        const pts = fit.length >= 2 ? fit : ctrl;
+        if (pts.length >= 2) out.push({ t: 'pl', ...base, cl: (num(70) & 1) === 1, v: pts.map((p) => { const q = P2(p[0], p[1]); return [q[0], q[1], 0, 0]; }) });
+        break;
+      }
+      case 'TEXT': case 'MTEXT': case 'ATTRIB': {
+        let str = '';
+        if (e.type === 'MTEXT') { for (const [c, val] of g) if (c === 3) str += val; str += get(1, ''); str = cleanMtext(str); }
+        else str = cleanText(get(1, ''));
+        if (!str.trim()) break;
+        const al = num(72, 0) || num(73, 0);
+        const ip = e.type !== 'MTEXT' && al ? [num(11), num(21)] : [num(10), num(20)];
+        let a = num(50, 0) * Math.PI / 180;
+        if (e.type === 'MTEXT' && g.some((x) => x[0] === 11)) a = Math.atan2(num(21), num(11));
+        let h = num(40, 2.5) * k * s;
+        let at = 'bl';
+        if (e.type === 'MTEXT') { const am = num(71, 1); at = ['tl', 'tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'][am] || 'tl'; }
+        else { const hz = num(72, 0), vt = num(73, 0); at = (['b', 'b', 'm', 't'][vt] || 'b') + (['l', 'c', 'r', 'l', 'c', 'l'][hz] || 'l'); if (hz === 4) at = 'mc'; }
+        out.push({ t: 'text', ...base, p: P2(ip[0], ip[1]), s: str, h, a: a + rotOf(m), at });
+        break;
+      }
+      case 'POLYLINE': break; // xử lý riêng
+      case 'DIMENSION': {
+        const ty = num(70, 0) & 7;
+        if ((ty === 0 || ty === 1) && depth === 0) {
+          const p1 = P2(num(13), num(23)), p2 = P2(num(14), num(24)), q = P2(num(10), num(20));
+          const an = ty === 1 ? ang(sub(p2, p1)) : num(50, 0) * Math.PI / 180 + rotOf(m);
+          const txt = get(1, ''); const d = { t: 'dim', ...base, p1, p2, q, an, sc: 0 };
+          if (txt && txt !== '<>') d.tx = cleanMtext(txt);
+          out.push(d);
+        } else {
+          const b = blocks[get(2, '')]; if (b) for (const be of b.ents) conv(be, m, L, depth + 1);
+        }
+        break;
+      }
+      case 'INSERT': {
+        const b = blocks[get(2, '').trim()]; if (!b || depth > 8) break;
+        const ip = [num(10), num(20)], sx = num(41, 1), sy = num(42, 1), r = num(50, 0) * Math.PI / 180;
+        const c = Math.cos(r), sn = Math.sin(r);
+        // m · T(ip·k) · R · S · T(-base·k)
+        let bm = [c * sx, sn * sx, -sn * sy, c * sy, 0, 0];
+        bm[4] = ip[0] * k - (bm[0] * b.base[0] + bm[2] * b.base[1]) * k;
+        bm[5] = ip[1] * k - (bm[1] * b.base[0] + bm[3] * b.base[1]) * k;
+        // điểm trong block đã nhân k ở P2 → bù lại: dùng ma trận theo đơn vị mm
+        const full = mm(m, bm);
+        // P2 nhân k trước rồi áp ma trận; ma trận bm áp cho điểm đã nhân k nên giữ nguyên
+        for (const be of b.ents) conv(be, full, L === '0' ? parentLayer : L, depth + 1);
+        break;
+      }
+      default: break;
+    }
+  }
+  // POLYLINE cũ: gom VERTEX
+  function convList(list, m, parentLayer, depth) {
+    for (let j = 0; j < list.length; j++) {
+      const e = list[j];
+      if (e.type === 'POLYLINE') {
+        const flags = +(e.g.find((x) => x[0] === 70) || [0, 0])[1];
+        const v = [];
+        j++;
+        while (j < list.length && list[j].type === 'VERTEX') {
+          const vg = list[j].g; const vf = +(vg.find((x) => x[0] === 70) || [0, 0])[1];
+          if (!(vf & 16)) v.push([+(vg.find((x) => x[0] === 10) || [0, 0])[1], +(vg.find((x) => x[0] === 20) || [0, 0])[1], +(vg.find((x) => x[0] === 42) || [0, 0])[1], 0]);
+          j++;
+        }
+        if (flags & 64 || flags & 16) continue; // lưới 3D: bỏ qua
+        const fake = { type: 'LWPOLYLINE', g: e.g.filter((x) => x[0] !== 10 && x[0] !== 20) };
+        for (const p of v) { fake.g.push([10, String(p[0])], [20, String(p[1])], [42, String(p[2])]); }
+        conv(fake, m, parentLayer, depth);
+        continue;
+      }
+      conv(e, m, parentLayer, depth);
+    }
+  }
+  for (const b of Object.values(blocks)) {
+    // block cũng có POLYLINE → chuyển trước thành LWPOLYLINE
+    const nb = [];
+    for (let j = 0; j < b.ents.length; j++) {
+      const e = b.ents[j];
+      if (e.type === 'POLYLINE') {
+        const v = []; j++;
+        while (j < b.ents.length && b.ents[j].type === 'VERTEX') { const vg = b.ents[j].g; v.push([+(vg.find((x) => x[0] === 10) || [0, 0])[1], +(vg.find((x) => x[0] === 20) || [0, 0])[1], +(vg.find((x) => x[0] === 42) || [0, 0])[1]]); j++; }
+        if (b.ents[j] && b.ents[j].type === 'SEQEND') { /* bỏ */ } else j--;
+        const fake = { type: 'LWPOLYLINE', g: e.g.filter((x) => x[0] !== 10 && x[0] !== 20) };
+        for (const p of v) fake.g.push([10, String(p[0])], [20, String(p[1])], [42, String(p[2])]);
+        nb.push(fake);
+      } else if (e.type !== 'SEQEND' && e.type !== 'VERTEX') nb.push(e);
+    }
+    b.ents = nb;
+  }
+  convList(ents.filter((e) => e.type !== 'SEQEND'), M0, null, 0);
+  const lay = {};
+  for (const n of usedLayers) {
+    const l = layers[n] || { name: n, c: 7 };
+    lay[n] = { c: Math.abs(l.c ?? 7) || 7, on: (l.c ?? 7) >= 0, lw: l.lw > 0 ? l.lw / 100 : 0, lt: /DASH|HIDDEN/i.test(l.lt || '') ? 'dash' : /CENTER|DOT/i.test(l.lt || '') ? 'dashdot' : '' };
+  }
+  return { ents: out, layers: lay, units: k };
+}
+
+// =============== GHI ===============
+const f = (x) => { const r = Math.round(x * 1e6) / 1e6; return Object.is(r, -0) ? '0.0' : (Number.isInteger(r) ? r.toFixed(1) : String(r)); };
+export const LTYPES = {
+  dash: { name: 'SAD_DASH', desc: 'Net dut __ __ __', pat: [3, -1.5] },
+  dot: { name: 'SAD_DOT', desc: 'Net cham . . . .', pat: [0, -1] },
+  dashdot: { name: 'SAD_DASHDOT', desc: 'Net truc __ . __ .', pat: [6, -1.2, 0, -1.2] },
+};
+function encode(s) { // AC1015: ký tự ngoài ASCII viết dạng \U+XXXX
+  let o = '';
+  for (const ch of s) { const c = ch.codePointAt(0); o += c < 128 ? ch : '\\U+' + c.toString(16).toUpperCase().padStart(4, '0'); }
+  return o;
+}
+
+export function writeDxf(doc, opts = {}) {
+  let H = 0x100;
+  const hnd = () => (H++).toString(16).toUpperCase();
+  const o = [];
+  const isInt = (c) => (c >= 60 && c <= 99) || (c >= 160 && c <= 179) || (c >= 270 && c <= 299) || (c >= 370 && c <= 389) || (c >= 400 && c <= 409) || (c >= 1060 && c <= 1071);
+  const w = (c, v) => { o.push(String(c).padStart(3, ' '), typeof v === 'number' ? (isInt(c) ? String(Math.round(v)) : f(v)) : String(v)); };
+  const sc = opts.sc || 50;
+  const st = opts.dim || {};
+  // ---- HEADER
+  w(0, 'SECTION'); w(2, 'HEADER');
+  const hv = (k, c, v) => { w(9, k); w(c, v); };
+  hv('$ACADVER', 1, 'AC1015'); hv('$ACADMAINTVER', 70, '6'); hv('$DWGCODEPAGE', 3, 'ANSI_1252');
+  w(9, '$INSBASE'); w(10, 0); w(20, 0); w(30, 0);
+  const bb = opts.bbox || [0, 0, 1000, 1000];
+  w(9, '$EXTMIN'); w(10, bb[0]); w(20, bb[1]); w(30, 0);
+  w(9, '$EXTMAX'); w(10, bb[2]); w(20, bb[3]); w(30, 0);
+  hv('$LTSCALE', 40, 1); hv('$CELTSCALE', 40, 1); hv('$PSLTSCALE', 70, '0');
+  hv('$TEXTSTYLE', 7, 'Standard'); hv('$CLAYER', 8, '0'); hv('$DIMSTYLE', 2, 'Standard'); hv('$DIMASO', 70, '1');
+  hv('$INSUNITS', 70, '4'); hv('$MEASUREMENT', 70, '1'); hv('$LUNITS', 70, '2'); hv('$LUPREC', 70, '0');
+  hv('$LWDISPLAY', 290, '1'); hv('$HANDSEED', 5, 'FFFFF');
+  w(0, 'ENDSEC');
+  // ---- CLASSES (rỗng)
+  w(0, 'SECTION'); w(2, 'CLASSES'); w(0, 'ENDSEC');
+  // ---- TABLES
+  w(0, 'SECTION'); w(2, 'TABLES');
+  const table = (name, h, n, extra) => { w(0, 'TABLE'); w(2, name); w(5, h); w(330, 0); w(100, 'AcDbSymbolTable'); w(70, n); if (extra) w(100, extra); };
+  const rec = (type, h, owner, sub2) => { w(0, type); w(type === 'DIMSTYLE' ? 105 : 5, h); w(330, owner); w(100, 'AcDbSymbolTableRecord'); w(100, sub2); };
+  table('VPORT', '8', 1);
+  rec('VPORT', '23', '8', 'AcDbViewportTableRecord'); w(2, '*Active'); w(70, 0);
+  w(10, 0); w(20, 0); w(11, 1); w(21, 1);
+  w(12, (bb[0] + bb[2]) / 2); w(22, (bb[1] + bb[3]) / 2); w(13, 0); w(23, 0); w(14, 10); w(24, 10); w(15, 10); w(25, 10);
+  w(16, 0); w(26, 0); w(36, 1); w(17, 0); w(27, 0); w(37, 0);
+  w(40, Math.max(bb[3] - bb[1], (bb[2] - bb[0]) / 1.6) * 1.1 || 1000); w(41, 1.6); w(42, 50); w(43, 0); w(44, 0); w(50, 0); w(51, 0);
+  w(71, 0); w(72, 1000); w(73, 1); w(74, 3); w(75, 0); w(76, 0); w(77, 0); w(78, 0); w(281, 0); w(65, 1); w(146, 0);
+  w(0, 'ENDTAB');
+  // LTYPE
+  const usedLt = new Set(); for (const e of doc.ents) if (e.lt) usedLt.add(e.lt);
+  for (const l of Object.values(doc.layers)) if (l.lt) usedLt.add(l.lt);
+  table('LTYPE', '2', 3 + usedLt.size);
+  for (const [h, n] of [['24', 'ByBlock'], ['25', 'ByLayer'], ['26', 'Continuous']]) { rec('LTYPE', h, '2', 'AcDbLinetypeTableRecord'); w(2, n); w(70, 0); w(3, n === 'Continuous' ? 'Solid line' : ''); w(72, 65); w(73, 0); w(40, 0); }
+  for (const k of usedLt) {
+    const L = LTYPES[k]; rec('LTYPE', hnd(), '2', 'AcDbLinetypeTableRecord'); w(2, L.name); w(70, 0); w(3, L.desc); w(72, 65); w(73, L.pat.length);
+    w(40, L.pat.reduce((s, x) => s + Math.abs(x), 0)); for (const x of L.pat) { w(49, x); w(74, 0); }
+  }
+  w(0, 'ENDTAB');
+  // LAYER
+  const lnames = Object.keys(doc.layers).filter((n) => n !== '0');
+  table('LAYER', '1', 2 + lnames.length);
+  rec('LAYER', '27', '1', 'AcDbLayerTableRecord'); w(2, '0'); w(70, 0); w(62, 7); w(6, 'Continuous'); w(370, -3); w(390, 'F');
+  rec('LAYER', '28', '1', 'AcDbLayerTableRecord'); w(2, 'Defpoints'); w(70, 0); w(62, 7); w(6, 'Continuous'); w(290, 0); w(370, -3); w(390, 'F');
+  for (const n of lnames) {
+    const l = doc.layers[n];
+    rec('LAYER', hnd(), '1', 'AcDbLayerTableRecord'); w(2, encode(n)); w(70, 0); w(62, (l.on === false ? -1 : 1) * (l.c || 7));
+    w(6, l.lt ? LTYPES[l.lt].name : 'Continuous'); w(370, l.lw ? Math.round(l.lw * 100) : -3); w(390, 'F');
+  }
+  w(0, 'ENDTAB');
+  // STYLE
+  table('STYLE', '5', 1);
+  rec('STYLE', '29', '5', 'AcDbTextStyleTableRecord'); w(2, 'Standard'); w(70, 0); w(40, 0); w(41, 1); w(50, 0); w(71, 0); w(42, 2.5); w(3, 'arial.ttf'); w(4, '');
+  w(0, 'ENDTAB');
+  table('VIEW', '7', 0); w(0, 'ENDTAB');
+  table('UCS', '6', 0); w(0, 'ENDTAB');
+  table('APPID', '3', 1); rec('APPID', '2A', '3', 'AcDbRegAppTableRecord'); w(2, 'ACAD'); w(70, 0); w(0, 'ENDTAB');
+  // DIMSTYLE: mỗi tỷ lệ một kiểu
+  const dims = doc.ents.filter((e) => e.t === 'dim');
+  const scales = [...new Set(dims.map((d) => d.sc || sc))];
+  const endT = st.end || 'tick';
+  // block mũi tên chấm cần khai báo trong BLOCK_RECORD
+  const dotBR = endT === 'dot' ? hnd() : null, dotBlk = endT === 'dot' ? [hnd(), hnd(), hnd()] : null;
+  table('DIMSTYLE', '4', 1 + scales.length, 'AcDbDimStyleTable');
+  const dimRec = (name, h, S) => {
+    rec('DIMSTYLE', h, '4', 'AcDbDimStyleTableRecord'); w(2, name); w(70, 0); w(3, ''); w(4, '');
+    w(40, S); w(41, st.asz || 1.5); w(42, (st.exo || 10) / S); w(43, 3.75); w(44, st.exe || 1.5); w(45, 0); w(46, endT === 'tick' ? (st.asz || 1.5) * 0.6 : 0);
+    w(47, 0); w(48, 0); w(140, st.txt || 2.5); w(141, 0); w(142, endT === 'tick' ? (st.asz || 1.5) : 0); w(143, 0.03937007874); w(144, 1); w(145, 0); w(146, 1); w(147, st.gap || 1);
+    w(71, 0); w(72, 0); w(73, 0); w(74, 0); w(75, 0); w(76, 0); w(77, 1); w(78, 8); w(79, 0);
+    w(170, 0); w(171, 3); w(172, 1); w(173, 0); w(174, 0); w(175, 0); w(176, 0); w(177, 0); w(178, 0); w(179, 0);
+    w(271, 0); w(272, 0); w(273, 2); w(274, 3); w(275, 0); w(276, 0); w(277, 2); w(278, 46); w(279, 0); w(280, 0); w(281, 0); w(282, 0); w(283, 0); w(284, 8); w(285, 0); w(286, 0); w(288, 0); w(289, 3);
+    w(340, '29'); if (dotBR) w(342, dotBR); w(371, -2); w(372, -2);
+  };
+  dimRec('Standard', '2B', sc);
+  const dsName = (S) => 'SAD-1-' + S;
+  for (const S of scales) dimRec(dsName(S), hnd(), S);
+  w(0, 'ENDTAB');
+  // BLOCK_RECORD
+  const dimBlocks = dims.map(() => ({ br: hnd(), b: hnd(), eb: hnd(), name: '' }));
+  dimBlocks.forEach((d, j) => { d.name = '*D' + (j + 1); });
+  table('BLOCK_RECORD', '9', 2 + dimBlocks.length + (dotBR ? 1 : 0));
+  rec('BLOCK_RECORD', '17', '9', 'AcDbBlockTableRecord'); w(2, '*Model_Space'); w(340, '1A');
+  rec('BLOCK_RECORD', '1B', '9', 'AcDbBlockTableRecord'); w(2, '*Paper_Space'); w(340, '1E');
+  for (const d of dimBlocks) { rec('BLOCK_RECORD', d.br, '9', 'AcDbBlockTableRecord'); w(2, d.name); w(340, 0); }
+  if (dotBR) { rec('BLOCK_RECORD', dotBR, '9', 'AcDbBlockTableRecord'); w(2, '_DOT'); w(340, 0); }
+  w(0, 'ENDTAB');
+  w(0, 'ENDSEC');
+  // ---- BLOCKS
+  w(0, 'SECTION'); w(2, 'BLOCKS');
+  const blk = (h, owner, name, flag, ehnd, body) => {
+    w(0, 'BLOCK'); w(5, h); w(330, owner); w(100, 'AcDbEntity'); w(8, '0'); w(100, 'AcDbBlockBegin'); w(2, name); w(70, flag); w(10, 0); w(20, 0); w(30, 0); w(3, name); w(1, '');
+    if (body) body();
+    w(0, 'ENDBLK'); w(5, ehnd); w(330, owner); w(100, 'AcDbEntity'); w(8, '0'); w(100, 'AcDbBlockEnd');
+  };
+  blk('18', '17', '*Model_Space', 0, '19');
+  blk('1C', '1B', '*Paper_Space', 0, '1D');
+  const ent = (type, owner, layer, sub2, e) => {
+    w(0, type); w(5, hnd()); w(330, owner); w(100, 'AcDbEntity'); w(8, encode(layer || '0'));
+    if (e) {
+      if (e.lt) { w(6, LTYPES[e.lt].name); w(48, e.ltsc || sc); }
+      if (e.ci != null) w(62, e.ci);
+      if (e.tc != null) w(420, e.tc);
+      if (e.lw) w(370, Math.round(e.lw * 100));
+    }
+    w(100, sub2);
+  };
+  // các thành phần hình của dim (dùng chung cho block dim)
+  const dimGeo = opts.dimGeo; // hàm từ app: (dim) → {lines:[[a,b]], solids:[[p..]], dots:[[c,r]], text:{p,h,a,s}}
+  dims.forEach((d, j) => {
+    const B = dimBlocks[j];
+    blk(B.b, B.br, B.name, 1, B.eb, () => {
+      const G = dimGeo(d);
+      for (const [a, b] of G.lines) { ent('LINE', B.br, '0', 'AcDbLine', { ci: 0 }); w(10, a[0]); w(20, a[1]); w(30, 0); w(11, b[0]); w(21, b[1]); w(31, 0); }
+      for (const s of G.solids) { ent('SOLID', B.br, '0', 'AcDbTrace', { ci: 0 }); const q = [s[0], s[1], s[2], s[2]]; for (let t = 0; t < 4; t++) { w(10 + t, q[t][0]); w(20 + t, q[t][1]); w(30 + t, 0); } }
+      for (const [c, r] of G.dots) {
+        ent('LWPOLYLINE', B.br, '0', 'AcDbPolyline', { ci: 0 }); w(90, 2); w(70, 1); w(43, r);
+        w(10, c[0] - r / 2); w(20, c[1]); w(42, 1); w(10, c[0] + r / 2); w(20, c[1]); w(42, 1);
+      }
+      const T = G.text;
+      ent('MTEXT', B.br, '0', 'AcDbMText', { ci: 0 }); w(10, T.p[0]); w(20, T.p[1]); w(30, 0); w(40, T.h); w(41, 0); w(71, 5); w(72, 1); w(1, encode(T.s)); w(7, 'Standard');
+      w(11, Math.cos(T.a)); w(21, Math.sin(T.a)); w(31, 0);
+      for (const p of [d.q, d.p1, d.p2]) { ent('POINT', B.br, 'Defpoints', 'AcDbPoint'); w(10, p[0]); w(20, p[1]); w(30, 0); }
+    });
+  });
+  if (dotBR) blk(dotBlk[0], dotBR, '_DOT', 0, dotBlk[1], () => {
+    ent('LWPOLYLINE', dotBR, '0', 'AcDbPolyline', { ci: 0 }); w(90, 2); w(70, 1); w(43, 0.5);
+    w(10, -0.25); w(20, 0); w(42, 1); w(10, 0.25); w(20, 0); w(42, 1);
+    ent('LINE', dotBR, '0', 'AcDbLine', { ci: 0 }); w(10, -0.5); w(20, 0); w(30, 0); w(11, -1); w(21, 0); w(31, 0);
+  });
+  w(0, 'ENDSEC');
+  // ---- ENTITIES
+  w(0, 'SECTION'); w(2, 'ENTITIES');
+  const MS = '17';
+  let dj = 0;
+  for (const e of doc.ents) {
+    const L = e.L || '0';
+    switch (e.t) {
+      case 'line': ent('LINE', MS, L, 'AcDbLine', e); w(10, e.a[0]); w(20, e.a[1]); w(30, 0); w(11, e.b[0]); w(21, e.b[1]); w(31, 0); break;
+      case 'pl': case 'rect': {
+        const s = shapeOf(e);
+        ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
+        for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+        break;
+      }
+      case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); break;
+      case 'arc': ent('ARC', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); w(100, 'AcDbArc'); w(50, ((e.a0 * 180 / Math.PI) % 360 + 360) % 360); w(51, ((e.a1 * 180 / Math.PI) % 360 + 360) % 360); break;
+      case 'text': {
+        const lines = String(e.s).split('\n');
+        ent('MTEXT', MS, L, 'AcDbMText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(41, 0);
+        const am = { tl: 1, tc: 2, tr: 3, ml: 4, mc: 5, mr: 6, bl: 7, bc: 8, br: 9 }[e.at || 'bl'] || 7;
+        w(71, am); w(72, 1); w(1, encode(lines.join('\\P'))); w(7, 'Standard'); w(11, Math.cos(e.a || 0)); w(21, Math.sin(e.a || 0)); w(31, 0);
+        break;
+      }
+      case 'dim': {
+        const B = dimBlocks[dj++]; const G = dimGeo(e);
+        const S = e.sc || sc;
+        ent('DIMENSION', MS, L, 'AcDbDimension', e);
+        w(2, B.name); w(10, G.d1[0]); w(20, G.d1[1]); w(30, 0); w(11, G.text.p[0]); w(21, G.text.p[1]); w(31, 0);
+        w(70, 32); w(71, 5); w(1, e.tx ? encode(e.tx) : ''); w(3, dsName(S));
+        w(100, 'AcDbAlignedDimension'); w(13, e.p1[0]); w(23, e.p1[1]); w(33, 0); w(14, e.p2[0]); w(24, e.p2[1]); w(34, 0);
+        w(50, ((e.an || 0) * 180 / Math.PI) % 360); w(100, 'AcDbRotatedDimension');
+        break;
+      }
+    }
+  }
+  w(0, 'ENDSEC');
+  // ---- OBJECTS
+  w(0, 'SECTION'); w(2, 'OBJECTS');
+  const dict = (h, owner, items, cls = 'DICTIONARY') => { w(0, cls); w(5, h); w(330, owner); w(100, 'AcDbDictionary'); w(281, 1); for (const [n, r] of items) { w(3, n); w(350, r); } };
+  dict('A', '0', [['ACAD_GROUP', 'C'], ['ACAD_LAYOUT', 'D'], ['ACAD_MLINESTYLE', '10'], ['ACAD_PLOTSTYLENAME', 'E']]);
+  dict('C', 'A', []);
+  dict('D', 'A', [['Model', '1A'], ['Layout1', '1E']]);
+  dict('10', 'A', [['Standard', '22']]);
+  w(0, 'ACDBDICTIONARYWDFLT'); w(5, 'E'); w(330, 'A'); w(100, 'AcDbDictionary'); w(281, 1); w(3, 'Normal'); w(350, 'F'); w(100, 'AcDbDictionaryWithDefault'); w(340, 'F');
+  w(0, 'ACDBPLACEHOLDER'); w(5, 'F'); w(330, 'E');
+  w(0, 'MLINESTYLE'); w(5, '22'); w(102, '{ACAD_REACTORS'); w(330, '10'); w(102, '}'); w(330, '10'); w(100, 'AcDbMlineStyle'); w(2, 'Standard'); w(70, 0); w(3, ''); w(62, 256); w(51, 90); w(52, 90); w(71, 2); w(49, 0.5); w(62, 256); w(6, 'BYLAYER'); w(49, -0.5); w(62, 256); w(6, 'BYLAYER');
+  const layout = (h, br, name, flag, tab) => {
+    w(0, 'LAYOUT'); w(5, h); w(102, '{ACAD_REACTORS'); w(330, 'D'); w(102, '}'); w(330, 'D');
+    w(100, 'AcDbPlotSettings'); w(1, ''); w(4, 'A3'); w(6, ''); w(40, 7.5); w(41, 20); w(42, 7.5); w(43, 20); w(44, 420); w(45, 297); w(46, 0); w(47, 0); w(48, 0); w(49, 0);
+    w(140, 0); w(141, 0); w(142, 1); w(143, 1); w(70, flag); w(72, 1); w(73, 0); w(74, 5); w(7, ''); w(75, 16); w(76, 0); w(77, 2); w(78, 300); w(147, 1); w(148, 0); w(149, 0);
+    w(100, 'AcDbLayout'); w(1, name); w(70, 1); w(71, tab); w(10, 0); w(20, 0); w(11, 420); w(21, 297); w(12, 0); w(22, 0); w(32, 0);
+    w(14, 0); w(24, 0); w(34, 0); w(15, 0); w(25, 0); w(35, 0); w(146, 0); w(13, 0); w(23, 0); w(33, 0); w(16, 1); w(26, 0); w(36, 0); w(17, 0); w(27, 1); w(37, 0); w(76, 1); w(330, br);
+  };
+  layout('1A', '17', 'Model', 1024, 0);
+  layout('1E', '1B', 'Layout1', 0, 1);
+  w(0, 'ENDSEC');
+  w(0, 'EOF');
+  // HANDSEED đúng
+  const seed = H.toString(16).toUpperCase();
+  const idx = o.indexOf('FFFFF'); if (idx >= 0) o[idx] = seed;
+  return o.join('\r\n') + '\r\n';
+}
+export { ACI };
