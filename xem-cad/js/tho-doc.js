@@ -3,6 +3,7 @@ import { LibreDwg, Dwg_File_Type } from '../lib/dist/libredwg-web.js';
 import { buildScene } from './dung-hinh.js';
 
 let libPromise = null;
+let lastDb = null, lastMeta = null;
 function getLib() {
   if (!libPromise) libPromise = LibreDwg.create();
   return libPromise;
@@ -19,8 +20,17 @@ self.onmessage = async (ev) => {
     catch (e) { self.postMessage({ type: 'error', msg: 'Không tải được bộ đọc DWG: ' + (e.message || e) }); }
     return;
   }
+  if (msg.type === 'rebuild') {
+    if (!lastDb) return;
+    try {
+      const { scene, transfer } = buildScene(lastDb, msg.opts || {});
+      Object.assign(scene.info, lastMeta);
+      self.postMessage({ type: 'done', scene, rebuild: true }, transfer);
+    } catch (e) { self.postMessage({ type: 'error', msg: String(e.message || e) }); }
+    return;
+  }
   if (msg.type !== 'open') return;
-  const { buf, name, encoding } = msg;
+  const { buf, name, opts = {} } = msg;
   try {
     self.postMessage({ type: 'progress', msg: 'Đang chuẩn bị bộ đọc…' });
     const lib = await getLib();
@@ -40,11 +50,11 @@ self.onmessage = async (ev) => {
     if (!db || !db.entities) throw new Error('File không có dữ liệu bản vẽ.');
     if (isDxf && db.header?.ACADVER) version = 'DXF ' + db.header.ACADVER;
     self.postMessage({ type: 'progress', msg: 'Đang dựng hình…' });
-    const { scene, transfer } = buildScene(db, { encoding });
-    scene.info.name = name;
-    scene.info.version = version;
-    scene.info.format = isDwg ? 'DWG' : 'DXF';
-    scene.info.warn = lastWarn;
+    lastDb = null;
+    const { scene, transfer } = buildScene(db, opts);
+    lastDb = db;
+    lastMeta = { name, version, format: isDwg ? 'DWG' : 'DXF', warn: lastWarn };
+    Object.assign(scene.info, lastMeta);
     self.postMessage({ type: 'done', scene }, transfer);
   } catch (e) {
     let m = e && e.message ? e.message : String(e);
