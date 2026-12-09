@@ -12,8 +12,9 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 10, step: 100, grid: 10, rstep: 15, txt: 2.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: false };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: false };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
+if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 const KHUNG = Object.assign({ ct: '', ten: '', nv: '', so: '' }, JSON.parse(LS.getItem('sadcu-khung') || '{}'));
 const SCALES = [10, 20, 25, 30, 50, 75, 100];
 const DEF_LAYERS = () => ({
@@ -1379,13 +1380,18 @@ function renderSet() {
       };
     }
   }
+  for (const s of document.querySelectorAll('#pCd .stp')) {
+    const k = s.dataset.set, st = +s.dataset.step, mn = +s.dataset.min, mx = +s.dataset.max;
+    s.querySelector('output').textContent = fmtNum(SET[k]) + (s.dataset.u || '');
+    for (const b of s.querySelectorAll('button')) b.onclick = () => { SET[k] = Math.max(mn, Math.min(mx, Math.round((SET[k] + st * +b.dataset.d) * 100) / 100)); saveSet(); cache = new WeakMap(); renderSet(); redraw(); };
+  }
 }
 function applyBg() { document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
 
 // menu tệp
 $('pMenu').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; closePops();
-  if (a === 'new') { if (doc.ents.length && !confirm('Xoá hết để vẽ bản mới? (vẫn hoàn tác được)')) return; snapshot(); doc = { ents: [], layers: DEF_LAYERS() }; sel.clear(); cache = new WeakMap(); afterChange(); fit(); }
+  if (a === 'new') { const had = doc.ents.length; snapshot(); doc = { ents: [], layers: DEF_LAYERS() }; sel.clear(); cache = new WeakMap(); afterChange(); fit(); if (had) toast('Đã sang bản mới, bấm Hoàn tác nếu nhầm'); }
   if (a === 'open') $('file').click();
   if (a === 'dxf') saveDxf();
   if (a === 'png') exportPng();

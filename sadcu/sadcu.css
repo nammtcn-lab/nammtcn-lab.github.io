@@ -192,3 +192,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .brand-b .lg { width: 30px; height: 30px; margin: 0; }
 .brand-b { padding: 0 6px !important; }
 .keypad .hdl { display: block; width: 44px; height: 12px; margin: 0 auto 5px; }
+.sr { display: flex; gap: 6px; align-items: center; } .sr .seg { flex: 1; }
+.stp { flex: none; display: flex; align-items: center; height: 34px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+.stp button { width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; font-size: 17px; color: var(--pri); }
+.stp button:active { background: var(--pri-soft); }
+.stp output { min-width: 46px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
