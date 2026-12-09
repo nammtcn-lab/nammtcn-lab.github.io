@@ -1025,12 +1025,12 @@ $('ctx').addEventListener('click', (ev) => {
 });
 
 // ================= BÀN PHÍM SỐ =================
-let kpBuf = '', kpForce = false, kpDir = null;
-function wantsKeypad() { return tool && tool.num && ((SET.kp === 'auto' && lastPT !== 'mouse') || kpForce || kpBuf); }
+let kpBuf = '', kpForce = false, kpHide = false, kpDir = null;
+function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'auto' && lastPT !== 'mouse') || kpForce); }
 function updKeypad() {
-  const on = !!wantsKeypad();
-  $('keypad').hidden = !on; $('bKey').classList.toggle('on', on);
-  if (on) { $('kpOut').textContent = kpBuf || ''; $('kpLab').textContent = tool.kpLab ? tool.kpLab() : 'Nhập số'; }
+  const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
+  $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on);
+  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : 'mm') : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao/.test(lab) ? '' : 'mm'; }
 }
 function kpKey(k) {
   if (k === 'bs') kpBuf = kpBuf.slice(0, -1);
@@ -1040,8 +1040,10 @@ function kpKey(k) {
   else kpBuf += k;
   updKeypad(); redraw();
 }
+$('nbAr').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k); });
+$('kpField').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (wantsKeypad()) { kpHide = true; kpForce = false; } else { kpHide = false; kpForce = true; } updKeypad(); });
 $('kpKeys').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k || b.textContent); });
-$('bKey').onclick = () => { kpForce = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
+$('bKey').onclick = () => { kpForce = !kpForce; kpHide = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
 
 // ================= SỰ KIỆN CON TRỎ =================
 const ptrs = new Map(); let gest = null; let spaceDown = false; let panM = null;

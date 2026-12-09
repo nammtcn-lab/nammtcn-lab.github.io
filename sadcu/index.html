@@ -73,15 +73,20 @@
 </nav>
 <div class="coord" id="coord"></div>
 
+<!-- Thanh nhập số con nhộng -->
+<div class="numbar" id="numbar" hidden>
+  <span class="nb-lab" id="kpLab">Nhập số</span>
+  <button class="nb-field" id="kpField" type="button" title="Bấm để hiện bàn phím số"><output id="kpOut"></output><i id="kpUnit">mm</i></button>
+  <span class="nb-ar" id="nbAr"><button data-k="dL" type="button" title="Sang trái">←</button><button data-k="dU" type="button" title="Lên">↑</button><button data-k="dD" type="button" title="Xuống">↓</button><button data-k="dR" type="button" title="Sang phải">→</button><button data-k="ok" class="ok" type="button" title="Enter">↵</button></span>
+</div>
+
 <!-- Bàn phím số nổi -->
 <div class="keypad" id="keypad" hidden>
-  <div class="kp-top"><span class="kp-lab" id="kpLab">Nhập số</span><output id="kpOut"></output></div>
   <div class="kp-keys" id="kpKeys">
     <button>7</button><button>8</button><button>9</button><button data-k="bs" class="fn">⌫</button>
     <button>4</button><button>5</button><button>6</button><button data-k="," class="fn">,</button>
     <button>1</button><button>2</button><button>3</button><button data-k="-" class="fn">−</button>
     <button data-k="0" class="wide">0</button><button>.</button><button data-k="ok" class="ok">↵</button>
-    <button data-k="dL" class="ar" title="Sang trái">←</button><button data-k="dU" class="ar" title="Lên">↑</button><button data-k="dD" class="ar" title="Xuống">↓</button><button data-k="dR" class="ar" title="Sang phải">→</button>
   </div>
 </div>
 
