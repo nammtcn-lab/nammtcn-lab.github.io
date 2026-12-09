@@ -213,3 +213,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .keypad { padding-bottom: 14px; }
 .keypad { transform-origin: 50% 100%; }
 .keypad.moved { transform-origin: 0 0; }
+
+/* máy tính (chuột): thanh gọn hơn khoảng 15% */
+@media (pointer: fine) and (min-width: 1024px) {
+  :root { --b: 35px; }
+  .pill { padding: 3px; }
+  .pill button svg { width: 19px; height: 19px; }
+  .ring > button { width: 32px; height: 32px; }
+  .ring > button svg { width: 16px; height: 16px; }
+  .ring > .lay { height: 22px; font-size: 10.5px; padding: 0 9px; }
+  .top-l .brand-b { width: 40px; height: 40px; border-radius: 13px; }
+  .top-l .brand-b .lg { width: 28px; height: 28px; }
+  .numbar { height: 44px; padding: 4px 4px 4px 14px; gap: 6px; }
+  .nb-field { height: 34px; width: 130px; }
+  .nb-field output { font-size: 16px; }
+  .nb-ar button { width: 34px; height: 34px; font-size: 16px; }
+  .ctx button { min-width: 37px; height: 37px; }
+  .tools button { width: 38px; height: 38px; }
+}
