@@ -1,6 +1,6 @@
 // Lưu sẵn app để mở nhanh và vẽ được khi mất mạng.
-const CACHE = 'sadcu-v1';
-const FILES = ['./', 'index.html', 'sadcu.css?v=1', 'js/app.js?v=1', 'js/hinh.js', 'js/dxf.js', 'js/bang-ma.js', 'js/qrcode.mjs', 'manifest.webmanifest', 'anh/icon-192.png'];
+const CACHE = 'sadcu-v3';
+const FILES = ['./', 'index.html', 'sadcu.css?v=3', 'js/app.js?v=3', 'js/hinh.js', 'js/dxf.js', 'js/bang-ma.js', 'js/qrcode.mjs', 'manifest.webmanifest', 'anh/icon-192.png', 'anh/logo.svg', 'anh/logo-trong.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith('sadcu')).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

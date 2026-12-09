@@ -48,9 +48,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tools .sep { width: 24px; height: 1px; margin: 2px 0; }
 .tools button { width: 46px; height: 46px; }
 .ctx { left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 14px); }
-.ctx button { min-width: 48px; height: 48px; display: flex; flex-direction: column; gap: 1px; padding: 0 6px; }
-.ctx button i { display: block; font-style: normal; font-size: 10.5px; font-weight: 500; line-height: 1; }
-.ctx button svg { width: 21px; height: 21px; }
+.ctx.locked button:not([data-cmd="lock"]) { opacity: .35; }
+.ctx .x { color: #ef4444 !important; }
+.ctx [data-cmd="lock"].on { color: var(--pri); }
+.ctx button { min-width: 44px; height: 44px; }
+.ctx button[hidden] { display: none; }
 .bot-r { right: 10px; bottom: calc(var(--safe-b) + 14px); }
 .sc-b { padding: 0 12px !important; font-size: 14px; }
 .sc-b b { font-weight: 600; color: var(--pri); }
@@ -70,7 +72,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* ---------- dòng nhắc ---------- */
-.prompt { position: fixed; z-index: 19; top: calc(var(--safe-t) + 12px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 340px);
+.prompt { position: fixed; z-index: 19; top: calc(var(--safe-t) + 12px); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 340px); flex-wrap: wrap; row-gap: 6px; border-radius: 22px !important;
   display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 16px; border-radius: 999px; background: rgba(22,32,44,.86); color: #fff; font-size: 13.5px; box-shadow: var(--shadow); white-space: nowrap; }
 .prompt #pText { overflow: hidden; text-overflow: ellipsis; }
 .prompt .chips { display: flex; gap: 4px; }
@@ -81,18 +83,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (max-width: 767px) { .prompt { top: calc(var(--safe-t) + 62px); max-width: calc(100vw - 70px); left: 10px; transform: none; font-size: 12.5px; padding-left: 12px; } .prompt .chips { overflow-x: auto; } }
 
 /* ---------- bàn phím số ---------- */
-.keypad { position: fixed; z-index: 30; right: 10px; bottom: calc(var(--safe-b) + 70px); width: 214px; padding: 8px; border-radius: 24px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); touch-action: none; }
-.kp-top { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; margin-bottom: 6px; border-radius: 999px; background: #f3f0fb; }
-.kp-lab { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.kp-top output { flex: 1; text-align: right; font-weight: 600; font-size: 18px; color: var(--pri); font-variant-numeric: tabular-nums; overflow: hidden; }
+.keypad { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 128px); width: 214px; padding: 8px; border-radius: 24px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); touch-action: none; }
 .kp-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .kp-keys button { height: 42px; border: 0; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px #e6e9ee; font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .kp-keys button:active { background: var(--pri-soft); }
 .kp-keys .fn { color: var(--muted); font-size: 16px; }
 .kp-keys .wide { grid-column: span 2; }
-.kp-keys .ar { height: 34px; color: var(--pri); font-size: 17px; background: #f6f2ff; box-shadow: none; }
 .kp-keys .ok { background: linear-gradient(120deg, #7A4FE0, #D8558F); color: #fff; box-shadow: none; }
-@media (max-width: 767px) { .keypad { bottom: calc(var(--safe-b) + 120px); width: 196px; } .kp-keys button { height: 38px; } }
+@media (max-width: 767px) { .keypad { bottom: calc(var(--safe-b) + 176px); width: 196px; } .kp-keys button { height: 38px; } }
+
+/* ---------- thanh nhập số con nhộng ---------- */
+.numbar { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 70px); display: flex; align-items: center; gap: 8px; height: 52px; padding: 6px 6px 6px 18px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); touch-action: none; white-space: nowrap; }
+.nb-lab { font-size: 13.5px; font-weight: 600; color: var(--ink, #16202c); }
+.nb-field { display: flex; align-items: center; gap: 6px; width: 150px; height: 40px; padding: 0 16px; border: 2px solid var(--pri); border-radius: 999px; background: #fff; font: inherit; cursor: text; }
+.nb-field output { flex: 1; text-align: right; font-weight: 600; font-size: 18px; color: var(--pri); font-variant-numeric: tabular-nums; overflow: hidden; }
+.nb-field i { font-style: normal; font-size: 14px; color: var(--muted); }
+.nb-ar { display: flex; gap: 6px; }
+.nb-ar button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink, #16202c); font-size: 18px; display: grid; place-items: center; }
+.nb-ar button:active { background: var(--pri-soft); }
+.nb-ar .ok { border: 0; background: linear-gradient(120deg, #7A4FE0, #D8558F); color: #fff; }
+@media (max-width: 767px) { .numbar { bottom: calc(var(--safe-b) + 120px); height: 48px; gap: 5px; padding-left: 12px; max-width: calc(100vw - 16px); } .nb-lab { font-size: 12px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; } .nb-field { width: 104px; height: 36px; padding: 0 12px; } .nb-ar { gap: 4px; } .nb-ar button { width: 34px; height: 34px; font-size: 16px; } }
 
 /* ---------- ô chữ ---------- */
 .tinput { position: fixed; z-index: 31; display: flex; gap: 6px; padding: 5px; border-radius: 20px; background: var(--glass); box-shadow: var(--shadow); border: 1px solid var(--line); }
@@ -161,3 +171,45 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dn-copy { padding: 7px 16px; border-radius: 999px; border: 1px solid #e3e6ea; background: #fff; font-size: 13.5px; }
 
 .toast { position: fixed; z-index: 80; left: 50%; bottom: calc(var(--safe-b) + 80px); transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: rgba(22,32,44,.92); color: #fff; font-size: 13.5px; box-shadow: var(--shadow); max-width: calc(100vw - 30px); text-align: center; }
+
+.brand-b .lg { width: 26px; height: 26px; margin-right: 4px; }
+.hlogo { display: block; margin: 0 auto 8px; }
+
+/* ---------- nút quanh hình đang chọn ---------- */
+.ring { position: fixed; inset: 0; z-index: 18; pointer-events: none; }
+.ring > button { position: absolute; pointer-events: auto; transform: translate(-50%, -50%); width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid #7632F7; background: #fff; color: #7632F7; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.28); touch-action: none; cursor: pointer; }
+.ring > button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ring > button:active { background: #efe8ff; }
+.ring > .del { border-color: #ef4444; color: #dc2626; }
+.ring > .lay { width: auto; height: 26px; padding: 0 11px; border-radius: 999px; border-width: 1.5px; font: 600 11.5px/1 "Be Vietnam Pro", sans-serif; white-space: nowrap; opacity: .92; }
+.ring.dragging > button { opacity: .25; }
+@media (pointer: coarse) { .ring > button { width: 44px; height: 44px; } }
+/* ---------- thanh kéo được ---------- */
+.hdl:active { cursor: grabbing; background-color: rgba(118,50,247,.1); }
+.moved { transform: none !important; right: auto !important; bottom: auto !important; }
+.brand-b .lg { width: 30px; height: 30px; margin: 0; }
+.brand-b { padding: 0 6px !important; }
+.sr { display: flex; gap: 6px; align-items: center; } .sr .seg { flex: 1; }
+.stp { flex: none; display: flex; align-items: center; height: 34px; border: 1px solid var(--line); border-radius: 999px; background: #fff; }
+.stp button { width: 32px; height: 32px; border: 0; border-radius: 999px; background: transparent; font-size: 17px; color: var(--pri); }
+.stp button:active { background: var(--pri-soft); }
+.stp output { min-width: 46px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* màn hẹp (iPad dọc): dòng nhắc xuống dưới thanh trên để không đè nút */
+@media (max-width: 1180px) and (min-width: 768px) { .prompt { top: calc(var(--safe-t) + 70px); max-width: calc(100vw - 150px); } }
+.prompt .chips { flex-wrap: wrap; }
+/* chấm kéo: 3 chấm nhỏ một hàng */
+.hdl { flex: none; align-self: center; width: 10px; height: 22px; margin: 0 0 0 2px; border-radius: 6px; cursor: grab; touch-action: none; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) center top/10px 7.33px repeat-y; opacity: .75; }
+.tools .hdl, .keypad .hdl { width: 22px; height: 10px; margin: 2px auto 0; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) left center/7.33px 10px repeat-x; }
+.keypad .hdl { display: block; margin: 0 auto 5px; }
+.hdl:active { cursor: grabbing; opacity: 1; }
+/* logo: chỉ cái mặt vuông trên nền ghi bo tròn */
+.top-l { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.top-l .brand-b { justify-content: center; align-items: center; width: 46px; height: 46px; min-width: 0; padding: 0 !important; border-radius: 15px; background: #e4e6ea; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
+.top-l .brand-b:hover { background: #dcdfe4; }
+.top-l .brand-b .lg { width: 32px; height: 32px; }
+.kp-rz { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; border-radius: 0 0 20px 0;
+  background: linear-gradient(135deg, transparent 52%, #aeb5c0 52%, #aeb5c0 58%, transparent 58%, transparent 70%, #aeb5c0 70%, #aeb5c0 76%, transparent 76%); opacity: .8; }
+.keypad { padding-bottom: 14px; }
+.keypad { transform-origin: 50% 100%; }
+.keypad.moved { transform-origin: 0 0; }

@@ -8,10 +8,15 @@ const $ = (id) => document.getElementById(id);
 const cv = $('cv'), cx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 
+// localStorage có thể bị chặn (khung artifact, chế độ riêng tư)
+const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
+
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 10, step: 100, txt: 2.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: false };
-const SET = Object.assign({}, DEF_SET, JSON.parse(localStorage.getItem('sadcu-set') || '{}'));
-const KHUNG = Object.assign({ ct: '', ten: '', nv: '', so: '' }, JSON.parse(localStorage.getItem('sadcu-khung') || '{}'));
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: true, v: 3 };
+const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
+if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
+if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
+const KHUNG = Object.assign({ ct: '', ten: '', nv: '', so: '' }, JSON.parse(LS.getItem('sadcu-khung') || '{}'));
 const SCALES = [10, 20, 25, 30, 50, 75, 100];
 const DEF_LAYERS = () => ({
   '0': { c: 7, on: true, lw: 0 },
@@ -30,17 +35,17 @@ let lastPT = 'mouse';
 let dirty = true;
 
 try {
-  const s = JSON.parse(localStorage.getItem('sadcu-doc') || 'null');
+  const s = JSON.parse(LS.getItem('sadcu-doc') || 'null');
   if (s && Array.isArray(s.ents)) { doc = s; for (const e of doc.ents) nid = Math.max(nid, (e.id || 0) + 1); for (const [k, v] of Object.entries(DEF_LAYERS())) if (!doc.layers[k]) doc.layers[k] = v; }
-  const v = JSON.parse(localStorage.getItem('sadcu-view') || 'null'); if (v) Object.assign(view, v);
+  const v = JSON.parse(LS.getItem('sadcu-view') || 'null'); if (v) Object.assign(view, v);
 } catch { /* bản lưu hỏng: bắt đầu mới */ }
 
-const saveSet = () => localStorage.setItem('sadcu-set', JSON.stringify(SET));
+const saveSet = () => LS.setItem('sadcu-set', JSON.stringify(SET));
 let saveT = 0;
 function saveDoc() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
-    try { localStorage.setItem('sadcu-doc', JSON.stringify(doc)); localStorage.setItem('sadcu-view', JSON.stringify(view)); }
+    try { LS.setItem('sadcu-doc', JSON.stringify(doc)); LS.setItem('sadcu-view', JSON.stringify(view)); }
     catch { toast('Bản vẽ lớn quá, máy không tự lưu được. Nhớ Lưu DXF nhé'); }
   }, 400);
 }
@@ -201,15 +206,16 @@ function drawEnt(c, V, e, o = {}) {
 function drawGrid(c) {
   const light = isLight();
   const targetPx = 22;
-  const steps = [1, 5, 10, 50, 100, 500, 1000, 5000, 10000, 50000];
-  let st = steps.find((s) => s * view.z >= targetPx) || 50000;
+  // bước lưới 1, 5, 10, 50cm, tự đổi khi zoom
+  const steps = [10, 50, 100, 500];
+  let st = steps.find((s) => s * view.z >= targetPx); if (!st) { if (500 * view.z < 7) return; st = 500; }
   const a = toW([0, H]), b = toW([W, 0]);
   const x0 = Math.floor(a[0] / st) * st, y0 = Math.floor(a[1] / st) * st;
-  const big = st * 5;
+  const big = st === 10 ? 50 : st === 50 ? 100 : st === 100 ? 500 : 5000;
   const nx = (b[0] - x0) / st, ny = (b[1] - y0) / st;
   if (nx * ny > 40000) return;
-  const dotC = light ? 'rgba(80,92,110,.3)' : 'rgba(255,255,255,.2)';
-  const bigC = light ? 'rgba(80,92,110,.55)' : 'rgba(255,255,255,.38)';
+  const dotC = light ? 'rgba(70,80,96,.16)' : 'rgba(255,255,255,.11)';
+  const bigC = light ? 'rgba(70,80,96,.32)' : 'rgba(255,255,255,.24)';
   for (let x = x0; x <= b[0]; x += st) for (let y = y0; y <= b[1]; y += st) {
     const s = toS([x, y]); const isB = Math.abs(x / big - Math.round(x / big)) < 1e-6 && Math.abs(y / big - Math.round(y / big)) < 1e-6;
     c.fillStyle = isB ? bigC : dotC; const r = isB ? 1.4 : 1;
@@ -229,7 +235,7 @@ const C_SNAP = () => isLight() ? '#0b8f55' : '#2bf598';
 
 function render() {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cx.fillStyle = SET.bg === 'den' ? '#000' : SET.bg === 'ghi' ? '#e9eaec' : '#fff';
+  cx.fillStyle = SET.bg === 'den' ? '#0b0b0d' : SET.bg === 'ghi' ? '#e9eaec' : '#f2f2ef';
   cx.fillRect(0, 0, W, H);
   drawGrid(cx);
   const V = screenV();
@@ -245,9 +251,14 @@ function render() {
   for (const e of selEnts()) { if (hide.has(e.id)) continue; drawEnt(cx, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); }
   if (hover && !sel.has(hover.id)) drawEnt(cx, V, hover, { color: C_SEL(), extra: 1 });
   if (tool && tool.draw) tool.draw(cx, V);
+  if (fromSt && fromSt.ref) { const s = toS(fromSt.ref); cx.save(); cx.strokeStyle = '#ff8a00'; cx.lineWidth = 2; cx.beginPath(); cx.arc(s[0], s[1], 7, 0, G.TAU); cx.moveTo(s[0] - 12, s[1]); cx.lineTo(s[0] + 12, s[1]); cx.moveTo(s[0], s[1] - 12); cx.lineTo(s[0], s[1] + 12); cx.stroke();
+    if (lastSp) { cx.setLineDash([4, 4]); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(s[0], s[1]); cx.lineTo(lastSp[0], lastSp[1]); cx.stroke(); } cx.restore(); label(cx, s[0], s[1] - 24, 'Mốc From', { bg: 'rgba(255,138,0,.95)' }); }
   if (!tool || tool.grips || (tool.idle && tool.idle())) drawGrips(cx);
   if (proxy && proxy.draw) proxy.draw(cx, V);
+  drawRingDrag(cx, V);
+  drawSmart(cx);
   drawSnap(cx);
+  posRing();
 }
 function loop() { if (dirty) { dirty = false; render(); } requestAnimationFrame(loop); }
 
@@ -305,8 +316,10 @@ function entSnapPts(e, out) {
   } else if (e.t === 'text') { if (on.includes('end')) push(e.p, 'ins'); }
   else if (e.t === 'dim') { const g = info(e).g; if (on.includes('end')) { push(g.d1, 'end'); push(g.d2, 'end'); } }
 }
+const gridR = (v) => SET.grid > 0 ? Math.round(v / SET.grid) * SET.grid : v;
 // sp: điểm màn hình; base: điểm gốc để bắt vuông góc / polar
 function snapAt(sp, base, extra) {
+  if (forcePt) return { p: forcePt, k: 'from' };
   const wp = toW(sp), tol = tolPx(), r = tol / view.z;
   let best = null, bd = tol;
   const consider = (p, k, pri = 0) => { const s = toS(p); const d = Math.hypot(s[0] - sp[0], s[1] - sp[1]) - pri; if (d < bd) { bd = d; best = { p, k }; } };
@@ -364,9 +377,13 @@ function snapAt(sp, base, extra) {
     }
     if (!done) {
       const A = SET.ortho && base ? lines[0] : lines.reduce((m, l) => { const pr = add(l.o, mul(l.d, dot(sub(wp, l.o), l.d))); const d = dist(pr, wp); return !m || d < m.dd ? { ...l, dd: d } : m; }, null);
-      p = add(A.o, mul(A.d, dot(sub(wp, A.o), A.d))); guides.push(A);
+      p = add(A.o, mul(A.d, gridR(dot(sub(wp, A.o), A.d)))); guides.push(A);
     }
     return { p, k: 'trk', guides };
+  }
+  if (SET.grid > 0) {
+    if (base) { const v = sub(wp, base), L = len(v); if (L > 1e-9) return { p: add(base, mul(v, gridR(L) / L)), k: null }; }
+    else return { p: [gridR(wp[0]), gridR(wp[1])], k: null };
   }
   return { p: wp, k: null };
 }
@@ -415,13 +432,14 @@ function gripsOf(e) {
     e.v.forEach((v, i) => g([v[0], v[1]], 'pl-v', { i }));
     const n = e.v.length, m = e.cl ? n : n - 1;
     for (let i = 0; i < m; i++) { const a = e.v[i], b = e.v[(i + 1) % n]; if (!(a[2])) g(mid(a, b), 'pl-e', { i }); }
+    if (plPick && plPick.id === e.id && e.v[plPick.i]) { const h = plFilHandle(e, plPick.i); if (h) g(h.p, 'pl-r', { i: plPick.i, round: true }); }
   } else if (e.t === 'rect') {
     const c = G.rectCorners(e);
     c.forEach((p, i) => g(p, 'rc-c', { i }));
     for (let i = 0; i < 4; i++) g(mid(c[i], c[(i + 1) % 4]), 'rc-e', { i });
     const u = dir(e.a || 0); const sw = Math.sign(e.w) || 1;
     const rr = Math.max(e.r || 0, 22 / view.z);
-    g(add(c[0], mul(u, Math.min(rr, Math.abs(e.w) / 2) * sw)), 'rc-r', { round: true });
+    g(add(c[3], mul(u, Math.min(rr, Math.abs(e.w) / 2) * sw)), 'rc-r', { round: true });
     const tm = mid(c[2], c[3]), vv = norm(sub(c[3], c[0])); g(add(tm, mul(vv, 22 / view.z)), 'rc-k', { diamond: true });
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
   else if (e.t === 'arc') { g(e.c, 'ci-c'); }
@@ -429,11 +447,11 @@ function gripsOf(e) {
   else if (e.t === 'dim') { const G2 = info(e).g; g(e.p1, 'dm-1'); g(e.p2, 'dm-2'); g(mid(G2.d1, G2.d2), 'dm-q'); }
   return out;
 }
-function allGrips() { const s = selEnts(); if (s.length > 30) return []; return s.flatMap(gripsOf); }
+function allGrips() { const s = selEnts().filter((e) => !e.lk); if (s.length > 30) return []; return s.flatMap(gripsOf); }
 function hitGrip(sp) { const tol = tolPx() + 2; let best = null, bd = tol; for (const g of allGrips()) { const s = toS(g.p); const d = Math.hypot(s[0] - sp[0], s[1] - sp[1]); if (d < bd) { bd = d; best = g; } } return best; }
 let hotGrip = null;
 function drawGrips(c) {
-  const gs = allGrips(); if (!gs.length) return;
+  const gs = allGrips().filter((g) => !hide.has(g.e.id)); if (!gs.length) return;
   const big = lastPT === 'touch' ? 6 : 4.5;
   for (const g of gs) {
     const p = toS(g.p);
@@ -456,8 +474,28 @@ const prompt = (text, chips) => {
     b.onclick = (ev) => { ev.stopPropagation(); ch.f(); }; box.appendChild(b);
   }
 };
-function refreshPrompt() { if (tool && tool.prompt) { const [t, c] = tool.prompt(); prompt(t, c); } else prompt(''); updKeypad(); }
+// ---------- From: lấy điểm lệch từ một điểm mốc (như lệnh from của CAD) ----------
+let fromSt = null, forcePt = null, lastSp = null;
+const fromOK = () => !!(tool && tool.num && (tool.btn !== 'sel' || 'base' in tool));
+function startFrom() { if (!fromOK()) { toast('From dùng khi đang vẽ hoặc Move, Copy'); return; } fromSt = { ref: null }; refreshPrompt(); redraw(); }
+function cancelFrom() { fromSt = null; refreshPrompt(); redraw(); }
+function feedPoint(pt) {
+  const sp = toS(pt), ev = { pointerType: lastPT, button: 0, shiftKey: false, preventDefault() {}, stopPropagation() {} };
+  forcePt = pt; try { tool.down(sp, ev); tool.up(sp, ev); } finally { forcePt = null; }
+  refreshPrompt(); redraw();
+}
+function fromNumber(str) {
+  const ref = fromSt.ref, hv = lastSp ? sub(toW(lastSp), ref) : null;
+  const v = parseVec(str, kpDir || hv); if (!v) return false;
+  fromSt = null; feedPoint(add(ref, v.rel)); return true;
+}
+function refreshPrompt() {
+  if (fromSt) prompt(fromSt.ref ? 'From: gõ khoảng lệch từ điểm mốc (600 + mũi tên, hoặc 300,200)' : 'From: chạm điểm mốc', [{ t: 'Huỷ From', f: cancelFrom }]);
+  else if (tool && tool.prompt) { const [t, c] = tool.prompt(); prompt(t, fromOK() ? [...(c || []), { t: 'From', f: startFrom }] : c); } else prompt('');
+  updKeypad();
+}
 function setTool(name, opts) {
+  fromSt = null;
   if (tool && tool.end) tool.end();
   hide.clear(); snapRes = null; kpBuf = ''; hotGrip = null;
   const mk = TOOLS[name];
@@ -495,12 +533,13 @@ function selTool() {
       if (!st.moved && !moved) return;
       st.moved = true;
       if (st.mode === 'ent') { // kéo để di chuyển
+        if (st.e.lk) { if (!st.warned) { st.warned = true; toast('Đối tượng đang khoá, mở khoá trên thanh nổi để sửa'); } return; }
         if (!sel.has(st.e.id)) { if (!ev.shiftKey) sel.clear(); sel.add(st.e.id); updCtx(); }
-        st = { mode: 'drag', sp: st.sp, base: st.base, ents: selEnts(), moved: true };
+        st = { mode: 'drag', sp: st.sp, base: st.base, ents: selEnts().filter((e) => !e.lk), moved: true };
         for (const e of st.ents) hide.add(e.id);
       }
       if (st.mode === 'drag') {
-        snapRes = snapAt(sp, st.base, null); st.d = sub(snapRes.p, st.base); redraw(); return;
+        snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
       }
       if (st.mode === 'grip') { snapRes = snapAt(sp, st.g.p, null); st.cur = snapRes.p; gripApply(st, false); redraw(); }
     },
@@ -521,13 +560,13 @@ function selTool() {
             if (!visible(e)) continue; const bb = info(e).bb;
             const inside = bb[0] >= x0 && bb[2] <= x1 && bb[1] >= y0 && bb[3] <= y1;
             const touch = cross && bb[2] >= x0 && bb[0] <= x1 && bb[3] >= y0 && bb[1] <= y1 && (inside || crossHit(e, x0, y0, x1, y1));
-            if (inside || touch) sel.add(e.id);
+            if ((inside || touch) && !e.lk) sel.add(e.id);
           }
         }
         updCtx(); refreshPrompt(); redraw(); return;
       }
       if (s.mode === 'drag') {
-        hide.clear();
+        hide.clear(); smartG = null;
         if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); afterChange(); }
         redraw(); return;
       }
@@ -578,6 +617,7 @@ function gripApply(st, final) {
   if (k === 'ln-a') n.a = p; else if (k === 'ln-b') n.b = p;
   else if (k === 'ln-m') { const d = sub(p, g.p); n.a = add(o.a, d); n.b = add(o.b, d); }
   else if (k === 'pl-v') { n.v[g.i][0] = p[0]; n.v[g.i][1] = p[1]; }
+  else if (k === 'pl-r') { const h = plFilHandle(o, g.i); if (h) { const t = Math.max(0, dot(sub(p, h.v), h.d)); const r = filStep(Math.min(t * h.tan, h.maxr), h.maxr); n.v[g.i][3] = r; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, r ? `Bo góc R ${r}` : 'Góc vuông'); }; } }
   else if (k === 'pl-e') { const d = sub(p, g.p); const j = (g.i + 1) % o.v.length; for (const i of [g.i, j]) { n.v[i][0] = o.v[i][0] + d[0]; n.v[i][1] = o.v[i][1] + d[1]; } }
   else if (k === 'rc-c' || k === 'rc-e') {
     const u = dir(o.a || 0), v = perp(u), c = G.rectCorners(o);
@@ -586,8 +626,13 @@ function gripApply(st, final) {
     const loc = (q) => [dot(sub(q, o.o), u), dot(sub(q, o.o), v)];
     let x0 = 0, y0 = 0, x1 = o.w, y1 = o.h; const lp = loc(p); const k2 = o.k || 0;
     const kk = (y) => o.h ? k2 * y / o.h : 0;
-    if (k === 'rc-c') {
-      if (i === 0) { x0 = lp[0]; y0 = lp[1]; } else if (i === 1) { x1 = lp[0] - 0; y0 = lp[1]; } else if (i === 2) { x1 = lp[0] - kk(o.h); y1 = lp[1]; } else { x0 = lp[0] - kk(o.h); y1 = lp[1]; }
+    if (k === 'rc-c') { // kéo góc: theo đường chéo, giữ tỷ lệ 2 cạnh
+      const L = [[0, 0], [o.w, 0], [o.w, o.h], [0, o.h]], Lc = L[i], Lo = L[(i + 2) % 4];
+      const dv = sub(Lc, Lo), dd = dot(dv, dv) || 1; let s = dot(sub(lp, Lo), dv) / dd;
+      if (SET.grid > 0 && Math.abs(o.w) > 1e-9) s = Math.round(Math.abs(o.w) * s / SET.grid) * SET.grid / Math.abs(o.w);
+      s = Math.max(s, 0.001); const nc = add(Lo, mul(dv, s));
+      if (i === 0 || i === 3) x0 = nc[0]; else x1 = nc[0];
+      if (i === 0 || i === 1) y0 = nc[1]; else y1 = nc[1];
     } else {
       if (i === 0) y0 = lp[1]; else if (i === 2) y1 = lp[1]; else if (i === 1) x1 = lp[0] - kk(lp[1]); else x0 = lp[0] - kk(lp[1]);
     }
@@ -597,9 +642,8 @@ function gripApply(st, final) {
     lab = (cc) => { ghostDim(cc, C[0], C[1], -Math.sign(n.h || 1)); ghostDim(cc, C[1], C[2], -Math.sign(n.w || 1) * Math.sign(n.h || 1)); };
   } else if (k === 'rc-r') {
     const u = dir(o.a || 0); const sw = Math.sign(o.w) || 1;
-    let r = dot(sub(p, o.o), u) * sw; const maxr = Math.min(Math.abs(o.w), Math.abs(o.h)) / 2;
-    r = Math.max(0, Math.min(r, maxr)); if (r < 3 / view.z) r = 0;
-    r = Math.round(r); n.r = r;
+    let r = dot(sub(p, G.rectCorners(o)[3]), u) * sw; const maxr = Math.min(Math.abs(o.w), Math.abs(o.h)) / 2;
+    r = filStep(Math.max(0, Math.min(r, maxr)), maxr); n.r = r;
     lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, r ? `Bo góc R ${r}` : 'Góc vuông'); };
   } else if (k === 'rc-k') {
     const u = dir(o.a || 0);
@@ -616,9 +660,23 @@ function gripApply(st, final) {
   st.prev = n; st.lab = lab; cache.delete(n);
   return final ? n : null;
 }
+// nấc bo góc: 5, 10, 15, 20, 30, 40, 50cm
+const FIL_STEPS = [0, 50, 100, 150, 200, 300, 400, 500];
+function filStep(r, maxr) { let b = 0; for (const s of FIL_STEPS) if (s <= maxr + 1e-6 && Math.abs(s - r) < Math.abs(b - r)) b = s; return r > 500 ? Math.min(maxr, Math.round(r / 100) * 100) : b; }
+let plPick = null; // đỉnh polyline đang chọn để bo
+function plFilHandle(e, i) {
+  const n = e.v.length; if (!e.cl && (i === 0 || i === n - 1)) return null;
+  const v = e.v[i], a = e.v[(i - 1 + n) % n], b = e.v[(i + 1) % n];
+  const da = norm(sub(a, v)), db = norm(sub(b, v)); const th = Math.acos(Math.max(-1, Math.min(1, dot(da, db))));
+  if (th < 0.02 || th > Math.PI - 0.02) return null;
+  const tan = Math.tan(th / 2), r = v[3] || 0, t = r ? r / tan : 26 / view.z;
+  const maxt = Math.min(dist(a, v), dist(b, v)) * 0.5;
+  return { v: [v[0], v[1]], d: db, tan, maxr: maxt * tan, p: add([v[0], v[1]], mul(db, Math.min(t, maxt))) };
+}
 function gripTap(g) {
   const e = g.e;
-  if (g.kind === 'pl-v') { const i = g.i; if (!e.cl && (i === 0 || i === e.v.length - 1)) return; setTool('fillet', { e, i }); }
+  if (g.kind === 'pl-v') { const i = g.i; if (!e.cl && (i === 0 || i === e.v.length - 1)) return; plPick = plPick && plPick.id === e.id && plPick.i === i ? null : { id: e.id, i }; redraw(); return; }
+  if (g.kind === 'pl-r') { setTool('fillet', { e, i: g.i }); return; }
   else if (g.kind === 'rc-c' || g.kind === 'rc-r') setTool('fillet', { e, i: -1 });
 }
 
@@ -795,6 +853,7 @@ function dimTool() {
     if (q[0] > x1 || q[0] < x0) return Math.PI / 2;
     return ang(sub(b, a));
   };
+  const realSnap = (s) => !!(s && s.k && s.k !== 'trk' && s.k !== 'nea');
   const mkDim = (q) => { const an = autoAn(p1, p2, q); const d = { t: 'dim', p1, p2, q, an, sc: SET.sc }; const r = dimOffsetSnap(d, q); d.q = r.q; return { d, r }; };
   const T = {
     btn: 'dim', num: true, idle: () => !p1 && !last, kpLab: () => p2 ? 'Cách vật (mm)' : 'Dài (mm)',
@@ -803,7 +862,7 @@ function dimTool() {
       const chips = [['auto', 'Tự động'], ['h', 'Ngang'], ['v', 'Đứng'], ['al', 'Xiên']].map(([k, t]) => ({ t, on: mode === k, f: () => { mode = k; refreshPrompt(); redraw(); } }));
       chips.push({ t: 'Nối tiếp', on: chain, f: () => { chain = !chain; if (!chain) last = null; refreshPrompt(); } });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
-      const t = last ? 'Chạm điểm tiếp để dim nối tiếp' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
+      const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
     },
     down(sp) { down = { sp, s: snapAt(sp, T.base) }; },
@@ -813,8 +872,10 @@ function dimTool() {
     },
     up(sp) {
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
-      if (last && !p1) { // nối tiếp
-        const p = snapAt(sp).p; const d = { t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc };
+      if (last && !p1) { // nối tiếp: chỉ khi chạm vào điểm bắt được, chạm chỗ trống là ngắt
+        const s0 = snapAt(sp);
+        if (!realSnap(s0)) { last = null; refreshPrompt(); redraw(); return; }
+        const p = s0.p; const d = { t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc };
         if (Math.abs(dot(sub(p, last.p2), dir(last.an))) < 1e-6) return;
         snapshot(); addEnt(d, 'dim'); afterChange(); last = d; refreshPrompt(); return;
       }
@@ -845,7 +906,7 @@ function dimTool() {
     draw(c, V) {
       if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : `Cách ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(11,143,85,.92)' }); } }
       else if (p1 && cur && !p2) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(p1), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, p1, cur, 1); }
-      else if (last && cur) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
+      else if (last && cur && realSnap(snapRes)) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
       for (const p of [p1, p2]) if (p) { const s = toS(p); c.fillStyle = C_PRE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); }
     },
   };
@@ -859,13 +920,15 @@ function hitSeg(sp) {
 
 // ---------- lệnh với vùng chọn: move/copy/rotate/mirror/scale ----------
 function xformTool({ kind }) {
-  const ents = selEnts(); if (!ents.length) return null;
-  let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0;
+  const ents = selEnts().filter((e) => !e.lk); if (!ents.length) return null;
+  let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0, sk = null;
   const bb0 = ents.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
+  // Copy luôn theo trục X hoặc Y
+  const snapX = (sp, b) => { if (kind !== 'copy' || !b) return snapAt(sp, b); const o = SET.ortho; SET.ortho = true; try { const r = snapAt(sp, b); if (r.k && r.k !== 'trk') { const v = sub(r.p, b); r.p = Math.abs(v[0]) >= Math.abs(v[1]) ? [r.p[0], b[1]] : [b[0], r.p[1]]; } return r; } finally { SET.ortho = o; } };
   const NAMES = { move: 'Move', copy: 'Copy', rotate: 'Xoay', mirror: 'Mirror', scale: 'Scale' };
   const op = (p) => {
     if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }];
-    if (kind === 'rotate') { let t = ang(sub(p, base)); return ['rot', { c: base, t }]; }
+    if (kind === 'rotate') { let t = ang(sub(p, base)); if (SET.rstep > 0 && (!sk || sk === 'trk')) { const s = SET.rstep * Math.PI / 180; t = Math.round(t / s) * s; } return ['rot', { c: base, t }]; }
     if (kind === 'mirror') return ['mir', { a: base, b: p }];
     const ref = Math.max(dist(base, [bb0[0], bb0[1]]), dist(base, [bb0[2], bb0[3]]), dist(base, [bb0[0], bb0[3]]), dist(base, [bb0[2], bb0[1]])) || 1;
     return ['scale', { c: base, k: Math.max(0.001, dist(p, base) / ref) }];
@@ -888,9 +951,9 @@ function xformTool({ kind }) {
       return [t, chips];
     },
     down() {},
-    move(sp) { snapRes = snapAt(sp, T.base); cur = snapRes.p; if (m2p) snapRes.m2pFrom = m2p; redraw(); },
+    move(sp) { snapRes = snapX(sp, T.base); cur = snapRes.p; sk = snapRes.k; if (m2p) snapRes.m2pFrom = m2p; redraw(); },
     up(sp) {
-      let p = snapAt(sp, T.base).p;
+      const r0 = snapX(sp, T.base); let p = r0.p; sk = r0.k;
       if (m2pOn) { if (!m2p) { m2p = p; refreshPrompt(); redraw(); return; } p = mid(m2p, p); m2p = null; m2pOn = false; }
       if (!base) { base = p; refreshPrompt(); redraw(); return; }
       T.apply(p);
@@ -900,9 +963,9 @@ function xformTool({ kind }) {
       if (k === 'move' && len(o.d) < 1e-9) return;
       snapshot();
       if (kind === 'copy' || ((kind === 'mirror' || kind === 'rotate') && keep)) {
-        const nids = []; for (const e of ents) { const n = G.transform(e, k, o); delete n.id; addEnt(n); nids.push(n.id); }
+        const nids = []; for (const e of ents) { const n = k === 'mir' ? normRect(G.transform(e, k, o)) : G.transform(e, k, o); delete n.id; addEnt(n); nids.push(n.id); }
         if (kind !== 'copy') { sel = new Set(nids); }
-      } else for (const e of ents) replaceEnt(e, G.transform(e, k, o));
+      } else for (const e of ents) replaceEnt(e, k === 'mir' ? normRect(G.transform(e, k, o)) : G.transform(e, k, o));
       afterChange();
       if (kind === 'copy') { count++; refreshPrompt(); return; }
       // giữ vùng chọn là đối tượng mới
@@ -911,7 +974,7 @@ function xformTool({ kind }) {
     },
     number(str) {
       if (!base) { const v = parseVec(str); if (!v || !v.abs) return false; base = v.abs; refreshPrompt(); return true; }
-      const n = Number(str);
+      const n = Number(str); sk = 'num';
       if (kind === 'rotate') { if (!isFinite(n)) return false; T.apply(add(base, dir(n * Math.PI / 180))); return true; }
       if (kind === 'mirror') { if (!isFinite(n)) return false; T.apply(add(base, dir(n * Math.PI / 180))); return true; }
       if (kind === 'scale') {
@@ -947,20 +1010,24 @@ function xformTool({ kind }) {
 function offsetTool() {
   const ents = selEnts().filter((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   if (!ents.length) { toast('Offset dùng cho line, polyline, rectang, circle'); return null; }
-  let fixed = SET.lastOff || null, cur = null, free = !fixed;
-  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...ents.map((e) => G.distEntity(cur, e))); const st = view.z > 2 ? 1 : view.z > 0.3 ? 5 : 10; return Math.max(st, Math.round(d / st) * st); };
+  let fixed = null, cur = null, free = true, forceCur = null; // luôn bắt đầu kéo tự do
+  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...ents.map((e) => G.distEntity(cur, e))); return Math.max(5, Math.round(d / 5) * 5); /* bước 5 ly */ };
   const make = (d) => ents.map((e) => G.offsetEntity(e, d, cur)).filter(Boolean);
+  const closed = ents.every((e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl));
+  // iPad: gõ số xong bấm Ra ngoài / Vào trong, khỏi chạm chọn phía
+  const side = (out) => { const bb = selBB(ents); forceCur = out ? [bb[2] + (bb[2] - bb[0]) + 1000, bb[3] + (bb[3] - bb[1]) + 1000] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]; T.up([0, 0]); };
   const T = {
     btn: 'sel', num: true, grips: false, kpLab: () => 'Khoảng offset',
-    prompt: () => [free ? 'Kéo tay ra phía cần offset (hoặc gõ số), chạm để chốt' : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`,
-      [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } }]],
+    prompt: () => [free ? 'Kéo tay ra phía cần offset, hoặc gõ số vào ô dưới rồi ↵' : closed ? `Offset ${fmtNum(fixed)}: chạm phía cần offset, hoặc chọn` : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`,
+      [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } },
+        ...(closed && !free && fixed ? [{ t: 'Ra ngoài', go: true, f: () => side(true) }, { t: 'Vào trong', go: true, f: () => side(false) }] : [])]],
     down() {},
     move(sp) { cur = toW(sp); snapRes = null; redraw(); },
     up(sp) {
-      cur = toW(sp); const d = dNow(); if (!(d > 0)) return;
+      cur = forceCur || toW(sp); forceCur = null; const d = dNow(); if (!(d > 0)) return;
       const out = make(d); if (!out.length) return toast('Offset quá lớn, hình bị triệt tiêu');
       snapshot(); const ids = out.map((n) => { delete n.id; return addEnt(n, null).id; }); afterChange();
-      SET.lastOff = d; saveSet(); sel = new Set(ids); setTool('sel');
+      sel = new Set(ids); setTool('sel');
     },
     number(str) { const n = Number(str); if (!(n > 0)) return false; fixed = n; free = false; refreshPrompt(); redraw(); return true; },
     cancel() { setTool('sel'); },
@@ -988,13 +1055,129 @@ function filletTool({ e, i }) {
   };
   const T = {
     btn: 'sel', num: true, grips: true, kpLab: () => 'Bo góc R',
-    prompt: () => [i < 0 ? 'Bo 4 góc rectang: gõ R hoặc chọn nhanh' : 'Bo góc đỉnh này: gõ R hoặc chọn nhanh', [0, 10, 20, 50, 100].map((v) => ({ t: v ? 'R' + v : 'Vuông', on: r === v, f: () => apply(v) }))],
+    prompt: () => [i < 0 ? 'Bo 4 góc rectang: gõ R hoặc chọn nhanh' : 'Bo góc đỉnh này: gõ R hoặc chọn nhanh', FIL_STEPS.map((v) => ({ t: v ? 'R' + v : 'Vuông', on: r === v, f: () => apply(v) }))],
     down() {}, move() {}, up() { setTool('sel'); },
     number(str) { const n = Number(str); if (!(n >= 0)) return false; apply(n); return true; },
     cancel() { setTool('sel'); },
     draw(c, V) { const o = byId(id); if (!o) return; const p = toS(i < 0 ? G.rectCorners(o)[0] : o.v[i]); c.save(); c.strokeStyle = '#F44BCC'; c.lineWidth = 2; c.beginPath(); c.arc(p[0], p[1], 14, 0, G.TAU); c.stroke(); c.restore(); },
   };
   return T;
+}
+
+
+
+// ---------- đường gióng kiểu Figma khi Move ----------
+let smartG = null; // [{x}|{y}, from, to]
+function smartMove(ents, d0) {
+  const bb = selBB(ents), ids = new Set(ents.map((e) => e.id)), tol = (lastPT === 'touch' ? 12 : 8) / view.z;
+  let d = [d0[0], d0[1]];
+  const mx = [bb[0], (bb[0] + bb[2]) / 2, bb[2]], my = [bb[1], (bb[1] + bb[3]) / 2, bb[3]];
+  const va = toW([0, H]), vb = toW([W, 0]);
+  let bx = null, by = null; const cand = [];
+  for (const e of doc.ents) {
+    if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb;
+    if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue;
+    cand.push(o); if (cand.length > 600) break;
+  }
+  for (const o of cand) {
+    const ox = [o[0], (o[0] + o[2]) / 2, o[2]], oy = [o[1], (o[1] + o[3]) / 2, o[3]];
+    for (const a of mx) for (const b of ox) { const t = b - (a + d0[0]); if (Math.abs(t) < tol && (!bx || Math.abs(t) < Math.abs(bx.t) - 1e-9)) bx = { t, x: b }; }
+    for (const a of my) for (const b of oy) { const t = b - (a + d0[1]); if (Math.abs(t) < tol && (!by || Math.abs(t) < Math.abs(by.t) - 1e-9)) by = { t, y: b }; }
+  }
+  d[0] = bx ? d0[0] + bx.t : gridR(d0[0]); d[1] = by ? d0[1] + by.t : gridR(d0[1]);
+  // gom các đường gióng đang khớp để vẽ
+  const g = [], nb = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]];
+  const nx = [nb[0], (nb[0] + nb[2]) / 2, nb[2]], ny = [nb[1], (nb[1] + nb[3]) / 2, nb[3]];
+  for (const o of cand) {
+    for (const x of [o[0], (o[0] + o[2]) / 2, o[2]]) if (nx.some((v) => Math.abs(v - x) < 1e-6)) g.push({ x, a: Math.min(o[1], nb[1]), b: Math.max(o[3], nb[3]) });
+    for (const y of [o[1], (o[1] + o[3]) / 2, o[3]]) if (ny.some((v) => Math.abs(v - y) < 1e-6)) g.push({ y, a: Math.min(o[0], nb[0]), b: Math.max(o[2], nb[2]) });
+  }
+  smartG = g.slice(0, 12);
+  return d;
+}
+function drawSmart(c) {
+  if (!smartG || !smartG.length) return;
+  c.save(); c.strokeStyle = '#ff3d81'; c.lineWidth = 1; c.setLineDash([]);
+  for (const g of smartG) { const p = g.x != null ? toS([g.x, g.a]) : toS([g.a, g.y]), q = g.x != null ? toS([g.x, g.b]) : toS([g.b, g.y]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
+    for (const s of [p, q]) { c.beginPath(); c.moveTo(s[0] - 3, s[1] - 3); c.lineTo(s[0] + 3, s[1] + 3); c.moveTo(s[0] + 3, s[1] - 3); c.lineTo(s[0] - 3, s[1] + 3); c.stroke(); } }
+  c.restore();
+}
+
+// ================= NÚT QUANH HÌNH ĐANG CHỌN (kiểu EasyPlan) =================
+let ringDrag = null; // {k:'move'|'rot', ents, sp0, base, c, o}
+// rect sau khi lật: đưa về gốc trái dưới, góc 0, để nút bo vẫn ở góc trên trái
+function normRect(n) {
+  if (n.t !== 'rect' || n.k) return n;
+  const a = G.normAng(n.a || 0), q = Math.round(a / (Math.PI / 2));
+  if (Math.abs(a - q * Math.PI / 2) > 1e-9 || q % 2) return n;
+  const c = G.rectCorners(n), xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
+  const r6 = (v) => Math.round(v * 1e6) / 1e6;
+  return { ...n, o: [r6(Math.min(...xs)), r6(Math.min(...ys))], w: r6(Math.max(...xs) - Math.min(...xs)), h: r6(Math.max(...ys) - Math.min(...ys)), a: 0 };
+}
+function selBB(es) { return es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]); }
+function posRing() {
+  const el = $('ring');
+  const es = selEnts().filter((e) => !e.lk);
+  const show = es.length > 0 && tool && tool.btn === 'sel' && tool.grips !== false && !gest && (ringDrag || !hide.size);
+  el.hidden = !show; if (!show) return;
+  el.classList.toggle('dragging', !!ringDrag);
+  const bb = selBB(ringDrag ? ringDrag.ents : es);
+  const a = toS([bb[0], bb[3]]), b = toS([bb[2], bb[1]]);
+  const m = lastPT === 'touch' ? 34 : 28, cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
+  const put = (k, x, y) => { const n = el.querySelector(`[data-r="${k}"]`); n.style.left = Math.round(x) + 'px'; n.style.top = Math.round(y) + 'px'; };
+  put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
+  put('mir', a[0] - m, cym); put('copy', b[0] + m, cym);
+  const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
+  if (lay.textContent !== nm) lay.textContent = nm;
+  const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
+  put('lay', cxm, small ? a[1] - m : cym);
+}
+function ringAct(k) {
+  const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
+  if (k === 'del') { snapshot(); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
+  if (k === 'copy') { dupSel(); return; }
+  if (k === 'mir') { const bb = selBB(es), x = bb[0]; snapshot(); for (const e of es) replaceEnt(e, normRect(G.transform(e, 'mir', { a: [x, 0], b: [x, 1] }))); afterChange(); return; }
+  if (k === 'lay') { openPop('pLop', $('bLop'), true); return; }
+  if (k === 'move') { setTool('xf', { kind: 'move' }); return; }
+  if (k === 'rot') { setTool('xf', { kind: 'rotate' }); return; }
+}
+$('ring').addEventListener('pointerdown', (ev) => {
+  const b = ev.target.closest('[data-r]'); if (!b) return;
+  ev.preventDefault(); ev.stopPropagation(); closePops();
+  const k = b.dataset.r;
+  if (k === 'mir') { // chạm: lật tại cạnh trái · giữ: lật + copy, tự chọn trục
+    let long = false; const tm = setTimeout(() => { long = true; setTool('xf', { kind: 'mirror' }); toast('Lật + copy: chạm 2 điểm của trục lật'); }, 450);
+    const up = () => { clearTimeout(tm); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (!long) ringAct('mir'); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
+  }
+  if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
+  const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
+  const bb = selBB(es), sp0 = spOf(ev);
+  const base = k === 'move' ? [bb[2], bb[1]] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  const off = sub(toS(base), sp0); // giữ khoảng lệch ngón tay so với góc hình
+  ringDrag = { k, ents: es, sp0, base, off, moved: false, o: null };
+  for (const e of es) hide.add(e.id);
+  const mv = (e2) => {
+    const sp = spOf(e2); if (!ringDrag.moved && Math.hypot(sp[0] - sp0[0], sp[1] - sp0[1]) < 5) return; ringDrag.moved = true;
+    if (k === 'move') { snapRes = null; ringDrag.o = { d: smartMove(ringDrag.ents, sub(toW(sp), toW(sp0))) }; }
+    else { let t = ang(sub(toW(sp), base)) - ang(sub(toW(sp0), base)); if (SET.rstep > 0) { const s = SET.rstep * Math.PI / 180; t = Math.round(t / s) * s; } ringDrag.o = { c: base, t }; }
+    redraw();
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; hide.clear();
+    if (!r.moved) { ringAct(k); redraw(); return; }
+    if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); afterChange(); }
+    redraw();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+});
+function drawRingDrag(c, V) {
+  const r = ringDrag; if (!r || !r.o) return;
+  const kind = r.k === 'move' ? 'move' : 'rot';
+  for (const e of r.ents) drawEnt(c, V, G.transform(e, kind, r.o), { color: C_PRE() });
+  const s = toS(r.base);
+  label(c, s[0] + 50, s[1] - 30, kind === 'move' ? `${fmtNum(len(r.o.d))} · ${fmtNum(G.normAng(ang(r.o.d)) * 180 / Math.PI)}°` : `${fmtNum(Math.round(r.o.t * 1800 / Math.PI) / 10)}°`);
 }
 
 const TOOLS = {
@@ -1006,14 +1189,34 @@ const TOOLS = {
 const LT_ORDER = ['', 'dash', 'dot', 'dashdot'];
 const LT_ICON = { '': 'M3 12h18', dash: 'M3 12h4.5M9.75 12h4.5M16.5 12H21', dot: 'M3.5 12h.01M7.5 12h.01M11.5 12h.01M15.5 12h.01M19.5 12h.01', dashdot: 'M3 12h6M11.5 12h.01M14 12h7' };
 function updCtx() {
+  if (plPick && !sel.has(plPick.id)) plPick = null;
   const show = sel.size > 0 && (!tool || tool.btn === 'sel' || (tool.idle && tool.idle())) && !(tool && tool.grips === false);
   $('ctx').hidden = !show;
-  if (show) { const lts = new Set(selEnts().map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`; }
+  if (show) {
+    const es = selEnts(), lk = es.every((e) => e.lk);
+    $('ctx').classList.toggle('locked', lk);
+    const lb = $('ctx').querySelector('[data-cmd="lock"]'); lb.classList.toggle('on', lk); lb.title = lk ? 'Mở khoá' : 'Khoá (chống chạm nhầm)'; 
+    lb.querySelector('svg').innerHTML = lk ? '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' : '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.8"/>';
+    const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
+  }
+}
+function dupSel() {
+  const es = selEnts(); if (!es.length) return;
+  const bb = es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.max(b[1], x[2])]; }, [Infinity, -Infinity]);
+  const dx = Math.round((bb[1] - bb[0] + 100) / 10) * 10; // ra khỏi hình 10cm
+  snapshot(); const nids = [];
+  for (const e of es) { const n = G.transform(e, 'move', { d: [dx, 0] }); delete n.id; delete n.lk; addEnt(n); nids.push(n.id); }
+  sel = new Set(nids);
+  { const nb = selBB(selEnts()), r = toS([nb[2], nb[3]]); const over = r[0] - (W - 90); if (over > 0) view.cx += over / view.z; } // giữ bản copy trong màn hình
+  afterChange(); refreshPrompt();
 }
 $('ctx').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cmd]'); if (!b) return;
   const c = b.dataset.cmd;
-  if (c === 'del') { snapshot(); doc.ents = doc.ents.filter((e) => !sel.has(e.id)); sel.clear(); afterChange(); refreshPrompt(); return; }
+  if (c === 'lock') { const es = selEnts(), lk = !es.every((e) => e.lk); snapshot(); for (const e of es) { const n = { ...e }; if (lk) n.lk = 1; else delete n.lk; replaceEnt(e, n); } afterChange(); redraw(); toast(lk ? 'Đã khoá, không kéo hay sửa nhầm được nữa' : 'Đã mở khoá'); return; }
+  if (selEnts().every((e) => e.lk)) { toast('Đang khoá, bấm Mở khoá trước'); return; }
+  if (c === 'dup') { dupSel(); return; }
+  if (c === 'del') { snapshot(); doc.ents = doc.ents.filter((e) => !sel.has(e.id) || e.lk); sel.clear(); afterChange(); refreshPrompt(); return; }
   if (c === 'ltype') {
     const es = selEnts(); const cur = es[0].lt || ''; const nx = LT_ORDER[(LT_ORDER.indexOf(cur) + 1) % LT_ORDER.length];
     snapshot(); for (const e of es) { if (e.t === 'dim' || e.t === 'text') continue; const n = { ...e }; if (nx) n.lt = nx; else delete n.lt; replaceEnt(e, n); }
@@ -1025,23 +1228,26 @@ $('ctx').addEventListener('click', (ev) => {
 });
 
 // ================= BÀN PHÍM SỐ =================
-let kpBuf = '', kpForce = false, kpDir = null;
-function wantsKeypad() { return tool && tool.num && ((SET.kp === 'auto' && lastPT !== 'mouse') || kpForce || kpBuf); }
+let kpBuf = '', kpForce = false, kpHide = false, kpDir = null;
+function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'auto' && lastPT !== 'mouse') || kpForce); }
 function updKeypad() {
-  const on = !!wantsKeypad();
-  $('keypad').hidden = !on; $('bKey').classList.toggle('on', on);
-  if (on) { $('kpOut').textContent = kpBuf || ''; $('kpLab').textContent = tool.kpLab ? tool.kpLab() : 'Nhập số'; }
+  const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
+  $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on);
+  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : 'mm') : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao/.test(lab) ? '' : 'mm'; }
 }
 function kpKey(k) {
   if (k === 'bs') kpBuf = kpBuf.slice(0, -1);
+  else if (fromSt && fromSt.ref && kpBuf && (k === 'ok' || (k[0] === 'd' && k.length === 2))) { if (k !== 'ok') kpDir = { dL: [-1, 0], dR: [1, 0], dU: [0, 1], dD: [0, -1] }[k]; const ok = fromNumber(kpBuf); kpDir = null; if (ok) kpBuf = ''; else toast('Số chưa đúng'); }
   else if (k === 'ok') { if (kpBuf && tool && tool.number) { if (tool.number(kpBuf)) kpBuf = ''; else toast('Số chưa đúng'); } else if (tool && tool.finish) tool.finish(); }
   else if (k === 'clr') kpBuf = '';
   else if (k[0] === 'd' && k.length === 2) { kpDir = { dL: [-1, 0], dR: [1, 0], dU: [0, 1], dD: [0, -1] }[k]; if (kpBuf && tool && tool.number) { if (tool.number(kpBuf)) kpBuf = ''; else toast('Số chưa đúng'); } else toast('Gõ số trước rồi bấm mũi tên hướng'); kpDir = null; }
   else kpBuf += k;
   updKeypad(); redraw();
 }
+$('nbAr').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k); });
+$('kpField').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (wantsKeypad()) { kpHide = true; kpForce = false; } else { kpHide = false; kpForce = true; } updKeypad(); });
 $('kpKeys').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k || b.textContent); });
-$('bKey').onclick = () => { kpForce = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
+$('bKey').onclick = () => { kpForce = !kpForce; kpHide = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
 
 // ================= SỰ KIỆN CON TRỎ =================
 const ptrs = new Map(); let gest = null; let spaceDown = false; let panM = null;
@@ -1060,12 +1266,14 @@ cv.addEventListener('pointerdown', (ev) => {
   }
   if (ptrs.size > 2) return;
   if (ev.button === 1 || ev.button === 2 && false || spaceDown) { panM = { sp, v: { ...view } }; ev.preventDefault(); return; }
+  if (ev.button === 2 && (ev.shiftKey || ev.pointerType === 'pen')) { startFrom(); return; }
+  if (fromSt && ev.button === 0) { if (!fromSt.ref) { fromSt.ref = snapAt(sp, tool && tool.base ? tool.base : null).p; fromSt.eat = true; refreshPrompt(); redraw(); return; } fromSt = null; refreshPrompt(); }
   if (ev.button === 2) { if (tool && tool.finish) tool.finish(); else if (tool && tool.cancel) tool.cancel(); else setTool('sel'); return; }
   if (tool && tool.btn !== 'sel' && tool.idle && tool.idle() && sel.size && hitGrip(sp)) { proxy = proxy || selTool(); proxy.down(sp, ev); return; }
   if (tool) tool.down(sp, ev);
 });
 cv.addEventListener('pointermove', (ev) => {
-  const sp = spOf(ev);
+  const sp = spOf(ev); lastSp = sp;
   // loại con trỏ chỉ đổi khi bấm xuống
   if (ptrs.has(ev.pointerId)) ptrs.set(ev.pointerId, sp);
   showCoord(sp);
@@ -1090,6 +1298,7 @@ const endPtr = (ev) => {
   if (!had && ev.pointerType === 'touch') return;
   if (ev.type === 'pointercancel') { if (tool && tool.cancel) tool.cancel(); return; }
   if (ev.button === 2 || ev.button === 1) return;
+  if (fromSt && fromSt.eat) { fromSt.eat = false; redraw(); return; }
   if (proxy && proxy.busy()) { proxy.up(spOf(ev), ev); refreshPrompt(); }
   else if (tool) tool.up(spOf(ev), ev);
   if (ev.pointerType === 'touch') { snapRes = null; hover = null; }
@@ -1108,7 +1317,49 @@ cv.addEventListener('wheel', (ev) => {
   if (tool && !ptrs.size) tool.move(sp, ev);
   redraw(); saveDoc();
 }, { passive: false });
-function showCoord(sp) { const w = toW(sp); $('coord').textContent = `X ${fmtNum(w[0])}   Y ${fmtNum(w[1])}`; }
+function showCoord(sp) { const w = toW(sp); const st = [10, 50, 100, 500].find((s) => s * view.z >= 22); $('coord').textContent = `X ${fmtNum(w[0])}   Y ${fmtNum(w[1])}   ·   lưới ${st ? st / 10 + 'cm' : '—'}`; }
+
+
+// ================= THANH KÉO ĐẶT CHỖ THUẬN TAY =================
+const POS = JSON.parse(LS.getItem('sadcu-pos') || '{}'); delete POS.barL;
+function placeBar(el, x, y) {
+  const r = el.getBoundingClientRect(); x = Math.max(4, Math.min(innerWidth - r.width - 4, x)); y = Math.max(4, Math.min(innerHeight - r.height - 4, y));
+  el.classList.add('moved'); el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+}
+for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
+  const el = $(id); if (!el) continue;
+  const h = document.createElement('span'); h.className = 'hdl'; h.title = 'Kéo để đặt thanh này chỗ thuận tay (chạm 2 lần để về chỗ cũ)';
+  el.insertBefore(h, el.firstChild);
+  if (POS[id]) requestAnimationFrame(() => { if (!el.hidden) placeBar(el, POS[id][0], POS[id][1]); else { el.classList.add('moved'); el.style.left = POS[id][0] + 'px'; el.style.top = POS[id][1] + 'px'; } });
+  let lastT = 0;
+  h.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    const now = performance.now();
+    if (now - lastT < 350) { delete POS[id]; LS.setItem('sadcu-pos', JSON.stringify(POS)); el.classList.remove('moved'); el.style.left = el.style.top = ''; lastT = 0; return; }
+    lastT = now;
+    const r = el.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+    try { h.setPointerCapture(ev.pointerId); } catch { /* */ }
+    const mv = (e) => placeBar(el, e.clientX - dx, e.clientY - dy);
+    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (el.classList.contains('moved')) { POS[id] = [parseFloat(el.style.left), parseFloat(el.style.top)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); } };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+}
+// bàn phím số phóng to thu nhỏ: kéo góc dưới phải
+{
+  const kp = $('keypad'); let ks = +LS.getItem('sadcu-kps') || 1; kp.style.scale = ks;
+  const rz = document.createElement('span'); rz.className = 'kp-rz'; rz.title = 'Kéo để phóng to, thu nhỏ bàn phím (chạm 2 lần về cỡ gốc)'; kp.appendChild(rz);
+  let lastT = 0;
+  rz.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault(); ev.stopPropagation();
+    const now = performance.now(); if (now - lastT < 350) { ks = 1; kp.style.scale = 1; LS.setItem('sadcu-kps', '1'); lastT = 0; return; } lastT = now;
+    const r = kp.getBoundingClientRect(), s0 = ks, w0 = r.width, x0 = ev.clientX, y0 = ev.clientY;
+    try { rz.setPointerCapture(ev.pointerId); } catch { /* */ }
+    const mv = (e) => { const d = Math.max(e.clientX - x0, e.clientY - y0); ks = Math.max(0.7, Math.min(1.8, s0 * (w0 + d) / w0)); kp.style.scale = ks.toFixed(3); };
+    const up = () => { rz.removeEventListener('pointermove', mv); rz.removeEventListener('pointerup', up); rz.removeEventListener('pointercancel', up); LS.setItem('sadcu-kps', String(ks)); };
+    rz.addEventListener('pointermove', mv); rz.addEventListener('pointerup', up); rz.addEventListener('pointercancel', up);
+  });
+}
+addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
 const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'text', v: 'sel' };
@@ -1139,7 +1390,7 @@ document.addEventListener('keyup', (ev) => { if (ev.key === ' ') spaceDown = fal
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('bSnap').classList.toggle('on', SET.snap); $('bOrtho').classList.toggle('on', SET.ortho);
 $('bSnap').onclick = () => { SET.snap = !SET.snap; saveSet(); $('bSnap').classList.toggle('on', SET.snap); toast(SET.snap ? 'Bật bắt điểm' : 'Tắt bắt điểm'); };
-$('bOrtho').onclick = () => { SET.ortho = !SET.ortho; saveSet(); $('bOrtho').classList.toggle('on', SET.ortho); toast(SET.ortho ? 'Bật thẳng góc' : 'Tắt thẳng góc, vẫn hít góc 15°'); };
+$('bOrtho').onclick = () => { SET.ortho = !SET.ortho; saveSet(); $('bOrtho').classList.toggle('on', SET.ortho); toast(SET.ortho ? 'Khoá phương X, Y' : 'Trục tự do, vẫn hít góc 15°'); };
 $('bUndo').onclick = undo; $('bRedo').onclick = redo;
 $('bFit').onclick = () => fit();
 
@@ -1234,13 +1485,18 @@ function renderSet() {
       };
     }
   }
+  for (const s of document.querySelectorAll('#pCd .stp')) {
+    const k = s.dataset.set, st = +s.dataset.step, mn = +s.dataset.min, mx = +s.dataset.max;
+    s.querySelector('output').textContent = fmtNum(SET[k]) + (s.dataset.u || '');
+    for (const b of s.querySelectorAll('button')) b.onclick = () => { SET[k] = Math.max(mn, Math.min(mx, Math.round((SET[k] + st * +b.dataset.d) * 100) / 100)); saveSet(); cache = new WeakMap(); renderSet(); redraw(); };
+  }
 }
 function applyBg() { document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
 
 // menu tệp
 $('pMenu').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; closePops();
-  if (a === 'new') { if (doc.ents.length && !confirm('Xoá hết để vẽ bản mới? (vẫn hoàn tác được)')) return; snapshot(); doc = { ents: [], layers: DEF_LAYERS() }; sel.clear(); cache = new WeakMap(); afterChange(); fit(); }
+  if (a === 'new') { const had = doc.ents.length; snapshot(); doc = { ents: [], layers: DEF_LAYERS() }; sel.clear(); cache = new WeakMap(); afterChange(); fit(); if (had) toast('Đã sang bản mới, bấm Hoàn tác nếu nhầm'); }
   if (a === 'open') $('file').click();
   if (a === 'dxf') saveDxf();
   if (a === 'png') exportPng();
@@ -1266,8 +1522,29 @@ async function openFile(f) {
 addEventListener('dragover', (ev) => ev.preventDefault());
 addEventListener('drop', (ev) => { ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (f) openFile(f); });
 
+const LOGO = new Image(); LOGO.src = 'anh/logo-trong.svg';
 function fileBase() { const s = (KHUNG.ten || 'sadcu').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, ''); return s || 'sadcu'; }
-function download(blob, name) {
+// zip không nén, để gói file .dxf khi trình chứa chỉ cho tải zip
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function zip1(name, bytes) {
+  let crc = 0xFFFFFFFF; for (const b of bytes) crc = CRC_T[(crc ^ b) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+  const nm = new TextEncoder().encode(name), n = bytes.length;
+  const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint32(14, crc, true); lh.setUint32(18, n, true); lh.setUint32(22, n, true); lh.setUint16(26, nm.length, true);
+  const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint32(16, crc, true); ch.setUint32(20, n, true); ch.setUint32(24, n, true); ch.setUint16(28, nm.length, true);
+  const off = 30 + nm.length + n, cdl = 46 + nm.length;
+  const ed = new DataView(new ArrayBuffer(22)); ed.setUint32(0, 0x06054b50, true); ed.setUint16(8, 1, true); ed.setUint16(10, 1, true); ed.setUint32(12, cdl, true); ed.setUint32(16, off, true);
+  return new Blob([lh, nm, bytes, ch, nm, ed], { type: 'application/zip' });
+}
+let dlCap; try { if (window.claude && window.claude.use) dlCap = window.claude.use('downloads').catch(() => null); } catch { dlCap = null; }
+const DL_OK = /\.(png|jpg|jpeg|svg|pdf|zip|txt|json|csv)$/i;
+async function download(blob, name) {
+  const cap = dlCap ? await dlCap : null;
+  if (cap) {
+    let data = blob, fn = name;
+    if (!DL_OK.test(name)) { data = zip1(name, new Uint8Array(await blob.arrayBuffer())); fn = name.replace(/\.[^.]+$/, '') + '.zip'; toast('Trong artifact chỉ tải được zip: giải nén ra file ' + name); }
+    try { await cap.save({ filename: fn, data }); } catch (e) { if (e && e.code !== 'declined') toast('Chưa tải được: ' + (e.message || e.code || e)); }
+    return;
+  }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
@@ -1315,10 +1592,11 @@ function exportPng() {
   g.moveTo((tx0 + cols[1][0]) * px, (ty0 + TB / 2) * px); g.lineTo((tx0 + tw) * px, (ty0 + TB / 2) * px); g.stroke();
   const T = (s, x, y, size, o = {}) => { g.fillStyle = o.c || '#111'; g.font = `${o.w || 500} ${size * px}px "Be Vietnam Pro", Arial`; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(s, x * px, y * px); };
   // logo
-  g.save(); g.font = `500 ${11 * px}px Outfit, Arial`; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.62)'; g.fillText('sad', (tx0 + 5) * px, (ty0 + 10) * px);
-  const wsad = g.measureText('sad').width; const gr = g.createLinearGradient((tx0 + 5) * px + wsad, 0, (tx0 + 5) * px + wsad + 18 * px, 0); gr.addColorStop(0, '#7F7DFC'); gr.addColorStop(0.55, '#F44BCC'); gr.addColorStop(1, '#FF6118');
-  g.fillStyle = gr; g.fillText('cu', (tx0 + 5) * px + wsad, (ty0 + 10) * px); g.restore();
-  T('hocnghenoithat.vn', tx0 + 5, ty0 + 20, 3.2, { c: '#555' });
+  const lx = tx0 + 15; if (LOGO.complete && LOGO.naturalWidth) g.drawImage(LOGO, (tx0 + 2.5) * px, (ty0 + 3.5) * px, 12 * px, 12 * px);
+  g.save(); g.font = `500 ${10 * px}px Outfit, Arial`; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.62)'; g.fillText('sad', lx * px, (ty0 + 10) * px);
+  const wsad = g.measureText('sad').width; const gr = g.createLinearGradient(lx * px + wsad, 0, lx * px + wsad + 16 * px, 0); gr.addColorStop(0, '#7F7DFC'); gr.addColorStop(0.55, '#F44BCC'); gr.addColorStop(1, '#FF6118');
+  g.fillStyle = gr; g.fillText('cu', lx * px + wsad, (ty0 + 10) * px); g.restore();
+  T('hocnghenoithat.vn', tx0 + 3, ty0 + 20.5, 3, { c: '#555' });
   const lab = (s, x, y) => T(s, x + 2.5, y + 3.2, 2.2, { c: '#777' });
   const val = (s, x, y, sz = 3.6) => T(s, x + 2.5, y + 8.5, sz, { w: 600 });
   const x1 = tx0 + cols[1][0];
@@ -1337,7 +1615,7 @@ function exportPng() {
 // khung tên
 function openKhung() { $('kCt').value = KHUNG.ct; $('kTen').value = KHUNG.ten; $('kNv').value = KHUNG.nv; $('kSo').value = KHUNG.so; $('mKhung').hidden = false; }
 $('kHuy').onclick = () => { $('mKhung').hidden = true; };
-$('kOk').onclick = () => { KHUNG.ct = $('kCt').value; KHUNG.ten = $('kTen').value; KHUNG.nv = $('kNv').value; KHUNG.so = $('kSo').value; localStorage.setItem('sadcu-khung', JSON.stringify(KHUNG)); $('mKhung').hidden = true; toast('Đã lưu khung tên'); };
+$('kOk').onclick = () => { KHUNG.ct = $('kCt').value; KHUNG.ten = $('kTen').value; KHUNG.nv = $('kNv').value; KHUNG.so = $('kSo').value; LS.setItem('sadcu-khung', JSON.stringify(KHUNG)); $('mKhung').hidden = true; toast('Đã lưu khung tên'); };
 
 // ---------- donate (VietQR MB Bank, như coicad) ----------
 const DN = { bin: '970422', acc: '10988504858', msg: 'Goodjob man' };
@@ -1363,9 +1641,9 @@ $('dnAmts').addEventListener('click', (e) => { const b = e.target.closest('[data
 $('dnCopy').onclick = () => { navigator.clipboard?.writeText(DN.acc); toast('Đã chép số tài khoản ' + DN.acc + ' (MB Bank)'); };
 
 // ---------- màn chào ----------
-if (!localStorage.getItem('sadcu-hello')) $('hello').hidden = false;
-$('hGo').onclick = () => { $('hello').hidden = true; localStorage.setItem('sadcu-hello', '1'); };
-$('hOpen').onclick = () => { $('hello').hidden = true; localStorage.setItem('sadcu-hello', '1'); $('file').click(); };
+if (!LS.getItem('sadcu-hello')) $('hello').hidden = false;
+$('hGo').onclick = () => { $('hello').hidden = true; LS.setItem('sadcu-hello', '1'); };
+$('hOpen').onclick = () => { $('hello').hidden = true; LS.setItem('sadcu-hello', '1'); $('file').click(); };
 
 // ---------- thông báo ----------
 let toastT = 0;
@@ -1380,7 +1658,7 @@ addEventListener('resize', resize);
 resize(); applyBg();
 if (matchMedia('(pointer: coarse)').matches) lastPT = 'touch';
 setTool('sel');
-if (!localStorage.getItem('sadcu-view')) fit();
+if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
