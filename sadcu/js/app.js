@@ -1140,7 +1140,9 @@ function posRing() {
   const m = lastPT === 'touch' ? 34 : 28, cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
   const put = (k, x, y) => { const n = el.querySelector(`[data-r="${k}"]`); n.style.left = Math.round(x) + 'px'; n.style.top = Math.round(y) + 'px'; };
   put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
-  put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 54 : 46)); put('copy', b[0] + m, cym);
+  put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 54 : 46));
+  const offB = el.querySelector('[data-r="off"]'), offOk = es.some((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
+  offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 54 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
   const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
@@ -1159,6 +1161,10 @@ $('ring').addEventListener('pointerdown', (ev) => {
   const b = ev.target.closest('[data-r]'); if (!b) return;
   ev.preventDefault(); ev.stopPropagation(); closePops();
   const k = b.dataset.r;
+  if (k === 'off') { // offset: cũng chờ thả tay rồi mới vào lệnh
+    const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('offset'), 0); };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
+  }
   if (k === 'mirc') { // lật + copy: chờ thả tay rồi mới vào lệnh, để cú thả không bị tính là điểm gốc
     const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => { setTool('xf', { kind: 'mirror' }); toast('Lật + copy: chạm điểm 1 rồi điểm 2 của trục'); }, 0); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;

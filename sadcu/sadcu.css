@@ -180,6 +180,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ring > button { position: absolute; pointer-events: auto; transform: translate(-50%, -50%); width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid #7632F7; background: #fff; color: #7632F7; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.28); touch-action: none; cursor: pointer; }
 .ring > button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ring > button:active { background: #efe8ff; }
+.ring > button[hidden] { display: none; }
 .ring > .del { border-color: #ef4444; color: #dc2626; }
 .ring > .lay { width: auto; height: 26px; padding: 0 11px; border-radius: 999px; border-width: 1.5px; font: 600 11.5px/1 "Be Vietnam Pro", sans-serif; white-space: nowrap; opacity: .92; }
 .ring.dragging > button { opacity: .25; }
