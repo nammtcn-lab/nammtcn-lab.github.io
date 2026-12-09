@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
 <link rel="modulepreload" href="lib/dist/libredwg-web.js">
-<link rel="stylesheet" href="coicad.css?v=22">
+<link rel="stylesheet" href="coicad.css?v=23">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng xem bản vẽ"></canvas>
@@ -46,6 +46,7 @@
       <button type="button" data-open-about="about">Giới thiệu</button>
       <a href="../app/index.html">App khác</a>
     </div>
+    <button type="button" class="donate" id="donateBtn">Donate cho tác giả ☕</button>
     </div>
     <p class="lib" id="libStatus" data-s="loading">Đang tải bộ đọc…</p>
   </div>
@@ -198,6 +199,20 @@
   <button id="chipX" type="button" aria-label="Thoát">×</button>
 </div>
 
+<div id="donate" class="donate-pop" hidden role="dialog" aria-modal="true" aria-label="Donate cho tác giả">
+  <div class="dn-card">
+    <button class="dn-x" id="dnX" type="button" aria-label="Đóng">✕</button>
+    <h3>Cảm ơn ae đã ủng hộ coicad!</h3>
+    <p class="dn-sub">Quét mã bằng app ngân hàng, số tiền và lời nhắn đã điền sẵn. Mỗi ly cà phê là thêm động lực để Nam làm tiếp tính năng mới.</p>
+    <div class="dn-amts" id="dnAmts"><button data-amt="20000">20k</button><button data-amt="50000" class="on">50k</button><button data-amt="100000">100k</button><button data-amt="200000">200k</button></div>
+    <canvas id="dnQr" width="232" height="232" aria-label="Mã QR chuyển khoản"></canvas>
+    <p class="dn-amt"><b id="dnAmt">50.000 đ</b> · Goodjob man!</p>
+    <p class="dn-acc">MB Bank · <b>NGUYEN THANH NAM</b> · <b>10988504858</b></p>
+    <button class="dn-copy" id="dnCopy" type="button">Chép số tài khoản</button>
+    <p class="dn-thanks">Chúc ae đạt được mọi thành công trong công việc và cuộc sống!<br>— Nam</p>
+  </div>
+</div>
+
 <div id="about" class="about" hidden role="dialog" aria-modal="true">
     <header class="about-head">
       <div class="about-tabs"><button class="atab on" data-tab="about">Giới thiệu</button><button class="atab" data-tab="guide">Hướng dẫn</button></div>
@@ -313,6 +328,6 @@
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="file" accept=".dwg,.dxf,image/vnd.dwg,image/vnd.dxf,application/acad,application/dxf" hidden>
 
-<script type="module" src="js/app.js?v=22"></script>
+<script type="module" src="js/app.js?v=23"></script>
 </body>
 </html>
