@@ -25,7 +25,7 @@ const DEF_LAYERS = () => ({
   'DIM': { c: 4, on: true, lw: 0.13 },
   'CHU': { c: 2, on: true, lw: 0.13 },
 });
-const AUTO = { line: 'NOI-THAT', rect: 'NOI-THAT', circle: 'NOI-THAT', wall: 'TUONG', dim: 'DIM', text: 'CHU' };
+const AUTO = { line: 'NOI-THAT', rect: 'NOI-THAT', circle: 'NOI-THAT', wall: 'TUONG', dim: 'DIM', text: 'CHU', leader: 'CHU' };
 let doc = { ents: [], layers: DEF_LAYERS() };
 let nid = 1;
 const view = { cx: 0, cy: 0, z: 0.25 };
@@ -76,7 +76,7 @@ function info(e) {
   let c = cache.get(e);
   if (!c) {
     let segs = G.segsOf(e), bb;
-    if (e.t === 'text') { const b = textBox(e); segs = []; bb = G.bboxSegs(b.map((p, i) => ({ k: 'L', a: p, b: b[(i + 1) % 4] }))); c = { segs, bb, box: b }; }
+    if (e.t === 'text') { const b = textBox(e); segs = e.ld ? [{ k: 'L', a: e.ld[0], b: e.ld[1] }, { k: 'L', a: e.ld[1], b: e.ld[2] }] : []; bb = G.bboxSegs(b.map((p, i) => ({ k: 'L', a: p, b: b[(i + 1) % 4] }))); if (segs.length) G.bboxSegs(segs, bb); c = { segs, bb, box: b }; }
     else if (e.t === 'dim') { const g = dimGeo(e); segs = g.lines.map(([a, b]) => ({ k: 'L', a, b })); bb = G.bboxSegs(segs); const tb = textBoxRaw(g.text.p, g.text.h, g.text.a, g.text.s, 'mc'); G.bboxSegs(tb.map((p, i) => ({ k: 'L', a: p, b: tb[(i + 1) % 4] })), bb); c = { segs, bb, box: tb, g }; }
     else { bb = G.bboxSegs(segs); c = { segs, bb }; }
     cache.set(e, c);
@@ -167,6 +167,19 @@ function dashFor(lt, S, k) {
   if (pat.reduce((a, b) => a + b, 0) < 4) return [];
   return pat;
 }
+/* leader kiểu EasyPlan: mũi tên đặc ở đầu, chân xiên tới khuỷu, vai nằm ngang tới chữ */
+function leaderArrow(e) {
+  const [t, k] = e.ld, u = norm(sub(t, k)), L = e.h * 0.6, w = L * 0.36, b = sub(t, mul(u, L)), n = perp(u);
+  return [t, add(b, mul(n, w)), sub(b, mul(n, w))];
+}
+function drawLeader(c, V, e, color, lw) {
+  const [t, k, en] = e.ld; const A = leaderArrow(e), base = mid(A[1], A[2]);
+  const P = [base, k, en].map((q) => V.T(q));
+  c.save(); c.setLineDash([]); c.strokeStyle = color; c.fillStyle = color; c.lineWidth = Math.max(1, lw || 1); c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(P[0][0], P[0][1]); c.lineTo(P[1][0], P[1][1]); c.lineTo(P[2][0], P[2][1]); c.stroke();
+  const S = A.map((q) => V.T(q)); c.beginPath(); c.moveTo(S[0][0], S[0][1]); c.lineTo(S[1][0], S[1][1]); c.lineTo(S[2][0], S[2][1]); c.closePath(); c.fill();
+  c.restore();
+}
 function drawText(c, V, p, h, a, s, at, color) {
   const hp = h * V.k; if (hp < 1.2) return;
   const lines = String(s).split('\n');
@@ -185,7 +198,7 @@ function drawEnt(c, V, e, o = {}) {
   c.strokeStyle = color; c.fillStyle = color;
   const lw = o.lwpx != null ? o.lwpx : (V.lwmm ? Math.max(lwOf(e) || 0.13, 0.09) * V.lwmm : (lwOf(e) > 0.2 ? lwOf(e) * 7 : 1));
   c.lineWidth = lw + (o.extra || 0);
-  if (e.t === 'text') { drawText(c, V, e.p, e.h, e.a, e.s, e.at, color); return; }
+  if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, e.s, e.at, color); return; }
   if (e.t === 'dim') {
     const g = info(e).g || dimGeo(e);
     c.setLineDash([]); c.beginPath();
@@ -455,7 +468,7 @@ function gripsOf(e) {
     const tm = mid(c[2], c[3]), vv = norm(sub(c[3], c[0])); g(add(tm, mul(vv, 22 / view.z)), 'rc-k', { diamond: true });
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
   else if (e.t === 'arc') { g(e.c, 'ci-c'); }
-  else if (e.t === 'text') g(e.p, 'tx-p');
+  else if (e.t === 'text') { g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); } }
   else if (e.t === 'dim') { const G2 = info(e).g; g(e.p1, 'dm-1'); g(e.p2, 'dm-2'); g(mid(G2.d1, G2.d2), 'dm-q'); }
   return out;
 }
@@ -553,7 +566,7 @@ function selTool() {
       if (st.mode === 'drag') {
         snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
       }
-      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); st.cur = snapRes.p; gripApply(st, false); redraw(); }
+      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k', 'ld-t'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); st.cur = snapRes.p; gripApply(st, false); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
@@ -664,7 +677,9 @@ function gripApply(st, final) {
     lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, kk ? `Xiên ${kk} · ${deg}°` : 'Thẳng'); };
   } else if (k === 'ci-c') { n.c = p; }
   else if (k === 'ci-r') { n.r = Math.max(0.1, dist(p, o.c)); lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `R ${fmtNum(n.r)} · Ø ${fmtNum(n.r * 2)}`); }; }
-  else if (k === 'tx-p') n.p = p;
+  else if (k === 'tx-p') { const d = sub(p, o.p); n.p = p; if (o.ld) n.ld = [o.ld[0], add(o.ld[1], d), add(o.ld[2], d)]; }
+  else if (k === 'ld-t') { n.ld = [p, o.ld[1], o.ld[2]]; }
+  else if (k === 'ld-e') { const d = sub(p, o.ld[1]); n.ld = [o.ld[0], p, add(o.ld[2], d)]; n.p = add(o.p, d); }
   else if (k === 'dm-1') n.p1 = p; else if (k === 'dm-2') n.p2 = p;
   else if (k === 'dm-q') { n.q = dimOffsetSnap(o, p).q; }
   if (!lab && (k === 'ln-a' || k === 'ln-b' || k === 'ln-m')) lab = (cc) => ghostDim(cc, n.a, n.b, 1);
@@ -828,6 +843,38 @@ function textTool() {
     move(sp) { snapRes = snapAt(sp); redraw(); },
     up(sp) { const p = snapAt(sp).p; askText(sp, '', (s) => { if (!s.trim()) return; snapshot(); addEnt({ t: 'text', p, s, h: SET.txt * SET.sc, a: 0, at: 'bl' }, 'text'); afterChange(); }); },
   };
+}
+// ---------- leader: chữ + mũi tên ----------
+function leaderTool() {
+  let tip = null, elb = null, cur = null;
+  const H = () => SET.txt * SET.sc;
+  /* chân leader: tự do, hít về ngang/dọc khi lệch dưới 4° */
+  const leg = (sp) => { const r = snapAt(sp, null, null); let p = r.p; if (r.k) return { p, r }; const v = sub(p, tip), t = ang(v), q = Math.round(t / (Math.PI / 2)) * (Math.PI / 2); if (Math.abs(t - q) < 4 * Math.PI / 180) p = add(tip, mul(dir(q), len(v))); return { p, r: { p } }; };
+  /* vai: luôn nằm ngang từ khuỷu */
+  const sh = (sp) => { const w = toW(sp); let dx = w[0] - elb[0]; if (Math.abs(dx) < H() * 0.8) dx = (dx < 0 ? -1 : 1) * H() * 2; return [elb[0] + dx, elb[1]]; };
+  const mk = (en, s) => { const h = H(), right = en[0] >= elb[0]; return { t: 'text', s, h, a: 0, at: right ? 'ml' : 'mr', p: [en[0] + (right ? 1 : -1) * h * 0.4, en[1]], ld: [tip, elb, en] }; };
+  const T = {
+    btn: 'leader', idle: () => !tip,
+    get base() { return elb || tip; },
+    prompt: () => [!tip ? 'Leader: chạm điểm mũi tên chỉ vào' : !elb ? 'Chạm điểm gãy của chân leader' : 'Chạm điểm cuối vai ngang, rồi gõ chữ', []],
+    down() {},
+    move(sp) { if (!tip) { snapRes = snapAt(sp); cur = snapRes.p; } else if (!elb) { const l = leg(sp); snapRes = l.r.k ? l.r : null; cur = l.p; } else { snapRes = null; cur = sh(sp); } redraw(); },
+    up(sp) {
+      if (!tip) { tip = snapAt(sp).p; refreshPrompt(); redraw(); return; }
+      if (!elb) { const p = leg(sp).p; if (dist(p, tip) < 1e-6) return; elb = p; refreshPrompt(); redraw(); return; }
+      const en = sh(sp);
+      askText(toS(en), '', (s) => { if (s.trim()) { snapshot(); const e = addEnt(mk(en, s), 'text'); afterChange(); sel = new Set([e.id]); } tip = elb = null; setTool('sel'); });
+    },
+    undoStep() { if (elb) elb = null; else if (tip) tip = null; else return false; refreshPrompt(); return true; },
+    cancel() { tip = elb = null; refreshPrompt(); },
+    draw(c, V) {
+      if (!tip || !cur) return;
+      const e = elb ? mk(cur, ' ') : { h: H(), ld: [tip, cur, cur] };
+      if (dist(e.ld[0], e.ld[1]) < 1e-6) return;
+      drawLeader(c, V, e, C_PRE(), 1.3);
+    },
+  };
+  return T;
 }
 function askText(sp, init, done) {
   const box = $('tinput'), ta = $('tArea');
@@ -1141,6 +1188,8 @@ function posRing() {
   const put = (k, x, y) => { const n = el.querySelector(`[data-r="${k}"]`); n.style.left = Math.round(x) + 'px'; n.style.top = Math.round(y) + 'px'; };
   put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
   put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 54 : 46));
+  const allTx = es.every((e) => e.t === 'text'); // chữ: không cần gương, không đổi layer (mặc định CHU)
+  for (const k of ['mir', 'mirc', 'lay']) el.querySelector(`[data-r="${k}"]`).hidden = allTx;
   const offB = el.querySelector('[data-r="off"]'), offOk = es.some((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 54 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
@@ -1200,7 +1249,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
+  leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool,
 };
 
@@ -1386,7 +1435,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'text', v: 'sel' };
+const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'text', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
@@ -1430,7 +1479,7 @@ function fit(ents) {
 }
 
 // ---------- bảng nổi ----------
-function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; }
+function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; const cp = $('cpick'); if (cp) cp.remove(); }
 function openPop(id, anchor, assign) {
   const p = $(id); const was = !p.hidden; closePops(); if (was && !assign) return;
   p.hidden = false;
@@ -1444,7 +1493,7 @@ function openPop(id, anchor, assign) {
   p.style.left = x + 'px'; p.style.top = y + 'px';
 }
 for (const b of document.querySelectorAll('[data-pop]')) b.addEventListener('click', (ev) => { ev.stopPropagation(); openPop(b.dataset.pop, b); });
-document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx')) closePops(); }, true);
+document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick')) closePops(); }, true);
 
 // tỷ lệ
 function renderScales() {
@@ -1466,7 +1515,7 @@ $('scText').textContent = '1/' + SET.sc;
 let lopAssign = false;
 const EYE = '<svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24"><path d="M4 4l16 16M9.9 5.8A9.6 9.6 0 0 1 12 5.5C18 5.5 21.5 12 21.5 12a17 17 0 0 1-3 3.7M6.1 7.6A16.4 16.4 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.3-1.1"/></svg>';
-const PALETTE = [7, 1, 2, 3, 4, 5, 6, 8, 9, 30, 140, 210];
+const PALETTE = [7, 1, 30, 2, 3, 140, 4, 5, 6, 8];
 const LWS = [0, 0.13, 0.18, 0.25, 0.35, 0.5, 0.7];
 function renderLayers() {
   const box = $('lopList'); box.innerHTML = '';
@@ -1481,7 +1530,7 @@ function renderLayers() {
     const lw = document.createElement('button'); lw.className = 'lw'; lw.textContent = L.lw ? L.lw.toFixed(2) : 'mặc định'; lw.title = 'Độ dày nét (mm)';
     const c = document.createElement('span'); c.className = 'cnt'; c.textContent = cnt[n] || '';
     const eye = document.createElement('button'); eye.className = 'eye'; eye.innerHTML = L.on === false ? EYE_OFF : EYE;
-    sw.onclick = () => { L.c = PALETTE[(PALETTE.indexOf(L.c) + 1) % PALETTE.length]; afterChange(); };
+    sw.onclick = (ev) => { ev.stopPropagation(); colorPick(sw, L.c, (c) => { L.c = c; afterChange(); }); };
     lw.onclick = () => { L.lw = LWS[(LWS.indexOf(L.lw || 0) + 1) % LWS.length]; afterChange(); };
     eye.onclick = () => { L.on = L.on === false; afterChange(); };
     ln.onclick = () => {
@@ -1491,6 +1540,24 @@ function renderLayers() {
     row.append(sw, ln, lw, c, eye); box.appendChild(row);
   }
   $('lopNote').hidden = lopAssign;
+}
+/* thanh nhộng dọc các chấm màu, hiện cạnh ô màu vừa bấm */
+function colorPick(anchor, cur, done) {
+  let bar = $('cpick');
+  if (bar && bar.dataset.for === anchor.dataset.k) { bar.remove(); return; }
+  if (bar) bar.remove();
+  bar = document.createElement('div'); bar.id = 'cpick'; bar.className = 'cpick'; anchor.dataset.k = anchor.dataset.k || String(Math.random()); bar.dataset.for = anchor.dataset.k;
+  for (const c of PALETTE) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'cdot' + (c === cur ? ' on' : ''); b.style.background = aciCss(c); b.title = 'Màu ' + c;
+    b.onclick = (ev) => { ev.stopPropagation(); bar.remove(); done(c); };
+    bar.appendChild(b);
+  }
+  document.body.appendChild(bar);
+  const r = anchor.getBoundingClientRect(), h = bar.offsetHeight;
+  bar.style.left = Math.round(r.left - bar.offsetWidth - 10) + 'px';
+  bar.style.top = Math.round(Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2))) + 'px';
+  const off = (ev) => { if (!bar.contains(ev.target) && ev.target !== anchor) { bar.remove(); removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => addEventListener('pointerdown', off, true), 0);
 }
 const aciCss = (n) => { const rgb = n === 7 ? 0xffffff : (ACI[n] ?? 0xffffff); return '#' + rgb.toString(16).padStart(6, '0'); };
 

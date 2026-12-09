@@ -230,6 +230,11 @@ export function transform(e, kind, o) {
       break;
     case 'text':
       n.p = P(n.p); if (kind === 'rot') n.a = (n.a || 0) + o.t; if (kind === 'scale') n.h *= o.k;
+      if (n.ld) { // leader: vai luôn nằm ngang, chữ đứng thẳng, đặt lại chữ theo phía của vai
+        n.ld = n.ld.map(P); n.a = 0; const [, k, en] = n.ld; en[1] = k[1];
+        const right = en[0] >= k[0]; n.at = right ? 'ml' : 'mr'; n.p = [en[0] + (right ? 1 : -1) * n.h * 0.4, en[1]];
+        break;
+      }
       if (kind === 'mir') { // giữ chữ đọc xuôi
         const t = normAng(A(n.a || 0) + Math.PI); n.a = t > Math.PI / 2 && t <= 3 * Math.PI / 2 ? t - Math.PI : t;
       }
