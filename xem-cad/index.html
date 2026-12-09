@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Coicad · Xem bản vẽ CAD ngay trên trình duyệt</title>
+<title>coicad · Xem bản vẽ CAD ngay trên trình duyệt</title>
 <meta name="description" content="Mở và xem bản vẽ AutoCAD DWG, DXF ngay trên điện thoại hoặc máy tính, không cần cài phần mềm. File được đọc ngay trên máy, không tải lên mạng.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" type="image/png" href="anh/icon-192.png">
 <link rel="apple-touch-icon" href="anh/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Coicad">
+<meta name="apple-mobile-web-app-title" content="coicad">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap&subset=vietnamese" rel="stylesheet">
 <link rel="modulepreload" href="lib/dist/libredwg-web.js">
-<link rel="stylesheet" href="xem-cad.css?v=9">
+<link rel="stylesheet" href="xem-cad.css?v=10">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng xem bản vẽ"></canvas>
@@ -26,13 +26,14 @@
   <div class="card">
     <a class="brand" href="https://hocnghenoithat.vn" target="_blank" rel="noopener" aria-label="hocnghenoithat.vn"><img src="anh/hocnghenoithat.png" alt="" width="60" height="60"><span>hocnghenoithat.vn</span></a>
     <div class="mid">
-    <h1><span class="grad">Coi</span>cad</h1>
+    <h1><span class="grad">coi</span>cad</h1>
     <p class="lead"><span>Xem bản vẽ CAD trên điện thoại, máy tính.</span><span>Kéo dim, ghi chú rồi gửi ảnh cho khách, cho thợ.</span></p>
     <button class="btn-main" id="emptyOpen" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>
       Mở bản vẽ
     </button>
     <p class="hint desk-only">hoặc kéo thả file vào đây</p>
+    <p class="hint ok">dxf và dwg đều okela!</p>
     </div>
     <div class="feats">
       <span><svg viewBox="0 0 24 24"><path d="M4 15.5h16M4 12.5v6M20 12.5v6"/></svg>Kéo dim</span>
@@ -223,11 +224,11 @@
           <img src="anh/qr-ca-phe.jpg" alt="Mã QR chuyển khoản MB Bank, tài khoản Nguyen Thanh Nam 10988504858" width="220">
           <p class="small">MB Bank · <b>NGUYEN THANH NAM</b> · <b>10988504858</b></p>
           <button class="btn small" id="copyAcc">Chép số tài khoản</button>
-          <p class="thanks">Cảm ơn ae đã dùng <b>Coicad</b>. Chúc bạn đạt được mọi thành công trong công việc và cuộc sống!<br>— Nam</p>
+          <p class="thanks">Cảm ơn ae đã dùng <b>coicad</b>. Chúc bạn đạt được mọi thành công trong công việc và cuộc sống!<br>— Nam</p>
         </section>
         <details class="changelog">
           <summary><span class="priv-line"><span class="priv-ic"><svg viewBox="0 0 24 24"><path d="M6 11h12v9.5H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5"/></svg></span>File chỉ nằm trên máy của ae, không gửi đi đâu</span> · v2 có gì mới</summary>
-          <p class="small muted">Coicad không có máy chủ: file DWG, DXF được đọc ngay trong trình duyệt trên máy của ae. Bộ đọc dùng <a href="https://github.com/mlightcad/libredwg-web" target="_blank" rel="noopener">LibreDWG</a> (GPL-3.0).</p>
+          <p class="small muted">coicad không có máy chủ: file DWG, DXF được đọc ngay trong trình duyệt trên máy của ae. Bộ đọc dùng <a href="https://github.com/mlightcad/libredwg-web" target="_blank" rel="noopener">LibreDWG</a> (GPL-3.0).</p>
           <p class="small muted">v2 · 09/12/2026</p>
           <ul><li>Kéo dim đo ngay trên bản vẽ, giữ lại như dim trong file.</li><li>Chỉnh cỡ chữ dim, đầu dim, khoảng cách số tới đường dim.</li><li>Ghi chú kiểu Quicknote: bút, mũi tên kèm chữ, nét đứt, khung, số thứ tự, chữ. Chép / lưu ảnh theo vùng chọn.</li><li>Đúng màu nét trong file, hiện nét đứt, nền đen mặc định.</li></ul>
           <p class="small muted">v1 · 08/12/2026</p>
@@ -292,6 +293,6 @@
 <div class="drop" id="drop" hidden><div>Thả file DWG / DXF vào đây</div></div>
 <input type="file" id="file" accept=".dwg,.dxf,image/vnd.dwg,image/vnd.dxf,application/acad,application/dxf" hidden>
 
-<script type="module" src="js/app.js?v=9"></script>
+<script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>

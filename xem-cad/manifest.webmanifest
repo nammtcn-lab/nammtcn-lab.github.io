@@ -1,6 +1,6 @@
 {
-  "name": "Coicad · xem bản vẽ CAD",
-  "short_name": "Coicad",
+  "name": "coicad · xem bản vẽ CAD",
+  "short_name": "coicad",
   "description": "Xem bản vẽ DWG, DXF ngay trên trình duyệt",
   "lang": "vi",
   "start_url": "./",

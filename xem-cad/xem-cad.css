@@ -108,6 +108,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn-main:hover { background: var(--w-hover); }
 .btn-main svg { width: 22px; height: 22px; }
 .btn-main:active { transform: scale(.98); }
+.hint.ok { margin-top: 4px; font-weight: 500; color: var(--w-primary); }
 .hint { margin: 10px 0 0; color: var(--w-muted); font-size: 13px; }
 .btn-link { margin-top: 12px; border: 0; background: none; color: var(--w-primary); font-weight: 500; font-size: 14px; padding: 6px 12px; border-radius: 999px; }
 .btn-link:hover { background: #EEF0FF; }
