@@ -1174,7 +1174,6 @@ $('.topbar').addEventListener('click', (e) => {
   if (!WIDE && b.dataset.act === 'add') { closeMenu(); finishEdit(); return dualTap(b, () => $('#file2').click(), () => pasteFromClipboard()); }
   if (!WIDE && b.dataset.act === 'copy') { closeMenu(); return dualTap(b, () => copyImage(), () => save()); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
-  if (b.dataset.act === 'cap') { closeMenu(); finishEdit(); captureScreen(); }
   if (b.dataset.act === 'paste') { closeMenu(); finishEdit(); pasteFromClipboard(); }
   if (b.dataset.act === 'back') goHome();
   if (b.dataset.act === 'undo') { closeMenu(); if (S.crop) cancelCrop(); else undo(); }
@@ -1807,9 +1806,7 @@ if (!IS_TOUCH) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => autoClip(false), 150); });
   setTimeout(() => { refreshAutoBtn(); autoClip(false); }, 400);
 }
-document.addEventListener('keydown', (e) => {                          // trong Quicknote: Ctrl + Shift + S = chụp màn hình
-  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); e.stopPropagation(); captureScreen(); }
-}, true);
+// (đã bỏ chụp màn hình trong Quicknote – Nam 09/12/2026: không dùng được; chụp bằng ⌘/Win + Shift + S của Windows)
 
 /* ------------------------------------------------------------------ Nhập chữ bằng giọng nói (iPad / máy tính)
  * Nút micro ngay dưới ô chữ đang gõ. Dùng nhận dạng giọng nói của trình duyệt (Chrome, Edge, Safari), tiếng Việt. */
