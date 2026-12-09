@@ -583,10 +583,52 @@ function drawObjs(c, view, dpr) {
 }
 const normRect = (o) => ({ x: Math.min(o.x, o.x + o.w), y: Math.min(o.y, o.y + o.h), w: Math.abs(o.w), h: Math.abs(o.h) });
 // layer phủ chỉ hiện trên màn hình: điểm bắt, khung chọn vùng
+// ---------------- Nút × xoá từng ghi chú / dim ----------------
+function objBox(o) {
+  // khung bao theo "toạ độ trang" (Y hướng xuống)
+  let xs = [], ys = [];
+  if (o.t === 'dim') {
+    const A = { x: o.a.x, y: -o.a.y }, B = { x: o.b.x, y: -o.b.y };
+    const L = Math.hypot(B.x - A.x, B.y - A.y) || 1, nx = -(B.y - A.y) / L, ny = (B.x - A.x) / L, off = -o.o;
+    xs = [A.x, B.x, A.x + nx * off, B.x + nx * off]; ys = [A.y, B.y, A.y + ny * off, B.y + ny * off];
+  } else if (o.t === 'arrow' || o.t === 'line') {
+    xs = [o.x1, o.x2]; ys = [o.y1, o.y2];
+    if (o.label && o.label.text) { const t = textMetrics(o.label), p = labelPos(o, t); xs.push(p.x, p.x + t.bw); ys.push(p.y, p.y + t.bh); }
+  } else if (o.t === 'rect') { const r = normRect(o); xs = [r.x, r.x + r.w]; ys = [r.y, r.y + r.h]; }
+  else if (o.t === 'pen') { for (let i = 0; i < o.p.length; i += 2) { xs.push(o.p[i]); ys.push(o.p[i + 1]); } }
+  else if (o.t === 'num') { xs = [o.x - o.r, o.x + o.r]; ys = [o.y - o.r, o.y + o.r]; }
+  else if (o.t === 'text') { const t = textMetrics(o); xs = [o.x, o.x + t.bw]; ys = [o.y, o.y + t.bh]; }
+  return { x0: Math.min(...xs), y1: Math.max(...ys) };
+}
+const showDel = () => state.notes || state.tool === 'dim';
+function delButtons() {
+  if (!showDel()) return [];
+  const v = state.view;
+  return state.objs.map((o, i) => {
+    const b = objBox(o);
+    return { i, X: b.x0 * v.s + v.tx - 10, Y: b.y1 * v.s + v.ty + 10 };
+  });
+}
+function hitDel(X, Y) {
+  const r = IS_TOUCH ? 16 : 11;
+  for (const d of delButtons().reverse()) if (Math.hypot(X - d.X, Y - d.Y) <= r) return d.i;
+  return -1;
+}
+function drawDelButtons() {
+  for (const d of delButtons()) {
+    ctx.beginPath(); ctx.arc(d.X, d.Y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(22,32,44,.25)'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(d.X - 3.5, d.Y - 3.5); ctx.lineTo(d.X + 3.5, d.Y + 3.5); ctx.moveTo(d.X + 3.5, d.Y - 3.5); ctx.lineTo(d.X - 3.5, d.Y + 3.5);
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#e5484d'; ctx.lineCap = 'round'; ctx.stroke();
+  }
+}
+
 function drawUi() {
   const dpr = state.dpr;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const blue = '#2f7bff';
+  drawDelButtons();
   if (state.sel != null && state.layerOn[state.sel]) {
     const v = state.view;
     ctx.setTransform(dpr * v.s, 0, 0, -dpr * v.s, dpr * v.tx, dpr * v.ty);
@@ -876,6 +918,10 @@ let spaceDown = false;
 const drawTool = () => ['pen', 'arrowtext', 'line', 'rect'].includes(state.tool);
 cv.addEventListener('pointerdown', (e) => {
   if (state.textEdit) closeText(true);
+  if (!gesture.pointers.size && e.button === 0) {
+    const k = hitDel(e.clientX, e.clientY);
+    if (k >= 0) { e.preventDefault(); state.objs.splice(k, 1); updateChip(); requestDraw(); return; }
+  }
   cv.setPointerCapture(e.pointerId);
   gesture.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   gesture.active = true;
