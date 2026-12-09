@@ -72,14 +72,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: radial-gradient(circle, rgba(120,132,150,.22) 0.9px, transparent 1.2px) 0 0 / 20px 20px, #fff;
   color: var(--w-text);
 }
-.silk { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.silk i { position: absolute; width: 62vmax; height: 62vmax; border-radius: 50%; filter: blur(40px); opacity: .3; }
-.silk .s1 { left: -24vmax; top: -30vmax; background: radial-gradient(closest-side, rgba(127,125,252,.95), rgba(127,125,252,0)); animation: drift-a 19s ease-in-out infinite alternate; }
-.silk .s2 { right: -26vmax; top: -22vmax; background: radial-gradient(closest-side, rgba(255,207,94,.9), rgba(255,207,94,0)); animation: drift-b 23s ease-in-out infinite alternate; }
-.silk .s3 { right: -18vmax; bottom: -40vmax; background: radial-gradient(closest-side, rgba(244,75,204,.75), rgba(244,75,204,0)); animation: drift-a 27s ease-in-out infinite alternate-reverse; }
-@keyframes drift-a { to { transform: translate(6vmax, 4vmax) scale(1.08); } }
-@keyframes drift-b { to { transform: translate(-5vmax, 6vmax) scale(1.1); } }
-@media (prefers-reduced-motion: reduce) { .silk i { animation: none; } }
+/* nền giống đầu trang hocnghenoithat.vn: đốm màu nhạt + sóng nét mảnh */
+.hero-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(45% 55% at 85% 70%, rgba(255,150,190,.55), rgba(255,150,190,0) 70%),
+    radial-gradient(40% 50% at 55% 95%, rgba(255,190,130,.55), rgba(255,190,130,0) 70%),
+    radial-gradient(35% 45% at 100% 20%, rgba(190,160,255,.45), rgba(190,160,255,0) 70%),
+    radial-gradient(circle, rgba(120,132,150,.22) 0.9px, transparent 1.2px) 0 0 / 20px 20px,
+    #fff; }
+.hb-net { position: absolute; inset: -8% -15%; background: url(anh/song-cong-rong.svg) center / 100% 100% no-repeat; animation: song 16s ease-in-out infinite alternate; }
+.hb-net::after { content: ""; position: absolute; inset: 0; background: url(anh/song-cong-rong.svg) center / 100% 100% no-repeat; opacity: .5; transform: translateY(12%); animation: song2b 20s ease-in-out infinite alternate; }
+.hero-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,.85) 0%, rgba(255,255,255,.55) 30%, rgba(255,255,255,0) 55%); }
+@keyframes song { from { transform: translate3d(-6%, 2%, 0) rotate(-2deg); } to { transform: translate3d(6%, -3%, 0) rotate(2deg); } }
+@keyframes song2b { from { transform: translate3d(4%, 10%, 0); } to { transform: translate3d(-5%, 14%, 0); } }
+@media (prefers-reduced-motion: reduce) { .hb-net, .hb-net::after { animation: none; } }
 .card {
   position: relative;
   width: min(380px, 100%, calc((100dvh - 48px - var(--safe-t) - var(--safe-b)) * 9 / 16));
