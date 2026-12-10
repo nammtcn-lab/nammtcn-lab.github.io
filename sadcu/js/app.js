@@ -1303,6 +1303,8 @@ function posRing() {
   for (const k of ['mir', 'mirc', 'lay']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim;
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd; el.querySelector('[data-r="copy"]').hidden = allDim;
+  { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ord.length === 2 && canBool(ord[0], ord[1]);
+    const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk; if (uOk) put('union', cxm, a[1] - m); } // gộp: ngay trên hình, đối diện nút xoay
   el.querySelector('[data-r="cut"]').hidden = !allDim; if (allDim) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.some((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 54 : 46)); put('copy', b[0] + m, cym);
@@ -1312,6 +1314,7 @@ function posRing() {
   put('lay', cxm, small ? a[1] - m : cym);
 }
 function ringAct(k) {
+  if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   if (k === 'del') { snapshot(); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
   if (k === 'copy') { dupSel(); return; }
