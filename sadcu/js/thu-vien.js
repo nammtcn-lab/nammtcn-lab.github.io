@@ -15,6 +15,8 @@ const L = (x0, y0, x1, y1) => ({ t: 'line', a: [x0, y0], b: [x1, y1] });
 const C = (x, y, r) => ({ t: 'circle', c: [x, y], r });
 const A = (x, y, r, a0, a1) => ({ t: 'arc', c: [x, y], r, a0, a1 });
 const P = (pts, cl = true) => ({ t: 'pl', v: pts.map(([x, y]) => [x, y, 0, 0]), cl });
+// nét mảnh (chi tiết bên trong) / nét đứt
+const M = (e, dash) => Object.assign(e, { m: 1 }, dash ? { lt: 'dash' } : {});
 const T = (x, y, h, s, at) => ({ t: 'text', p: [x, y], h, a: 0, s, at });
 // đặt nhóm hình con tại (x, y), xoay t (rad)
 const at = (list, x, y, t = 0) => list.map((e) => { let n = t ? transform(e, 'rot', { c: [0, 0], t }) : e; return transform(n, 'move', { d: [x, y] }); });
@@ -63,10 +65,30 @@ const GEO = {
   'lavabo': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 60), R(-w / 2 + 50, -d / 2 + 50, w / 2 - 50, d / 2 - 100, 110), C(0, d / 2 - 60, 18), C(0, -20, 18)],
   'sen-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, d / 2, w / 2, -d / 2), C(0, 0, 45)],
   'bon-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 40), R(-w / 2 + 70, -d / 2 + 70, w / 2 - 70, d / 2 - 70, 200), C(w / 2 - 220, 0, 28)],
-  // cửa đi: khuôn 2 bên dày bằng tường (e.tk, mặc định 120), nằm ở phía y âm; cánh mở về phía y dương
-  'cua-1': (w, d, e) => { const t = (e && e.tk) || 120, k = 50, c = w - 2 * k; return [R(-w / 2, -t, -w / 2 + k, 0), R(w / 2 - k, -t, w / 2, 0), R(-w / 2 + k, 0, -w / 2 + k + 40, c), A(-w / 2 + k, 0, c, 0, H)]; },
-  'cua-2': (w, d, e) => { const t = (e && e.tk) || 120, k = 50, c = (w - 2 * k) / 2; return [R(-w / 2, -t, -w / 2 + k, 0), R(w / 2 - k, -t, w / 2, 0), R(-w / 2 + k, 0, -w / 2 + k + 40, c), A(-w / 2 + k, 0, c, 0, H), R(w / 2 - k - 40, 0, w / 2 - k, c), A(w / 2 - k, 0, c, H, Math.PI)]; },
-  'cua-so': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 6, w / 2, -d / 6), L(-w / 2, d / 6, w / 2, d / 6)],
+  // cửa đi / cửa sổ: nét lấy theo cửa trong file CAD của Nam (khuôn có gân chặn, cánh có khối bản lề, cung mở nét đứt), co giãn theo rộng w và tường dày e.tk
+  // tường nằm ở phía y âm; cánh mở về phía y dương
+  'cua-1': (w, d, e) => {
+    const t = (e && e.tk) || 120, x0 = -w / 2, x1 = w / 2, f = Math.min(60, w / 8), xl = x0 + f - 10, c = w - 2 * (f - 10), b = Math.min(100, c / 5);
+    const kh = (s) => P([[s * f, -Math.min(35, t / 2)], [s * (f - 10), -Math.min(35, t / 2)], [s * (f - 10), 0], [0, 0], [0, -t], [s * f, -t]]);
+    return [at([kh(1)], x0, 0)[0], at([kh(-1)], x1, 0)[0], R(xl, 0, xl + 35, c),
+      M(L(xl + 12, b, xl + 12, c - b)), M(L(xl + 23, b, xl + 23, c - b)), M(L(xl, b, xl + 35, b)), M(L(xl, c - b, xl + 35, c - b)),
+      M(A(xl, 0, c, 0, H), 1), M(L(xl, 0, xl + c, 0), 1), M(R(x0 - 80, 0, x0 + 25, 16)), M(R(x1 - 25, 0, x1 + 80, 16))];
+  },
+  'cua-2': (w, d, e) => {
+    const t = (e && e.tk) || 120, x0 = -w / 2, x1 = w / 2, f = Math.min(60, w / 10), r = f - 15, c = (w - 2 * r) / 2, q = Math.min(40, t / 2);
+    const kh = (s) => P([[s * f, -q], [s * r, -q], [s * r, 0], [0, 0], [0, -t], [s * f, -t]]);
+    return [at([kh(1)], x0, 0)[0], at([kh(-1)], x1, 0)[0], R(x0 + r, 0, x0 + r + 40, c), R(x1 - r - 40, 0, x1 - r, c),
+      M(A(x0 + r, 0, c, 0, H), 1), M(A(x1 - r, 0, c, H, Math.PI), 1), M(R(x0 + r, -q, 0, 0), 1), M(R(0, -q, x1 - r, 0), 1)];
+  },
+  // cửa sổ = vách nhôm kính: khung nhôm 80 giữa tường, kính 8 ly; d = tường dày
+  'cua-so': (w, d) => {
+    const x0 = -w / 2, x1 = w / 2, F = Math.min(40, d / 2 - 5), S = 17.5, g = 4, E = Math.min(50, w / 10), u1 = E - 15, u2 = u1 + 70;
+    const cap = (s) => [[0, F], [0, -F], [s * E, -F], [s * E, -S], [s * u1, -S], [s * u1, S], [s * E, S], [s * E, F]];
+    const sash = (s) => [[s * u1, -S], [s * u2, -S], [s * u2, -g], [s * (u2 - 10), -g], [s * (u2 - 10), g], [s * u2, g], [s * u2, S], [s * u1, S]];
+    const mv = (pts, x) => P(pts.map(([u, v]) => [x + u, v]));
+    return [R(x0, -d / 2, x1, d / 2), mv(cap(1), x0), mv(cap(-1), x1), mv(sash(1), x0), mv(sash(-1), x1),
+      M(L(x0 + E, F, x1 - E, F)), M(L(x0 + E, -F, x1 - E, -F)), M(L(x0 + u2, S, x1 - u2, S)), M(L(x0 + u2, -S, x1 - u2, -S)), M(R(x0 + u2 - 10, -g, x1 - u2 + 10, g))];
+  },
   'cay': (w) => { const r = w / 2, o = [C(0, 0, r), C(0, 0, r * 0.22)]; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; o.push(L(r * 0.22 * Math.cos(t), r * 0.22 * Math.sin(t), r * 0.92 * Math.cos(t + 0.25), r * 0.92 * Math.sin(t + 0.25))); } return o; },
   // ký hiệu: u = 1mm giấy theo tỷ lệ bản vẽ, th = cỡ chữ (mm thật)
   'hoa-gio': (w, d, e) => { const u = e.u, th = e.th || 3 * u; return [C(0, 0, 7 * u), P([[0, 6.6 * u], [2.6 * u, -4.6 * u], [0, -2.6 * u], [-2.6 * u, -4.6 * u]]), L(0, 6.6 * u, 0, -2.6 * u), T(0, 8 * u, th, 'N', 'bc')]; },
@@ -77,7 +99,7 @@ const GEO = {
 const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – giặt', 'Trang trí', 'Rèm', 'Gym', 'Xe', 'Người'];
 export const LIB = [
   ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi' && cat !== 'Người').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat && cat !== 'Người').map((it) => [it.k, it.name, it.w, it.d]), ...CAD.filter((it) => it.cat === cat).map((it) => [it.k, it.n, it.w, it.d])] })).filter((g) => g.items.length),
-  { cat: 'Cửa', items: [['cua-1', 'Cửa đi 1 cánh', 900, 900], ['cua-2', 'Cửa đi 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
+  { cat: 'Cửa', items: [['cua-1', 'Cửa 1 cánh', 900, 900], ['cua-2', 'Cửa 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
   { cat: 'Ký hiệu', items: [['cote', 'Cote cao độ', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
 ];
 /* hình Tập bố trí → đối tượng SADCU, co giãn theo rộng w, sâu d */
