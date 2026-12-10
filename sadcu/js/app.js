@@ -1672,20 +1672,18 @@ function ltPick(anchor) {
     rows.innerHTML = '';
     for (const k of LT_ORDER) {
       const b = document.createElement('button'); b.type = 'button'; if (k === cur()) b.className = 'on';
-      const cv = document.createElement('canvas'), Wd = 120, Hd = 14, dpr = Math.min(2, devicePixelRatio || 1); cv.width = Wd * dpr; cv.height = Hd * dpr; cv.style.width = Wd + 'px'; cv.style.height = Hd + 'px';
+      const cv = document.createElement('canvas'), Wd = 104, Hd = 12, dpr = Math.min(2, devicePixelRatio || 1); cv.width = Wd * dpr; cv.height = Hd * dpr; cv.style.width = Wd + 'px'; cv.style.height = Hd + 'px';
       const c = cv.getContext('2d'); c.scale(dpr, dpr); c.strokeStyle = '#344054'; c.lineWidth = 1.6; c.lineCap = k && LTYPES[k].pat.includes(0) ? 'round' : 'butt';
       c.setLineDash(k ? LTYPES[k].pat.map((x) => Math.max(Math.abs(x) * 3.2, x === 0 ? 0.01 : 1)) : []); c.beginPath(); c.moveTo(4, Hd / 2); c.lineTo(Wd - 4, Hd / 2); c.stroke();
-      const t = document.createElement('span'); t.textContent = LT_NAME[k];
-      b.append(cv, t); b.onclick = () => { set((n) => { if (k) n.lt = k; else delete n.lt; }); paint(); };
+      b.title = LT_NAME[k]; b.append(cv); b.onclick = () => { set((n) => { if (k) n.lt = k; else delete n.lt; }); paint(); };
       rows.append(b);
     }
   };
   paint();
   const bar = document.createElement('div'); bar.className = 'hp-bar'; const lab = document.createElement('span');
-  const show = () => { const v = es0()[0].lts || 1; lab.textContent = 'Tỷ lệ nét ×' + (v >= 1 ? v : '1/' + Math.round(1 / v)); };
+  const show = () => { const v = es0()[0].lts || 1; lab.textContent = '×' + (v >= 1 ? v : '1/' + Math.round(1 / v)); };
   for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { set((n) => { const v = Math.min(16, Math.max(1 / 16, (n.lts || 1) * f)); if (Math.abs(v - 1) < 1e-9) delete n.lts; else n.lts = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
   show(); box.append(bar);
-  const note = document.createElement('p'); note.className = 'lt-note'; note.textContent = `Nét tự theo tỷ lệ bản vẽ 1/${SET.sc}; − / + để thưa hay mau hơn`; box.append(note);
   document.body.append(box);
   const r = anchor.getBoundingClientRect(), bw = box.offsetWidth;
   box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, r.top - box.offsetHeight - 10) + 'px';
