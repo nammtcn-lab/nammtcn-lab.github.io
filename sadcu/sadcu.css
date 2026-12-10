@@ -210,6 +210,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tools .hdl, .keypad .hdl { width: 22px; height: 10px; margin: 2px auto 0; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) left center/7.33px 10px repeat-x; }
 .keypad .hdl { display: block; margin: 0 auto 5px; }
 .hdl:active { cursor: grabbing; opacity: 1; }
+/* tay nắm to hơn ~15% + vùng bấm vô hình rộng ra, để trên iPad dễ bám mà không chạm nhầm nút lệnh */
+.hdl { position: relative; z-index: 2; width: 12px; height: 26px; background-size: 12px 8.6px; }
+.tools .hdl, .keypad .hdl { width: 26px; height: 12px; background-size: 8.6px 12px; }
+.hdl::before { content: ''; position: absolute; inset: -6px -7px; border-radius: 10px; }
+.tools .hdl::before, .keypad .hdl::before { inset: -7px -6px -6px; }
 /* logo: chỉ cái mặt vuông trên nền ghi bo tròn */
 .top-l { padding: 0 !important; background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .top-l .brand-b { justify-content: center; align-items: center; width: 55px; height: 55px; min-width: 0; padding: 0 !important; border-radius: 50%; background: #e4e6ea; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
