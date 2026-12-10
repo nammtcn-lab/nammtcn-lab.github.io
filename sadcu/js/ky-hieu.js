@@ -15,6 +15,11 @@ const S = (e, k) => { const d = DEF[k] || ''; const v = (e.s != null ? String(e.
 const moc = (x, y, r) => [C(x, y, r), pie(x, y, r, 0, Math.PI / 2), pie(x, y, r, Math.PI, Math.PI * 1.5)];
 // bong bóng chia đôi: chữ trên / chữ dưới
 const bub2 = (x, y, r, a, b, u) => [C(x, y, r), L(x - r, y, x + r, y), T(x, y + r * 0.42, 2.6 * u, a, 'mc'), T(x, y - r * 0.45, 2 * u, b, 'mc')];
+// tam giác 45° tiếp tuyến vòng tròn bán kính r (đỉnh trên); tô phần nằm ngoài vòng
+const tp = (r, t) => [r * Math.cos(t), r * Math.sin(t)], Q4 = Math.PI / 4;
+const giot = (r, f) => f ? P([tp(r, 3 * Q4), [0, Math.SQRT2 * r], tp(r, Q4), ...arc(0, 0, r, Q4, 3 * Q4, 8)], true, true) : P([tp(r, 3 * Q4), [0, Math.SQRT2 * r], tp(r, Q4)], false);
+const lineTo = (R, ang, k = Q4 * 0.62) => [tp(R / Math.cos(Q4 - k), ang - k), tp(Math.SQRT2 * R, ang), tp(R / Math.cos(Q4 - k), ang + k)]; // mũi chỉ hướng: 2 cạnh tiếp tuyến vòng R, cắt ngắn ở ±k
+const goc = (r) => { const q = Math.SQRT2 * r; return [P([[-q, 0], tp(r, 3 * Q4), ...arc(0, 0, r, 3 * Q4, Math.PI, 6)], true, true), P([[q, 0], ...arc(0, 0, r, 0, Q4, 6)], true, true)]; };
 
 export const DEF = {
   'cao-do-tang': 'LEVEL 1|±0.000', 'cote-ffl': 'FFL|±0.000', 'cote-fcl': 'FCL', 'cao-do-tran': '300', 'cao-do-moc': '±0.000',
@@ -57,18 +62,18 @@ export const KY_HIEU = {
   'tag-luc-dai': (w, d, e) => { const u = e.u, a = 4.8 * u, b = 2.4 * u, c = 2.6 * u; return [P([[-a, 0], [-a + b, c], [a - b, c], [a, 0], [a - b, -c], [-a + b, -c]]), T(0, 0, 2.2 * u, S(e, 'tag-luc-dai')[0], 'mc')]; },
   'tag-bo-goc': (w, d, e) => { const u = e.u; return [Rc(-3.4 * u, -3 * u, 3.4 * u, 3 * u, false, 1.4 * u), T(0, 0, 2.2 * u, S(e, 'tag-bo-goc')[0], 'mc')]; },
   // ký hiệu mặt cắt / mặt đứng / chi tiết
-  'mc-mui': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-mui'); return [...bub2(0, 0, r, a, b, u), P([[-r * 1.6, 0], [0, r * 1.9], [r * 1.6, 0], ...arc(0, 0, r, 0, Math.PI, 12)], true, true), L(r, 0, r + 16 * u, 0)]; },
-  'mc-bon-huong': (w, d, e) => { const u = e.u, r = 5 * u, [m, n1, n2, n3, n4] = S(e, 'mc-bon-huong'), o = [C(0, 0, r), T(0, 0, 2.2 * u, m, 'mc')];
-    for (const [ang, s, dx, dy] of [[Math.PI / 2, n3, 0, 1], [0, n2, 1, 0], [-Math.PI / 2, n4, 0, -1], [Math.PI, n1, -1, 0]]) {
-      const tip = [Math.cos(ang) * r * 1.55, Math.sin(ang) * r * 1.55], a1 = [Math.cos(ang + 0.7) * r, Math.sin(ang + 0.7) * r], a2 = [Math.cos(ang - 0.7) * r, Math.sin(ang - 0.7) * r];
-      o.push(P([a2, tip, a1, ...arc(0, 0, r, ang + 0.7, ang - 0.7, 6)], true, true), T(tip[0] + dx * 2.2 * u, tip[1] + dy * 2.2 * u, 2.2 * u, s, 'mc'));
+  'mc-mui': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-mui'), q = Math.SQRT2 * r; return [...bub2(0, 0, r, a, b, u), giot(r, true), ...goc(r), L(-q, 0, -r, 0), L(r, 0, q + 16 * u, 0)]; },
+  'mc-bon-huong': (w, d, e) => { const u = e.u, r = 5 * u, R = 5.6 * u, [m, n1, n2, n3, n4] = S(e, 'mc-bon-huong'), o = [C(0, 0, r), T(0, 0, 2.2 * u, m, 'mc')];
+    for (const [ang, s] of [[Math.PI / 2, n3], [0, n2], [-Math.PI / 2, n4], [Math.PI, n1]]) {
+      const lab = tp(Math.SQRT2 * R + 2.4 * u, ang);
+      o.push(P([...lineTo(R, ang), ...arc(0, 0, R, ang + Q4 * 0.62, ang - Q4 * 0.62, 8)], true, true), T(lab[0], lab[1], 2.6 * u, s, 'mc', 1));
     } return o; },
   'mc-tron': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-tron'); return [...bub2(0, 0, r, a, b, u), L(r, 0, r + 16 * u, 0)]; },
   'mc-co': (w, d, e) => { const u = e.u, [a] = S(e, 'mc-co'); return [P([[0, 4 * u], [-8 * u, 0], [0, -4 * u]]), L(0, 6 * u, 0, -6 * u), T(-2.6 * u, 0, 2.2 * u, a, 'mc')]; },
   'mc-co-2': (w, d, e) => { const u = e.u, [a] = S(e, 'mc-co-2'); return [P([[0, 4 * u], [-8 * u, 0], [0, -4 * u]]), L(-8 * u, 0, -16 * u, 0), T(-2.6 * u, 0, 2.2 * u, a, 'mc')]; },
-  'mc-tam-giac': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-tam-giac'); return [...bub2(0, 0, r, a, b, u), P([[-r * 1.6, 0], [0, r * 1.9], [r * 1.6, 0]], false), L(r * 1.6, 0, r + 16 * u, 0)]; },
-  'mc-goc-trai': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-goc-trai'); return [...bub2(0, 0, r, a, b, u), P([[-r * 0.7, r * 0.72], [-r * 0.15, r * 1.75], ...arc(0, 0, r, Math.PI * 0.42, Math.PI * 0.75, 6)], true, true)]; },
-  'mc-goc-phai': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-goc-phai'); return [...bub2(0, 0, r, a, b, u), P([[r * 0.7, r * 0.72], [r * 0.15, r * 1.75], ...arc(0, 0, r, Math.PI * 0.58, Math.PI * 0.25, 6)], true, true)]; },
+  'mc-tam-giac': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-tam-giac'), q = Math.SQRT2 * r; return [...bub2(0, 0, r, a, b, u), P([[-q, 0], [0, q], [q, 0]], false), L(-q, 0, -r, 0), L(r, 0, q + 16 * u, 0)]; },
+  'mc-goc-trai': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-goc-trai'); return [...bub2(0, 0, r, a, b, u), giot(r, true)]; },
+  'mc-goc-phai': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-goc-phai'); return [...bub2(0, 0, r, a, b, u), giot(r, false)]; },
   'mc-typ': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-typ'); return [T(-r - 1.4 * u, 0, 2 * u, 'TYP.', 'mr'), ...bub2(0, 0, r, a, b, u), L(r, 0, r + 16 * u, 0)]; },
   // khung tên
   'ten-trang': (w, d, e) => { const u = e.u, [a, b, c] = S(e, 'ten-trang'), r = 5 * u; return [C(0, 0, r), T(0, 0, 3.4 * u, a, 'mc'), T(r + 3 * u, 1.4 * u, 4 * u, b, 'bl', 1), L(r + 3 * u, 0, r + 50 * u, 0), T(r + 3 * u, -1.4 * u, 2.4 * u, c, 'tl')]; },
@@ -83,6 +88,6 @@ export const KY_HIEU_LIST = [
   ['net-gay', 'Nét gãy'], ['mat-dat', 'Mặt đất'], ['mui-ten', 'Mũi tên'], ['mui-ten-cham', 'Mũi tên chấm'], ['mui-ten-2', 'Mũi tên 2 đầu'], ['cham-cham', 'Hai đầu chấm'],
   ['ucs', 'Trục toạ độ'], ['ghi-chu-vung', 'Ghi chú vùng'],
   ['tag-tron', 'Tag tròn'], ['tag-luc-giac', 'Tag lục giác'], ['tag-ghim', 'Tag ghim'], ['tag-thoi', 'Tag thoi'], ['tag-vuong', 'Tag vuông'], ['tag-tam-giac', 'Tag tam giác'], ['tag-vien', 'Tag viên'], ['tag-luc-dai', 'Tag lục giác dài'], ['tag-bo-goc', 'Tag bo góc'],
-  ['mc-mui', 'Mặt cắt mũi'], ['mc-bon-huong', 'Mặt đứng 4 hướng'], ['mc-tron', 'Ký hiệu chi tiết'], ['mc-co', 'Cờ mặt cắt'], ['mc-tam-giac', 'Mặt cắt tam giác'], ['mc-goc-trai', 'Hướng nhìn trái'], ['mc-goc-phai', 'Hướng nhìn phải'], ['mc-typ', 'Chi tiết TYP.'], ['mc-co-2', 'Cờ mặt cắt 2'],
+  ['mc-mui', 'Mặt cắt mũi'], ['mc-bon-huong', 'Mặt đứng 4 hướng'], ['mc-tron', 'Ký hiệu chi tiết'], ['mc-co', 'Cờ mặt cắt'], ['mc-tam-giac', 'Mặt cắt tam giác'], ['mc-goc-trai', 'Hướng nhìn tô đặc'], ['mc-goc-phai', 'Hướng nhìn nét'], ['mc-typ', 'Chi tiết TYP.'], ['mc-co-2', 'Cờ mặt cắt 2'],
   ['ten-trang', 'Tên trang'], ['ten-chi-tiet', 'Tên chi tiết'], ['ten-ban-ve', 'Khung tên bản vẽ'], ['o-phong', 'Ô tên phòng'],
 ];
