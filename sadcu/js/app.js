@@ -782,6 +782,10 @@ function lineTool(kind) {
     up(sp) {
       trackPts = pts.slice(0, -1); const s = snapAt(sp, T.base, T.extra()); const p = s.p;
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
+      const now = performance.now(), dbl = T.lastUp && now - T.lastUp.t < 400 && Math.hypot(sp[0] - T.lastUp.sp[0], sp[1] - T.lastUp.sp[1]) < 18 && !dragged;
+      T.lastUp = { t: now, sp };
+      if (dbl && !(down && down.first)) { if (T.lastUp0) pts.pop(); T.lastUp = null; T.finish(); return; } /* chạm đúp: bỏ điểm vừa thêm ở cú chạm 1, chốt nét rồi thoát */
+      T.lastUp0 = !(down && down.first);
       if (down && down.first) { if (dragged && dist(p, pts[0]) > 1e-6) pts.push(p); }
       else if (pts.length && dist(p, pts[pts.length - 1]) < 1e-6) { T.finish(); return; }
       else if (pts.length >= 2 && dist(p, pts[0]) < 1e-6) { T.finish(true); return; }
@@ -848,6 +852,7 @@ function rectTool() {
       const p = snapAt(sp, a).p;
       if (!a && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { T.make(down.p, p); return; }
       if (!a) { a = p; refreshPrompt(); redraw(); return; }
+      { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) { a = null; refreshPrompt(); redraw(); return; } } /* chạm 2 lần gần như 1 chỗ: không tạo hình tí hon */
       T.make(a, p);
     },
     make(p, q) {
@@ -887,7 +892,7 @@ function circleTool() {
       if (down && down.first) { const dr = Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12; down = null; if (dr) T.make(dist(T.rPt(sp), c0)); return; }
       T.make(dist(T.rPt(sp), c0));
     },
-    make(r) { if (r < 1e-6) return; snapshot(); const e = addEnt({ t: 'circle', c: c0, r }, 'circle'); afterChange(); c0 = null; sel = new Set([e.id]); setTool('sel'); },
+    make(r) { if (r < 1e-6) return; snapshot(); const e = addEnt({ t: 'circle', c: c0, r }, 'circle'); afterChange(); c0 = null; sel = new Set([e.id]); refreshPrompt(); updCtx(); redraw(); }, // vẽ tiếp được, chạm đúp chỗ trống để thoát
     number(str) { if (!c0) { const v = parseVec(str); if (!v || !v.abs) return false; c0 = v.abs; refreshPrompt(); redraw(); return true; } const r = Number(str); if (!(r > 0)) return false; T.make(dia ? r / 2 : r); return true; },
     undoStep() { if (!c0) return false; c0 = null; refreshPrompt(); return true; },
     cancel() { c0 = null; refreshPrompt(); },
@@ -1828,6 +1833,16 @@ cv.addEventListener('pointermove', (ev) => {
   if (proxy && proxy.busy()) { proxy.move(sp, ev); return; }
   if (tool) tool.move(sp, ev);
 });
+// chạm đúp vào chỗ trống khi đang ở lệnh vẽ = kết thúc lệnh, về Select
+let tapDn = null, tapPrev = null;
+cv.addEventListener('pointerdown', (ev) => { tapDn = { sp: spOf(ev), t: performance.now() }; }, true);
+function dblEnd(ev) {
+  const sp = spOf(ev), now = performance.now(), d = tapDn;
+  const isTap = d && now - d.t < 350 && Math.hypot(sp[0] - d.sp[0], sp[1] - d.sp[1]) < 10;
+  if (!isTap || !tool || tool.btn === 'sel') { tapPrev = null; return; }
+  if (tapPrev && now - tapPrev.t < 400 && Math.hypot(sp[0] - tapPrev.sp[0], sp[1] - tapPrev.sp[1]) < 18) { tapPrev = null; escKey(); sel.clear(); updCtx(); refreshPrompt(); return; }
+  tapPrev = { sp, t: now };
+}
 const endPtr = (ev) => {
   const had = ptrs.has(ev.pointerId); ptrs.delete(ev.pointerId);
   if (gest) { if (ptrs.size === 0) { const g = gest; gest = null; saveDoc();
@@ -1841,6 +1856,7 @@ const endPtr = (ev) => {
   if (fromSt && fromSt.eat) { fromSt.eat = false; redraw(); return; }
   if (proxy && proxy.busy()) { proxy.up(spOf(ev), ev); refreshPrompt(); }
   else if (tool) tool.up(spOf(ev), ev);
+  dblEnd(ev);
   if (ev.pointerType === 'touch') { snapRes = null; hover = null; }
   redraw();
 };
