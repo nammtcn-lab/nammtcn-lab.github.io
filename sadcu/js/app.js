@@ -454,9 +454,25 @@ function hitEnt(sp) {
 function snapAxis(sp, b) {
   const o = SET.ortho; SET.ortho = true;
   try {
-    const r = snapAt(sp, b, null); if (r.k === 'from') return r;
+    const r = snapAt(sp, b, null); if (r.k === 'from' || ['end', 'mid', 'int', 'cen', 'qua', 'ins', 'vtx'].includes(r.k)) return r; // bắt đúng điểm thì dính điểm, không ép trục
     const v = sub(r.p, b); r.p = Math.abs(v[0]) >= Math.abs(v[1]) ? [r.p[0], b[1]] : [b[0], r.p[1]];
     if (r.guides) r.guides = r.guides.filter((g) => Math.abs(g.d[0]) < 1e-9 || Math.abs(g.d[1]) < 1e-9);
+    // gióng kéo dài: chỗ trục đang kéo cắt phần kéo dài của các nét thẳng khác → bám vào đó
+    if (!r.k || r.k === 'trk' || r.k === 'nea') {
+      const u = Math.abs(v[0]) >= Math.abs(v[1]) ? [1, 0] : [0, 1], tol = tolPx() * 1.3;
+      const va = toW([0, H]), vb = toW([W, 0]); let best = null, bd = tol;
+      for (const e of doc.ents) {
+        if (!visible(e) || hide.has(e.id) || e.t === 'dim' || e.t === 'text') continue; const o = info(e).bb;
+        if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue;
+        for (const g of info(e).segs) {
+          if (g.k !== 'L' || dist(g.a, b) < 1e-6 || dist(g.b, b) < 1e-6) continue; const d = sub(g.b, g.a), L = len(d); if (L < 1e-9) continue; const dn = mul(d, 1 / L);
+          const cr = u[0] * dn[1] - u[1] * dn[0]; if (Math.abs(cr) < 1e-6) continue;
+          const t = ((g.a[0] - b[0]) * dn[1] - (g.a[1] - b[1]) * dn[0]) / cr, X = add(b, mul(u, t));
+          const s2 = toS(X), dd = Math.hypot(s2[0] - sp[0], s2[1] - sp[1]); if (dd < bd) { bd = dd; best = { X, dn }; }
+        }
+      }
+      if (best) return { p: best.X, k: 'ext', guides: [{ o: best.X, d: best.dn }] };
+    }
     return r;
   } finally { SET.ortho = o; }
 }
@@ -610,7 +626,7 @@ function selTool() {
       if (s.mode === 'grip') {
         hide.clear();
         if (!s.moved) { gripTap(s.g); return; }
-        if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); replaceEnt(s.g.e, fin); afterChange(); } }
+        if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); const ne = replaceEnt(s.g.e, fin); if (/^(ln-[ab]|pl-v)$/.test(s.g.kind) && plVerts(ne)) { const nid = autoJoin(ne.id); if (nid !== ne.id || byId(nid) !== ne) { sel = new Set([nid]); toast('Đã nối thành polyline'); } } afterChange(); } }
         redraw(); return;
       }
       if (s.mode === 'ent') {
@@ -884,6 +900,42 @@ function dimCutTool() {
     cancel() { setTool('sel'); },
     draw(c, V) { if (!cur) return; for (const d of ds) { const g = { ...d, xl: cut(d, cur) }; drawEnt(c, V, g, { color: C_PRE() }); } const u = dir(ds[0].an || 0), a = toS(add(cur, mul(u, -1e6))), b = toS(add(cur, mul(u, 1e6))); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); },
   };
+}
+
+// ---------- tự nối: 2 nét chạm đầu mút vào nhau thì thành 1 polyline ----------
+const plVerts = (e) => e.t === 'line' ? [[e.a[0], e.a[1], 0, 0], [e.b[0], e.b[1], 0, 0]] : (e.t === 'pl' && !e.cl ? e.v.map((v) => [v[0], v[1], v[2] || 0, v[3] || 0]) : null);
+const revV = (v) => { const n = v.length; return v.map((_, j) => { const o = v[n - 1 - j]; return [o[0], o[1], j < n - 1 ? -(v[n - 2 - j][2] || 0) : 0, o[3] || 0]; }); };
+const catV = (A, B) => [...A.slice(0, -1), ...B];
+function autoJoin(id) {
+  let e = byId(id); if (!e || e.lk || !plVerts(e)) return id;
+  for (let guard = 0; guard < 50; guard++) {
+    const v = plVerts(e); const S = v[0], T = v[v.length - 1]; let done = false;
+    if (dist(S, T) < 1e-6) break;
+    for (const o of doc.ents) {
+      if (o === e || o.lk || !visible(o) || o.L !== e.L) continue; const w = plVerts(o); if (!w) continue;
+      const s0 = w[0], t0 = w[w.length - 1]; let nv = null;
+      if (dist(T, s0) < 1e-6) nv = catV(v, w); else if (dist(T, t0) < 1e-6) nv = catV(v, revV(w));
+      else if (dist(S, t0) < 1e-6) nv = catV(w, v); else if (dist(S, s0) < 1e-6) nv = catV(revV(w), v);
+      if (!nv) continue;
+      const n = { ...e, t: 'pl', v: nv, cl: false }; delete n.a; delete n.b;
+      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; }
+      doc.ents = doc.ents.filter((x) => x !== o); e = replaceEnt(e, n); done = true; break;
+    }
+    if (!done) break;
+  }
+  return e.id;
+}
+// nút F: kéo dài / cắt 2 line cho chạm nhau ở góc rồi nối thành polyline
+function lineMeet(a, b) {
+  const d1 = sub(a.b, a.a), d2 = sub(b.b, b.a), cr = d1[0] * d2[1] - d1[1] * d2[0]; if (Math.abs(cr) < 1e-9 * len(d1) * len(d2)) return null;
+  const t = ((b.a[0] - a.a[0]) * d2[1] - (b.a[1] - a.a[1]) * d2[0]) / cr; return add(a.a, mul(d1, t));
+}
+function canMeet(es) { return es.length === 2 && es.every((e) => e.t === 'line' && !e.lk) && !!lineMeet(es[0], es[1]) && !(Math.min(dist(es[0].a, es[1].a), dist(es[0].a, es[1].b), dist(es[0].b, es[1].a), dist(es[0].b, es[1].b)) < 1e-6); }
+function doMeet(es) {
+  const X = lineMeet(es[0], es[1]); if (!X) return;
+  snapshot();
+  const fix = (e) => { const n = { ...e }; if (dist(e.a, X) < dist(e.b, X)) n.a = X; else n.b = X; return replaceEnt(e, n); };
+  const A = fix(es[0]); fix(es[1]); const id = autoJoin(A.id); sel = new Set([id]); afterChange(); refreshPrompt(); toast('Đã nối 2 line thành polyline');
 }
 // ---------- đặt block thư viện ----------
 function placeTool(opts) {
@@ -1303,13 +1355,20 @@ function posRing() {
   el.classList.toggle('dragging', !!ringDrag);
   const bb = selBB(ringDrag ? ringDrag.ents : es);
   const a = toS([bb[0], bb[3]]), b = toS([bb[2], bb[1]]);
+  { // hình mảnh (vd 1 line) thì giãn khung nút ra cho dễ bấm
+    const mw = lastPT === 'touch' ? 120 : 100, mh = lastPT === 'touch' ? 130 : 110, cx0 = (a[0] + b[0]) / 2, cy0 = (a[1] + b[1]) / 2;
+    if (b[0] - a[0] < mw) { a[0] = cx0 - mw / 2; b[0] = cx0 + mw / 2; } if (b[1] - a[1] < mh) { a[1] = cy0 - mh / 2; b[1] = cy0 + mh / 2; }
+  }
   const m = lastPT === 'touch' ? 30 : 28, cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
   const put = (k, x, y) => { const n = el.querySelector(`[data-r="${k}"]`); n.style.left = Math.round(x) + 'px'; n.style.top = Math.round(y) + 'px'; };
   put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
   put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 47 : 46));
   const allTx = es.every((e) => e.t === 'text'); // chữ: không cần gương, không đổi layer (mặc định CHU)
   const allDim = es.every((e) => e.t === 'dim'); // dim: chỉ xoá, dời và kéo cắt chân dim
-  for (const k of ['mir', 'mirc', 'lay']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim;
+  const allLn = es.every((e) => e.t === 'line'); // line: không cần gương
+  for (const k of ['mir', 'mirc']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim || allLn;
+  el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
+  { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd; el.querySelector('[data-r="copy"]').hidden = allDim;
   { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ord.length === 2 && canBool(ord[0], ord[1]);
@@ -1331,6 +1390,7 @@ function posRing() {
   put('lay', cxm, small ? a[1] - m : cym);
 }
 function ringAct(k) {
+  if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
   if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
