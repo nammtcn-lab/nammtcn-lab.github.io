@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=25">
+<link rel="stylesheet" href="sadcu.css?v=38">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -46,11 +46,11 @@
   <button data-tool="line" title="Line, tự nối thành polyline (L)" aria-label="Line"><svg viewBox="0 0 24 24"><path d="M4.5 18.5 10 8l9.5 3.5"/><circle cx="4.5" cy="18.5" r="1.6" class="f"/><circle cx="10" cy="8" r="1.6" class="f"/><circle cx="19.5" cy="11.5" r="1.6" class="f"/></svg><i>Line</i></button>
   <button data-tool="rect" title="Rectang (R)" aria-label="Rectang"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="3"/></svg><i>Rec</i></button>
   <button data-tool="circle" title="Circle (C)" aria-label="Circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 12h7.5"/><circle cx="12" cy="12" r="1.2" class="f"/></svg><i>Circle</i></button>
-  <button data-tool="wall" title="Tường: nét cắt 0.35 (W)" aria-label="Tường"><svg viewBox="0 0 24 24"><path d="M4 19V6.5h15.5" stroke-width="3.2"/></svg><i>Tường</i></button>
+  <button data-tool="wall" hidden title="Tường: nét cắt 0.35 (W)" aria-label="Tường"><svg viewBox="0 0 24 24"><path d="M4 19V6.5h15.5" stroke-width="3.2"/></svg><i>Tường</i></button>
   <span class="sep"></span>
   <button data-tool="dim" title="Dim (D)" aria-label="Dim"><svg viewBox="0 0 24 24"><path d="M3.5 14h17M3.5 10.5v7M20.5 10.5v7"/><path d="m2.4 15.1 2.2-2.2M19.4 15.1l2.2-2.2" stroke-width="2"/></svg><i>Dim</i></button>
-  <button data-tool="text" title="Chữ (T)" aria-label="Chữ"><svg viewBox="0 0 24 24"><path d="M5.5 6h13M12 6v13"/></svg><i>Chữ</i></button>
-  <button data-tool="leader" title="Leader: chữ + mũi tên (Q)" aria-label="Leader"><svg viewBox="0 0 24 24"><path d="M2 9.5h9.5M6.75 9.5V21"/><path d="M10.5 16.5L20.5 5.5"/><path d="M13 5h8v8"/></svg><i>Leader</i></button>
+  <button data-tool="text" hidden title="Chữ (T)" aria-label="Chữ"><svg viewBox="0 0 24 24"><path d="M5.5 6h13M12 6v13"/></svg><i>Chữ</i></button>
+  <button data-tool="leader" title="Chữ / Leader (Q): chạm 2 điểm = leader, chạm đúp = chữ thường" aria-label="Leader"><svg viewBox="0 0 24 24"><path d="M2 9.5h9.5M6.75 9.5V21"/><path d="M10.5 16.5L20.5 5.5"/><path d="M13 5h8v8"/></svg><i>Leader</i></button>
   <span class="sep"></span>
   <button id="bSnap" class="on" title="Bắt điểm (F3)" aria-label="Bắt điểm"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><i>Bắt</i></button>
   <button id="bOrtho" title="Khoá phương X, Y (F8) · bấm để chuyển trục tự do" aria-label="Khoá phương X, Y"><svg viewBox="0 0 24 24"><path d="M5 4.5v15h15"/><path d="M5 12h7.5v7.5" stroke-dasharray="2 2.2"/></svg><i>Ortho</i></button>
@@ -125,7 +125,7 @@
 </div>
 
 <!-- Ô nhập chữ -->
-<div class="tinput" id="tinput" hidden><textarea id="tArea" rows="1" placeholder="Gõ chữ…"></textarea><button id="tOk" type="button">Xong</button></div>
+<div class="tinput" id="tinput" hidden><textarea id="tArea" rows="1" placeholder="Gõ chữ…"></textarea><button id="tMic" class="mic" type="button" title="Nói thay gõ" aria-label="Nói thay gõ" hidden><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button><button id="tOk" type="button">Xong</button></div>
 
 <!-- Bảng nổi: menu tệp -->
 <div class="pop" id="pMenu" hidden>
@@ -152,7 +152,7 @@
   <p class="ph">Thư viện</p>
   <div class="lib-tabs" id="libTabs"></div>
   <div class="lib-grid" id="libGrid"></div>
-  <p class="small muted">Chạm món đồ rồi chạm chỗ đặt. Kéo góc dưới phải để co giãn bảng.</p>
+  <p class="small muted">Chạm món đồ rồi chạm chỗ đặt. Kéo thanh trên cùng để dời bảng, kéo góc dưới phải để co giãn.</p>
 </div>
 
 <!-- Bảng layer -->
@@ -222,6 +222,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=25"></script>
+<script type="module" src="js/app.js?v=38"></script>
 </body>
 </html>
