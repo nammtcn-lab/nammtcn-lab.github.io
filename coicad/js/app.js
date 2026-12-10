@@ -1,4 +1,4 @@
-import { getLang, setLang, applyEn } from './ngon-ngu.js?v=2';
+import { getLang, setLang, applyEn } from './ngon-ngu.js?v=3';
 const LANG = getLang();
 if (LANG === 'en') applyEn();
 // coicad: giao diện, vẽ canvas, kéo / phóng, layer, dim đo, ghi chú kiểu Quicknote, xuất ảnh.
@@ -79,11 +79,63 @@ function openBuffer(buf, name) {
 }
 function openFile(file) {
   if (!file) return;
-  if (!/\.(dwg|dxf)$/i.test(file.name)) { toast('Chỉ mở được file .dwg hoặc .dxf'); return; }
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') { openPdf(file); return; }
+  if (!/\.(dwg|dxf)$/i.test(file.name)) { toast('Chỉ mở được file .dwg, .dxf hoặc .pdf'); return; }
+  setPdf(null);
   showLoading('Đang đọc file…');
   file.arrayBuffer().then((buf) => openBuffer(buf, file.name)).catch((e) => { hideLoading(); toast('Không đọc được file: ' + e.message); });
 }
+// ---------------- PDF → DXF ----------------
+let pdfMod = null;
+const PDF_SCALES = [1, 20, 25, 50, 100];
+function setPdf(p) {
+  state.pdf = p;
+  $('pdfBar').hidden = !p;
+  if (p) for (const b of document.querySelectorAll('#pdfScale button')) b.classList.toggle('on', +b.dataset.s === p.scale);
+}
+function pdfDxfText() { return pdfMod.writeDxf(state.pdf.g, state.pdf.scale); }
+function pdfReopen() {
+  const buf = new TextEncoder().encode(pdfDxfText()).buffer;
+  openBuffer(buf, state.pdf.name.replace(/\.pdf$/i, '') + '.dxf');
+}
+async function openPdf(file) {
+  showLoading('Đang mở PDF…');
+  try {
+    pdfMod = pdfMod || await import('./pdf-dxf.js?v=1');
+    const g = await pdfMod.readPdf(await file.arrayBuffer(), showLoading);
+    if (!g.polys.length && !g.texts.length) {
+      hideLoading();
+      toast(g.images ? 'PDF này là ảnh (scan, chụp) nên không có nét để chuyển sang CAD. Cần PDF xuất từ AutoCAD, SketchUp, LayOut…' : 'PDF không có nét vẽ nào để chuyển.', 8000);
+      return;
+    }
+    setPdf({ g, name: file.name, scale: 1 });
+    state.pdfNote = g.images ? 'Đã chuyển PDF sang nét CAD. Ảnh chèn trong PDF không chuyển thành nét được.' : 'Đã chuyển PDF sang nét CAD. Bấm Tải DXF để lưu.';
+    pdfReopen();
+  } catch (e) {
+    hideLoading();
+    toast('Không đọc được PDF: ' + (e.message || e), 6000);
+  }
+}
+function pdfDownload() {
+  if (!state.pdf) return;
+  const sc = state.pdf.scale;
+  const name = state.pdf.name.replace(/\.pdf$/i, '') + (sc > 1 ? `_1-${sc}` : '') + '.dxf';
+  const url = URL.createObjectURL(new Blob([pdfDxfText()], { type: 'application/dxf' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  toast('Đã lưu ' + name, 3500);
+}
+$('pdfDl').onclick = pdfDownload;
+for (const b of document.querySelectorAll('#pdfScale button')) b.onclick = () => {
+  if (!state.pdf || +b.dataset.s === state.pdf.scale) return;
+  state.pdf.scale = +b.dataset.s; setPdf(state.pdf);
+  state.pdfNote = 'Đã đổi tỉ lệ 1:' + state.pdf.scale;
+  pdfReopen();
+};
+
 async function openSample() {
+  setPdf(null);
   showLoading('Đang tải bản vẽ mẫu…');
   try {
     const r = await fetch('mau/mat-bang-mau.dxf');
@@ -121,7 +173,8 @@ function loadScene(scene, keep) {
   if (!keep) {
     fit();
     const hidden = Object.keys(scene.info.unsupported || {}).filter((k) => !/^(3DSOLID|REGION|BODY|.*SURFACE)$/.test(k)).length;
-    if (scene.info.truncated) toast('Bản vẽ rất lớn nên chỉ hiện một phần.', 5000);
+    if (state.pdfNote) { toast(state.pdfNote, 5000); state.pdfNote = ''; }
+    else if (scene.info.truncated) toast('Bản vẽ rất lớn nên chỉ hiện một phần.', 5000);
     else if (hidden) toast('Đã mở. Một vài đối tượng chưa hiện được, xem ở mục Cài đặt.', 3500);
   } else requestDraw(true);
 }
@@ -2016,6 +2069,7 @@ $('bHome').onclick = () => {
   for (const p of document.querySelectorAll('.panel')) if (!p.hidden) openPanel(p.id, false);
   document.body.classList.remove('has-file');
   $('empty').hidden = false;
+  setPdf(null);
 };
 if (location.hash === '#gioi-thieu') openAbout('about');
 else if (location.hash === '#huong-dan') openAbout('guide');
