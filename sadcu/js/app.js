@@ -1596,7 +1596,7 @@ function posRing() {
   put('lay', cxm, small ? a[1] - m : cym);
 }
 // cửa đã nằm trong tường (có tk): lật = đổi bản lề trái / phải tại chỗ; xoay = cánh mở sang phía tường bên kia
-const wallDoor = (es) => es.length === 1 && es[0].t === 'blk' && ITEM[es[0].k] && ITEM[es[0].k].cat === 'Cửa' && (es[0].tk || es[0].k === 'cua-so') ? es[0] : null;
+const wallDoor = (es) => es.length === 1 && es[0].t === 'blk' && ITEM[es[0].k] && ITEM[es[0].k].cat === 'Cửa' && (es[0].tk || (es[0].k === 'cua-so' && wallAt(es[0].p))) ? es[0] : null; // cửa sổ chỉ khoá xoay khi đang nằm trong tường
 function flipDoor(e, k) {
   const n = { ...e };
   if (k === 'mir') { if (n.mx === -1) delete n.mx; else n.mx = -1; }
