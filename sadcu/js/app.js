@@ -1105,11 +1105,18 @@ function leaderTool() {
   const T = {
     btn: 'leader', idle: () => !tip,
     get base() { return elb || tip; },
-    prompt: () => [!tip ? 'Leader: chạm điểm mũi tên chỉ vào' : !elb ? 'Chạm điểm gãy của chân leader' : 'Chạm điểm cuối vai ngang, rồi gõ chữ', []],
+    prompt: () => [!tip ? 'Leader: chạm điểm mũi tên chỉ vào. Chạm đúp = ghi chữ thường' : !elb ? 'Chạm điểm gãy của chân leader' : 'Chạm điểm cuối vai ngang, rồi gõ chữ', []],
     down() {},
     move(sp) { if (!tip) { snapRes = snapAt(sp); cur = snapRes.p; } else if (!elb) { const l = leg(sp); snapRes = l.r.k ? l.r : null; cur = l.p; } else { snapRes = null; cur = sh(sp); } redraw(); },
+    ownDbl: true,
     up(sp) {
-      if (!tip) { tip = snapAt(sp).p; refreshPrompt(); redraw(); return; }
+      const now = performance.now();
+      if (tip && !elb && T.t0 && now - T.t0 < 400 && Math.hypot(sp[0] - T.sp0[0], sp[1] - T.sp0[1]) < 18) { // chạm đúp = ghi chữ thường tại đó
+        const p = tip; tip = null; T.t0 = 0; refreshPrompt(); redraw();
+        askText(toS(p), '', (s) => { if (s.trim()) { snapshot(); const e = addEnt({ t: 'text', p, s, h: H(), a: 0, at: 'bl' }, 'text'); afterChange(); sel = new Set([e.id]); } setTool('sel'); });
+        return;
+      }
+      if (!tip) { tip = snapAt(sp).p; T.t0 = now; T.sp0 = sp; refreshPrompt(); redraw(); return; }
       if (!elb) { const p = leg(sp).p; if (dist(p, tip) < 1e-6) return; elb = p; refreshPrompt(); redraw(); return; }
       const en = sh(sp);
       askText(toS(en), '', (s) => { if (s.trim()) { snapshot(); const e = addEnt(mk(en, s), 'text'); afterChange(); sel = new Set([e.id]); } tip = elb = null; setTool('sel'); });
@@ -1125,6 +1132,20 @@ function leaderTool() {
   };
   return T;
 }
+// nói thay gõ (Web Speech API, tiếng Việt); máy nào không hỗ trợ thì ẩn nút
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let micRec = null;
+function micStop() { if (micRec) { try { micRec.stop(); } catch { /* */ } micRec = null; } $('tMic').classList.remove('on'); }
+function micToggle() {
+  if (micRec) { micStop(); return; }
+  const ta = $('tArea'), base = ta.value ? ta.value.replace(/\s*$/, ' ') : ''; let fin = '';
+  const r = new SR(); r.lang = 'vi-VN'; r.interimResults = true; r.continuous = true;
+  r.onresult = (ev) => { let tmp = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else tmp += t; } ta.value = (base + fin + tmp).replace(/\s+/g, ' ').trimStart(); };
+  r.onerror = (ev) => { toast(ev.error === 'not-allowed' ? 'Chưa cho phép dùng micro' : 'Micro lỗi: ' + ev.error); micStop(); };
+  r.onend = () => { if (micRec === r) micStop(); };
+  try { r.start(); micRec = r; $('tMic').classList.add('on'); } catch { toast('Không bật được micro'); }
+}
+if (SR) { $('tMic').hidden = false; $('tMic').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); micToggle(); }); }
 function askText(sp, init, done) {
   const box = $('tinput'), ta = $('tArea');
   box.hidden = false; ta.value = init;
@@ -1135,10 +1156,10 @@ function askText(sp, init, done) {
     const eat = (e2) => { e2.stopPropagation(); e2.preventDefault(); document.removeEventListener('pointerup', eat, true); };
     if (ev.target.tagName === 'CANVAS') document.addEventListener('pointerup', eat, true); ok(); };
   const off = () => { document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; };
-  const ok = () => { if (box.hidden) return; box.hidden = true; ta.blur(); off(); done(ta.value); };
+  const ok = () => { if (box.hidden) return; micStop(); box.hidden = true; ta.blur(); off(); done(ta.value); };
   $('tOk').onclick = ok;
   setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
-  ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { box.hidden = true; ta.blur(); off(); } ev.stopPropagation(); };
+  ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { micStop(); box.hidden = true; ta.blur(); off(); } ev.stopPropagation(); };
 }
 function editText(e) { const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? '±0.000' : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
 
@@ -1845,7 +1866,7 @@ cv.addEventListener('pointerdown', (ev) => { tapDn = { sp: spOf(ev), t: performa
 function dblEnd(ev) {
   const sp = spOf(ev), now = performance.now(), d = tapDn;
   const isTap = d && now - d.t < 350 && Math.hypot(sp[0] - d.sp[0], sp[1] - d.sp[1]) < 10;
-  if (!isTap || !tool || tool.btn === 'sel') { tapPrev = null; return; }
+  if (!isTap || !tool || tool.btn === 'sel' || tool.ownDbl) { tapPrev = null; return; }
   if (tapPrev && now - tapPrev.t < 400 && Math.hypot(sp[0] - tapPrev.sp[0], sp[1] - tapPrev.sp[1]) < 18) { tapPrev = null; escKey(); sel.clear(); updCtx(); refreshPrompt(); return; }
   tapPrev = { sp, t: now };
 }
@@ -1924,7 +1945,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'text', q: 'leader', v: 'sel' };
+const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;

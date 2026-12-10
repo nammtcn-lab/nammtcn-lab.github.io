@@ -108,6 +108,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tinput { position: fixed; z-index: 31; display: flex; gap: 6px; padding: 5px; border-radius: 20px; background: var(--glass); box-shadow: var(--shadow); border: 1px solid var(--line); }
 .tinput textarea { width: 220px; min-height: 36px; border: 0; outline: 0; resize: none; font: inherit; font-size: 16px; padding: 7px 10px; border-radius: 14px; background: #f6f7f9; }
 .tinput button { border: 0; border-radius: 999px; padding: 0 14px; background: var(--pri); color: #fff; font-weight: 600; font-size: 13.5px; }
+.tinput button.mic { width: 38px; padding: 0; display: grid; place-items: center; background: #f2eefe; color: #7632F7; }
+.tinput button.mic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.tinput button.mic.on { background: #ef4444; color: #fff; animation: micp 1.2s ease-in-out infinite; }
+@keyframes micp { 50% { box-shadow: 0 0 0 6px rgba(239,68,68,.25); } }
 
 /* ---------- bảng nổi ---------- */
 .pop { position: fixed; z-index: 40; min-width: 230px; max-width: calc(100vw - 20px); max-height: calc(100dvh - 90px); overflow: auto; padding: 8px; border-radius: 22px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-size: 14px; }
