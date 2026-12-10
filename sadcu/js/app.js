@@ -1558,7 +1558,9 @@ function posRing() {
       const ic = ung ? '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>' : '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>';
       if (gb.dataset.ic !== gb.dataset.mode) { gb.querySelector('svg').innerHTML = ic; gb.dataset.ic = gb.dataset.mode; } }
     const sp2 = lastPT === 'touch' ? 24 : 21;
-    if (uOk && gOk) { put('union', cxm - sp2, a[1] - m); put('grp', cxm + sp2, a[1] - m); } else if (uOk) put('union', cxm, a[1] - m); else if (gOk) put('grp', cxm, a[1] - m); }
+    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !allDim && !allWall; cpb.hidden = !cOk;
+    const top = [uOk && 'union', gOk && 'grp', cOk && 'cp2'].filter(Boolean); // hàng nút ngay trên hình
+    top.forEach((k, i) => put(k, cxm + (i - (top.length - 1) / 2) * 2 * sp2, a[1] - m)); }
   el.querySelector('[data-r="cut"]').hidden = !allDim; if (allDim) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
   offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
@@ -1610,6 +1612,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   ev.preventDefault(); ev.stopPropagation(); closePops();
   const k = b.dataset.r;
   if (k === 'cut') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('dimcut'), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
+  if (k === 'cp2') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('xf', { kind: 'copy' }), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k === 'off') { // offset: cũng chờ thả tay rồi mới vào lệnh
     const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('offset'), 0); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
