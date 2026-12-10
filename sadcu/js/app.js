@@ -500,7 +500,7 @@ function gripsOf(e) {
   else if (e.t === 'dim') { const G2 = info(e).g; g(e.p1, 'dm-1'); g(e.p2, 'dm-2'); g(mid(G2.d1, G2.d2), 'dm-q'); }
   return out;
 }
-function allGrips() { const s = selEnts().filter((e) => !e.lk); if (s.length > 30) return []; return s.flatMap(gripsOf); }
+function allGrips() { const s = selEnts().filter((e) => !e.lk); if (s.length > 1) return []; /* chọn từ 2 vật: không hiện nút điểm cho gọn */ return s.flatMap(gripsOf); }
 function hitGrip(sp) { const tol = tolPx() + 2; let best = null, bd = tol; for (const g of allGrips()) { const s = toS(g.p); const d = Math.hypot(s[0] - sp[0], s[1] - sp[1]); if (d < bd) { bd = d; best = g; } } return best; }
 let hotGrip = null;
 function drawGrips(c) {
@@ -1382,7 +1382,7 @@ function posRing() {
     const sp2 = lastPT === 'touch' ? 24 : 21;
     if (uOk && gOk) { put('union', cxm - sp2, a[1] - m); put('grp', cxm + sp2, a[1] - m); } else if (uOk) put('union', cxm, a[1] - m); else if (gOk) put('grp', cxm, a[1] - m); }
   el.querySelector('[data-r="cut"]').hidden = !allDim; if (allDim) put('cut', a[0] - m, cym);
-  const offB = el.querySelector('[data-r="off"]'), offOk = es.some((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
+  const offB = el.querySelector('[data-r="off"]'), offOk = es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
   offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
@@ -1469,6 +1469,7 @@ function updCtx() {
     const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean);
     const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]);
     for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !bOk;
+    $('ctx').querySelector('[data-cmd="offset"]').hidden = es.length !== 1; // nhiều vật: bỏ offset
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
     $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
     $('ctx').querySelector('[data-cmd="mkblk"]').hidden = lk || !es.length || (es.length === 1 && es[0].t === 'blk');
