@@ -77,7 +77,7 @@ const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – g
 export const LIB = [
   ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat).map((it) => [it.k, it.name, it.w, it.d])] })),
   { cat: 'Cửa', items: [['cua-1', 'Cửa đi 1 cánh', 900, 900], ['cua-2', 'Cửa đi 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
-  { cat: 'Ký hiệu', items: [['hoa-gio', 'Hoa gió', 0, 0, true], ['cote', 'Cote cao độ', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
+  { cat: 'Ký hiệu', items: [['cote', 'Cote cao độ', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
 ];
 /* hình Tập bố trí → đối tượng SADCU, co giãn theo rộng w, sâu d */
 function tbtGeo(it) {
@@ -100,6 +100,7 @@ Object.assign(GEO, KY_HIEU);
 const ONE = (p) => tbtGeo({ w: 1, d: 1, p })(1, 1);
 for (const it of Rn) GEO[it.id] = (w, d) => ONE(veDo({ kieu: it.kieu, mau: it.id, w, d, lua: it.lua }));
 export const ITEM = {}; for (const g of LIB) for (const [k, name, w, d, ann] of g.items) ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat };
+ITEM['hoa-gio'] = { k: 'hoa-gio', name: 'Hoa gió', w: 0, d: 0, ann: true, cat: 'Ký hiệu' }; // bỏ khỏi thư viện, vẫn giữ để bản vẽ cũ hiện đúng
 
 // hình con đã đặt vào toạ độ thật (gốc p, xoay a, lật mx)
 export function blkKids(e) {
