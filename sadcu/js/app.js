@@ -1303,10 +1303,10 @@ function posRing() {
   el.classList.toggle('dragging', !!ringDrag);
   const bb = selBB(ringDrag ? ringDrag.ents : es);
   const a = toS([bb[0], bb[3]]), b = toS([bb[2], bb[1]]);
-  const m = lastPT === 'touch' ? 34 : 28, cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
+  const m = lastPT === 'touch' ? 30 : 28, cxm = (a[0] + b[0]) / 2, cym = (a[1] + b[1]) / 2;
   const put = (k, x, y) => { const n = el.querySelector(`[data-r="${k}"]`); n.style.left = Math.round(x) + 'px'; n.style.top = Math.round(y) + 'px'; };
   put('del', a[0] - m, b[1] + m); put('rot', cxm, b[1] + m); put('move', b[0] + m, b[1] + m);
-  put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 54 : 46));
+  put('mir', a[0] - m, cym); put('mirc', a[0] - m, cym - (lastPT === 'touch' ? 47 : 46));
   const allTx = es.every((e) => e.t === 'text'); // chữ: không cần gương, không đổi layer (mặc định CHU)
   const allDim = es.every((e) => e.t === 'dim'); // dim: chỉ xoá, dời và kéo cắt chân dim
   for (const k of ['mir', 'mirc', 'lay']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim;
@@ -1316,7 +1316,7 @@ function posRing() {
     const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk; if (uOk) put('union', cxm, a[1] - m); } // gộp: ngay trên hình, đối diện nút xoay
   el.querySelector('[data-r="cut"]').hidden = !allDim; if (allDim) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.some((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
-  offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 54 : 46)); put('copy', b[0] + m, cym);
+  offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
   const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
