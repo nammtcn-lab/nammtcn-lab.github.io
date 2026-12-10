@@ -651,7 +651,7 @@ function selTool() {
       }
       if (s.mode === 'ent') {
         const now = performance.now();
-        if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e); lastTap = { t: 0 }; return; }
+        if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e, toW(s.sp)); lastTap = { t: 0 }; return; }
         lastTap = { t: now, id: s.e.id };
         if (ev.shiftKey || !s.was) sel.add(s.e.id); else if (s.was) sel.delete(s.e.id);
         updCtx(); refreshPrompt(); redraw();
@@ -1162,7 +1162,16 @@ function askText(sp, init, done) {
   setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
   ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { micStop(); box.hidden = true; ta.blur(); off(); } ev.stopPropagation(); };
 }
-function editText(e) { const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
+// ký hiệu nhiều chữ (e.s = "A|A.XX"): chạm đúp gần chữ nào thì chỉ sửa chữ đó
+function editText(e, wp) {
+  if (e.t === 'blk' && KH_DEF[e.k] && wp) {
+    const parts = String(e.s != null ? e.s : KH_DEF[e.k]).split('|'), dp = KH_DEF[e.k].split('|'); while (parts.length < dp.length) parts.push(dp[parts.length]);
+    if (parts.length > 1) {
+      let best = null, bd = Infinity; for (const k of info(e).kids) if (k.t === 'text') { const d = Math.hypot(k.p[0] - wp[0], k.p[1] - wp[1]); if (d < bd && parts.includes(k.s)) { bd = d; best = k; } }
+      if (best) { const i = parts.indexOf(best.s); askText(toS(best.p), parts[i], (v) => { if (!v.trim() || v === parts[i]) return; parts[i] = v.replace(/\|/g, '/'); snapshot(); replaceEnt(e, { ...e, s: parts.join('|') }); afterChange(); }); return; }
+    }
+  }
+  const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
 
 // ---------- dim ----------
 /* đường gióng dọc theo đường dim, hồng tím, đứt */
