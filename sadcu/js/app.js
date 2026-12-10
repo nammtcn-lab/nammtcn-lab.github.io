@@ -1753,7 +1753,7 @@ $('kpKeys').addEventListener('pointerdown', (ev) => { const b = ev.target.closes
 $('bKey').onclick = () => { kpForce = !kpForce; kpHide = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
 
 // ================= SỰ KIỆN CON TRỎ =================
-const ptrs = new Map(); let gest = null; let spaceDown = false; let panM = null;
+const ptrs = new Map(); let gest = null; let spaceDown = false, spacePanned = false; let panM = null;
 const spOf = (ev) => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
 cv.addEventListener('pointerdown', (ev) => {
   closePops();
@@ -1769,7 +1769,7 @@ cv.addEventListener('pointerdown', (ev) => {
   }
   if (gest && ptrs.size === 3) gest.n = 3;
   if (ptrs.size > 2) return;
-  if (ev.button === 1 || ev.button === 2 && false || spaceDown) { panM = { sp, v: { ...view } }; ev.preventDefault(); return; }
+  if (ev.button === 1 || ev.button === 2 && false || spaceDown) { spacePanned = spaceDown; panM = { sp, v: { ...view } }; ev.preventDefault(); return; }
   if (ev.button === 2 && (ev.shiftKey || ev.pointerType === 'pen')) { startFrom(); return; }
   if (fromSt && ev.button === 0) { if (!fromSt.ref) { fromSt.ref = snapAt(sp, tool && tool.base ? tool.base : null).p; fromSt.eat = true; refreshPrompt(); redraw(); return; } fromSt = null; refreshPrompt(); }
   if (ev.button === 2) { if (tool && tool.finish) tool.finish(); else if (tool && tool.cancel) tool.cancel(); else setTool('sel'); return; }
@@ -1874,7 +1874,7 @@ const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'tex
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
-  if (k === ' ') { spaceDown = true; return; }
+  if (k === ' ') { ev.preventDefault(); if (!ev.repeat) { spaceDown = true; spacePanned = false; } return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 's') { ev.preventDefault(); saveDxf(); return; }
@@ -1883,7 +1883,7 @@ document.addEventListener('keydown', (ev) => {
   if (tool && tool.num && /^[0-9.,<-]$/.test(k)) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { kpKey('ok'); return; }
-  if (k === 'Escape') { if (kpBuf) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } return; }
+  if (k === 'Escape') { escKey(); return; }
   if (k === 'Delete' || k === 'Backspace') { if (sel.size) $('ctx').querySelector('[data-cmd="del"]').click(); return; }
   if (k === 'F3') { ev.preventDefault(); $('bSnap').click(); return; }
   if (k === 'F8') { ev.preventDefault(); $('bOrtho').click(); return; }
@@ -1892,7 +1892,12 @@ document.addEventListener('keydown', (ev) => {
   if (sel.size && tool && tool.btn === 'sel') { const m = { m: 'move', o: 'offset' }[lk]; if (m) { $('ctx').querySelector(`[data-cmd="${m}"]`).click(); return; } }
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
 });
-document.addEventListener('keyup', (ev) => { if (ev.key === ' ') spaceDown = false; });
+// Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh
+function escKey() { if (kpBuf) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
+document.addEventListener('keyup', (ev) => {
+  if (ev.key !== ' ') return; const was = spaceDown; spaceDown = false;
+  if (was && !spacePanned && !(ev.target.closest && ev.target.closest('input, textarea'))) escKey();
+});
 
 // ================= NÚT =================
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
