@@ -4,6 +4,7 @@ import { readDxf, writeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids, setBlockSource, userItem } from './thu-vien.js';
 import { canBool, boolOp } from './khoi.js';
+import { HATCHES, hatchLines } from './hatch.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
 const $ = (id) => document.getElementById(id);
@@ -202,6 +203,11 @@ function drawText(c, V, p, h, a, s, at, color) {
   lines.forEach((l, i) => c.fillText(l, 0, y0 + i * hp * 1.45));
   c.restore();
 }
+// hatch của hình kín (e.hatch; bản cũ e.fill='wall' coi như chéo)
+const isClosedEnt = (e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl);
+const hatchOf = (e) => isClosedEnt(e) ? (e.hatch || (e.fill === 'wall' ? 'cheo' : null)) : null;
+const hatchMemo = new WeakMap();
+function hatchCached(e, k) { const sc = SET.sc; let m = hatchMemo.get(e); if (!m || m.k !== k || m.sc !== sc) { m = { k, sc, L: hatchLines(k, info(e).segs, sc) }; hatchMemo.set(e, m); } return m.L; }
 function drawEnt(c, V, e, o = {}) {
   const color = o.color || colOf(e);
   c.strokeStyle = color; c.fillStyle = color;
@@ -220,8 +226,10 @@ function drawEnt(c, V, e, o = {}) {
     drawText(c, V, g.text.p, g.text.h, g.text.a, g.text.s, 'mc', color);
     return;
   }
-  if (e.fill === 'wall' && (e.t === 'rect' || (e.t === 'pl' && e.cl))) { // tường kín: tô đặc màu ghi
-    c.save(); c.fillStyle = isLight() ? '#4d4d4d' : '#5c5c5c'; c.beginPath(); pathSegs(c, V, info(e).segs); c.closePath(); c.fill(); c.restore();
+  const hk = hatchOf(e);
+  if (hk) { // hatch: nét mảnh màu ghi, cắt gọn trong biên
+    const L = hatchCached(e, hk); c.save(); c.strokeStyle = o.color && o.color !== colOf(e) ? o.color : (isLight() ? '#6b7280' : '#8a8f98'); c.globalAlpha = 0.9; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.8; c.setLineDash([]);
+    c.beginPath(); for (const [a, b] of L) { const p = V.T(a), q = V.T(b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.stroke(); c.restore();
   }
   const lt = o.lt != null ? o.lt : ltOf(e);
   c.setLineDash(lt ? dashFor(lt, e.ltsc || SET.sc, V.k) : (o.dash || []));
@@ -785,7 +793,7 @@ function lineTool(kind) {
         let e;
         if (pts.length === 2 && !close) e = { t: 'line', a: pts[0], b: pts[1] };
         else e = { t: 'pl', v: pts.map((p) => [p[0], p[1], 0, 0]), cl: !!close };
-        if (kind === 'wall' && e.cl && wallFillOf(e.v)) e.fill = 'wall';
+        if (kind === 'wall' && e.cl && wallFillOf(e.v)) e.hatch = 'cheo';
         addEnt(e, lay); afterChange();
       }
       pts = []; trackPts = []; refreshPrompt(); redraw();
@@ -927,7 +935,7 @@ function autoJoin(id) {
       else if (dist(S, t0) < 1e-6) nv = catV(w, v); else if (dist(S, s0) < 1e-6) nv = catV(revV(w), v);
       if (!nv) continue;
       const n = { ...e, t: 'pl', v: nv, cl: false }; delete n.a; delete n.b;
-      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; if (n.L === 'TUONG' && wallFillOf(nv)) n.fill = 'wall'; }
+      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; if (n.L === 'TUONG' && wallFillOf(nv)) n.hatch = 'cheo'; }
       doc.ents = doc.ents.filter((x) => x !== o); e = replaceEnt(e, n); done = true; break;
     }
     if (!done) break;
@@ -1388,6 +1396,7 @@ function posRing() {
   const show = es.length > 0 && tool && tool.btn === 'sel' && tool.grips !== false && !gest && (ringDrag || !hide.size);
   el.hidden = !show; if (!show) return;
   el.classList.toggle('dragging', !!ringDrag);
+  for (const b of el.children) b.classList.toggle('act', !!ringDrag && b.dataset.r === ringDrag.k); // đang kéo: chỉ giữ nút đang dùng
   const bb = selBB(ringDrag ? ringDrag.ents : es);
   const a = toS([bb[0], bb[3]]), b = toS([bb[2], bb[1]]);
   { // hình mảnh (vd 1 line) thì giãn khung nút ra cho dễ bấm
@@ -1404,6 +1413,7 @@ function posRing() {
   for (const k of ['mir', 'mirc']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim || allLn;
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
+  { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && es.length === 1 && isClosedEnt(es[0]); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.classList.toggle('on', !!hatchOf(es[0])); } }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd; el.querySelector('[data-r="copy"]').hidden = allDim;
   { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ord.length === 2 && canBool(ord[0], ord[1]);
@@ -1425,6 +1435,7 @@ function posRing() {
   put('lay', cxm, small ? a[1] - m : cym);
 }
 function ringAct(k) {
+  if (k === 'hatch') { hatchPick(); return; }
   if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
   if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
@@ -1510,6 +1521,22 @@ function updCtx() {
     $('ctx').querySelector('[data-cmd="mkblk"]').hidden = lk || !es.length || (es.length === 1 && es[0].t === 'blk');
     const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
+}
+// chọn mẫu hatch cho hình kín đang chọn
+function hatchPick() {
+  const old = $('hpick'); if (old) { old.remove(); return; }
+  const e = selEnts().find(isClosedEnt); if (!e) return; const cur = hatchOf(e) || '';
+  const box = document.createElement('div'); box.id = 'hpick'; box.className = 'hpick';
+  for (const h of [{ k: '', name: 'Không' }, ...HATCHES]) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = h.k === cur ? 'on' : '';
+    if (h.k) { const cv = document.createElement('canvas'), S = 30, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px'; const c = cv.getContext('2d'); c.scale(dpr, dpr); c.strokeStyle = '#3b3355'; c.lineWidth = 1; c.strokeRect(1.5, 1.5, S - 3, S - 3); c.beginPath(); for (const [p, q] of hatchLines(h.k, [{ k: 'L', a: [0, 0], b: [600, 0] }, { k: 'L', a: [600, 0], b: [600, 600] }, { k: 'L', a: [600, 600], b: [0, 600] }, { k: 'L', a: [0, 600], b: [0, 0] }], 25)) { c.moveTo(1.5 + p[0] / 600 * (S - 3), S - 1.5 - p[1] / 600 * (S - 3)); c.lineTo(1.5 + q[0] / 600 * (S - 3), S - 1.5 - q[1] / 600 * (S - 3)); } c.lineWidth = 0.8; c.stroke(); b.append(cv); }
+    const t = document.createElement('span'); t.textContent = h.name; b.append(t);
+    b.onclick = () => { const x = selEnts().find(isClosedEnt); if (x) { snapshot(); const n = { ...x }; delete n.fill; if (h.k) n.hatch = h.k; else delete n.hatch; replaceEnt(x, n); afterChange(); } box.remove(); };
+    box.append(b);
+  }
+  document.body.append(box);
+  const r = $('ring').querySelector('[data-r="hatch"]').getBoundingClientRect(); const bw = box.offsetWidth;
+  box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, r.top - box.offsetHeight - 10) + 'px';
 }
 function makeBlock() { // gom vùng chọn thành 1 block, lưu vào bản vẽ và thư viện "Của tôi"
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
@@ -1754,7 +1781,7 @@ function fit(ents) {
 }
 
 // ---------- bảng nổi ----------
-function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; const cp = $('cpick'); if (cp) cp.remove(); }
+function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; const cp = $('cpick'); if (cp) cp.remove(); const hp = $('hpick'); if (hp) hp.remove(); }
 function openPop(id, anchor, assign) {
   const p = $(id); const was = !p.hidden; closePops(); if (was && !assign) return;
   p.hidden = false;
@@ -1769,7 +1796,7 @@ function openPop(id, anchor, assign) {
   p.style.left = x + 'px'; p.style.top = y + 'px';
 }
 for (const b of document.querySelectorAll('[data-pop]')) b.addEventListener('click', (ev) => { ev.stopPropagation(); openPop(b.dataset.pop, b); });
-document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick')) closePops(); }, true);
+document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick, .hpick, #ring')) closePops(); }, true);
 
 // tỷ lệ
 function renderScales() {

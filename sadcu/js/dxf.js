@@ -1,7 +1,8 @@
 // SADCU · đọc và ghi DXF.
 // Ghi ra DXF AutoCAD 2000 (AC1015) có handle đầy đủ để AutoCAD, SketchUp, coicad đều mở được.
 import { ACI } from './bang-ma.js';
-import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid } from './hinh.js';
+import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf } from './hinh.js';
+import { hatchLines } from './hatch.js';
 
 // =============== ĐỌC ===============
 function pairs(txt) {
@@ -373,6 +374,18 @@ export function writeDxf(doc, opts = {}) {
   w(0, 'SECTION'); w(2, 'ENTITIES');
   const MS = '17';
   let dj = 0;
+  // hatch chéo → HATCH ANSI31 thật (sửa được trong CAD); bê tông, đá, kính → các nét LINE màu ghi đã cắt sẵn
+  const hatchOut = (hk, e, L, pts) => {
+    if (hk === 'cheo' && pts) {
+      const p = 2 * sc; ent('HATCH', MS, L, 'AcDbHatch', { ci: 8 }); w(10, 0); w(20, 0); w(30, 0); w(210, 0); w(220, 0); w(230, 1); w(2, 'ANSI31'); w(70, 0); w(71, 0); w(91, 1);
+      const hb = pts.some((q) => q[2]); w(92, 2); w(72, hb ? 1 : 0); w(73, 1); w(93, pts.length);
+      for (const q of pts) { w(10, q[0]); w(20, q[1]); if (hb) w(42, q[2] || 0); }
+      w(97, 0); w(75, 0); w(76, 1); w(52, 0); w(41, p / 3.175); w(77, 0); w(78, 1);
+      w(53, 45); w(43, 0); w(44, 0); w(45, -p / Math.SQRT2); w(46, p / Math.SQRT2); w(79, 0); w(98, 0);
+      return;
+    }
+    for (const [a, b] of hatchLines(hk, segsOf(e), sc)) { ent('LINE', MS, L, 'AcDbLine', { ci: 8 }); w(10, a[0]); w(20, a[1]); w(30, 0); w(11, b[0]); w(21, b[1]); w(31, 0); }
+  };
   for (const e of doc.ents) {
     const L = e.L || '0';
     switch (e.t) {
@@ -381,15 +394,11 @@ export function writeDxf(doc, opts = {}) {
         const s = shapeOf(e);
         ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
         for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
-        if (e.fill === 'wall' && s.closed) { // tường tô đặc: HATCH SOLID màu ghi (ACI 8)
-          ent('HATCH', MS, L, 'AcDbHatch', { ci: 8 }); w(10, 0); w(20, 0); w(30, 0); w(210, 0); w(220, 0); w(230, 1); w(2, 'SOLID'); w(70, 1); w(71, 0); w(91, 1);
-          const hb = s.pts.some((p) => p[2]); w(92, 2); w(72, hb ? 1 : 0); w(73, 1); w(93, s.pts.length);
-          for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (hb) w(42, p[2] || 0); }
-          w(97, 0); w(75, 0); w(76, 1); w(98, 0);
-        }
+        const hk = e.hatch || (e.fill === 'wall' ? 'cheo' : null);
+        if (hk && s.closed) hatchOut(hk, e, L, s.pts);
         break;
       }
-      case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); break;
+      case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); if (e.hatch) hatchOut(e.hatch, e, L, null); break;
       case 'arc': ent('ARC', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); w(100, 'AcDbArc'); w(50, ((e.a0 * 180 / Math.PI) % 360 + 360) % 360); w(51, ((e.a1 * 180 / Math.PI) % 360 + 360) % 360); break;
       case 'text': {
         const lines = String(e.s).split('\n');
