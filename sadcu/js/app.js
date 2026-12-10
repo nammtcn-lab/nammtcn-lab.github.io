@@ -1227,7 +1227,7 @@ function dimTool() {
       const chips = [['auto', 'Tự động'], ['h', 'Ngang'], ['v', 'Đứng'], ['al', 'Xiên']].map(([k, t]) => ({ t, on: mode === k, f: () => { mode = k; refreshPrompt(); redraw(); } }));
       chips.push({ t: 'Nối tiếp', on: chain, f: () => { chain = !chain; if (!chain) last = null; refreshPrompt(); } });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
-      const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
+      const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
     },
     down(sp) { down = { sp, s: snapAt(sp, T.base) }; pressing = true; },
@@ -1240,7 +1240,7 @@ function dimTool() {
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
       if (last && !p1) { // nối tiếp: chỉ khi chạm vào điểm bắt được, chạm chỗ trống là ngắt
         const s0 = snapAt(sp);
-        if (!realSnap(s0)) { last = null; refreshPrompt(); redraw(); return; }
+        if (!realSnap(s0)) { last = null; setTool('sel'); return; } // chạm chỗ trống: kết thúc dim, về chọn
         const p = s0.p; const d = { t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc };
         if (Math.abs(dot(sub(p, last.p2), dir(last.an))) < 1e-6) return;
         snapshot(); addEnt(d, 'dim'); afterChange(); last = d; refreshPrompt(); return;
@@ -1249,6 +1249,7 @@ function dimTool() {
         const s = snapAt(sp);
         if (!dragged && (!s.k || s.k === 'nea' || s.k === 'trk')) { // chạm vào cạnh → dim cả cạnh
           const seg = hitSeg(sp); if (seg) { p1 = seg[0]; p2 = seg[1]; refreshPrompt(); redraw(); return; }
+          if (!realSnap(s)) { setTool('sel'); return; } // chạm chỗ trống (không bắt điểm, không trúng cạnh): thoát về chọn
         }
         if (dragged) { p1 = down.s.p; p2 = s.p; if (dist(p1, p2) < 1e-6) p2 = null; refreshPrompt(); redraw(); return; }
         p1 = s.p; refreshPrompt(); redraw(); return;
