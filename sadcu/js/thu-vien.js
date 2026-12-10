@@ -15,6 +15,8 @@ const L = (x0, y0, x1, y1) => ({ t: 'line', a: [x0, y0], b: [x1, y1] });
 const C = (x, y, r) => ({ t: 'circle', c: [x, y], r });
 const A = (x, y, r, a0, a1) => ({ t: 'arc', c: [x, y], r, a0, a1 });
 const P = (pts, cl = true) => ({ t: 'pl', v: pts.map(([x, y]) => [x, y, 0, 0]), cl });
+// tay nắm gạt 2 mặt cánh: cánh đứng từ x a→b, đầu tự do ở y = c; đế (hoa hồng) 35×45 sát mặt cánh, cần gạt 160×20 quay về phía bản lề
+const tayNam = (a, b, c) => [R(b, c - 72, b + 45, c - 38), R(b + 45, c - 196, b + 65, c - 36), R(a - 45, c - 72, a, c - 38), R(a - 65, c - 196, a - 45, c - 36)];
 // nét mảnh (chi tiết bên trong) / nét đứt
 const M = (e, dash) => Object.assign(e, { m: 1 }, dash ? { lt: 'dash' } : {});
 const T = (x, y, h, s, at) => ({ t: 'text', p: [x, y], h, a: 0, s, at });
@@ -68,16 +70,14 @@ const GEO = {
   // cửa đi / cửa sổ: nét lấy theo cửa trong file CAD của Nam (khuôn có gân chặn, cánh có khối bản lề, cung mở nét đứt), co giãn theo rộng w và tường dày e.tk
   // tường nằm ở phía y âm; cánh mở về phía y dương
   'cua-1': (w, d, e) => {
-    const t = (e && e.tk) || 120, x0 = -w / 2, x1 = w / 2, f = Math.min(60, w / 8), xl = x0 + f - 10, c = w - 2 * (f - 10), b = Math.min(100, c / 5);
+    const t = (e && e.tk) || 120, x0 = -w / 2, x1 = w / 2, f = Math.min(50, w / 8), xl = x0 + f - 10, c = w - 2 * (f - 10);
     const kh = (s) => P([[s * f, -Math.min(35, t / 2)], [s * (f - 10), -Math.min(35, t / 2)], [s * (f - 10), 0], [0, 0], [0, -t], [s * f, -t]]);
-    return [at([kh(1)], x0, 0)[0], at([kh(-1)], x1, 0)[0], R(xl, 0, xl + 35, c),
-      M(L(xl + 12, b, xl + 12, c - b)), M(L(xl + 23, b, xl + 23, c - b)), M(L(xl, b, xl + 35, b)), M(L(xl, c - b, xl + 35, c - b)),
-      M(A(xl, 0, c, 0, H), 1), M(L(xl, 0, xl + c, 0), 1), M(R(x0 - 80, 0, x0 + 25, 16)), M(R(x1 - 25, 0, x1 + 80, 16))];
+    return [at([kh(1)], x0, 0)[0], at([kh(-1)], x1, 0)[0], R(xl, 0, xl + 35, c), ...tayNam(xl, xl + 35, c, -1), M(A(xl, 0, c, 0, H), 1), M(L(xl, 0, xl + c, 0), 1)];
   },
   'cua-2': (w, d, e) => {
-    const t = (e && e.tk) || 120, x0 = -w / 2, x1 = w / 2, f = Math.min(60, w / 10), r = f - 15, c = (w - 2 * r) / 2, q = Math.min(40, t / 2);
+    const t = (e && e.tk) || 120, x0 = -w / 2, x1 = w / 2, f = Math.min(50, w / 10), r = f - 10, c = (w - 2 * r) / 2, q = Math.min(35, t / 2);
     const kh = (s) => P([[s * f, -q], [s * r, -q], [s * r, 0], [0, 0], [0, -t], [s * f, -t]]);
-    return [at([kh(1)], x0, 0)[0], at([kh(-1)], x1, 0)[0], R(x0 + r, 0, x0 + r + 40, c), R(x1 - r - 40, 0, x1 - r, c),
+    return [at([kh(1)], x0, 0)[0], at([kh(-1)], x1, 0)[0], R(x0 + r, 0, x0 + r + 40, c), R(x1 - r - 40, 0, x1 - r, c), ...tayNam(x0 + r, x0 + r + 40, c, -1), ...tayNam(x1 - r - 40, x1 - r, c, -1),
       M(A(x0 + r, 0, c, 0, H), 1), M(A(x1 - r, 0, c, H, Math.PI), 1), M(R(x0 + r, -q, 0, 0), 1), M(R(0, -q, x1 - r, 0), 1)];
   },
   // cửa sổ = vách nhôm kính: khung nhôm 80 giữa tường, kính 8 ly; d = tường dày
