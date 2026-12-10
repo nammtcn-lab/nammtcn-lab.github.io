@@ -638,13 +638,13 @@ function selTool() {
       }
       if (s.mode === 'drag') {
         hide.clear(); smartG = null; smartGap = null;
-        if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); doorsIntoWall(s.ents.map((e) => e.id)); afterChange(); }
+        if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); doorsIntoWall(s.ents.map((e) => e.id), s.ents); afterChange(); }
         redraw(); return;
       }
       if (s.mode === 'grip') {
         hide.clear();
         if (!s.moved) { gripTap(s.g); return; }
-        if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); const ne = replaceEnt(s.g.e, fin); if (/^(ln-[ab]|pl-v)$/.test(s.g.kind) && plVerts(ne)) { const nid = autoJoin(ne.id); if (nid !== ne.id || byId(nid) !== ne) { sel = new Set([nid]); toast('Đã nối thành polyline'); } } afterChange(); } }
+        if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); const ne = replaceEnt(s.g.e, fin); if (doorHole(s.g.e)) doorsIntoWall([ne.id], [s.g.e], true); if (/^(ln-[ab]|pl-v)$/.test(s.g.kind) && plVerts(ne)) { const nid = autoJoin(ne.id); if (nid !== ne.id || byId(nid) !== ne) { sel = new Set([nid]); toast('Đã nối thành polyline'); } } afterChange(); } }
         redraw(); return;
       }
       if (s.mode === 'ent') {
@@ -983,9 +983,9 @@ function wallAt(p) {
   return best;
 }
 // cửa / cửa sổ đặt vào tường: tự bắt vào tường, dày bằng tường
-function fitWall(it, p, w) {
+function fitWall(it, p, w, exact) {
   if (it.cat !== 'Cửa') return null; const W = wallAt(p); if (!W) return null;
-  let tc = Math.round(W.tp / 10) * 10; if (W.hi - W.lo >= w) tc = Math.min(W.hi - w / 2, Math.max(W.lo + w / 2, tc));
+  let tc = exact ? W.tp : Math.round(W.tp / 10) * 10; if (W.hi - W.lo >= w) tc = Math.min(W.hi - w / 2, Math.max(W.lo + w / 2, tc));
   const at = (t, y) => add(add(W.a, mul(W.u, t)), mul(W.n, y)), b = { t: 'blk', k: it.k, w, d: it.d };
   if (it.k === 'cua-so') Object.assign(b, { p: at(tc, W.th / 2), a: ang(W.u), d: Math.round(W.th) });
   else { const out = W.x < W.th / 2 ? mul(W.n, -1) : W.n; Object.assign(b, { p: at(tc, W.x < W.th / 2 ? 0 : W.th), a: Math.atan2(-out[0], out[1]), tk: Math.round(W.th) }); }
@@ -999,12 +999,29 @@ function cutWall(f) {
   const d = new Set(r.del); doc.ents = doc.ents.filter((x) => !d.has(x.id)); for (const n of r.add) addEnt(n); return r.add.length;
 }
 // cửa vừa được kéo / di chuyển tới: nếu rơi vào tường thì bắt vào tường và khoét tường
-function doorsIntoWall(ids) {
+// vùng tường mà cửa đang khoét (toạ độ thật)
+function doorHole(e) {
+  if (!e || e.t !== 'blk' || !ITEM[e.k] || ITEM[e.k].cat !== 'Cửa') return null;
+  const win = e.k === 'cua-so'; if (!win && !e.tk) return null;
+  const y0 = win ? -e.d / 2 : -e.tk, y1 = win ? e.d / 2 : 0, ux = dir(e.a || 0), uy = perp(ux), P = (x, y) => add(e.p, add(mul(ux, x), mul(uy, y)));
+  return { t: 'pl', cl: true, v: [P(-e.w / 2, y0), P(e.w / 2, y0), P(e.w / 2, y1), P(-e.w / 2, y1)] };
+}
+// lấp lại lỗ cửa cũ: gộp các đoạn tường chạm lỗ thành 1 tường liền
+function healWall(old) {
+  const H = doorHole(old); if (!H) return false; let cur = H, n = 0;
+  for (const w of doc.ents.filter((x) => isClosedEnt(x) && (x.L === 'TUONG' || hatchOf(x)) && !x.lk)) {
+    let r = null; try { r = canBool(cur, w) ? boolOp('union', cur, w) : null; } catch { r = null; }
+    if (!r || r.add.length !== 1) continue; cur = r.add[0]; delete cur.id; doc.ents = doc.ents.filter((x) => x !== w); n++;
+  }
+  if (n) addEnt(cur); return n > 0;
+}
+function doorsIntoWall(ids, olds = [], exact) {
   let msg = '';
+  for (const o of olds) if (healWall(o)) msg = 'Tường đã liền lại chỗ cửa cũ';
   for (const id of ids) {
     const e = byId(id), it = e && e.t === 'blk' && ITEM[e.k]; if (!it || it.cat !== 'Cửa') continue;
     const y = [-Math.sin(e.a || 0), Math.cos(e.a || 0)], probe = it.k === 'cua-so' ? e.p : add(e.p, mul(y, 5));
-    const f = fitWall(it, probe, e.w || it.w); if (!f) continue;
+    const f = fitWall(it, probe, e.w || it.w, exact); if (!f) continue;
     replaceEnt(e, { ...e, ...f.b, L: e.L, mx: e.mx }); const n = cutWall(f);
     msg = `Cửa đã bắt vào tường dày ${f.b.tk || f.b.d}${n > 1 ? `, tường tách thành ${n} đoạn` : ''}`;
   }
@@ -1517,7 +1534,7 @@ function ringAct(k) {
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
   if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
-  if (k === 'del') { snapshot(); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
+  if (k === 'del') { snapshot(); for (const e of es) healWall(e); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
   if (k === 'copy') { dupSel(); return; }
   if (k === 'mir') { const bb = selBB(es), x = bb[0]; snapshot(); for (const e of es) replaceEnt(e, normRect(G.transform(e, 'mir', { a: [x, 0], b: [x, 1] }))); afterChange(); return; }
   if (k === 'lay') { openPop('pLop', $('bLop'), true); return; }
@@ -1555,7 +1572,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear();
     if (!r.moved) { ringAct(k); redraw(); return; }
-    if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); if (k === 'move') doorsIntoWall(r.ents.map((e) => e.id)); afterChange(); }
+    if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); if (k === 'move') doorsIntoWall(r.ents.map((e) => e.id), r.ents); afterChange(); }
     redraw();
   };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -1691,7 +1708,7 @@ $('ctx').addEventListener('click', (ev) => {
   if (c === 'lock') { const es = selEnts(), lk = !es.every((e) => e.lk); snapshot(); for (const e of es) { const n = { ...e }; if (lk) n.lk = 1; else delete n.lk; replaceEnt(e, n); } afterChange(); redraw(); toast(lk ? 'Đã khoá, không kéo hay sửa nhầm được nữa' : 'Đã mở khoá'); return; }
   if (selEnts().every((e) => e.lk)) { toast('Đang khoá, bấm Mở khoá trước'); return; }
   if (c === 'dup') { dupSel(); return; }
-  if (c === 'del') { snapshot(); doc.ents = doc.ents.filter((e) => !sel.has(e.id) || e.lk); sel.clear(); afterChange(); refreshPrompt(); return; }
+  if (c === 'del') { snapshot(); for (const e of selEnts()) if (!e.lk) healWall(e); doc.ents = doc.ents.filter((e) => !sel.has(e.id) || e.lk); sel.clear(); afterChange(); refreshPrompt(); return; }
   if (c === 'ltype') {
     const es = selEnts(); const cur = es[0].lt || ''; const nx = LT_ORDER[(LT_ORDER.indexOf(cur) + 1) % LT_ORDER.length];
     snapshot(); for (const e of es) { if (e.t === 'dim' || e.t === 'text') continue; const n = { ...e }; if (nx) n.lt = nx; else delete n.lt; replaceEnt(e, n); }
