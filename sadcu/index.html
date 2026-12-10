@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=54">
+<link rel="stylesheet" href="sadcu.css?v=55">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -176,6 +176,7 @@
   <div class="row"><span>Bước xoay</span><div class="seg" data-set="rstep"><button data-v="15">15°</button><button data-v="5">5°</button><button data-v="0">Tự do</button></div></div>
   <div class="row"><span>Cỡ chữ (mm giấy)</span><div class="sr"><div class="seg" data-set="txt"><button data-v="2.5">2.5</button><button data-v="3">3</button><button data-v="3.5">3.5</button></div><div class="stp" data-set="txt" data-step="0.5" data-min="1" data-max="10"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div></div>
   <div class="row"><span>Bắt điểm</span><div class="seg multi" data-set="osnap"><button data-v="end">Đầu</button><button data-v="mid">Giữa</button><button data-v="cen">Tâm</button><button data-v="int">Giao</button><button data-v="per">Vuông</button><button data-v="nea">Gần</button></div></div>
+  <div class="row"><span>Nhộng tỷ lệ (1/50, vừa màn hình)</span><div class="seg" data-set="barb"><button data-v="auto">Tự động</button><button data-v="doc">Dọc</button><button data-v="ngang">Ngang</button><button data-v="an">Ẩn</button></div></div>
   <div class="row"><span>Bàn phím số</span><div class="seg" data-set="kp"><button data-v="auto">Tự hiện</button><button data-v="off">Tắt</button></div></div>
 </div>
 
@@ -224,6 +225,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=54"></script>
+<script type="module" src="js/app.js?v=55"></script>
 </body>
 </html>

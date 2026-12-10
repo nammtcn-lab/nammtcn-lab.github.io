@@ -15,7 +15,7 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', barb: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
@@ -2029,9 +2029,11 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
     if (now - lastT < 350) { delete POS[id]; LS.setItem('sadcu-pos', JSON.stringify(POS)); el.classList.remove('moved'); el.style.left = el.style.top = ''; lastT = 0; return; }
     lastT = now;
     const r = el.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+    let lp = id === 'barB' ? setTimeout(() => { lp = 0; const vert = getComputedStyle(el).flexDirection === 'column'; SET.barb = vert ? 'ngang' : 'doc'; saveSet(); applyBg(); renderSet(); toast(vert ? 'Nhộng tỷ lệ: nằm ngang' : 'Nhộng tỷ lệ: đứng dọc'); }, 550) : 0; // giữ tay trên chấm kéo: xoay nhộng ngang / dọc
+    const x0 = ev.clientX, y0 = ev.clientY;
     try { h.setPointerCapture(ev.pointerId); } catch { /* */ }
-    const mv = (e) => placeBar(el, e.clientX - dx, e.clientY - dy);
-    const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (el.classList.contains('moved')) { POS[id] = [parseFloat(el.style.left), parseFloat(el.style.top)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); } };
+    const mv = (e) => { if (lp && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { clearTimeout(lp); lp = 0; } placeBar(el, e.clientX - dx, e.clientY - dy); };
+    const up = () => { if (lp) { clearTimeout(lp); lp = 0; } h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (el.classList.contains('moved')) { POS[id] = [parseFloat(el.style.left), parseFloat(el.style.top)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); } };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
   });
 }
@@ -2208,7 +2210,7 @@ function renderSet() {
     for (const b of s.querySelectorAll('button')) b.onclick = () => { SET[k] = Math.max(mn, Math.min(mx, Math.round((SET[k] + st * +b.dataset.d) * 100) / 100)); saveSet(); cache = new WeakMap(); renderSet(); redraw(); };
   }
 }
-function applyBg() { document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
+function applyBg() { document.documentElement.dataset.barb = SET.barb || 'auto'; if (POS.barB && !$('barB').hidden) requestAnimationFrame(() => placeBar($('barB'), POS.barB[0], POS.barB[1])); document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
 
 // menu tệp
 $('pMenu').addEventListener('click', (ev) => {

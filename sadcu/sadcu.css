@@ -291,3 +291,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lt-rows button { display: flex; align-items: center; justify-content: center; padding: 7px 6px; border-radius: 12px; border: 1.5px solid transparent; background: transparent; font: 500 11.5px/1.2 "Be Vietnam Pro", sans-serif; color: #475467; cursor: pointer; text-align: left; }
 .lt-rows button.on { border-color: #7632F7; background: #f3edff; color: #5b21d6; }
 .lt-note { margin: 6px 4px 0; font: 400 11px/1.35 "Be Vietnam Pro", sans-serif; color: #667085; }
+
+/* nhộng tỷ lệ góc: dọc / ngang / ẩn (Cài đặt, hoặc giữ tay trên chấm kéo để xoay) */
+[data-barb="ngang"] .bot-r { flex-direction: row !important; }
+[data-barb="doc"] .bot-r { flex-direction: column !important; }
+[data-barb="an"] .bot-r { display: none !important; }
+[data-barb="doc"] .bot-r .hdl { width: 26px; height: 12px; margin: 2px auto 0; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) left center/8.6px 12px repeat-x; }
+[data-barb="doc"] .bot-r .sc-b { padding: 0 2px !important; font-size: 12.5px; min-width: var(--b); }
+@media (max-width: 767px) {
+  html:not([data-barb="ngang"]) .bot-r .hdl { width: 26px; height: 12px; margin: 2px auto 0; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) left center/8.6px 12px repeat-x; }
+  html:not([data-barb="ngang"]) .bot-r .sc-b { padding: 0 2px !important; font-size: 12.5px; min-width: var(--b); }
+}
