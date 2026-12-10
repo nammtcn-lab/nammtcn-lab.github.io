@@ -1049,7 +1049,7 @@ function doorsIntoWall(ids, olds = [], exact) {
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
   let cur = null, fit = null;
-  if (/^cad-/.test(it.k)) ensureLayer('NET-MANH');
+  if (/^cad-/.test(it.k) || it.cat === 'Cửa') ensureLayer('NET-MANH');
   const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: 0, u: SET.sc, th: SET.txt * SET.sc } : { t: 'blk', k: it.k, p, a: 0, w: it.w, d: it.d };
   return {
     btn: 'sel', idle: () => true,
