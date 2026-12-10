@@ -249,3 +249,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lib-it:hover { border-color: #c9b6ff; background: #faf7ff; }
 .lib-it canvas { display: block; }
 .lib-it i { font-style: normal; font-size: 10.5px; color: #98a2b3; }
+.lib-it { position: relative; }
+.lib-x { position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: #b42318; font: 700 13px/18px sans-serif; text-align: center; }
+.lib-empty { grid-column: 1 / -1; margin: 10px 4px; font: 400 12.5px/1.45 "Be Vietnam Pro", sans-serif; color: #667085; }

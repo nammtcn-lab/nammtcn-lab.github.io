@@ -2,7 +2,7 @@
 import * as G from './hinh.js';
 import { readDxf, writeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
-import { LIB, ITEM, blkKids } from './thu-vien.js';
+import { LIB, ITEM, blkKids, setBlockSource, userItem } from './thu-vien.js';
 import { canBool, boolOp } from './khoi.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
@@ -30,6 +30,10 @@ const DEF_LAYERS = () => ({
 });
 const AUTO = { blk: 'NOI-THAT', ann: 'CHU', line: 'NOI-THAT', rect: 'NOI-THAT', circle: 'NOI-THAT', wall: 'TUONG', dim: 'DIM', text: 'CHU', leader: 'CHU' };
 let doc = { ents: [], layers: DEF_LAYERS() };
+// block của Nam: lưu trong bản vẽ (doc.blocks) và trong thư viện "Của tôi" trên máy
+let USERLIB = {}; try { USERLIB = JSON.parse(localStorage.getItem('sadcu-lib-user') || '{}') || {}; } catch { USERLIB = {}; }
+const saveUserLib = () => { try { localStorage.setItem('sadcu-lib-user', JSON.stringify(USERLIB)); } catch { toast('Bộ nhớ máy đầy, chưa lưu được thư viện'); } };
+setBlockSource((k) => (doc.blocks && doc.blocks[k]) || USERLIB[k] || null);
 let nid = 1;
 const view = { cx: 0, cy: 0, z: 0.25 };
 let sel = new Set();
@@ -475,7 +479,7 @@ function gripsOf(e) {
     const tm = mid(c[2], c[3]), vv = norm(sub(c[3], c[0])); g(add(tm, mul(vv, 22 / view.z)), 'rc-k', { diamond: true });
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
   else if (e.t === 'arc') { g(e.c, 'ci-c'); }
-  else if (e.t === 'blk') { g(e.p, 'bk-p'); if (e.w && e.d) { const ux = dir(e.a || 0), uy = perp(ux); g(add(e.p, mul(ux, e.w / 2)), 'bk-w'); g(add(e.p, mul(uy, e.d / 2)), 'bk-d'); } }
+  else if (e.t === 'blk') { g(e.p, 'bk-p'); if (e.w && e.d) { const ux = dir(e.a || 0), uy = perp(ux); for (const sg of [1, -1]) { g(add(e.p, mul(ux, sg * e.w / 2)), 'bk-w', { sg }); g(add(e.p, mul(uy, sg * e.d / 2)), 'bk-d', { sg }); } } }
   else if (e.t === 'text') { g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); } }
   else if (e.t === 'dim') { const G2 = info(e).g; g(e.p1, 'dm-1'); g(e.p2, 'dm-2'); g(mid(G2.d1, G2.d2), 'dm-q'); }
   return out;
@@ -688,9 +692,10 @@ function gripApply(st, final) {
   else if (k === 'tx-p') { const d = sub(p, o.p); n.p = p; if (o.ld) n.ld = [o.ld[0], add(o.ld[1], d), add(o.ld[2], d)]; }
   else if (k === 'ld-t') { n.ld = [p, o.ld[1], o.ld[2]]; }
   else if (k === 'bk-p') n.p = p;
-  else if (k === 'bk-w' || k === 'bk-d') { // co giãn block đối xứng qua tâm, tròn 10mm
-    const ux = dir(o.a || 0), u = k === 'bk-w' ? ux : perp(ux); const v = Math.max(50, Math.round(2 * Math.abs(dot(sub(p, o.p), u)) / 10) * 10);
-    if (k === 'bk-w') n.w = v; else n.d = v; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `${fmtNum(n.w)} × ${fmtNum(n.d)}`); };
+  else if (k === 'bk-w' || k === 'bk-d') { // kéo 1 cạnh, cạnh đối diện đứng yên; hình vẽ lại theo luật của món đồ, tròn 10mm
+    const ux = dir(o.a || 0), u = mul(k === 'bk-w' ? ux : perp(ux), g.sg || 1), L0 = k === 'bk-w' ? o.w : o.d;
+    const opp = sub(o.p, mul(u, L0 / 2)); const v = Math.max(50, Math.round(dot(sub(p, opp), u) / 10) * 10);
+    n.p = add(opp, mul(u, v / 2)); if (k === 'bk-w') n.w = v; else n.d = v; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `${fmtNum(n.w)} × ${fmtNum(n.d)}`); };
   }
   else if (k === 'ld-e') { const d = sub(p, o.ld[1]); n.ld = [o.ld[0], p, add(o.ld[2], d)]; n.p = add(o.p, d); }
   else if (k === 'dm-1' || k === 'dm-2') { // chân dim: bắt điểm thì dính điểm, không thì chỉ trượt theo phương dim, số tròn 10mm
@@ -890,7 +895,7 @@ function placeTool(opts) {
     prompt: () => [`${it.name}: chạm chỗ đặt`, []],
     down() {},
     move(sp) { snapRes = snapAt(sp); cur = snapRes.p; redraw(); },
-    up(sp) { const p = snapAt(sp).p; snapshot(); const e = addEnt(mk(p), it.ann ? 'ann' : 'blk'); afterChange(); sel = new Set([e.id]); setTool('sel'); },
+    up(sp) { const p = snapAt(sp).p; snapshot(); if (it.user && USERLIB[it.k]) { doc.blocks = doc.blocks || {}; if (!doc.blocks[it.k]) doc.blocks[it.k] = structuredClone(USERLIB[it.k]); } const e = addEnt(mk(p), it.ann ? 'ann' : 'blk'); afterChange(); sel = new Set([e.id]); setTool('sel'); },
     cancel() { setTool('sel'); },
     draw(c, V) { if (!cur) return; const g = mk(cur); for (const k of blkKids(g)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.2 }); },
   };
@@ -909,12 +914,16 @@ function thumb(it) {
 let libCat = 0;
 function renderLib() {
   const tabs = $('libTabs'), grid = $('libGrid'); tabs.innerHTML = ''; grid.innerHTML = '';
-  LIB.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.cat; b.className = i === libCat ? 'on' : ''; b.onclick = () => { libCat = i; renderLib(); }; tabs.appendChild(b); });
-  for (const [k] of LIB[libCat].items) {
+  for (const k of Object.keys(USERLIB)) userItem(k, USERLIB[k]);
+  const CAT = [...LIB, { cat: 'Của tôi', items: Object.keys(USERLIB).map((k) => [k]) }]; if (libCat >= CAT.length) libCat = 0;
+  CAT.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.cat; b.className = i === libCat ? 'on' : ''; b.onclick = () => { libCat = i; renderLib(); }; tabs.appendChild(b); });
+  if (!CAT[libCat].items.length) { const n = document.createElement('p'); n.className = 'lib-empty'; n.textContent = 'Chưa có block nào. Chọn các nét rồi bấm "Tạo block" ở thanh dưới để lưu vào đây.'; grid.appendChild(n); }
+  for (const [k] of CAT[libCat].items) {
     const it = ITEM[k], b = document.createElement('button'); b.type = 'button'; b.className = 'lib-it'; b.title = it.name;
     b.append(thumb(it)); const n = document.createElement('span'); n.textContent = it.name; b.append(n);
     if (!it.ann) { const z = document.createElement('i'); z.textContent = `${it.w}×${it.d}`; b.append(z); }
     b.onclick = () => { closePops(); setTool('place', { k }); };
+    if (it.user) { const x = document.createElement('b'); x.className = 'lib-x'; x.textContent = '×'; x.title = 'Xoá khỏi thư viện'; x.onclick = (ev) => { ev.stopPropagation(); delete USERLIB[k]; saveUserLib(); renderLib(); toast('Đã xoá khỏi thư viện (bản vẽ vẫn giữ)'); }; b.append(x); }
     grid.appendChild(b);
   }
 }
@@ -1374,7 +1383,12 @@ const TOOLS = {
 // ================= THANH LỆNH NGỮ CẢNH =================
 const LT_ORDER = ['', 'dash', 'dot', 'dashdot'];
 const LT_ICON = { '': 'M3 12h18', dash: 'M3 12h4.5M9.75 12h4.5M16.5 12H21', dot: 'M3.5 12h.01M7.5 12h.01M11.5 12h.01M15.5 12h.01M19.5 12h.01', dashdot: 'M3 12h6M11.5 12h.01M14 12h7' };
+function grpExpand() { // chọn 1 món trong nhóm là chọn cả nhóm
+  const g = new Set(); for (const e of selEnts()) if (e.gid) g.add(e.gid); if (!g.size) return;
+  for (const e of doc.ents) if (e.gid && g.has(e.gid)) sel.add(e.id);
+}
 function updCtx() {
+  grpExpand();
   if (plPick && !sel.has(plPick.id)) plPick = null;
   const show = sel.size > 0 && (!tool || tool.btn === 'sel' || (tool.idle && tool.idle())) && !(tool && tool.grips === false);
   $('ctx').hidden = !show;
@@ -1386,8 +1400,27 @@ function updCtx() {
     const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean);
     const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]);
     for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !bOk;
+    const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
+    $('ctx').querySelector('[data-cmd="grp"]').hidden = es.length < 2 || oneGrp || lk;
+    $('ctx').querySelector('[data-cmd="ungrp"]').hidden = !es.some((e) => e.gid) || lk;
+    $('ctx').querySelector('[data-cmd="mkblk"]').hidden = lk || !es.length || (es.length === 1 && es[0].t === 'blk');
     const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
+}
+function makeBlock() { // gom vùng chọn thành 1 block, lưu vào bản vẽ và thư viện "Của tôi"
+  const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
+  const bb = selBB(es), c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  const flat = []; for (const e of es) { if (e.t === 'blk') for (const k of blkKids(e)) flat.push({ ...k, L: e.L }); else flat.push(e); }
+  const ents = flat.map((e) => { const n = G.transform(e, 'move', { d: [-c[0], -c[1]] }); delete n.id; delete n.gid; delete n.lk; return n; });
+  const n0 = Object.keys(USERLIB).length + 1;
+  askText(toS([c[0], bb[3]]), `Block ${n0}`, (name) => {
+    name = (name || '').trim() || `Block ${n0}`;
+    const k = 'u' + Date.now().toString(36), def = { name, w: Math.round((bb[2] - bb[0]) * 10) / 10, d: Math.round((bb[3] - bb[1]) * 10) / 10, ents };
+    snapshot(); doc.blocks = doc.blocks || {}; doc.blocks[k] = def; USERLIB[k] = def; saveUserLib(); userItem(k, def);
+    const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id));
+    const b = addEnt({ t: 'blk', k, p: c, a: 0, w: def.w, d: def.d, L: es[0].L }); sel = new Set([b.id]);
+    afterChange(); refreshPrompt(); toast(`Đã tạo block "${name}", có trong Thư viện › Của tôi`);
+  });
 }
 function dupSel() {
   const es = selEnts(); if (!es.length) return;
@@ -1402,6 +1435,12 @@ function dupSel() {
 $('ctx').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cmd]'); if (!b) return;
   const c = b.dataset.cmd;
+  if (c === 'grp' || c === 'ungrp') {
+    const es = selEnts(); snapshot(); const gid = c === 'grp' ? (Date.now() % 1e9) + Math.floor(Math.random() * 1e3) : 0;
+    for (const e of es) { const n = { ...e }; if (gid) n.gid = gid; else delete n.gid; replaceEnt(e, n); }
+    afterChange(); refreshPrompt(); toast(gid ? `Đã nhóm ${es.length} đối tượng, chạm 1 món là chọn cả nhóm` : 'Đã bỏ nhóm'); return;
+  }
+  if (c === 'mkblk') { makeBlock(); return; }
   if (c.startsWith('b-')) { // gộp / trừ / cắt / giao / tách
     const es = selEnts(), ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); if (ord.length !== 2) return;
     let r; try { r = boolOp(c.slice(2), ord[0], ord[1]); } catch (err) { toast('Không tính được hình này'); return; }
