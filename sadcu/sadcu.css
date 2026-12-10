@@ -269,6 +269,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pn-grab::before { content: ''; position: absolute; inset: -9px -30px -7px; }
 .pn-grab:active, .pn-h:active { cursor: grabbing; }
 .pn-h { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.pn-size { position: absolute; z-index: 3; right: 2px; bottom: 2px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 52%, #98a2b3 52%, #98a2b3 58%, transparent 58%, transparent 68%, #98a2b3 68%, #98a2b3 74%, transparent 74%); border-bottom-right-radius: 16px; }
+.pn-size { position: absolute; z-index: 3; right: 6px; bottom: 6px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: radial-gradient(circle at 16px 16px, #98a2b3 2px, transparent 2.5px), radial-gradient(circle at 11px 11px, #98a2b3 2px, transparent 2.5px), radial-gradient(circle at 6px 6px, #98a2b3 2px, transparent 2.5px); border-bottom-right-radius: 16px; } /* 3 chấm ghi xếp chéo */
 .ring > button.on { background: #f3edff; }
 .pn-size::before { content: ''; position: absolute; inset: -10px; }
