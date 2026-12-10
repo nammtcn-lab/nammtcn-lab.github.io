@@ -687,7 +687,12 @@ let proxy = null;
 function crossHit(e, x0, y0, x1, y1) {
   const box = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   const edges = box.map((p, i) => ({ k: 'L', a: p, b: box[(i + 1) % 4] }));
-  for (const s of info(e).segs) { if (s.k === 'L' && (G.pointInPoly(s.a, box) || G.pointInPoly(s.b, box))) return true; for (const ed of edges) if (G.intersect(s, ed).length) return true; }
+  const I = info(e);
+  for (const s of I.segs) { if (s.k === 'L' && (G.pointInPoly(s.a, box) || G.pointInPoly(s.b, box))) return true; for (const ed of edges) if (G.intersect(s, ed).length) return true; }
+  if (I.box) { // chữ, dim, block: khung chữ / khung block chạm vùng chọn là ăn
+    if (I.box.some((p) => G.pointInPoly(p, box)) || box.some((p) => G.pointInPoly(p, I.box))) return true;
+    for (let i = 0; i < I.box.length; i++) { const s = { k: 'L', a: I.box[i], b: I.box[(i + 1) % I.box.length] }; for (const ed of edges) if (G.intersect(s, ed).length) return true; }
+  }
   return false;
 }
 // kéo grip: trả về đối tượng mới
