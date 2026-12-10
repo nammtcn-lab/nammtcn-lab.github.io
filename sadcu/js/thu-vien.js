@@ -60,8 +60,9 @@ const GEO = {
   'lavabo': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 60), R(-w / 2 + 50, -d / 2 + 50, w / 2 - 50, d / 2 - 100, 110), C(0, d / 2 - 60, 18), C(0, -20, 18)],
   'sen-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, d / 2, w / 2, -d / 2), C(0, 0, 45)],
   'bon-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 40), R(-w / 2 + 70, -d / 2 + 70, w / 2 - 70, d / 2 - 70, 200), C(w / 2 - 220, 0, 28)],
-  'cua-1': (w) => [R(-w / 2, 0, -w / 2 + 40, w), A(-w / 2, 0, w, 0, H), L(-w / 2, 0, w / 2, 0)],
-  'cua-2': (w) => [R(-w / 2, 0, -w / 2 + 40, w / 2), A(-w / 2, 0, w / 2, 0, H), R(w / 2 - 40, 0, w / 2, w / 2), A(w / 2, 0, w / 2, H, Math.PI), L(-w / 2, 0, w / 2, 0)],
+  // cửa đi: khuôn 2 bên dày bằng tường (e.tk, mặc định 120), nằm ở phía y âm; cánh mở về phía y dương
+  'cua-1': (w, d, e) => { const t = (e && e.tk) || 120, k = 50, c = w - 2 * k; return [R(-w / 2, -t, -w / 2 + k, 0), R(w / 2 - k, -t, w / 2, 0), R(-w / 2 + k, 0, -w / 2 + k + 40, c), A(-w / 2 + k, 0, c, 0, H)]; },
+  'cua-2': (w, d, e) => { const t = (e && e.tk) || 120, k = 50, c = (w - 2 * k) / 2; return [R(-w / 2, -t, -w / 2 + k, 0), R(w / 2 - k, -t, w / 2, 0), R(-w / 2 + k, 0, -w / 2 + k + 40, c), A(-w / 2 + k, 0, c, 0, H), R(w / 2 - k - 40, 0, w / 2 - k, c), A(w / 2 - k, 0, c, H, Math.PI)]; },
   'cua-so': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 6, w / 2, -d / 6), L(-w / 2, d / 6, w / 2, d / 6)],
   'cay': (w) => { const r = w / 2, o = [C(0, 0, r), C(0, 0, r * 0.22)]; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; o.push(L(r * 0.22 * Math.cos(t), r * 0.22 * Math.sin(t), r * 0.92 * Math.cos(t + 0.25), r * 0.92 * Math.sin(t + 0.25))); } return o; },
   // ký hiệu: u = 1mm giấy theo tỷ lệ bản vẽ, th = cỡ chữ (mm thật)
