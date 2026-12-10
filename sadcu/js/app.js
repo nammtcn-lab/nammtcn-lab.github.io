@@ -69,7 +69,7 @@ function undo() {
 }
 function redo() { if (!fut.length) return; hist.push(JSON.stringify(doc)); doc = JSON.parse(fut.pop()); sel.clear(); cache = new WeakMap(); afterChange(); }
 function afterChange() { hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : { c: 7, on: true, lw: 0 })) }; }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.35 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
   if (!e.L) e.L = AUTO[layerKey] || 'NOI-THAT';
@@ -1655,7 +1655,7 @@ function hatchPick() {
     else if (k === 'SOLID') { c.globalAlpha = 0.5; c.fillRect(1.5, 1.5, S - 3, S - 3); }
     else { c.beginPath(); c.lineWidth = 0.7; for (const [p, q] of patLines(k, sq, W / 4.5 / patSize(k))) { const a = T(p), z = T(q); c.moveTo(a[0], a[1]); c.lineTo(z[0] + (a[0] === z[0] && a[1] === z[1] ? 0.6 : 0), z[1]); } c.stroke(); }
     b.append(cv);
-    b.onclick = () => { apply((n) => { if (k) n.hatch = k; else { delete n.hatch; delete n.hs; } }); grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
+    b.onclick = () => { apply((n) => { if (k) { n.hatch = k; n.L = k === 'ANSI31' ? 'TUONG' : 'NET-CAT'; ensureLayer(n.L); } else { delete n.hatch; delete n.hs; } }); /* ANSI31 = tường; mẫu khác = mặt cắt (đồ gỗ…) → nét cắt */ grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
     grid.append(b);
   }
   // to nhỏ mẫu hatch (nhân hệ số)
