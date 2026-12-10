@@ -105,6 +105,18 @@ for (const it of CAD) GEO[it.k] = (w, d) => {
 // block động: vẽ lại theo đúng luật của Tập bố trí ở kích thước mới (giường đổi mẫu theo bề rộng, tủ áo tự chia cánh…)
 const ONE = (p) => tbtGeo({ w: 1, d: 1, p })(1, 1);
 for (const it of Rn) GEO[it.id] = (w, d) => ONE(veDo({ kieu: it.kieu, mau: it.id, w, d, lua: it.lua }));
+// tên ngắn cho ô thư viện (nhìn hình đã hiểu, chữ gọn để hiện được nhiều ô)
+const SHORT = { 'Tủ bếp chữ I': 'Bếp chữ I', 'Tủ bếp có chậu': 'Tủ chậu', 'Tủ bếp có bếp nấu': 'Tủ bếp nấu', 'Tủ bếp rời': 'Tủ bếp', 'Tủ lạnh 2 cánh': 'Tủ lạnh đôi', 'Đảo bếp có chậu': 'Đảo chậu',
+  'Tab đầu giường': 'Tab', 'Tủ áo cánh mở': 'Tủ áo mở', 'Tủ áo cửa lùa': 'Tủ áo lùa', 'Bàn trang điểm': 'Bàn phấn', 'Ghế đuôi giường': 'Ghế đuôi', 'Tủ đảo phụ kiện': 'Tủ đảo', 'Kệ / tủ trang trí': 'Kệ trang trí',
+  'Sofa văng có gối': 'Sofa gối', 'Sofa góc chữ L': 'Sofa chữ L', 'Lavabo treo tường': 'Lavabo treo', 'Lavabo chậu âm bàn': 'Chậu âm bàn', 'Tủ lavabo chậu tròn': 'Tủ chậu tròn', 'Tủ chậu bán âm tròn': 'Tủ bán âm',
+  'Lavabo chậu bán âm': 'Chậu bán âm', 'Vách kính vát góc': 'Kính vát góc', 'Tủ lavabo đôi': 'Tủ chậu đôi', 'Bồn tắm đặt rời': 'Bồn tắm rời',
+  'Ghế thư giãn + đôn': 'Ghế + đôn', 'Ghế thư giãn + bàn tròn': 'Ghế + bàn', 'Ghế + bàn đèn': 'Ghế + đèn', 'Ghế + bàn đèn 2': 'Ghế + đèn 2', 'Ghế + bàn tròn': 'Ghế + bàn 2', 'Sofa cong có gối': 'Sofa cong',
+  'Sofa văng bo tròn': 'Sofa bo', 'Ghế bành chân cong': 'Ghế bành 3', 'Ghế bành vuông': 'Ghế bành 2', 'Ghế nằm dáng xương': 'Ghế nằm', 'Ghế khung tròn': 'Ghế vòng', 'Ghế bành nhỏ': 'Bành nhỏ',
+  'Bàn ăn vuông 4 ghế': 'Bàn vuông 4', 'Bàn ăn tròn 4 ghế': 'Bàn tròn 4', 'Bàn ăn 4 ghế': 'Bàn ăn 4', 'Bàn ăn 6 ghế': 'Bàn ăn 6', 'Chậu bếp vòi xoay': 'Chậu vòi xoay', 'Bàn tròn 3 chân': 'Bàn 3 chân',
+  'Lavabo tay vặn chữ thập': 'Lavabo chữ thập', 'Lavabo tròn vòi tường': 'Lavabo vòi tường', 'Thước tỷ lệ 10 m': 'Thước 10m', 'Khung tên bản vẽ': 'Khung tên', 'Hướng nhìn tô đặc': 'Hướng nhìn 1',
+  'Hướng nhìn nét': 'Hướng nhìn 2', 'Mặt đứng 4 hướng': '4 hướng', 'Tag lục giác dài': 'Tag lục dài', 'Ký hiệu chi tiết': 'Chi tiết', 'Ghế thư giãn': 'Ghế thư giãn' };
+const SHORT_K = { 'cad-bon-cau-1': 'Bồn cầu 2', 'cad-bon-cau-2': 'Bồn cầu 3', 'cad-ghe-don': 'Ghế đơn 2' };
+for (const g of LIB) g.items = g.items.map(([k, n, ...r]) => [k, SHORT_K[k] || SHORT[n] || n.replace(/^Tủ bếp dưới /, 'Tủ dưới ').replace(/^Lavabo mặt đứng/, 'Lavabo đứng'), ...r]);
 export const ITEM = {}; for (const g of LIB) for (const [k, name, w, d, ann] of g.items) ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat };
 for (const it of Rn) if (it.nhom === 'Người' && !ITEM[it.id]) ITEM[it.id] = { k: it.id, name: it.ten, w: it.w, d: it.d, ann: false, cat: 'Người' };
 for (const it of TBT) if (it.cat === 'Người' && !ITEM[it.k]) ITEM[it.k] = { k: it.k, name: it.name, w: it.w, d: it.d, ann: false, cat: 'Người' };

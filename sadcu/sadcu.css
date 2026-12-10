@@ -250,15 +250,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* thư viện block */
 .pop.lib { width: 340px; height: 470px; min-width: 240px; min-height: 260px; max-width: calc(100vw - 20px); max-height: none; overflow: hidden; display: flex; flex-direction: column; padding-bottom: 14px; }
-.lib-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; flex: none; }
+.lib-tabs { cursor: grab; display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; flex: none; }
 .lib-tabs::-webkit-scrollbar { display: none; }
 .lib-tabs button { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: 500 12.5px/1 "Be Vietnam Pro", sans-serif; color: #344054; cursor: pointer; }
 .lib-tabs button.on { background: var(--pri-soft, #efe8ff); border-color: #c9b6ff; color: #7632F7; font-weight: 600; }
-.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; overflow: auto; flex: 1; align-content: start; padding: 2px; }
-.lib-it { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px 7px; border-radius: 16px; border: 1px solid var(--line); background: #fff; cursor: pointer; font: 500 11.5px/1.25 "Be Vietnam Pro", sans-serif; color: #1d2939; text-align: center; }
+.lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; overflow: auto; flex: 1; align-content: start; padding: 2px; }
+.lib-it { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 3px 5px; border-radius: 13px; border: 1px solid var(--line); background: #fff; cursor: pointer; font: 500 10.5px/1.2 "Be Vietnam Pro", sans-serif; color: #1d2939; text-align: center; }
 .lib-it:hover { border-color: #c9b6ff; background: #faf7ff; }
 .lib-it canvas { display: block; }
-.lib-it i { font-style: normal; font-size: 10.5px; color: #98a2b3; }
+.lib-it i { font-style: normal; font-size: 9.5px; color: #98a2b3; }
 .lib-it { position: relative; }
 .lib-x { position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: #b42318; font: 700 13px/18px sans-serif; text-align: center; }
 .lib-empty { grid-column: 1 / -1; margin: 10px 4px; font: 400 12.5px/1.45 "Be Vietnam Pro", sans-serif; color: #667085; }
