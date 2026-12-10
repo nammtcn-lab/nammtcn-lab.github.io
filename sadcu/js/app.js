@@ -1516,7 +1516,8 @@ function posRing() {
   const allDim = es.every((e) => e.t === 'dim'); // dim: chỉ xoá, dời và kéo cắt chân dim
   const allLn = es.every((e) => e.t === 'line'); // line: không cần gương
   const allWall = es.every((e) => e.L === 'TUONG' && e.t !== 'blk'); // tường: vật cố định, không cần xoay / gương / copy
-  for (const k of ['mir', 'mirc']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim || allLn || allWall;
+  const symm = es.length === 1 && (es[0].t === 'circle' || (es[0].t === 'rect' && !es[0].k)); // tròn, chữ nhật nguyên bản: lật cũng như cũ
+  for (const k of ['mir', 'mirc']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim || allLn || allWall || symm;
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
   { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && es.length === 1 && isClosedEnt(es[0]); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.classList.toggle('on', !!hatchOf(es[0])); } }
