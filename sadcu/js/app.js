@@ -239,7 +239,7 @@ function drawEnt(c, V, e, o = {}) {
     c.restore();
   }
   const lt = o.lt != null ? o.lt : ltOf(e);
-  c.setLineDash(lt ? dashFor(lt, e.ltsc || SET.sc, V.k) : (o.dash || []));
+  c.setLineDash(lt ? dashFor(lt, (e.ltsc || SET.sc) * (e.lts || 1), V.k) : (o.dash || [])); c.lineCap = lt && LTYPES[lt] && LTYPES[lt].pat.includes(0) ? 'round' : 'butt';
   c.beginPath(); pathSegs(c, V, info(e).segs); c.stroke();
   c.setLineDash([]);
 }
@@ -1655,7 +1655,38 @@ const TOOLS = {
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
-const LT_ORDER = ['', 'dash', 'dot', 'dashdot'];
+const LT_ORDER = ['', 'dash', 'hidden', 'dashlong', 'dot', 'dotdense', 'dashdot', 'center', 'dashdotdot', 'phantom'];
+const LT_NAME = { '': 'Nét liền', dash: 'Nét đứt', hidden: 'Đứt ngắn (khuất)', dashlong: 'Gạch dài', dot: 'Chấm tròn', dotdense: 'Chấm dày', dashdot: 'Chấm gạch (trục)', center: 'Gạch dài gạch ngắn (tâm)', dashdotdot: 'Gạch 2 chấm', phantom: 'Gạch dài 2 chấm' };
+// bảng chọn kiểu nét + tỷ lệ nét (nhân thêm trên tỷ lệ bản vẽ)
+function ltPick(anchor) {
+  const old = $('ltpick'); if (old) { old.remove(); return; }
+  const es0 = () => selEnts().filter((e) => !e.lk && e.t !== 'dim' && e.t !== 'text'); if (!es0().length) return;
+  const box = document.createElement('div'); box.id = 'ltpick'; box.className = 'ltpick';
+  const set = (fn) => { snapshot(); for (const e of es0()) { const n = { ...e }; fn(n); replaceEnt(e, n); } afterChange(); };
+  const cur = () => es0()[0].lt || '';
+  const rows = document.createElement('div'); rows.className = 'lt-rows'; box.append(rows);
+  const paint = () => {
+    rows.innerHTML = '';
+    for (const k of LT_ORDER) {
+      const b = document.createElement('button'); b.type = 'button'; if (k === cur()) b.className = 'on';
+      const cv = document.createElement('canvas'), Wd = 120, Hd = 14, dpr = Math.min(2, devicePixelRatio || 1); cv.width = Wd * dpr; cv.height = Hd * dpr; cv.style.width = Wd + 'px'; cv.style.height = Hd + 'px';
+      const c = cv.getContext('2d'); c.scale(dpr, dpr); c.strokeStyle = '#344054'; c.lineWidth = 1.6; c.lineCap = k && LTYPES[k].pat.includes(0) ? 'round' : 'butt';
+      c.setLineDash(k ? LTYPES[k].pat.map((x) => Math.max(Math.abs(x) * 3.2, x === 0 ? 0.01 : 1)) : []); c.beginPath(); c.moveTo(4, Hd / 2); c.lineTo(Wd - 4, Hd / 2); c.stroke();
+      const t = document.createElement('span'); t.textContent = LT_NAME[k];
+      b.append(cv, t); b.onclick = () => { set((n) => { if (k) n.lt = k; else delete n.lt; }); paint(); };
+      rows.append(b);
+    }
+  };
+  paint();
+  const bar = document.createElement('div'); bar.className = 'hp-bar'; const lab = document.createElement('span');
+  const show = () => { const v = es0()[0].lts || 1; lab.textContent = 'Tỷ lệ nét ×' + (v >= 1 ? v : '1/' + Math.round(1 / v)); };
+  for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { set((n) => { const v = Math.min(16, Math.max(1 / 16, (n.lts || 1) * f)); if (Math.abs(v - 1) < 1e-9) delete n.lts; else n.lts = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
+  show(); box.append(bar);
+  const note = document.createElement('p'); note.className = 'lt-note'; note.textContent = `Nét tự theo tỷ lệ bản vẽ 1/${SET.sc}; − / + để thưa hay mau hơn`; box.append(note);
+  document.body.append(box);
+  const r = anchor.getBoundingClientRect(), bw = box.offsetWidth;
+  box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, r.top - box.offsetHeight - 10) + 'px';
+}
 const LT_ICON = { '': 'M3 12h18', dash: 'M3 12h4.5M9.75 12h4.5M16.5 12H21', dot: 'M3.5 12h.01M7.5 12h.01M11.5 12h.01M15.5 12h.01M19.5 12h.01', dashdot: 'M3 12h6M11.5 12h.01M14 12h7' };
 function grpExpand() { // chọn 1 món trong nhóm là chọn cả nhóm
   const g = new Set(); for (const e of selEnts()) if (e.gid) g.add(e.gid); if (!g.size) return;
@@ -1678,7 +1709,7 @@ function updCtx() {
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
     $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
     $('ctx').querySelector('[data-cmd="mkblk"]').hidden = lk || !es.length || (es.length === 1 && es[0].t === 'blk');
-    const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
+    const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt] || LT_ICON.dash}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
 }
 // chọn mẫu hatch cho hình kín đang chọn
@@ -1784,11 +1815,7 @@ $('ctx').addEventListener('click', (ev) => {
   if (selEnts().every((e) => e.lk)) { toast('Đang khoá, bấm Mở khoá trước'); return; }
   if (c === 'dup') { dupSel(); return; }
   if (c === 'del') { snapshot(); for (const e of selEnts()) if (!e.lk) healWall(e); doc.ents = doc.ents.filter((e) => !sel.has(e.id) || e.lk); sel.clear(); afterChange(); refreshPrompt(); return; }
-  if (c === 'ltype') {
-    const es = selEnts(); const cur = es[0].lt || ''; const nx = LT_ORDER[(LT_ORDER.indexOf(cur) + 1) % LT_ORDER.length];
-    snapshot(); for (const e of es) { if (e.t === 'dim' || e.t === 'text') continue; const n = { ...e }; if (nx) n.lt = nx; else delete n.lt; replaceEnt(e, n); }
-    afterChange(); toast(['Nét liền', 'Nét đứt', 'Nét chấm', 'Nét trục (chấm gạch)'][LT_ORDER.indexOf(nx)]); return;
-  }
+  if (c === 'ltype') { ltPick(b); return; }
   if (c === 'layer') { openPop('pLop', $('bLop'), true); return; }
   if (c === 'offset') { setTool('offset'); return; }
   setTool('xf', { kind: c });
@@ -1994,7 +2021,7 @@ function fit(ents) {
 }
 
 // ---------- bảng nổi ----------
-function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; const cp = $('cpick'); if (cp) cp.remove(); const hp = $('hpick'); if (hp) { hp.remove(); redraw(); } const lp = $('lpick'); if (lp) lp.remove(); }
+function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; const cp = $('cpick'); if (cp) cp.remove(); const hp = $('hpick'); if (hp) { hp.remove(); redraw(); } const lp = $('lpick'); if (lp) lp.remove(); const tp = $('ltpick'); if (tp) tp.remove(); }
 function openPop(id, anchor, assign) {
   const p = $(id); const was = !p.hidden; closePops(); if (was && !assign) return;
   p.hidden = false;
@@ -2010,7 +2037,7 @@ function openPop(id, anchor, assign) {
   if (p._pn) p._pn.restore();
 }
 for (const b of document.querySelectorAll('[data-pop]')) b.addEventListener('click', (ev) => { ev.stopPropagation(); openPop(b.dataset.pop, b); });
-document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick, .hpick, .lpick, #ring')) closePops(); }, true);
+document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick, .hpick, .lpick, .ltpick, #ring')) closePops(); }, true);
 
 // tỷ lệ
 function renderScales() {
