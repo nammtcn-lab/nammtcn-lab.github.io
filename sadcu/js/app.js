@@ -1618,6 +1618,27 @@ function updCtx() {
   }
 }
 // chọn mẫu hatch cho hình kín đang chọn
+// bảng nổi kéo dời được (thanh trên cùng) và co giãn được (góc dưới phải); nhớ chỗ + cỡ cho lần sau
+function panelize(box, key, def) {
+  const K = 'sadcu-panel-' + key; let st = {}; try { st = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch { st = {}; }
+  const grab = document.createElement('i'); grab.className = 'pn-grab'; grab.title = 'Kéo để dời bảng'; box.prepend(grab);
+  const gz = document.createElement('i'); gz.className = 'pn-size'; gz.title = 'Kéo để đổi cỡ bảng'; box.append(gz);
+  const size = () => { box.style.width = Math.min(innerWidth - 16, Math.max(def.minW, st.w || def.w)) + 'px'; box.style.height = Math.min(innerHeight - 16, Math.max(def.minH, st.h || def.h)) + 'px'; };
+  const place = () => { if (st.x == null) return; box.style.left = Math.max(4, Math.min(innerWidth - box.offsetWidth - 4, st.x)) + 'px'; box.style.top = Math.max(4, Math.min(innerHeight - 40, st.y)) + 'px'; };
+  const drag = (el, fn) => el.addEventListener('pointerdown', (ev) => {
+    if (el !== grab && el !== gz && ev.target.closest('button, input')) return;
+    ev.preventDefault(); ev.stopPropagation(); el.setPointerCapture(ev.pointerId);
+    const x0 = ev.clientX, y0 = ev.clientY, b = box.getBoundingClientRect();
+    const mv = (e2) => fn(e2.clientX - x0, e2.clientY - y0, b);
+    const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); localStorage.setItem(K, JSON.stringify(st)); };
+    el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+  const mover = (dx, dy, b) => { st.x = b.left + dx; st.y = b.top + dy; place(); };
+  drag(grab, mover); for (const h of box.querySelectorAll('.ph')) { h.classList.add('pn-h'); drag(h, mover); }
+  drag(gz, (dx, dy, b) => { st.w = b.width + dx; st.h = b.height + dy; size(); });
+  size();
+  return { restore() { size(); place(); } };
+}
 function hatchPick() {
   const old = $('hpick'); if (old) { old.remove(); redraw(); return; }
   const e = selEnts().find(isClosedEnt); if (!e) return; const cur = hatchOf(e) || '';
@@ -1642,21 +1663,11 @@ function hatchPick() {
   const lab = document.createElement('span'); const show = () => { const x = selEnts().find(isClosedEnt); const v = (x && x.hs) || 1; lab.textContent = v >= 1 ? '×' + v : '×1/' + Math.round(1 / v); };
   for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { apply((n) => { const v = Math.min(64, Math.max(1 / 64, (n.hs || 1) * f)); if (Math.abs(v - 1) < 1e-9) delete n.hs; else n.hs = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
   show(); box.append(bar);
-  // góc kéo để đổi cỡ bảng (nhớ cỡ cho lần sau)
-  const gz = document.createElement('i'); gz.className = 'hp-size'; gz.title = 'Kéo để đổi cỡ bảng'; box.append(gz);
-  let sz = {}; try { sz = JSON.parse(localStorage.getItem('sadcu-hpick') || '{}') || {}; } catch { sz = {}; }
-  const fitSz = () => { box.style.width = Math.min(innerWidth - 16, Math.max(170, sz.w || 292)) + 'px'; box.style.height = Math.min(innerHeight - 16, Math.max(150, sz.h || 330)) + 'px'; };
-  fitSz();
-  gz.addEventListener('pointerdown', (ev) => {
-    ev.preventDefault(); ev.stopPropagation(); gz.setPointerCapture(ev.pointerId);
-    const x0 = ev.clientX, y0 = ev.clientY, w0 = box.offsetWidth, h0 = box.offsetHeight;
-    const mv = (e2) => { sz = { w: w0 + e2.clientX - x0, h: h0 + e2.clientY - y0 }; fitSz(); };
-    const up = () => { gz.removeEventListener('pointermove', mv); gz.removeEventListener('pointerup', up); gz.removeEventListener('pointercancel', up); sz = { w: box.offsetWidth, h: box.offsetHeight }; localStorage.setItem('sadcu-hpick', JSON.stringify(sz)); };
-    gz.addEventListener('pointermove', mv); gz.addEventListener('pointerup', up); gz.addEventListener('pointercancel', up);
-  });
+  const pn = panelize(box, 'hatch', { w: 292, h: 330, minW: 170, minH: 150 });
   const r = $('ring').querySelector('[data-r="hatch"]').getBoundingClientRect();
   document.body.append(box); const bw = box.offsetWidth;
   box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, r.top - box.offsetHeight - 10)) + 'px';
+  pn.restore();
   redraw(); // ẩn vòng nút + điểm mốc khi bảng đang mở
   const cb = grid.querySelector('.on'); if (cb) cb.scrollIntoView({ block: 'nearest' });
 }
@@ -1908,7 +1919,7 @@ function openPop(id, anchor, assign) {
   const p = $(id); const was = !p.hidden; closePops(); if (was && !assign) return;
   p.hidden = false;
   if (id === 'pLop') { lopAssign = !!assign; renderLayers(); }
-  if (id === 'pLib') renderLib();
+  if (id === 'pLib') { renderLib(); if (!p._pn) p._pn = panelize(p, 'lib', { w: 340, h: 470, minW: 240, minH: 260 }); }
   if (id === 'pScale') renderScales();
   if (id === 'pCd') renderSet();
   const r = anchor.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
@@ -1916,6 +1927,7 @@ function openPop(id, anchor, assign) {
   let y = r.bottom + 8; if (y + ph > innerHeight - 10) y = Math.max(10, r.top - ph - 8);
   if (anchor.closest('.ctx')) { y = r.top - ph - 10; }
   p.style.left = x + 'px'; p.style.top = y + 'px';
+  if (p._pn) p._pn.restore();
 }
 for (const b of document.querySelectorAll('[data-pop]')) b.addEventListener('click', (ev) => { ev.stopPropagation(); openPop(b.dataset.pop, b); });
 document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick, .hpick, #ring')) closePops(); }, true);
