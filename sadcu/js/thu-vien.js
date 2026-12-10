@@ -3,6 +3,8 @@
 // nên co kéo, xoay, lật, copy vẫn gọn như 1 đối tượng. Toạ độ mm, gốc ở tâm, trục Y hướng lên (phía lưng / tường).
 import { transform } from './hinh.js';
 import { TBT } from './thu-vien-tbt.js';
+import { Rn } from './tbt-ve.js';
+import { veDo } from './tbt-dong.js';
 
 const H = Math.PI / 2;
 const R = (x0, y0, x1, y1, r = 0) => ({ t: 'rect', o: [Math.min(x0, x1), Math.min(y0, y1)], w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), a: 0, k: 0, r: Math.min(r, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2) });
@@ -58,8 +60,9 @@ const GEO = {
   'lavabo': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 60), R(-w / 2 + 50, -d / 2 + 50, w / 2 - 50, d / 2 - 100, 110), C(0, d / 2 - 60, 18), C(0, -20, 18)],
   'sen-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, d / 2, w / 2, -d / 2), C(0, 0, 45)],
   'bon-tam': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2, 40), R(-w / 2 + 70, -d / 2 + 70, w / 2 - 70, d / 2 - 70, 200), C(w / 2 - 220, 0, 28)],
-  'cua-1': (w) => [R(-w / 2, 0, -w / 2 + 40, w), A(-w / 2, 0, w, 0, H), L(-w / 2, 0, w / 2, 0)],
-  'cua-2': (w) => [R(-w / 2, 0, -w / 2 + 40, w / 2), A(-w / 2, 0, w / 2, 0, H), R(w / 2 - 40, 0, w / 2, w / 2), A(w / 2, 0, w / 2, H, Math.PI), L(-w / 2, 0, w / 2, 0)],
+  // cửa đi: khuôn 2 bên dày bằng tường (e.tk, mặc định 120), nằm ở phía y âm; cánh mở về phía y dương
+  'cua-1': (w, d, e) => { const t = (e && e.tk) || 120, k = 50, c = w - 2 * k; return [R(-w / 2, -t, -w / 2 + k, 0), R(w / 2 - k, -t, w / 2, 0), R(-w / 2 + k, 0, -w / 2 + k + 40, c), A(-w / 2 + k, 0, c, 0, H)]; },
+  'cua-2': (w, d, e) => { const t = (e && e.tk) || 120, k = 50, c = (w - 2 * k) / 2; return [R(-w / 2, -t, -w / 2 + k, 0), R(w / 2 - k, -t, w / 2, 0), R(-w / 2 + k, 0, -w / 2 + k + 40, c), A(-w / 2 + k, 0, c, 0, H), R(w / 2 - k - 40, 0, w / 2 - k, c), A(w / 2 - k, 0, c, H, Math.PI)]; },
   'cua-so': (w, d) => [R(-w / 2, -d / 2, w / 2, d / 2), L(-w / 2, -d / 6, w / 2, -d / 6), L(-w / 2, d / 6, w / 2, d / 6)],
   'cay': (w) => { const r = w / 2, o = [C(0, 0, r), C(0, 0, r * 0.22)]; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; o.push(L(r * 0.22 * Math.cos(t), r * 0.22 * Math.sin(t), r * 0.92 * Math.cos(t + 0.25), r * 0.92 * Math.sin(t + 0.25))); } return o; },
   // ký hiệu: u = 1mm giấy theo tỷ lệ bản vẽ, th = cỡ chữ (mm thật)
@@ -70,7 +73,7 @@ const GEO = {
 // đồ nội thất lấy nguyên hình từ "Tập bố trí cùng Nam"; cửa và ký hiệu bản vẽ là của SADCU
 const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – giặt', 'Trang trí', 'Người'];
 export const LIB = [
-  ...CATS.map((cat) => ({ cat, items: TBT.filter((it) => it.cat === cat).map((it) => [it.k, it.name, it.w, it.d]) })),
+  ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat).map((it) => [it.k, it.name, it.w, it.d])] })),
   { cat: 'Cửa', items: [['cua-1', 'Cửa đi 1 cánh', 900, 900], ['cua-2', 'Cửa đi 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
   { cat: 'Ký hiệu', items: [['hoa-gio', 'Hoa gió', 0, 0, true], ['cote', 'Cote cao độ', 0, 0, true]] },
 ];
@@ -90,13 +93,37 @@ function tbtGeo(it) {
   };
 }
 for (const it of TBT) GEO[it.k] = tbtGeo(it);
+// block động: vẽ lại theo đúng luật của Tập bố trí ở kích thước mới (giường đổi mẫu theo bề rộng, tủ áo tự chia cánh…)
+const ONE = (p) => tbtGeo({ w: 1, d: 1, p })(1, 1);
+for (const it of Rn) GEO[it.id] = (w, d) => ONE(veDo({ kieu: it.kieu, mau: it.id, w, d, lua: it.lua }));
 export const ITEM = {}; for (const g of LIB) for (const [k, name, w, d, ann] of g.items) ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat };
 
 // hình con đã đặt vào toạ độ thật (gốc p, xoay a, lật mx)
 export function blkKids(e) {
-  const f = GEO[e.k]; if (!f) return [];
+  const f = geoOf(e.k); if (!f) return [];
   let list = f(e.w, e.d, e);
   if (e.mx === -1) list = list.map((n) => transform(n, 'mir', { a: [0, 0], b: [0, 1] }));
   if (e.a) list = list.map((n) => transform(n, 'rot', { c: [0, 0], t: e.a }));
   return list.map((n) => transform(n, 'move', { d: e.p }));
 }
+
+// ---------- block của người dùng (tạo từ vùng chọn, lưu vào "Của tôi") ----------
+// def = { name, w, d, ents:[đối tượng SADCU, gốc ở tâm] }; co kéo thì giãn theo tỷ lệ rộng / sâu
+function scaleEnt(n, kx, ky) {
+  const S = ([x, y, ...r]) => [x * kx, y * ky, ...r], km = Math.min(kx, ky), o = structuredClone(n);
+  if (o.t === 'line') { o.a = S(o.a); o.b = S(o.b); }
+  else if (o.t === 'pl') o.v = o.v.map(S);
+  else if (o.t === 'rect') { const c = rectC(o); o.o = S(o.o); o.w *= kx; o.h *= ky; o.r = (o.r || 0) * km; void c; }
+  else if (o.t === 'circle' || o.t === 'arc') { o.c = S(o.c); o.r *= km; }
+  else if (o.t === 'text') { o.p = S(o.p); o.h *= km; if (o.ld) o.ld = o.ld.map(S); }
+  else if (o.t === 'dim') { o.p1 = S(o.p1); o.p2 = S(o.p2); o.q = S(o.q); }
+  return o;
+}
+let SRC = () => null; // app cấp: (k) => def trong bản vẽ hoặc thư viện "Của tôi"
+export function setBlockSource(f) { SRC = f; }
+export function userItem(k, def) { ITEM[k] = { k, name: def.name, w: def.w, d: def.d, ann: false, cat: 'Của tôi', user: true }; return ITEM[k]; }
+function userGeo(k) {
+  const def = SRC(k); if (!def) return null; if (!ITEM[k]) userItem(k, def);
+  return (w, d) => { const kx = def.w ? w / def.w : 1, ky = def.d ? d / def.d : 1; return Math.abs(kx - 1) < 1e-9 && Math.abs(ky - 1) < 1e-9 ? def.ents.map((n) => structuredClone(n)) : def.ents.map((n) => scaleEnt(n, kx, ky)); };
+}
+export function geoOf(k) { return GEO[k] || userGeo(k); }

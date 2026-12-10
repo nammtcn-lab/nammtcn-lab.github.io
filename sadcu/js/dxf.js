@@ -1,7 +1,8 @@
 // SADCU · đọc và ghi DXF.
 // Ghi ra DXF AutoCAD 2000 (AC1015) có handle đầy đủ để AutoCAD, SketchUp, coicad đều mở được.
 import { ACI } from './bang-ma.js';
-import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid } from './hinh.js';
+import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf } from './hinh.js';
+import { PAT, hatchName, hatchScale } from './hatch.js';
 
 // =============== ĐỌC ===============
 function pairs(txt) {
@@ -373,6 +374,19 @@ export function writeDxf(doc, opts = {}) {
   w(0, 'SECTION'); w(2, 'ENTITIES');
   const MS = '17';
   let dj = 0;
+  // hatch → entity HATCH thật theo mã AutoCAD (sửa được trong CAD), nằm trên layer HATCH, màu theo layer
+  const hatchOut = (hk, e, pts) => {
+    const n = hatchName(hk); if (!n || !pts) return; const solid = n === 'SOLID', f = solid ? 1 : hatchScale(n, sc, e.hs);
+    ent('HATCH', MS, 'HATCH', 'AcDbHatch', {}); w(10, 0); w(20, 0); w(30, 0); w(210, 0); w(220, 0); w(230, 1); w(2, n); w(70, solid ? 1 : 0); w(71, 0); w(91, 1);
+    const hb = pts.some((q) => q[2]); w(92, 2); w(72, hb ? 1 : 0); w(73, 1); w(93, pts.length);
+    for (const q of pts) { w(10, q[0]); w(20, q[1]); if (hb) w(42, q[2] || 0); }
+    w(97, 0); w(75, 0); w(76, 1);
+    if (!solid) {
+      w(52, 0); w(41, f); w(77, 0); w(78, PAT[n].length);
+      for (const l of PAT[n]) { w(53, l[0]); w(43, l[1] * f); w(44, l[2] * f); w(45, l[3] * f); w(46, l[4] * f); w(79, l.length - 5); for (const v of l.slice(5)) w(49, v * f); }
+    }
+    w(98, 0);
+  };
   for (const e of doc.ents) {
     const L = e.L || '0';
     switch (e.t) {
@@ -381,9 +395,11 @@ export function writeDxf(doc, opts = {}) {
         const s = shapeOf(e);
         ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
         for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+        const hk = e.hatch || (e.fill === 'wall' ? 'ANSI31' : null);
+        if (hk && s.closed) hatchOut(hk, e, s.pts);
         break;
       }
-      case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); break;
+      case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); if (e.hatch) hatchOut(e.hatch, e, [[e.c[0] - e.r, e.c[1], 1], [e.c[0] + e.r, e.c[1], 1]]); break;
       case 'arc': ent('ARC', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); w(100, 'AcDbArc'); w(50, ((e.a0 * 180 / Math.PI) % 360 + 360) % 360); w(51, ((e.a1 * 180 / Math.PI) % 360 + 360) % 360); break;
       case 'text': {
         const lines = String(e.s).split('\n');

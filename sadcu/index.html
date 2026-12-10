@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=8">
+<link rel="stylesheet" href="sadcu.css?v=22">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -64,10 +64,19 @@
   <button hidden data-cmd="mirror" title="Mirror (Mi)"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg><i>Mirror</i></button>
   <button data-cmd="offset" title="Offset (O)"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><i>Offset</i></button>
   <button data-cmd="scale" title="Scale (Sc)"><svg viewBox="0 0 24 24"><rect x="3.5" y="11" width="9.5" height="9.5"/><path d="M11 3.5h9.5V13M20.5 3.5 13 11"/></svg><i>Scale</i></button>
+  <span class="sep bool" hidden></span>
+  <button hidden class="bool" data-cmd="b-union" title="Gộp 2 hình thành 1 (Union)"><svg viewBox="0 0 24 24"><path d="M4 4h10v6h6v10H10v-6H4z"/></svg><i>Gộp</i></button>
+  <button hidden class="bool" data-cmd="b-subtract" title="Trừ: hình chọn trước khoét hình chọn sau, rồi bỏ hình chọn trước (Subtract)"><svg viewBox="0 0 24 24"><path d="M4 4h10v10H4z" stroke-dasharray="2 2"/><path d="M14 10h6v10H10v-6h4z"/></svg><i>Trừ</i></button>
+  <button hidden class="bool" data-cmd="b-trim" title="Cắt: hình chọn trước khoét hình chọn sau, giữ lại hình chọn trước (Trim)"><svg viewBox="0 0 24 24"><path d="M4 4h10v10H4z"/><path d="M14 14v6H10v-6M14 10h6v10h-6"/></svg><i>Cắt</i></button>
+  <button hidden class="bool" data-cmd="b-intersect" title="Giao: chỉ giữ phần chồng nhau (Intersect)"><svg viewBox="0 0 24 24"><path d="M4 4h10v10H4zM10 10h10v10H10z" stroke-dasharray="2 2"/><path d="M10 10h4v4h-4z" fill="currentColor"/></svg><i>Giao</i></button>
+  <button hidden class="bool" data-cmd="b-split" title="Tách: chia thành các mảnh riêng ở chỗ giao (Split)"><svg viewBox="0 0 24 24"><path d="M4 4h10v10H4zM10 10h10v10H10z"/></svg><i>Tách</i></button>
   <span class="sep"></span>
   <button data-cmd="ltype" title="Đổi nét: liền, đứt, chấm, trục"><svg viewBox="0 0 24 24" id="ltIc"><path d="M3 12h18"/></svg><i>Nét</i></button>
   <button data-cmd="layer" title="Chuyển layer"><svg viewBox="0 0 24 24"><path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M3.5 12.5 12 17l8.5-4.5"/></svg><i>Layer</i></button>
   <span class="sep"></span>
+  <button hidden data-cmd="grp" title="Nhóm tạm: chạm 1 món là chọn cả nhóm"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/></svg><i>Nhóm</i></button>
+  <button hidden data-cmd="ungrp" title="Bỏ nhóm"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/></svg><i>Bỏ nhóm</i></button>
+  <button hidden data-cmd="mkblk" title="Tạo block từ vùng chọn và lưu vào thư viện"><svg viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><i>Tạo block</i></button>
   <button data-cmd="dup" title="Nhân bản (Ctrl+D)"><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2M14 11.5v5M11.5 14h5"/></svg><i>Nhân bản</i></button>
   <button data-cmd="lock" title="Khoá (chống chạm nhầm)"><svg viewBox="0 0 24 24"></svg><i>Khoá</i></button>
   <button hidden data-cmd="del" class="danger x" title="Xoá (Del)"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke-width="2.6"/></svg><i>Xoá</i></button>
@@ -86,6 +95,10 @@
   <button data-r="del" class="del" type="button" title="Xoá" aria-label="Xoá"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
   <button data-r="rot" type="button" title="Giữ kéo để xoay (bước 15°), chạm để gõ góc" aria-label="Xoay"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
   <button data-r="move" type="button" title="Giữ kéo để dời, chạm để Move theo điểm gốc" aria-label="Dời"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
+  <button data-r="hatch" type="button" title="Hatch: chéo, bê tông, đá, kính" aria-label="Hatch" hidden><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12 12 4M4 20 20 4M12 20l8-8"/></svg></button>
+  <button data-r="meet" type="button" title="Nối 2 line cho chạm nhau (fillet)" aria-label="Nối 2 line" hidden><svg viewBox="0 0 24 24"><path d="M8 20V5h9M8 12.5h7" stroke-width="2.6"/></svg></button>
+  <button data-r="grp" type="button" title="Nhóm tạm" aria-label="Nhóm" hidden><svg viewBox="0 0 24 24"></svg></button>
+  <button data-r="union" type="button" title="Gộp 2 hình thành 1" aria-label="Gộp hình" hidden><svg viewBox="0 0 24 24"><path d="M4 4h10v6h6v10H10v-6H4z"/></svg></button>
   <button data-r="cut" type="button" title="Cắt chân dim cho đều" aria-label="Cắt chân dim" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></button>
   <button data-r="mirc" type="button" title="Lật + copy: chọn 2 điểm lấy trục (ngang hoặc dọc)" aria-label="Lật và copy"><svg viewBox="0 0 24 24"><path d="M10 4v16" stroke-dasharray="2 2"/><path d="M7.5 8 3 16h4.5zM12.5 8 17 16h-4.5z"/><path d="M19.5 3v5M17 5.5h5"/></svg></button>
   <button data-r="mir" type="button" title="Lật tại cạnh trái" aria-label="Lật ngang"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg></button>
@@ -209,6 +222,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=8"></script>
+<script type="module" src="js/app.js?v=22"></script>
 </body>
 </html>

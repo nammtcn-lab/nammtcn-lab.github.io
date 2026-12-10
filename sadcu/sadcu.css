@@ -188,8 +188,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ring > button[hidden] { display: none; }
 .ring > .del { border-color: #ef4444; color: #dc2626; }
 .ring > .lay { width: auto; height: 26px; padding: 0 11px; border-radius: 999px; border-width: 1.5px; font: 600 11.5px/1 "Be Vietnam Pro", sans-serif; white-space: nowrap; opacity: .92; }
-.ring.dragging > button { opacity: .25; }
-@media (pointer: coarse) { .ring > button { width: 44px; height: 44px; } }
+.ring.dragging > button:not(.act) { visibility: hidden; }
+.ring.dragging > button.act { opacity: .6; }
+@media (pointer: coarse) { .ring > button { width: 37px; height: 37px; } .ring > button svg { width: 17px; height: 17px; } }
 /* ---------- thanh kéo được ---------- */
 .hdl:active { cursor: grabbing; background-color: rgba(118,50,247,.1); }
 .moved { transform: none !important; right: auto !important; bottom: auto !important; }
@@ -249,3 +250,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lib-it:hover { border-color: #c9b6ff; background: #faf7ff; }
 .lib-it canvas { display: block; }
 .lib-it i { font-style: normal; font-size: 10.5px; color: #98a2b3; }
+.lib-it { position: relative; }
+.lib-x { position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: #b42318; font: 700 13px/18px sans-serif; text-align: center; }
+.lib-empty { grid-column: 1 / -1; margin: 10px 4px; font: 400 12.5px/1.45 "Be Vietnam Pro", sans-serif; color: #667085; }
+.hpick { position: fixed; z-index: 45; width: 292px; height: 330px; display: flex; flex-direction: column; padding: 8px 8px 12px; border-radius: 18px; background: var(--glass, #fff); border: 1px solid var(--line, #e4e7ec); box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); }
+.hp-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); align-content: start; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.hp-grid button { display: grid; place-items: center; padding: 3px; border-radius: 10px; border: 1.5px solid transparent; background: transparent; cursor: pointer; }
+.hp-grid button.on { border-color: #7632F7; background: #f3edff; }
+.hp-bar { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line, #e4e7ec); font: 600 12px/1 "Be Vietnam Pro", sans-serif; color: #475467; }
+.hp-bar button { width: 30px; height: 26px; border-radius: 999px; border: 1px solid var(--line, #d0d5dd); background: transparent; font: 600 15px/1 sans-serif; color: #344054; cursor: pointer; }
+.hp-bar span { min-width: 42px; text-align: center; }
+.hp-size { position: absolute; right: 2px; bottom: 2px; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 52%, #98a2b3 52%, #98a2b3 58%, transparent 58%, transparent 68%, #98a2b3 68%, #98a2b3 74%, transparent 74%); border-bottom-right-radius: 16px; }
+.ring > button.on { background: #f3edff; }
