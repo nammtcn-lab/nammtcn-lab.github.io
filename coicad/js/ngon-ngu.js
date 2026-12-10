@@ -10,7 +10,7 @@ const D = {
 "Bấm nút Dim. Chạm điểm đầu, chạm điểm cuối (tự bắt vào đầu mút nét, có ô vuông xanh), rồi chạm chỗ muốn đặt đường dim.": "Tap Dim. Tap the start point, tap the end point (snaps to line ends, midpoints and centers), then tap where the dimension line should go.",
 "Bấm nút bút, thanh công cụ đổi sang bộ ghi chú như Quicknote. Nút ‹ để quay lại.": "Tap the pen button and the toolbar switches to markup tools. Tap ‹ to go back.",
 "Bấm nút chép hoặc tải xuống, rồi kéo khung vùng cần lấy (hoặc chọn Cả màn hình). Máy tính: ảnh được chép sẵn, dán thẳng vào Zalo, Claude. Điện thoại: hiện bảng chia sẻ để gửi đi.": "Tap copy or download, then drag a box around the area (or pick Whole screen). Desktop: the image is copied, paste it into any chat. Phone: the share sheet opens.",
-"Bấm nút thư mục rồi chọn file .dwg hoặc .dxf. Trên máy tính kéo thả file vào cửa sổ cũng được. Trên iPhone file nằm trong app Tệp, Zalo thì lưu về Tệp trước.": "Tap the folder button and pick a .dwg or .dxf file. On desktop you can also drag the file into the window. On iPhone, files live in the Files app; save chat attachments to Files first.",
+"Bấm nút thư mục rồi chọn file .dwg, .dxf hoặc .pdf. Trên máy tính kéo thả file vào cửa sổ cũng được. Trên iPhone file nằm trong app Tệp, Zalo thì lưu về Tệp trước.": "Tap the folder button and pick a .dwg, .dxf or .pdf file. On desktop you can also drag the file into the window. On iPhone, files live in the Files app; save chat attachments to Files first.",
 "Bật hết": "All on",
 "Bỏ dim": "Undo dim",
 "Chép / lưu ảnh": "Copy / save image",
@@ -96,7 +96,7 @@ const D = {
 "Thoát công cụ": "Exit tool",
 "Thu hẹp khoảng cách giữa trường lớp và công trình thực tế: từ khảo sát hiện trạng, điện nước, đồ gỗ tới thi công hoàn thiện.": "Bridging school and real job sites: from site survey, plumbing and electrics, to joinery and finishing.",
 "Thu nhỏ chữ trong file, chỉnh cỡ riêng từng dim kéo thêm.": "Shrink file text and resize each added dim.",
-"Thả file DWG / DXF vào đây": "Drop a DWG / DXF file here",
+"Thả file DWG / DXF / PDF vào đây": "Drop a DWG / DXF / PDF file here",
 "Trong ghi chú, chạm vào dim đã kéo: nút A− A+ để thu nhỏ, phóng to riêng dim đó; kéo dim để dời đường dim.": "Tap an added dim: A− A+ resize just that dim; drag it to move the dimension line.",
 "Trong ghi chú: Bút, Mũi tên chữ, Nét đứt, Khung, Số, Chữ": "In markup: Pen, Labeled arrow, Dashed line, Box, Number, Text",
 "Trắng": "White",
@@ -114,7 +114,7 @@ const D = {
 "Zalo · góp ý cho Nam": "Zalo · send feedback",
 "coicad không có máy chủ: file DWG, DXF được đọc ngay trong trình duyệt trên máy của ae. Bộ đọc dùng": "coicad has no server: DWG and DXF files are read right in your browser, on your device. The reader uses",
 "coicad · Xem bản vẽ CAD ngay trên trình duyệt": "coicad · View CAD right in your browser",
-"dxf và dwg đều okela!": "dxf and dwg both welcome!",
+"dwg, dxf và cả pdf đều okela!": "dwg, dxf and even pdf welcome!",
 "hoặc thả file vào đây": "or drop a file here",
 "trong công việc và cuộc sống!": "in work and life!",
 "· v2 có gì mới": "· what's new in v2",
@@ -181,7 +181,15 @@ const D = {
 "Chạm điểm cuối": "Tap the end point",
 "Chạm điểm đầu để kéo dim": "Tap the start point",
 "Tự bắt đầu mút, trung điểm, tâm": "Snaps to ends, midpoints, centers",
-"Chỉ mở được file .dwg hoặc .dxf": "Only .dwg or .dxf files can be opened",
+"Chỉ mở được file .dwg, .dxf hoặc .pdf": "Only .dwg, .dxf or .pdf files can be opened",
+"Tải DXF": "Download DXF",
+"Đã chuyển PDF sang nét CAD. Ảnh chèn trong PDF không chuyển thành nét được.": "PDF converted to CAD lines. Images inside the PDF can't become lines.",
+"Đang mở PDF…": "Opening PDF…",
+"Đã chuyển PDF sang nét CAD. Bấm Tải DXF để lưu.": "PDF converted to CAD lines. Tap Download DXF to save.",
+"PDF này là ảnh (scan, chụp) nên không có nét để chuyển sang CAD. Cần PDF xuất từ AutoCAD, SketchUp, LayOut…": "This PDF is an image (scan or photo), so there are no lines to convert. Use a PDF exported from AutoCAD, SketchUp, LayOut…",
+"PDF không có nét vẽ nào để chuyển.": "This PDF has no lines to convert.",
+"Tỉ lệ bản vẽ": "Drawing scale",
+"Mở file PDF bản vẽ, xem như CAD và tải về file DXF (chọn tỉ lệ 1:20, 1:50… để dim đo ra kích thước thật).": "Open a PDF drawing, view it like CAD and download a DXF (pick 1:20, 1:50… so dims measure real sizes).",
 "Chọn công cụ rồi vẽ lên bản vẽ. Hai ngón tay để kéo, phóng.": "Pick a tool and draw on the drawing. Two fingers to pan and zoom.",
 "Chữ": "Text",
 "Cỡ": "Size",
@@ -234,7 +242,7 @@ const D = {
 "Dời bảng màu": "Move style bar",
 "Ngôn ngữ": "Language"
 };
-const P = [["Đang mở ", "Opening "], ["Không đọc được file: ", "Couldn't read the file: "], ["Lỗi bộ đọc: ", "Reader error: "], ["Đã lưu ảnh ", "Image saved "], ["Đã ẩn layer ", "Layer hidden: "], ["Đã chép số tài khoản ", "Account number copied "]];
+const P = [["Đang mở ", "Opening "], ["Đang đọc trang ", "Reading page "], ["Không đọc được PDF: ", "Couldn't read the PDF: "], ["Đã đổi tỉ lệ 1:", "Scale changed to 1:"], ["Không đọc được file: ", "Couldn't read the file: "], ["Lỗi bộ đọc: ", "Reader error: "], ["Đã lưu ảnh ", "Image saved "], ["Đã ẩn layer ", "Layer hidden: "], ["Đã chép số tài khoản ", "Account number copied "], ["Đã lưu ", "Saved "]];
 export function getLang() {
   const q = new URLSearchParams(location.search).get('lang');
   if (q === 'en' || q === 'vi') { try { localStorage.setItem('coicad.lang', q); } catch {} return q; }
