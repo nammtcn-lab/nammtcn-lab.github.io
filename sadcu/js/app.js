@@ -823,8 +823,9 @@ function rectTool() {
     undoStep() { if (!a) return false; a = null; refreshPrompt(); return true; },
     cancel() { a = null; refreshPrompt(); },
     draw(c, V) {
-      if (a && cur) { const e = mk(a, cur); drawEnt(c, V, e, { color: C_PRE(), lwpx: 1.3 }); const C = G.rectCorners(e); ghostDim(c, C[0], C[1], -1); ghostDim(c, C[1], C[2], -1); }
-      else if (!a && down && cur && down.p) { /* chờ kéo */ }
+      // đặt bút là bắt đầu: đang kéo chéo cũng hiện hình và số ở cạnh dọc trái, cạnh ngang trên
+      const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
+      if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const e = mk(p0, cur); drawEnt(c, V, e, { color: C_PRE(), lwpx: 1.3 }); const C = G.rectCorners(e); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
     },
   };
   return T;
