@@ -638,7 +638,7 @@ function selTool() {
       }
       if (s.mode === 'drag') {
         hide.clear(); smartG = null; smartGap = null;
-        if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); afterChange(); }
+        if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); doorsIntoWall(s.ents.map((e) => e.id)); afterChange(); }
         redraw(); return;
       }
       if (s.mode === 'grip') {
@@ -965,7 +965,7 @@ function doMeet(es) {
 function wallAt(p) {
   const tol = dist(toW([0, 0]), toW([36, 0])); let best = null;
   for (const e of doc.ents) {
-    if (e.L !== 'TUONG' || !isClosedEnt(e) || !visible(e) || e.lk) continue;
+    if (!isClosedEnt(e) || !(e.L === 'TUONG' || hatchOf(e)) || !visible(e) || e.lk) continue; // tường: layer TUONG hoặc hình kín có hatch
     const S = info(e).segs.filter((g) => g.k === 'L' && dist(g.a, g.b) > 1);
     for (const s1 of S) {
       const L1 = dist(s1.a, s1.b), u = mul(sub(s1.b, s1.a), 1 / L1), nL = [-u[1], u[0]], q = sub(p, s1.a), tp = dot(q, u), sd = dot(q, nL);
@@ -992,6 +992,24 @@ function fitWall(it, p, w) {
   const e = 2; // lỗ mở cắt tường, nhô ra chút cho sạch
   return { b, wall: W.e, hole: { t: 'pl', cl: true, v: [at(tc - w / 2, -e), at(tc + w / 2, -e), at(tc + w / 2, W.th + e), at(tc - w / 2, W.th + e)] } };
 }
+// cắt tường theo lỗ cửa → các polyline kín riêng, giữ hatch. Trả về số đoạn tường mới
+function cutWall(f) {
+  let r = null; try { r = boolOp('trim', f.hole, f.wall); } catch { r = null; }
+  if (!r || !r.add.length) return 0;
+  const d = new Set(r.del); doc.ents = doc.ents.filter((x) => !d.has(x.id)); for (const n of r.add) addEnt(n); return r.add.length;
+}
+// cửa vừa được kéo / di chuyển tới: nếu rơi vào tường thì bắt vào tường và khoét tường
+function doorsIntoWall(ids) {
+  let msg = '';
+  for (const id of ids) {
+    const e = byId(id), it = e && e.t === 'blk' && ITEM[e.k]; if (!it || it.cat !== 'Cửa') continue;
+    const y = [-Math.sin(e.a || 0), Math.cos(e.a || 0)], probe = it.k === 'cua-so' ? e.p : add(e.p, mul(y, 5));
+    const f = fitWall(it, probe, e.w || it.w); if (!f) continue;
+    replaceEnt(e, { ...e, ...f.b, L: e.L, mx: e.mx }); const n = cutWall(f);
+    msg = `Cửa đã bắt vào tường dày ${f.b.tk || f.b.d}${n > 1 ? `, tường tách thành ${n} đoạn` : ''}`;
+  }
+  if (msg) toast(msg);
+}
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
   let cur = null, fit = null;
@@ -1006,8 +1024,7 @@ function placeTool(opts) {
       if (it.user && USERLIB[it.k]) { doc.blocks = doc.blocks || {}; if (!doc.blocks[it.k]) doc.blocks[it.k] = structuredClone(USERLIB[it.k]); }
       let cut = 0;
       if (f) { // tường tự ngắt thành các polyline kín độc lập, giữ hatch
-        let r = null; try { r = boolOp('trim', f.hole, f.wall); } catch { r = null; }
-        if (r && r.add.length) { const d = new Set(r.del); doc.ents = doc.ents.filter((x) => !d.has(x.id)); for (const n of r.add) addEnt(n); cut = r.add.length; }
+        cut = cutWall(f);
       }
       const e = addEnt(f ? { ...f.b, L: undefined } : mk(p), it.ann ? 'ann' : 'blk'); afterChange(); sel = new Set([e.id]); setTool('sel');
       if (f) toast(`Đã đặt vào tường dày ${f.b.tk || f.b.d}${cut > 1 ? `, tường tách thành ${cut} đoạn` : ''}`);
@@ -1528,7 +1545,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear();
     if (!r.moved) { ringAct(k); redraw(); return; }
-    if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); afterChange(); }
+    if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); if (k === 'move') doorsIntoWall(r.ents.map((e) => e.id)); afterChange(); }
     redraw();
   };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
