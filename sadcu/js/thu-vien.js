@@ -6,6 +6,7 @@ import { TBT } from './thu-vien-tbt.js';
 import { Rn } from './tbt-ve.js';
 import { veDo } from './tbt-dong.js';
 import { KY_HIEU, KY_HIEU_LIST, DEF as KH_DEF } from './ky-hieu.js';
+import { CAD } from './thu-vien-cad.js';
 export { KH_DEF };
 
 const H = Math.PI / 2;
@@ -72,12 +73,12 @@ const GEO = {
   'cote': (w, d, e) => { const u = e.u, th = e.th || 2.5 * u, y = 2.4 * u; return [P([[0, 0], [-1.6 * u, y], [1.6 * u, y]]), L(-1.6 * u, y, 15 * u, y), T(2.2 * u, y + 0.8 * u, th, e.s || '±0.000', 'bl')]; },
 };
 
-// đồ nội thất lấy nguyên hình từ "Tập bố trí cùng Nam"; cửa và ký hiệu bản vẽ là của SADCU
-const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – giặt', 'Trang trí', 'Người'];
+// đồ nội thất lấy nguyên hình từ "Tập bố trí cùng Nam" (nhóm Người cũ bỏ khỏi thư viện, thay bằng hình người từ file CAD; bản vẽ cũ vẫn hiện); cửa và ký hiệu bản vẽ là của SADCU
+const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – giặt', 'Trang trí', 'Rèm', 'Gym', 'Xe', 'Người'];
 export const LIB = [
-  ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat).map((it) => [it.k, it.name, it.w, it.d])] })),
+  ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi' && cat !== 'Người').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat && cat !== 'Người').map((it) => [it.k, it.name, it.w, it.d]), ...CAD.filter((it) => it.cat === cat).map((it) => [it.k, it.n, it.w, it.d])] })).filter((g) => g.items.length),
   { cat: 'Cửa', items: [['cua-1', 'Cửa đi 1 cánh', 900, 900], ['cua-2', 'Cửa đi 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
-  { cat: 'Ký hiệu', items: [['hoa-gio', 'Hoa gió', 0, 0, true], ['cote', 'Cote cao độ', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
+  { cat: 'Ký hiệu', items: [['cote', 'Cote cao độ', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
 ];
 /* hình Tập bố trí → đối tượng SADCU, co giãn theo rộng w, sâu d */
 function tbtGeo(it) {
@@ -96,10 +97,18 @@ function tbtGeo(it) {
 }
 for (const it of TBT) GEO[it.k] = tbtGeo(it);
 Object.assign(GEO, KY_HIEU);
+// block từ file CAD: co giãn theo rộng w, sâu d; nét chi tiết (m) vẽ thành nét mảnh
+for (const it of CAD) GEO[it.k] = (w, d) => {
+  const kx = w / it.w, ky = d / it.d;
+  return it.p.map((q) => { const v = []; for (let i = 0; i < q.v.length; i += 2) v.push([q.v[i] * kx, q.v[i + 1] * ky, 0, 0]); const o = { t: 'pl', v, cl: !!q.c }; if (q.m) o.m = 1; if (q.d) o.lt = 'dash'; return o; });
+};
 // block động: vẽ lại theo đúng luật của Tập bố trí ở kích thước mới (giường đổi mẫu theo bề rộng, tủ áo tự chia cánh…)
 const ONE = (p) => tbtGeo({ w: 1, d: 1, p })(1, 1);
 for (const it of Rn) GEO[it.id] = (w, d) => ONE(veDo({ kieu: it.kieu, mau: it.id, w, d, lua: it.lua }));
 export const ITEM = {}; for (const g of LIB) for (const [k, name, w, d, ann] of g.items) ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat };
+for (const it of Rn) if (it.nhom === 'Người' && !ITEM[it.id]) ITEM[it.id] = { k: it.id, name: it.ten, w: it.w, d: it.d, ann: false, cat: 'Người' };
+for (const it of TBT) if (it.cat === 'Người' && !ITEM[it.k]) ITEM[it.k] = { k: it.k, name: it.name, w: it.w, d: it.d, ann: false, cat: 'Người' };
+ITEM['hoa-gio'] = { k: 'hoa-gio', name: 'Hoa gió', w: 0, d: 0, ann: true, cat: 'Ký hiệu' }; // bỏ khỏi thư viện, vẫn giữ để bản vẽ cũ hiện đúng
 
 // hình con đã đặt vào toạ độ thật (gốc p, xoay a, lật mx)
 export function blkKids(e) {

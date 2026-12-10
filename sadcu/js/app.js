@@ -215,7 +215,14 @@ function drawEnt(c, V, e, o = {}) {
   c.strokeStyle = color; c.fillStyle = color;
   const lw = o.lwpx != null ? o.lwpx : (V.lwmm ? Math.max(lwOf(e) || 0.13, 0.09) * V.lwmm : (lwOf(e) > 0.2 ? lwOf(e) * 7 : 1));
   c.lineWidth = lw + (o.extra || 0);
-  if (e.t === 'blk') { for (const k of info(e).kids) drawEnt(c, V, k, { ...o, color, lwpx: lw }); return; }
+  if (e.t === 'blk') { // nét chi tiết của block (k.m) vẽ theo layer NET-MANH
+    let mc = null, mlw = null;
+    for (const k of info(e).kids) {
+      if (k.m) { if (mc == null) { const ML = doc.layers['NET-MANH'] || { c: 5, lw: 0.09 }; mc = o.color || aci(ML.c || 5); mlw = V.lwmm ? Math.max(ML.lw || 0.09, 0.05) * V.lwmm : Math.min(lw, 0.8); } drawEnt(c, V, k, { ...o, color: mc, lwpx: mlw }); }
+      else drawEnt(c, V, k, { ...o, color, lwpx: lw });
+    }
+    return;
+  }
   if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, e.s, e.at, color, e.b); return; }
   if (e.t === 'dim') {
     const g = info(e).g || dimGeo(e);
@@ -651,7 +658,7 @@ function selTool() {
       }
       if (s.mode === 'ent') {
         const now = performance.now();
-        if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e); lastTap = { t: 0 }; return; }
+        if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e, toW(s.sp)); lastTap = { t: 0 }; return; }
         lastTap = { t: now, id: s.e.id };
         if (ev.shiftKey || !s.was) sel.add(s.e.id); else if (s.was) sel.delete(s.e.id);
         updCtx(); refreshPrompt(); redraw();
@@ -1042,6 +1049,7 @@ function doorsIntoWall(ids, olds = [], exact) {
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
   let cur = null, fit = null;
+  if (/^cad-/.test(it.k)) ensureLayer('NET-MANH');
   const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: 0, u: SET.sc, th: SET.txt * SET.sc } : { t: 'blk', k: it.k, p, a: 0, w: it.w, d: it.d };
   return {
     btn: 'sel', idle: () => true,
@@ -1162,7 +1170,16 @@ function askText(sp, init, done) {
   setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
   ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { micStop(); box.hidden = true; ta.blur(); off(); } ev.stopPropagation(); };
 }
-function editText(e) { const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
+// ký hiệu nhiều chữ (e.s = "A|A.XX"): chạm đúp gần chữ nào thì chỉ sửa chữ đó
+function editText(e, wp) {
+  if (e.t === 'blk' && KH_DEF[e.k] && wp) {
+    const parts = String(e.s != null ? e.s : KH_DEF[e.k]).split('|'), dp = KH_DEF[e.k].split('|'); while (parts.length < dp.length) parts.push(dp[parts.length]);
+    if (parts.length > 1) {
+      let best = null, bd = Infinity; for (const k of info(e).kids) if (k.t === 'text') { const d = Math.hypot(k.p[0] - wp[0], k.p[1] - wp[1]); if (d < bd && parts.includes(k.s)) { bd = d; best = k; } }
+      if (best) { const i = parts.indexOf(best.s); askText(toS(best.p), parts[i], (v) => { if (!v.trim() || v === parts[i]) return; parts[i] = v.replace(/\|/g, '/'); snapshot(); replaceEnt(e, { ...e, s: parts.join('|') }); afterChange(); }); return; }
+    }
+  }
+  const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
 
 // ---------- dim ----------
 /* đường gióng dọc theo đường dim, hồng tím, đứt */
@@ -1778,7 +1795,7 @@ function hatchPick() {
 function makeBlock() { // gom vùng chọn thành 1 block, lưu vào bản vẽ và thư viện "Của tôi"
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   const bb = selBB(es), c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
-  const flat = []; for (const e of es) { if (e.t === 'blk') for (const k of blkKids(e)) flat.push({ ...k, L: e.L }); else flat.push(e); }
+  const flat = []; for (const e of es) { if (e.t === 'blk') for (const k of blkKids(e)) { const { m, ...q } = k; flat.push({ ...q, L: m ? 'NET-MANH' : e.L }); } else flat.push(e); }
   const ents = flat.map((e) => { const n = G.transform(e, 'move', { d: [-c[0], -c[1]] }); delete n.id; delete n.gid; delete n.lk; return n; });
   const n0 = Object.keys(USERLIB).length + 1;
   askText(toS([c[0], bb[3]]), `Block ${n0}`, (name) => {
