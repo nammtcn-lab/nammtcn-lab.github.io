@@ -1227,10 +1227,10 @@ function dimTool() {
       const chips = [['auto', 'Tự động'], ['h', 'Ngang'], ['v', 'Đứng'], ['al', 'Xiên']].map(([k, t]) => ({ t, on: mode === k, f: () => { mode = k; refreshPrompt(); redraw(); } }));
       chips.push({ t: 'Nối tiếp', on: chain, f: () => { chain = !chain; if (!chain) last = null; refreshPrompt(); } });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
-      const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
+      const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
     },
-    down(sp) { down = { sp, s: snapAt(sp, T.base) }; pressing = true; },
+    down(sp) { const s0 = snapAt(sp, T.base); down = { sp, s: s0, seg: !p1 && !last && !realSnap(s0) ? hitSeg(sp) : null }; pressing = true; },
     move(sp) {
       if (p1 && p2) { cur = toW(sp); snapRes = null; } else { snapRes = snapAt(sp, T.base); cur = snapRes.p; }
       redraw();
@@ -1250,6 +1250,9 @@ function dimTool() {
         if (!dragged && (!s.k || s.k === 'nea' || s.k === 'trk')) { // chạm vào cạnh → dim cả cạnh
           const seg = hitSeg(sp); if (seg) { p1 = seg[0]; p2 = seg[1]; refreshPrompt(); redraw(); return; }
           if (!realSnap(s)) { setTool('sel'); return; } // chạm chỗ trống (không bắt điểm, không trúng cạnh): thoát về chọn
+        }
+        if (dragged && !realSnap(down.s) && !realSnap(s)) { // nhấn vào cạnh rồi kéo ra thả tay: dim cả cạnh, đặt đường dim ngay chỗ thả (chuột, bút, ngón tay như nhau)
+          const seg = down.seg; if (seg) { p1 = seg[0]; p2 = seg[1]; const { d } = mkDim(toW(sp)); T.place(d); return; }
         }
         if (dragged) { p1 = down.s.p; p2 = s.p; if (dist(p1, p2) < 1e-6) p2 = null; refreshPrompt(); redraw(); return; }
         p1 = s.p; refreshPrompt(); redraw(); return;
@@ -1273,6 +1276,7 @@ function dimTool() {
     draw(c, V) {
       if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { dimGuide(c, d); const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); } }
       else if (p1 && cur && !p2) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(p1), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, p1, cur, 1); }
+      else if (!p1 && pressing && down && down.seg && cur && !realSnap(snapRes) && dist(toS(cur), down.sp) > 12) { p1 = down.seg[0]; p2 = down.seg[1]; const { d } = mkDim(cur); p1 = p2 = null; cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); } // nhấn cạnh kéo ra: thấy dim cả cạnh
       else if (!p1 && pressing && down && cur && dist(down.s.p, cur) > 1e-6 && !last) { const a0 = down.s.p; c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(a0), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, a0, cur, 1); } // đặt bút kéo là thấy nét dim
       else if (last && cur && realSnap(snapRes)) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
       for (const p of [p1, p2]) if (p) { const s = toS(p); c.fillStyle = C_PRE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); }
