@@ -3,6 +3,7 @@ import * as G from './hinh.js';
 import { readDxf, writeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids } from './thu-vien.js';
+import { canBool, boolOp } from './khoi.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
 const $ = (id) => document.getElementById(id);
@@ -1379,6 +1380,9 @@ function updCtx() {
     $('ctx').classList.toggle('locked', lk);
     const lb = $('ctx').querySelector('[data-cmd="lock"]'); lb.classList.toggle('on', lk); lb.title = lk ? 'Mở khoá' : 'Khoá (chống chạm nhầm)'; 
     lb.querySelector('svg').innerHTML = lk ? '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' : '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.8"/>';
+    const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean);
+    const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]);
+    for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !bOk;
     const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
 }
@@ -1395,6 +1399,17 @@ function dupSel() {
 $('ctx').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cmd]'); if (!b) return;
   const c = b.dataset.cmd;
+  if (c.startsWith('b-')) { // gộp / trừ / cắt / giao / tách
+    const es = selEnts(), ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); if (ord.length !== 2) return;
+    let r; try { r = boolOp(c.slice(2), ord[0], ord[1]); } catch (err) { toast('Không tính được hình này'); return; }
+    if (!r) return;
+    snapshot(); const dset = new Set(r.del); doc.ents = doc.ents.filter((x) => !dset.has(x.id));
+    const nids = []; for (const n of r.add) { const e = addEnt(n); nids.push(e.id); }
+    if (c === 'b-trim') nids.unshift(ord[0].id);
+    sel = new Set(nids); afterChange(); refreshPrompt(); redraw();
+    toast(!r.add.length ? 'Không còn gì sau khi ' + b.querySelector('i').textContent.toLowerCase() : `${b.querySelector('i').textContent}: ra ${r.add.length} hình`);
+    return;
+  }
   if (c === 'lock') { const es = selEnts(), lk = !es.every((e) => e.lk); snapshot(); for (const e of es) { const n = { ...e }; if (lk) n.lk = 1; else delete n.lk; replaceEnt(e, n); } afterChange(); redraw(); toast(lk ? 'Đã khoá, không kéo hay sửa nhầm được nữa' : 'Đã mở khoá'); return; }
   if (selEnts().every((e) => e.lk)) { toast('Đang khoá, bấm Mở khoá trước'); return; }
   if (c === 'dup') { dupSel(); return; }
