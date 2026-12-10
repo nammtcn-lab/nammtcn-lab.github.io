@@ -1313,7 +1313,15 @@ function posRing() {
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd; el.querySelector('[data-r="copy"]').hidden = allDim;
   { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ord.length === 2 && canBool(ord[0], ord[1]);
-    const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk; if (uOk) put('union', cxm, a[1] - m); } // gộp: ngay trên hình, đối diện nút xoay
+    const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk; // gộp: ngay trên hình, đối diện nút xoay
+    // nhóm / bỏ nhóm: nút tròn ngay trên hình
+    const gb = el.querySelector('[data-r="grp"]'), gids = new Set(es.map((e) => e.gid || 0)), inGrp = es.some((e) => e.gid), oneGrp = gids.size === 1 && inGrp;
+    const gOk = !ringDrag && (es.length >= 2 || inGrp); gb.hidden = !gOk;
+    if (gOk) { const ung = oneGrp; gb.dataset.mode = ung ? 'ungrp' : 'grp'; gb.title = ung ? 'Bỏ nhóm' : 'Nhóm tạm: chạm 1 món là chọn cả nhóm';
+      const ic = ung ? '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>' : '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>';
+      if (gb.dataset.ic !== gb.dataset.mode) { gb.querySelector('svg').innerHTML = ic; gb.dataset.ic = gb.dataset.mode; } }
+    const sp2 = lastPT === 'touch' ? 24 : 21;
+    if (uOk && gOk) { put('union', cxm - sp2, a[1] - m); put('grp', cxm + sp2, a[1] - m); } else if (uOk) put('union', cxm, a[1] - m); else if (gOk) put('grp', cxm, a[1] - m); }
   el.querySelector('[data-r="cut"]').hidden = !allDim; if (allDim) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.some((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
@@ -1323,6 +1331,7 @@ function posRing() {
   put('lay', cxm, small ? a[1] - m : cym);
 }
 function ringAct(k) {
+  if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
   if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   if (k === 'del') { snapshot(); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
@@ -1401,8 +1410,7 @@ function updCtx() {
     const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]);
     for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !bOk;
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
-    $('ctx').querySelector('[data-cmd="grp"]').hidden = es.length < 2 || oneGrp || lk;
-    $('ctx').querySelector('[data-cmd="ungrp"]').hidden = !es.some((e) => e.gid) || lk;
+    $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
     $('ctx').querySelector('[data-cmd="mkblk"]').hidden = lk || !es.length || (es.length === 1 && es[0].t === 'blk');
     const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
