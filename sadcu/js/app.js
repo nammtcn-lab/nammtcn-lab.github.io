@@ -623,7 +623,7 @@ function selTool() {
         updCtx(); refreshPrompt(); redraw(); return;
       }
       if (s.mode === 'drag') {
-        hide.clear(); smartG = null;
+        hide.clear(); smartG = null; smartGap = null;
         if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); afterChange(); }
         redraw(); return;
       }
@@ -1057,7 +1057,7 @@ function dimOffsetSnap(d, q) {
   return { q: add(ref, mul(n, off)), off: Math.abs(off), snapped };
 }
 function dimTool() {
-  let p1 = null, p2 = null, cur = null, down = null, mode = 'auto', chain = true, last = null;
+  let pressing = false, p1 = null, p2 = null, cur = null, down = null, mode = 'auto', chain = true, last = null;
   const autoAn = (a, b, q) => {
     if (mode === 'h') return 0; if (mode === 'v') return Math.PI / 2; if (mode === 'al') return ang(sub(b, a));
     const dx = Math.abs(b[0] - a[0]), dy = Math.abs(b[1] - a[1]);
@@ -1079,12 +1079,13 @@ function dimTool() {
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm thẳng vào một cạnh' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
     },
-    down(sp) { down = { sp, s: snapAt(sp, T.base) }; },
+    down(sp) { down = { sp, s: snapAt(sp, T.base) }; pressing = true; },
     move(sp) {
       if (p1 && p2) { cur = toW(sp); snapRes = null; } else { snapRes = snapAt(sp, T.base); cur = snapRes.p; }
       redraw();
     },
     up(sp) {
+      pressing = false;
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
       if (last && !p1) { // nối tiếp: chỉ khi chạm vào điểm bắt được, chạm chỗ trống là ngắt
         const s0 = snapAt(sp);
@@ -1120,6 +1121,7 @@ function dimTool() {
     draw(c, V) {
       if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { dimGuide(c, d); const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); } }
       else if (p1 && cur && !p2) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(p1), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, p1, cur, 1); }
+      else if (!p1 && pressing && down && cur && dist(down.s.p, cur) > 1e-6 && !last) { const a0 = down.s.p; c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(a0), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, a0, cur, 1); } // đặt bút kéo là thấy nét dim
       else if (last && cur && realSnap(snapRes)) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
       for (const p of [p1, p2]) if (p) { const s = toS(p); c.fillStyle = C_PRE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); }
     },
@@ -1283,7 +1285,30 @@ function filletTool({ e, i }) {
 
 // ---------- đường gióng kiểu Figma khi Move ----------
 let smartG = null; // [{x}|{y}, from, to]
+// dời bằng nút dời: khoá theo trục X hoặc Y (hít đỉnh / cạnh vẫn được), và hiện số khoảng cách tới vật gần nhất hai bên
+let smartGap = null;
 function smartMove(ents, d0) {
+  const dl = Math.abs(d0[0]) >= Math.abs(d0[1]) ? [d0[0], 0] : [0, d0[1]], hz = Math.abs(d0[0]) >= Math.abs(d0[1]);
+  const d = smartMove0(ents, dl);
+  const bb = selBB(ents), ids = new Set(ents.map((e) => e.id)), nb = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]];
+  const va = toW([0, H]), vb = toW([W, 0]); let lo = null, hi = null;
+  for (const e of doc.ents) {
+    if (ids.has(e.id) || !visible(e) || e.t === 'dim' || e.t === 'text') continue; const o = info(e).bb;
+    if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue;
+    if (hz) { if (o[3] <= nb[1] || o[1] >= nb[3]) continue; // phải chồng nhau theo Y
+      if (o[2] <= nb[0] + 1e-6 && (!lo || o[2] > lo.v)) lo = { v: o[2], y: [Math.max(o[1], nb[1]), Math.min(o[3], nb[3])] };
+      if (o[0] >= nb[2] - 1e-6 && (!hi || o[0] < hi.v)) hi = { v: o[0], y: [Math.max(o[1], nb[1]), Math.min(o[3], nb[3])] };
+    } else { if (o[2] <= nb[0] || o[0] >= nb[2]) continue;
+      if (o[3] <= nb[1] + 1e-6 && (!lo || o[3] > lo.v)) lo = { v: o[3], x: [Math.max(o[0], nb[0]), Math.min(o[2], nb[2])] };
+      if (o[1] >= nb[3] - 1e-6 && (!hi || o[1] < hi.v)) hi = { v: o[1], x: [Math.max(o[0], nb[0]), Math.min(o[2], nb[2])] };
+    }
+  }
+  smartGap = [];
+  if (hz) { if (lo) { const y = (lo.y[0] + lo.y[1]) / 2; smartGap.push([[lo.v, y], [nb[0], y]]); } if (hi) { const y = (hi.y[0] + hi.y[1]) / 2; smartGap.push([[nb[2], y], [hi.v, y]]); } }
+  else { if (lo) { const x = (lo.x[0] + lo.x[1]) / 2; smartGap.push([[x, lo.v], [x, nb[1]]]); } if (hi) { const x = (hi.x[0] + hi.x[1]) / 2; smartGap.push([[x, nb[3]], [x, hi.v]]); } }
+  return d;
+}
+function smartMove0(ents, d0) {
   const bb = selBB(ents), ids = new Set(ents.map((e) => e.id)), tol = (lastPT === 'touch' ? 12 : 8) / view.z;
   let d = [d0[0], d0[1]];
   const mx = [bb[0], (bb[0] + bb[2]) / 2, bb[2]], my = [bb[1], (bb[1] + bb[3]) / 2, bb[3]];
@@ -1336,6 +1361,7 @@ function smartMove(ents, d0) {
 }
 let smartPts = null, smartHit = null, smartEdge = null;
 function drawSmart(c) {
+  if (smartGap) for (const [a, b] of smartGap) if (dist(a, b) > 1e-6) { const sa = toS(a), sb = toS(b); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(sa[0], sa[1]); c.lineTo(sb[0], sb[1]); c.stroke(); c.restore(); label(c, (sa[0] + sb[0]) / 2, (sa[1] + sb[1]) / 2 - 16, fmtNum(dist(a, b)), { bg: 'rgba(192,38,211,.92)' }); }
   if (ringDrag && smartPts) { c.save(); c.strokeStyle = C_SNAP(); c.lineWidth = 1; for (const p of smartPts) { const s = toS(p); c.strokeRect(s[0] - 3.5, s[1] - 3.5, 7, 7); } if (smartHit) { const s = toS(smartHit); c.lineWidth = 2; c.strokeRect(s[0] - 7, s[1] - 7, 14, 14); } if (smartEdge) { const a = toS(smartEdge[0]), b = toS(smartEdge[1]); c.lineWidth = 3; c.globalAlpha = 0.8; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } c.restore(); }
   if (!smartG || !smartG.length) return;
   c.save(); c.strokeStyle = '#ff3d81'; c.lineWidth = 1; c.setLineDash([]);
@@ -1438,7 +1464,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartPts = smartHit = smartEdge = null; hide.clear();
+    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear();
     if (!r.moved) { ringAct(k); redraw(); return; }
     if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); afterChange(); }
     redraw();
