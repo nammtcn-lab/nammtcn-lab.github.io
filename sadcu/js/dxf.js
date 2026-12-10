@@ -227,6 +227,12 @@ export const LTYPES = {
   dash: { name: 'SAD_DASH', desc: 'Net dut __ __ __', pat: [3, -1.5] },
   dot: { name: 'SAD_DOT', desc: 'Net cham . . . .', pat: [0, -1] },
   dashdot: { name: 'SAD_DASHDOT', desc: 'Net truc __ . __ .', pat: [6, -1.2, 0, -1.2] },
+  hidden: { name: 'SAD_HIDDEN', desc: 'Net khuat _ _ _ _', pat: [1.5, -0.8] },
+  dashlong: { name: 'SAD_DASHLONG', desc: 'Net gach dai ____ ____', pat: [8, -2] },
+  center: { name: 'SAD_CENTER', desc: 'Net tam ____ _ ____ _', pat: [9, -1.5, 2, -1.5] },
+  phantom: { name: 'SAD_PHANTOM', desc: 'Gach dai 2 cham ____ . . ____', pat: [9, -1.2, 0, -1.2, 0, -1.2] },
+  dashdotdot: { name: 'SAD_DASHDOT2', desc: 'Gach 2 cham __ . . __', pat: [4, -1, 0, -1, 0, -1] },
+  dotdense: { name: 'SAD_DOT2', desc: 'Cham day . . . . . .', pat: [0, -0.5] },
 };
 function encode(s) { // AC1015: ký tự ngoài ASCII viết dạng \U+XXXX
   let o = '';
@@ -339,7 +345,7 @@ export function writeDxf(doc, opts = {}) {
   const ent = (type, owner, layer, sub2, e) => {
     w(0, type); w(5, hnd()); w(330, owner); w(100, 'AcDbEntity'); w(8, encode(layer || '0'));
     if (e) {
-      if (e.lt) { w(6, LTYPES[e.lt].name); w(48, e.ltsc || sc); }
+      if (e.lt && LTYPES[e.lt]) { w(6, LTYPES[e.lt].name); w(48, (e.ltsc || sc) * (e.lts || 1)); }
       if (e.ci != null) w(62, e.ci);
       if (e.tc != null) w(420, e.tc);
       if (e.lw) w(370, Math.round(e.lw * 100));

@@ -1,0 +1,88 @@
+// Bộ ký hiệu bản vẽ (theo mẫu ký hiệu Nam gửi): cao độ, trục, mũi tên, tag, ký hiệu mặt cắt / chi tiết, khung tên…
+// u = 1 mm giấy theo tỷ lệ bản vẽ (block tự to nhỏ theo 1/50, 1/100…). Chữ sửa được: e.s, nhiều chữ cách nhau bằng "|".
+// Kid có sf = tô đặc bằng màu nét (xuất DXF là HATCH SOLID); text có b = chữ đậm.
+const TAU = Math.PI * 2;
+const L = (x0, y0, x1, y1, lt) => ({ t: 'line', a: [x0, y0], b: [x1, y1], ...(lt ? { lt } : {}) });
+const C = (x, y, r) => ({ t: 'circle', c: [x, y], r });
+const P = (pts, cl = true, f) => ({ t: 'pl', v: pts.map(([x, y]) => [x, y, 0, 0]), cl, ...(f ? { sf: 1, hatch: 'SOLID' } : {}) });
+const Rc = (x0, y0, x1, y1, f, r = 0) => ({ t: 'rect', o: [Math.min(x0, x1), Math.min(y0, y1)], w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), a: 0, k: 0, r, ...(f ? { sf: 1, hatch: 'SOLID' } : {}) });
+const T = (x, y, h, s, at, b) => ({ t: 'text', p: [x, y], h, a: 0, s, at, ...(b ? { b: 1 } : {}) });
+const arc = (cx, cy, r, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const t = a0 + (a1 - a0) * i / n; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; });
+const pie = (cx, cy, r, a0, a1) => P([[cx, cy], ...arc(cx, cy, r, a0, a1)], true, true);
+const poly = (n, r, a0 = Math.PI / 2, cx = 0, cy = 0) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos(a0 + i * TAU / n), cy + r * Math.sin(a0 + i * TAU / n)]);
+const S = (e, k) => { const d = DEF[k] || ''; const v = (e.s != null ? String(e.s) : d).split('|'), dv = d.split('|'); return dv.map((x, i) => v[i] != null ? v[i] : x); };
+// mốc cao độ: tròn có 2 góc tô đen
+const moc = (x, y, r) => [C(x, y, r), pie(x, y, r, 0, Math.PI / 2), pie(x, y, r, Math.PI, Math.PI * 1.5)];
+// bong bóng chia đôi: chữ trên / chữ dưới
+const bub2 = (x, y, r, a, b, u) => [C(x, y, r), L(x - r, y, x + r, y), T(x, y + r * 0.42, 2.6 * u, a, 'mc'), T(x, y - r * 0.45, 2 * u, b, 'mc')];
+
+export const DEF = {
+  'cao-do-tang': 'LEVEL 1|±0.000', 'cote-ffl': 'FFL|±0.000', 'cote-fcl': 'FCL', 'cao-do-tran': '300', 'cao-do-moc': '±0.000',
+  'truc-doc': '1', 'truc-ngang': 'A', 'cl': '', 'ghi-chu-vung': 'Notes',
+  'tag-tron': '01', 'tag-luc-giac': '01', 'tag-ghim': '01', 'tag-thoi': '01', 'tag-vuong': '01', 'tag-tam-giac': '01', 'tag-vien': '01', 'tag-luc-dai': '01', 'tag-bo-goc': '01',
+  'mc-mui': 'A|A.XX', 'mc-bon-huong': 'A.XX|1|2|3|4', 'mc-tron': 'A|A.XX', 'mc-co': '1', 'mc-tam-giac': '1|A.XX', 'mc-goc-trai': 'A|A.XX', 'mc-goc-phai': 'A|A.XX', 'mc-typ': '1|A.XX', 'mc-co-2': '1',
+  'ten-trang': 'A|PAGE NAME 1|SCALE: 1/100', 'ten-chi-tiet': '1|A.69|DETAIL 1|NAME OF DETAIL', 'ten-ban-ve': 'DRAWING TITLE|MAIN TITLE', 'o-phong': 'ROOM|101|69.96',
+};
+
+export const KY_HIEU = {
+  // thước tỷ lệ 0 – 5 – 10 m, kích thước thật (đo được trên bản vẽ)
+  'thuoc-tl': (w, d, e) => { const u = e.u, h = 1.6 * u, o = [Rc(0, 0, 10000, -h)]; for (let i = 0; i < 5; i++) o.push(Rc(i * 1000, i % 2 ? -h / 2 : 0, (i + 1) * 1000, i % 2 ? -h : -h / 2, true)); o.push(Rc(5000, 0, 10000, -h, true)); for (const [x, s] of [[0, '0'], [5000, '5'], [10000, '10']]) o.push(T(x, 1.2 * u, 3 * u, s, 'bc', 1)); return o; },
+  'la-ban': (w, d, e) => { const u = e.u, r = 11 * u; return [C(0, 0, r), L(-r, 0, r, 0), L(0, -r, 0, 0), Rc(-0.9 * u, 0, 0.9 * u, r, true), T(4.4 * u, 3 * u, 5 * u, 'N', 'mc', 1)]; },
+  'moc-cao-do': (w, d, e) => moc(0, 0, 2.2 * e.u),
+  'cao-do-tang': (w, d, e) => { const u = e.u, [a, b] = S(e, 'cao-do-tang'); return [...moc(0, 0, 1.4 * u), L(-2.2 * u, 0, 2.2 * u, 0), L(0, -2.2 * u, 0, 2.2 * u), L(2.6 * u, 0, 30 * u, 0, 'dash'), T(2.6 * u, 1.2 * u, 2.2 * u, a, 'bl', 1), T(2.6 * u, -1.2 * u, 2 * u, b, 'tl')]; },
+  'cote-ffl': (w, d, e) => { const u = e.u, [a, b] = S(e, 'cote-ffl'); return [P([[0, 0], [-1.6 * u, 2.4 * u], [1.6 * u, 2.4 * u]]), L(-1.6 * u, 0, 28 * u, 0, 'dash'), T(-1.6 * u, 3.4 * u, 2 * u, a, 'bl', 1), T(4.5 * u, 3.4 * u, 2 * u, b, 'bl')]; },
+  'cote-fcl': (w, d, e) => { const u = e.u, [a] = S(e, 'cote-fcl'); return [L(-2.4 * u, 0, 2.4 * u, 0), P([[0, 0], [-1.6 * u, -2.4 * u], [1.6 * u, -2.4 * u]]), T(0, -3.4 * u, 2 * u, a, 'tc', 1)]; },
+  'cao-do-tran': (w, d, e) => { const u = e.u, [a] = S(e, 'cao-do-tran'), r = 1.6 * u; return [L(-r * 1.6, 0, r * 2, 0), P([...arc(0, 0, r, Math.PI, TAU)], true, true), T(r * 1.4, 0.8 * u, 2.2 * u, a, 'bl')]; },
+  'cao-do-moc': (w, d, e) => { const u = e.u, [a] = S(e, 'cao-do-moc'); return [...moc(0, 0, 1.8 * u), T(3 * u, 0, 2.2 * u, a, 'ml')]; },
+  'truc-doc': (w, d, e) => { const u = e.u, [a] = S(e, 'truc-doc'), r = 4.5 * u; return [C(0, 0, r), T(0, 0, 3.4 * u, a, 'mc'), L(0, -r, 0, -r - 40 * u, 'center')]; },
+  'truc-ngang': (w, d, e) => { const u = e.u, [a] = S(e, 'truc-ngang'), r = 4.5 * u; return [C(0, 0, r), T(0, 0, 3.4 * u, a, 'mc'), L(-r, 0, -r - 40 * u, 0, 'center')]; },
+  'chi-huong': (w, d, e) => { const u = e.u; return [P([[0, 0], [-2.4 * u, 2.6 * u], [2.4 * u, 2.6 * u]], true, true)]; },
+  'cl': (w, d, e) => { const u = e.u; return [T(-0.6 * u, 0.4 * u, 6 * u, 'C', 'mc', 1), T(0.9 * u, -0.8 * u, 6 * u, 'L', 'mc', 1), L(0, 5 * u, 0, 22 * u, 'center'), L(0, -5 * u, 0, -22 * u, 'center')]; },
+  'net-gay': (w, d, e) => { const u = e.u; return [P([[-20 * u, 0], [-1.2 * u, 0], [-0.4 * u, 1.6 * u], [0.4 * u, -1.6 * u], [1.2 * u, 0], [20 * u, 0]], false)]; },
+  'mat-dat': (w, d, e) => { const u = e.u, o = [L(-16 * u, 0, 16 * u, 0), P([[6 * u, 0], [4.4 * u, 2.4 * u], [7.6 * u, 2.4 * u]]), L(6 * u, 2.4 * u, 6 * u, 3.6 * u)]; for (let x = -15 * u; x < 16 * u; x += 1.6 * u) o.push(L(x, 0, Math.max(x - 3 * u, -16 * u), x - 3 * u < -16 * u ? -(x + 16 * u) : -3 * u)); return o; },
+  'mui-ten': (w, d, e) => { const u = e.u; return [L(0, 0, 24 * u, 0), P([[0, 0], [2.8 * u, 0.9 * u], [2.8 * u, -0.9 * u]], true, true)]; },
+  'mui-ten-cham': (w, d, e) => { const u = e.u; return [L(0, 0, 24 * u, 0), P([[24 * u, 0], [21.2 * u, 0.9 * u], [21.2 * u, -0.9 * u]], true, true), P(arc(0, 0, 0.5 * u, 0, TAU, 12), true, true)]; },
+  'mui-ten-2': (w, d, e) => { const u = e.u; return [L(0, 0, 24 * u, 0), P([[0, 0], [2.8 * u, 0.9 * u], [2.8 * u, -0.9 * u]], true, true), P([[24 * u, 0], [21.2 * u, 0.9 * u], [21.2 * u, -0.9 * u]], true, true)]; },
+  'cham-cham': (w, d, e) => { const u = e.u; return [L(0, 0, 24 * u, 0), P(arc(0, 0, 0.5 * u, 0, TAU, 12), true, true), P(arc(24 * u, 0, 0.5 * u, 0, TAU, 12), true, true)]; },
+  'ucs': (w, d, e) => { const u = e.u; return [C(0, 0, 1.2 * u), L(0, 1.2 * u, 0, 8 * u), P([[0, 9.4 * u], [-0.8 * u, 7 * u], [0.8 * u, 7 * u]], true, true), L(1.2 * u, 0, 8 * u, 0), P([[9.4 * u, 0], [7 * u, 0.8 * u], [7 * u, -0.8 * u]], true, true)]; },
+  'ghi-chu-vung': (w, d, e) => { const u = e.u, [a] = S(e, 'ghi-chu-vung'); return [{ ...Rc(-6 * u, -5 * u, 6 * u, 5 * u, false, 2 * u), lt: 'dash' }, L(6 * u, 0, 16 * u, 0), P([[6 * u, 0], [8.4 * u, 0.8 * u], [8.4 * u, -0.8 * u]], true, true), T(17 * u, 0, 2.2 * u, a, 'ml')]; },
+  // tag
+  'tag-tron': (w, d, e) => { const u = e.u; return [C(0, 0, 3.4 * u), T(0, 0, 2.2 * u, S(e, 'tag-tron')[0], 'mc')]; },
+  'tag-luc-giac': (w, d, e) => { const u = e.u; return [P(poly(6, 3.6 * u, 0)), T(0, 0, 2.2 * u, S(e, 'tag-luc-giac')[0], 'mc')]; },
+  'tag-ghim': (w, d, e) => { const u = e.u, r = 3.2 * u; return [P([[-r, r], [r, r], [r, -r * 0.5], [0, -r * 1.2], [-r, -r * 0.5]]), L(0, -r * 1.2, 0, -r * 3.6), T(0, r * 0.15, 2.2 * u, S(e, 'tag-ghim')[0], 'mc')]; },
+  'tag-thoi': (w, d, e) => { const u = e.u, r = 4.2 * u; return [P(poly(4, r)), L(0, -r, 0, -r * 2.4), T(0, 0, 2.2 * u, S(e, 'tag-thoi')[0], 'mc')]; },
+  'tag-vuong': (w, d, e) => { const u = e.u, r = 2.8 * u; return [Rc(-r, -r, r, r), T(0, 0, 2.2 * u, S(e, 'tag-vuong')[0], 'mc')]; },
+  'tag-tam-giac': (w, d, e) => { const u = e.u, r = 4.4 * u; return [P(poly(3, r, -Math.PI / 2)), T(0, r * 0.18, 2 * u, S(e, 'tag-tam-giac')[0], 'mc')]; },
+  'tag-vien': (w, d, e) => { const u = e.u; return [Rc(-4.6 * u, -2.6 * u, 4.6 * u, 2.6 * u, false, 2.6 * u), T(0, 0, 2.2 * u, S(e, 'tag-vien')[0], 'mc')]; },
+  'tag-luc-dai': (w, d, e) => { const u = e.u, a = 4.8 * u, b = 2.4 * u, c = 2.6 * u; return [P([[-a, 0], [-a + b, c], [a - b, c], [a, 0], [a - b, -c], [-a + b, -c]]), T(0, 0, 2.2 * u, S(e, 'tag-luc-dai')[0], 'mc')]; },
+  'tag-bo-goc': (w, d, e) => { const u = e.u; return [Rc(-3.4 * u, -3 * u, 3.4 * u, 3 * u, false, 1.4 * u), T(0, 0, 2.2 * u, S(e, 'tag-bo-goc')[0], 'mc')]; },
+  // ký hiệu mặt cắt / mặt đứng / chi tiết
+  'mc-mui': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-mui'); return [...bub2(0, 0, r, a, b, u), P([[-r * 1.6, 0], [0, r * 1.9], [r * 1.6, 0], ...arc(0, 0, r, 0, Math.PI, 12)], true, true), L(r, 0, r + 16 * u, 0)]; },
+  'mc-bon-huong': (w, d, e) => { const u = e.u, r = 5 * u, [m, n1, n2, n3, n4] = S(e, 'mc-bon-huong'), o = [C(0, 0, r), T(0, 0, 2.2 * u, m, 'mc')];
+    for (const [ang, s, dx, dy] of [[Math.PI / 2, n3, 0, 1], [0, n2, 1, 0], [-Math.PI / 2, n4, 0, -1], [Math.PI, n1, -1, 0]]) {
+      const tip = [Math.cos(ang) * r * 1.55, Math.sin(ang) * r * 1.55], a1 = [Math.cos(ang + 0.7) * r, Math.sin(ang + 0.7) * r], a2 = [Math.cos(ang - 0.7) * r, Math.sin(ang - 0.7) * r];
+      o.push(P([a2, tip, a1, ...arc(0, 0, r, ang + 0.7, ang - 0.7, 6)], true, true), T(tip[0] + dx * 2.2 * u, tip[1] + dy * 2.2 * u, 2.2 * u, s, 'mc'));
+    } return o; },
+  'mc-tron': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-tron'); return [...bub2(0, 0, r, a, b, u), L(r, 0, r + 16 * u, 0)]; },
+  'mc-co': (w, d, e) => { const u = e.u, [a] = S(e, 'mc-co'); return [P([[0, 4 * u], [-8 * u, 0], [0, -4 * u]]), L(0, 6 * u, 0, -6 * u), T(-2.6 * u, 0, 2.2 * u, a, 'mc')]; },
+  'mc-co-2': (w, d, e) => { const u = e.u, [a] = S(e, 'mc-co-2'); return [P([[0, 4 * u], [-8 * u, 0], [0, -4 * u]]), L(-8 * u, 0, -16 * u, 0), T(-2.6 * u, 0, 2.2 * u, a, 'mc')]; },
+  'mc-tam-giac': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-tam-giac'); return [...bub2(0, 0, r, a, b, u), P([[-r * 1.6, 0], [0, r * 1.9], [r * 1.6, 0]], false), L(r * 1.6, 0, r + 16 * u, 0)]; },
+  'mc-goc-trai': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-goc-trai'); return [...bub2(0, 0, r, a, b, u), P([[-r * 0.7, r * 0.72], [-r * 0.15, r * 1.75], ...arc(0, 0, r, Math.PI * 0.42, Math.PI * 0.75, 6)], true, true)]; },
+  'mc-goc-phai': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-goc-phai'); return [...bub2(0, 0, r, a, b, u), P([[r * 0.7, r * 0.72], [r * 0.15, r * 1.75], ...arc(0, 0, r, Math.PI * 0.58, Math.PI * 0.25, 6)], true, true)]; },
+  'mc-typ': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-typ'); return [T(-r - 1.4 * u, 0, 2 * u, 'TYP.', 'mr'), ...bub2(0, 0, r, a, b, u), L(r, 0, r + 16 * u, 0)]; },
+  // khung tên
+  'ten-trang': (w, d, e) => { const u = e.u, [a, b, c] = S(e, 'ten-trang'), r = 5 * u; return [C(0, 0, r), T(0, 0, 3.4 * u, a, 'mc'), T(r + 3 * u, 1.4 * u, 4 * u, b, 'bl', 1), L(r + 3 * u, 0, r + 50 * u, 0), T(r + 3 * u, -1.4 * u, 2.4 * u, c, 'tl')]; },
+  'ten-chi-tiet': (w, d, e) => { const u = e.u, [a, b, c, n] = S(e, 'ten-chi-tiet'), r = 5 * u; return [...bub2(0, 0, r, a, b, u), T(r + 3 * u, 1.4 * u, 3.4 * u, c, 'bl', 1), L(r + 3 * u, 0, r + 40 * u, 0), T(r + 3 * u, -1.4 * u, 2.4 * u, n, 'tl')]; },
+  'ten-ban-ve': (w, d, e) => { const u = e.u, [a, b] = S(e, 'ten-ban-ve'), W = 30 * u; return [Rc(-W, 0, W, 6 * u), Rc(-W, -16 * u, W, 0), T(0, 3 * u, 3 * u, a, 'mc', 1), T(0, -8 * u, 5 * u, b, 'mc', 1)]; },
+  'o-phong': (w, d, e) => { const u = e.u, [a, b, c] = S(e, 'o-phong'), W = 9 * u, h = 4.4 * u; return [Rc(-W, -h, W, h), L(-W, 0, W, 0), L(0, -h, 0, 0), T(0, h / 2, 2.4 * u, a, 'mc', 1), T(-W / 2, -h / 2, 2.2 * u, b, 'mc'), T(W / 2, -h / 2, 2.2 * u, c, 'mc')]; },
+};
+
+export const KY_HIEU_LIST = [
+  ['la-ban', 'La bàn'], ['thuoc-tl', 'Thước tỷ lệ 10 m'], ['moc-cao-do', 'Mốc cao độ'], ['cao-do-tang', 'Cao độ tầng'], ['cote-ffl', 'Cote sàn FFL'], ['cote-fcl', 'Cote trần FCL'],
+  ['cao-do-tran', 'Cao độ trần'], ['cao-do-moc', 'Cao độ có mốc'], ['truc-doc', 'Trục đứng'], ['truc-ngang', 'Trục ngang'], ['chi-huong', 'Tam giác chỉ'], ['cl', 'Đường tâm CL'],
+  ['net-gay', 'Nét gãy'], ['mat-dat', 'Mặt đất'], ['mui-ten', 'Mũi tên'], ['mui-ten-cham', 'Mũi tên chấm'], ['mui-ten-2', 'Mũi tên 2 đầu'], ['cham-cham', 'Hai đầu chấm'],
+  ['ucs', 'Trục toạ độ'], ['ghi-chu-vung', 'Ghi chú vùng'],
+  ['tag-tron', 'Tag tròn'], ['tag-luc-giac', 'Tag lục giác'], ['tag-ghim', 'Tag ghim'], ['tag-thoi', 'Tag thoi'], ['tag-vuong', 'Tag vuông'], ['tag-tam-giac', 'Tag tam giác'], ['tag-vien', 'Tag viên'], ['tag-luc-dai', 'Tag lục giác dài'], ['tag-bo-goc', 'Tag bo góc'],
+  ['mc-mui', 'Mặt cắt mũi'], ['mc-bon-huong', 'Mặt đứng 4 hướng'], ['mc-tron', 'Ký hiệu chi tiết'], ['mc-co', 'Cờ mặt cắt'], ['mc-tam-giac', 'Mặt cắt tam giác'], ['mc-goc-trai', 'Hướng nhìn trái'], ['mc-goc-phai', 'Hướng nhìn phải'], ['mc-typ', 'Chi tiết TYP.'], ['mc-co-2', 'Cờ mặt cắt 2'],
+  ['ten-trang', 'Tên trang'], ['ten-chi-tiet', 'Tên chi tiết'], ['ten-ban-ve', 'Khung tên bản vẽ'], ['o-phong', 'Ô tên phòng'],
+];

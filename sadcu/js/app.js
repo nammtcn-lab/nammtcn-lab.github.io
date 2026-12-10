@@ -2,7 +2,7 @@
 import * as G from './hinh.js';
 import { readDxf, writeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
-import { LIB, ITEM, blkKids, setBlockSource, userItem } from './thu-vien.js';
+import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF } from './thu-vien.js';
 import { canBool, boolOp } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 
@@ -69,7 +69,7 @@ function undo() {
 }
 function redo() { if (!fut.length) return; hist.push(JSON.stringify(doc)); doc = JSON.parse(fut.pop()); sel.clear(); cache = new WeakMap(); afterChange(); }
 function afterChange() { hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : { c: 7, on: true, lw: 0 })) }; }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
@@ -192,12 +192,12 @@ function drawLeader(c, V, e, color, lw) {
   const S = A.map((q) => V.T(q)); c.beginPath(); c.moveTo(S[0][0], S[0][1]); c.lineTo(S[1][0], S[1][1]); c.lineTo(S[2][0], S[2][1]); c.closePath(); c.fill();
   c.restore();
 }
-function drawText(c, V, p, h, a, s, at, color) {
+function drawText(c, V, p, h, a, s, at, color, bold) {
   const hp = h * V.k; if (hp < 1.2) return;
   const lines = String(s).split('\n');
   const q = V.T(p);
   c.save(); c.translate(q[0], q[1]); c.rotate(-(a || 0));
-  c.fillStyle = color; c.font = `${hp}px "Be Vietnam Pro", Arial`; c.textBaseline = 'alphabetic';
+  c.fillStyle = color; c.font = `${bold ? '700 ' : ''}${hp}px "Be Vietnam Pro", Arial`; c.textBaseline = 'alphabetic';
   const hz = (at || 'bl')[1], vt = (at || 'bl')[0];
   c.textAlign = hz === 'c' ? 'center' : hz === 'r' ? 'right' : 'left';
   const th = hp * (1 + (lines.length - 1) * 1.45);
@@ -216,7 +216,7 @@ function drawEnt(c, V, e, o = {}) {
   const lw = o.lwpx != null ? o.lwpx : (V.lwmm ? Math.max(lwOf(e) || 0.13, 0.09) * V.lwmm : (lwOf(e) > 0.2 ? lwOf(e) * 7 : 1));
   c.lineWidth = lw + (o.extra || 0);
   if (e.t === 'blk') { for (const k of info(e).kids) drawEnt(c, V, k, { ...o, color, lwpx: lw }); return; }
-  if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, e.s, e.at, color); return; }
+  if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, e.s, e.at, color, e.b); return; }
   if (e.t === 'dim') {
     const g = info(e).g || dimGeo(e);
     c.setLineDash([]); c.beginPath();
@@ -228,7 +228,8 @@ function drawEnt(c, V, e, o = {}) {
     drawText(c, V, g.text.p, g.text.h, g.text.a, g.text.s, 'mc', color);
     return;
   }
-  const hk = hatchOf(e);
+  if (e.sf) { const Rg = ringOf(info(e).segs); if (Rg.length > 2) { c.beginPath(); Rg.forEach((a, i) => { const p = V.T(a); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.closePath(); c.fill(); } }
+  const hk = e.sf ? null : hatchOf(e);
   const HL = doc.layers.HATCH;
   if (hk && (!HL || HL.on !== false)) { // hatch: nét mảnh theo layer HATCH, cắt gọn trong biên
     const L = hatchCached(e, hk), hc = !HL || HL.c === 8 ? (isLight() ? '#6b7280' : '#8a8f98') : aci(HL.c);
@@ -239,7 +240,7 @@ function drawEnt(c, V, e, o = {}) {
     c.restore();
   }
   const lt = o.lt != null ? o.lt : ltOf(e);
-  c.setLineDash(lt ? dashFor(lt, e.ltsc || SET.sc, V.k) : (o.dash || []));
+  c.setLineDash(lt ? dashFor(lt, (e.ltsc || SET.sc) * (e.lts || 1), V.k) : (o.dash || [])); c.lineCap = lt && LTYPES[lt] && LTYPES[lt].pat.includes(0) ? 'round' : 'butt';
   c.beginPath(); pathSegs(c, V, info(e).segs); c.stroke();
   c.setLineDash([]);
 }
@@ -650,7 +651,7 @@ function selTool() {
       }
       if (s.mode === 'ent') {
         const now = performance.now();
-        if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && s.e.k === 'cote'))) { editText(s.e); lastTap = { t: 0 }; return; }
+        if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e); lastTap = { t: 0 }; return; }
         lastTap = { t: now, id: s.e.id };
         if (ev.shiftKey || !s.was) sel.add(s.e.id); else if (s.was) sel.delete(s.e.id);
         updCtx(); refreshPrompt(); redraw();
@@ -1067,13 +1068,13 @@ function placeTool(opts) {
 }
 function thumb(it) {
   const cv = document.createElement('canvas'), S = 64, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
-  const e = it.ann ? { t: 'blk', k: it.k, p: [0, 0], a: 0, u: 10, th: 25, s: '±0.000' } : { t: 'blk', k: it.k, p: [0, 0], a: 0, w: it.w, d: it.d };
+  const e = it.ann ? { t: 'blk', k: it.k, p: [0, 0], a: 0, u: 10, th: 25, ...(it.k === 'cote' ? { s: '±0.000' } : {}) } : { t: 'blk', k: it.k, p: [0, 0], a: 0, w: it.w, d: it.d };
   const kids = blkKids(e); const bb = [Infinity, Infinity, -Infinity, -Infinity];
   for (const k of kids) { const b = info(k).bb; bb[0] = Math.min(bb[0], b[0]); bb[1] = Math.min(bb[1], b[1]); bb[2] = Math.max(bb[2], b[2]); bb[3] = Math.max(bb[3], b[3]); }
   const k = (S - 10) / Math.max(bb[2] - bb[0], bb[3] - bb[1], 1), cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
   const V = { k, T: (p) => [S / 2 + (p[0] - cx) * k, S / 2 - (p[1] - cy) * k] };
   const c = cv.getContext('2d'); c.scale(dpr, dpr); c.lineCap = c.lineJoin = 'round';
-  for (const kk of kids) drawEnt(c, V, kk, { color: '#3b3355', lwpx: 1 });
+  for (const kk of kids) { const { lt, ...q } = kk; void lt; drawEnt(c, V, q, { color: '#3b3355', lwpx: 1 }); } // hình nhỏ: bỏ nét đứt cho dễ nhìn
   return cv;
 }
 let libCat = 0;
@@ -1161,7 +1162,7 @@ function askText(sp, init, done) {
   setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
   ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { micStop(); box.hidden = true; ta.blur(); off(); } ev.stopPropagation(); };
 }
-function editText(e) { const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? '±0.000' : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
+function editText(e) { const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
 
 // ---------- dim ----------
 /* đường gióng dọc theo đường dim, hồng tím, đứt */
@@ -1558,7 +1559,9 @@ function posRing() {
       const ic = ung ? '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>' : '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>';
       if (gb.dataset.ic !== gb.dataset.mode) { gb.querySelector('svg').innerHTML = ic; gb.dataset.ic = gb.dataset.mode; } }
     const sp2 = lastPT === 'touch' ? 24 : 21;
-    if (uOk && gOk) { put('union', cxm - sp2, a[1] - m); put('grp', cxm + sp2, a[1] - m); } else if (uOk) put('union', cxm, a[1] - m); else if (gOk) put('grp', cxm, a[1] - m); }
+    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !allDim && !allWall; cpb.hidden = !cOk;
+    const top = [uOk && 'union', gOk && 'grp', cOk && 'cp2'].filter(Boolean); // hàng nút ngay trên hình
+    top.forEach((k, i) => put(k, cxm + (i - (top.length - 1) / 2) * 2 * sp2, a[1] - m)); }
   el.querySelector('[data-r="cut"]').hidden = !allDim; if (allDim) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
   offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
@@ -1610,6 +1613,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   ev.preventDefault(); ev.stopPropagation(); closePops();
   const k = b.dataset.r;
   if (k === 'cut') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('dimcut'), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
+  if (k === 'cp2') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('xf', { kind: 'copy' }), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k === 'off') { // offset: cũng chờ thả tay rồi mới vào lệnh
     const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('offset'), 0); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
@@ -1655,7 +1659,43 @@ const TOOLS = {
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
-const LT_ORDER = ['', 'dash', 'dot', 'dashdot'];
+const LT_ORDER = ['', 'dash', 'hidden', 'dashlong', 'dot', 'dotdense', 'dashdot', 'center', 'dashdotdot', 'phantom'];
+const LT_NAME = { '': 'Nét liền', dash: 'Nét đứt', hidden: 'Đứt ngắn (khuất)', dashlong: 'Gạch dài', dot: 'Chấm tròn', dotdense: 'Chấm dày', dashdot: 'Chấm gạch (trục)', center: 'Gạch dài gạch ngắn (tâm)', dashdotdot: 'Gạch 2 chấm', phantom: 'Gạch dài 2 chấm' };
+// bảng chọn kiểu nét + tỷ lệ nét (nhân thêm trên tỷ lệ bản vẽ)
+// nét khuất (đứt, chấm) → layer NET-KHUAT 0.18; nét trục / tâm (gạch chấm) → NET-TRUC 0.13 màu đỏ; về nét liền thì trả lại NOI-THAT
+const LT_KHUAT = new Set(['dash', 'hidden', 'dashlong', 'dot', 'dotdense']), LT_TRUC = new Set(['dashdot', 'center', 'dashdotdot', 'phantom']);
+function ltLayer(n, k) {
+  if (!['line', 'pl', 'rect', 'circle', 'arc'].includes(n.t) || n.L === 'TUONG') return;
+  const L = LT_KHUAT.has(k) ? 'NET-KHUAT' : LT_TRUC.has(k) ? 'NET-TRUC' : (n.L === 'NET-KHUAT' || n.L === 'NET-TRUC') ? 'NOI-THAT' : null;
+  if (L && L !== n.L) { n.L = L; ensureLayer(L); delete n.lw; }
+}
+function ltPick(anchor) {
+  const old = $('ltpick'); if (old) { old.remove(); return; }
+  const es0 = () => selEnts().filter((e) => !e.lk && e.t !== 'dim' && e.t !== 'text'); if (!es0().length) return;
+  const box = document.createElement('div'); box.id = 'ltpick'; box.className = 'ltpick';
+  const set = (fn) => { snapshot(); for (const e of es0()) { const n = { ...e }; fn(n); replaceEnt(e, n); } afterChange(); };
+  const cur = () => es0()[0].lt || '';
+  const rows = document.createElement('div'); rows.className = 'lt-rows'; box.append(rows);
+  const paint = () => {
+    rows.innerHTML = '';
+    for (const k of LT_ORDER) {
+      const b = document.createElement('button'); b.type = 'button'; if (k === cur()) b.className = 'on';
+      const cv = document.createElement('canvas'), Wd = 104, Hd = 12, dpr = Math.min(2, devicePixelRatio || 1); cv.width = Wd * dpr; cv.height = Hd * dpr; cv.style.width = Wd + 'px'; cv.style.height = Hd + 'px';
+      const c = cv.getContext('2d'); c.scale(dpr, dpr); c.strokeStyle = '#344054'; c.lineWidth = 1.6; c.lineCap = k && LTYPES[k].pat.includes(0) ? 'round' : 'butt';
+      c.setLineDash(k ? LTYPES[k].pat.map((x) => Math.max(Math.abs(x) * 3.2, x === 0 ? 0.01 : 1)) : []); c.beginPath(); c.moveTo(4, Hd / 2); c.lineTo(Wd - 4, Hd / 2); c.stroke();
+      b.title = LT_NAME[k]; b.append(cv); b.onclick = () => { set((n) => { if (k) n.lt = k; else delete n.lt; ltLayer(n, k); }); paint(); };
+      rows.append(b);
+    }
+  };
+  paint();
+  const bar = document.createElement('div'); bar.className = 'hp-bar'; const lab = document.createElement('span');
+  const show = () => { const v = es0()[0].lts || 1; lab.textContent = '×' + (v >= 1 ? v : '1/' + Math.round(1 / v)); };
+  for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { set((n) => { const v = Math.min(16, Math.max(1 / 16, (n.lts || 1) * f)); if (Math.abs(v - 1) < 1e-9) delete n.lts; else n.lts = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
+  show(); box.append(bar);
+  document.body.append(box);
+  const r = anchor.getBoundingClientRect(), bw = box.offsetWidth;
+  box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, r.top - box.offsetHeight - 10) + 'px';
+}
 const LT_ICON = { '': 'M3 12h18', dash: 'M3 12h4.5M9.75 12h4.5M16.5 12H21', dot: 'M3.5 12h.01M7.5 12h.01M11.5 12h.01M15.5 12h.01M19.5 12h.01', dashdot: 'M3 12h6M11.5 12h.01M14 12h7' };
 function grpExpand() { // chọn 1 món trong nhóm là chọn cả nhóm
   const g = new Set(); for (const e of selEnts()) if (e.gid) g.add(e.gid); if (!g.size) return;
@@ -1678,7 +1718,7 @@ function updCtx() {
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
     $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
     $('ctx').querySelector('[data-cmd="mkblk"]').hidden = lk || !es.length || (es.length === 1 && es[0].t === 'blk');
-    const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt]}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
+    const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt] || LT_ICON.dash}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
 }
 // chọn mẫu hatch cho hình kín đang chọn
@@ -1784,11 +1824,7 @@ $('ctx').addEventListener('click', (ev) => {
   if (selEnts().every((e) => e.lk)) { toast('Đang khoá, bấm Mở khoá trước'); return; }
   if (c === 'dup') { dupSel(); return; }
   if (c === 'del') { snapshot(); for (const e of selEnts()) if (!e.lk) healWall(e); doc.ents = doc.ents.filter((e) => !sel.has(e.id) || e.lk); sel.clear(); afterChange(); refreshPrompt(); return; }
-  if (c === 'ltype') {
-    const es = selEnts(); const cur = es[0].lt || ''; const nx = LT_ORDER[(LT_ORDER.indexOf(cur) + 1) % LT_ORDER.length];
-    snapshot(); for (const e of es) { if (e.t === 'dim' || e.t === 'text') continue; const n = { ...e }; if (nx) n.lt = nx; else delete n.lt; replaceEnt(e, n); }
-    afterChange(); toast(['Nét liền', 'Nét đứt', 'Nét chấm', 'Nét trục (chấm gạch)'][LT_ORDER.indexOf(nx)]); return;
-  }
+  if (c === 'ltype') { ltPick(b); return; }
   if (c === 'layer') { openPop('pLop', $('bLop'), true); return; }
   if (c === 'offset') { setTool('offset'); return; }
   setTool('xf', { kind: c });
@@ -1994,7 +2030,7 @@ function fit(ents) {
 }
 
 // ---------- bảng nổi ----------
-function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; const cp = $('cpick'); if (cp) cp.remove(); const hp = $('hpick'); if (hp) { hp.remove(); redraw(); } const lp = $('lpick'); if (lp) lp.remove(); }
+function closePops() { for (const p of document.querySelectorAll('.pop')) p.hidden = true; lopAssign = false; const cp = $('cpick'); if (cp) cp.remove(); const hp = $('hpick'); if (hp) { hp.remove(); redraw(); } const lp = $('lpick'); if (lp) lp.remove(); const tp = $('ltpick'); if (tp) tp.remove(); }
 function openPop(id, anchor, assign) {
   const p = $(id); const was = !p.hidden; closePops(); if (was && !assign) return;
   p.hidden = false;
@@ -2010,7 +2046,7 @@ function openPop(id, anchor, assign) {
   if (p._pn) p._pn.restore();
 }
 for (const b of document.querySelectorAll('[data-pop]')) b.addEventListener('click', (ev) => { ev.stopPropagation(); openPop(b.dataset.pop, b); });
-document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick, .hpick, .lpick, #ring')) closePops(); }, true);
+document.addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.pop, [data-pop], .ctx, .cpick, .hpick, .lpick, .ltpick, #ring')) closePops(); }, true);
 
 // tỷ lệ
 function renderScales() {
