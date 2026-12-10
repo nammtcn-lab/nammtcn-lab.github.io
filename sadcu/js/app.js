@@ -805,6 +805,7 @@ function lineTool(kind) {
         if (pts.length === 2 && !close) e = { t: 'line', a: pts[0], b: pts[1] };
         else e = { t: 'pl', v: pts.map((p) => [p[0], p[1], 0, 0]), cl: !!close };
         if (kind === 'wall' && e.cl && wallFillOf(e.v)) e.hatch = 'ANSI31';
+        if (kind === 'line' && e.cl && wallLike(e.v)) { e.hatch = 'ANSI31'; e.L = 'TUONG'; toast('Đã nhận là tường (dày ' + Math.round(wallT(e.v)) + '), chạm chữ layer nếu muốn đổi'); }
         addEnt(e, lay); afterChange();
       }
       pts = []; trackPts = []; refreshPrompt(); redraw();
@@ -927,6 +928,10 @@ function dimCutTool() {
 }
 
 // tường vẽ khép kín mà bề dày 100–250 thì tự tô đặc (bề dày ước bằng 2 × diện tích / chu vi)
+// độ dày ước tính của dải kín (2·diện tích / chu vi)
+function wallT(v) { let A = 0, P = 0; const n = v.length; for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; P += Math.hypot(b[0] - a[0], b[1] - a[1]); } return P > 0 ? Math.abs(A) / P : 0; }
+// vẽ line khép kín mà ra dải dày 95–260 và dài (chu vi > 10 lần độ dày) → hiểu là tường
+function wallLike(v) { const t = wallT(v); let P = 0; for (let i = 0; i < v.length; i++) P += dist(v[i], v[(i + 1) % v.length]); return t >= 95 && t <= 260 && P > 10 * t; }
 function wallFillOf(v) {
   let A = 0, P = 0; const n = v.length; for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; P += Math.hypot(b[0] - a[0], b[1] - a[1]); }
   const t = P > 0 ? Math.abs(A) / P : 0; return t >= 95 && t <= 260;
@@ -947,7 +952,7 @@ function autoJoin(id) {
       else if (dist(S, t0) < 1e-6) nv = catV(w, v); else if (dist(S, s0) < 1e-6) nv = catV(revV(w), v);
       if (!nv) continue;
       const n = { ...e, t: 'pl', v: nv, cl: false }; delete n.a; delete n.b;
-      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; if (n.L === 'TUONG' && wallFillOf(nv)) n.hatch = 'ANSI31'; }
+      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; if (n.L === 'TUONG' && wallFillOf(nv)) n.hatch = 'ANSI31'; else if (n.L === 'NOI-THAT' && wallLike(nv)) { n.hatch = 'ANSI31'; n.L = 'TUONG'; toast('Đã nhận là tường'); } }
       doc.ents = doc.ents.filter((x) => x !== o); e = replaceEnt(e, n); done = true; break;
     }
     if (!done) break;
