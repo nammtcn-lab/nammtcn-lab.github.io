@@ -573,7 +573,7 @@ function selTool() {
       if (st.mode === 'drag') {
         snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
       }
-      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); st.cur = snapRes.p; gripApply(st, false); redraw(); }
+      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
@@ -692,7 +692,14 @@ function gripApply(st, final) {
     if (k === 'bk-w') n.w = v; else n.d = v; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `${fmtNum(n.w)} × ${fmtNum(n.d)}`); };
   }
   else if (k === 'ld-e') { const d = sub(p, o.ld[1]); n.ld = [o.ld[0], p, add(o.ld[2], d)]; n.p = add(o.p, d); }
-  else if (k === 'dm-1') n.p1 = p; else if (k === 'dm-2') n.p2 = p;
+  else if (k === 'dm-1' || k === 'dm-2') { // chân dim: bắt điểm thì dính điểm, không thì chỉ trượt theo phương dim, số tròn 10mm
+    const own = k === 'dm-1' ? o.p1 : o.p2, other = k === 'dm-1' ? o.p2 : o.p1, u = dir(o.an || 0);
+    const real = st.sk && !['nea', 'trk', 'from'].includes(st.sk) && !st.sg;
+    let q = p;
+    if (!real) { const t = dot(sub(p, other), u), t0 = dot(sub(own, other), u); const tr = Math.sign(t || 1) * Math.max(10, Math.round(Math.abs(t) / 10) * 10); q = add(own, mul(u, tr - t0)); }
+    if (k === 'dm-1') n.p1 = q; else n.p2 = q;
+    lab = (cc) => { const s2 = toS(q); label(cc, s2[0] + 40, s2[1] - 28, fmtNum(Math.abs(dot(sub(n.p2, n.p1), u))), { bg: 'rgba(192,38,211,.92)' }); };
+  }
   else if (k === 'dm-q') { const r = dimOffsetSnap(o, p); n.q = r.q; lab = (cc) => { dimGuide(cc, n); const s = toS(n.q); label(cc, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); }; }
   if (!lab && (k === 'ln-a' || k === 'ln-b' || k === 'ln-m')) lab = (cc) => ghostDim(cc, n.a, n.b, 1);
   if (!lab && k === 'pl-v') lab = (cc) => { const L = n.v.length; const i = g.i; if (i > 0 || n.cl) ghostDim(cc, n.v[(i - 1 + L) % L], n.v[i], 1); if (i < L - 1 || n.cl) ghostDim(cc, n.v[i], n.v[(i + 1) % L], 1); };
