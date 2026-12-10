@@ -80,8 +80,9 @@ const GEO = {
     return [at([kh(1)], x0, 0)[0], at([kh(-1)], x1, 0)[0], R(x0 + r, 0, x0 + r + 40, c), R(x1 - r - 40, 0, x1 - r, c), ...tayNam(x0 + r, x0 + r + 40, c, -1), ...tayNam(x1 - r - 40, x1 - r, c, -1),
       M(A(x0 + r, 0, c, 0, H), 1), M(A(x1 - r, 0, c, H, Math.PI), 1), M(R(x0 + r, -q, 0, 0), 1), M(R(0, -q, x1 - r, 0), 1)];
   },
-  // cửa sổ: khung chữ nhật theo tường + 2 nét mảnh khung nhôm (gọn cho bản in); d = tường dày
-  'cua-so': (w, d) => { const F = Math.min(40, d / 2 - 10); return [R(-w / 2, -d / 2, w / 2, d / 2), M(L(-w / 2, F, w / 2, F)), M(L(-w / 2, -F, w / 2, -F))]; },
+  // cửa sổ: lỗ tường + 2 khung chữ nhật 40×80 ở 2 đầu + 2 nét mảnh khung nhôm nối giữa 2 khung; d = tường dày
+  'cua-so': (w, d) => { const F = Math.min(40, d / 2 - 10), E = Math.min(40, w / 6), x0 = -w / 2, x1 = w / 2;
+    return [R(x0, -d / 2, x1, d / 2), R(x0, -F, x0 + E, F), R(x1 - E, -F, x1, F), M(L(x0 + E, F, x1 - E, F)), M(L(x0 + E, -F, x1 - E, -F))]; },
   'cay': (w) => { const r = w / 2, o = [C(0, 0, r), C(0, 0, r * 0.22)]; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; o.push(L(r * 0.22 * Math.cos(t), r * 0.22 * Math.sin(t), r * 0.92 * Math.cos(t + 0.25), r * 0.92 * Math.sin(t + 0.25))); } return o; },
   // ký hiệu: u = 1mm giấy theo tỷ lệ bản vẽ, th = cỡ chữ (mm thật)
   'hoa-gio': (w, d, e) => { const u = e.u, th = e.th || 3 * u; return [C(0, 0, 7 * u), P([[0, 6.6 * u], [2.6 * u, -4.6 * u], [0, -2.6 * u], [-2.6 * u, -4.6 * u]]), L(0, 6.6 * u, 0, -2.6 * u), T(0, 8 * u, th, 'N', 'bc')]; },
