@@ -1075,7 +1075,7 @@ function placeTool(opts) {
   };
 }
 function thumb(it) {
-  const cv = document.createElement('canvas'), S = 64, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
+  const cv = document.createElement('canvas'), S = 50, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
   const e = it.ann ? { t: 'blk', k: it.k, p: [0, 0], a: 0, u: 10, th: 25, ...(it.k === 'cote' ? { s: '±0.000' } : {}) } : { t: 'blk', k: it.k, p: [0, 0], a: 0, w: it.w, d: it.d };
   const kids = blkKids(e); const bb = [Infinity, Infinity, -Infinity, -Infinity];
   for (const k of kids) { const b = info(k).bb; bb[0] = Math.min(bb[0], b[0]); bb[1] = Math.min(bb[1], b[1]); bb[2] = Math.max(bb[2], b[2]); bb[3] = Math.max(bb[3], b[3]); }
@@ -1090,6 +1090,14 @@ function renderLib() {
   const tabs = $('libTabs'), grid = $('libGrid'); tabs.innerHTML = ''; grid.innerHTML = '';
   for (const k of Object.keys(USERLIB)) userItem(k, USERLIB[k]);
   const CAT = [...LIB, { cat: 'Của tôi', items: Object.keys(USERLIB).map((k) => [k]) }]; if (libCat >= CAT.length) libCat = 0;
+  if (!tabs._drag) { // kéo chuột / lăn chuột để lướt dãy nhóm
+    tabs._drag = 1; let d = null;
+    tabs.addEventListener('pointerdown', (ev) => { if (ev.pointerType !== 'mouse') return; d = { x: ev.clientX, s: tabs.scrollLeft, moved: false }; });
+    addEventListener('pointermove', (ev) => { if (!d) return; const dx = ev.clientX - d.x; if (Math.abs(dx) > 4) d.moved = true; if (d.moved) tabs.scrollLeft = d.s - dx; });
+    addEventListener('pointerup', () => { if (d && d.moved) { tabs._skip = true; setTimeout(() => { tabs._skip = false; }, 0); } d = null; });
+    tabs.addEventListener('click', (ev) => { if (tabs._skip) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+    tabs.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { tabs.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
+  }
   CAT.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.cat; b.className = i === libCat ? 'on' : ''; b.onclick = () => { libCat = i; renderLib(); }; tabs.appendChild(b); });
   if (!CAT[libCat].items.length) { const n = document.createElement('p'); n.className = 'lib-empty'; n.textContent = 'Chưa có block nào. Chọn các nét rồi bấm "Tạo block" ở thanh dưới để lưu vào đây.'; grid.appendChild(n); }
   for (const [k] of CAT[libCat].items) {
