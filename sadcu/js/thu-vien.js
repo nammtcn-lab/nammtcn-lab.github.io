@@ -5,6 +5,8 @@ import { transform } from './hinh.js';
 import { TBT } from './thu-vien-tbt.js';
 import { Rn } from './tbt-ve.js';
 import { veDo } from './tbt-dong.js';
+import { KY_HIEU, KY_HIEU_LIST, DEF as KH_DEF } from './ky-hieu.js';
+export { KH_DEF };
 
 const H = Math.PI / 2;
 const R = (x0, y0, x1, y1, r = 0) => ({ t: 'rect', o: [Math.min(x0, x1), Math.min(y0, y1)], w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), a: 0, k: 0, r: Math.min(r, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2) });
@@ -75,7 +77,7 @@ const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – g
 export const LIB = [
   ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat).map((it) => [it.k, it.name, it.w, it.d])] })),
   { cat: 'Cửa', items: [['cua-1', 'Cửa đi 1 cánh', 900, 900], ['cua-2', 'Cửa đi 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200]] },
-  { cat: 'Ký hiệu', items: [['hoa-gio', 'Hoa gió', 0, 0, true], ['cote', 'Cote cao độ', 0, 0, true]] },
+  { cat: 'Ký hiệu', items: [['hoa-gio', 'Hoa gió', 0, 0, true], ['cote', 'Cote cao độ', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
 ];
 /* hình Tập bố trí → đối tượng SADCU, co giãn theo rộng w, sâu d */
 function tbtGeo(it) {
@@ -93,6 +95,7 @@ function tbtGeo(it) {
   };
 }
 for (const it of TBT) GEO[it.k] = tbtGeo(it);
+Object.assign(GEO, KY_HIEU);
 // block động: vẽ lại theo đúng luật của Tập bố trí ở kích thước mới (giường đổi mẫu theo bề rộng, tủ áo tự chia cánh…)
 const ONE = (p) => tbtGeo({ w: 1, d: 1, p })(1, 1);
 for (const it of Rn) GEO[it.id] = (w, d) => ONE(veDo({ kieu: it.kieu, mau: it.id, w, d, lua: it.lua }));
