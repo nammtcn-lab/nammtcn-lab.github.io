@@ -1502,7 +1502,16 @@ function posRing() {
   const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
   put('lay', cxm, small ? a[1] - m : cym);
 }
+// cửa đã nằm trong tường (có tk): lật = đổi bản lề trái / phải tại chỗ; xoay = cánh mở sang phía tường bên kia
+const wallDoor = (es) => es.length === 1 && es[0].t === 'blk' && ITEM[es[0].k] && ITEM[es[0].k].cat === 'Cửa' && (es[0].tk || es[0].k === 'cua-so') ? es[0] : null;
+function flipDoor(e, k) {
+  const n = { ...e };
+  if (k === 'mir') { if (n.mx === -1) delete n.mx; else n.mx = -1; }
+  else { if (n.k === 'cua-so') return; const y = [-Math.sin(n.a || 0), Math.cos(n.a || 0)]; n.p = add(n.p, mul(y, -n.tk)); n.a = (n.a || 0) + Math.PI; if (n.mx === -1) delete n.mx; else n.mx = -1; }
+  snapshot(); replaceEnt(e, n); afterChange();
+}
 function ringAct(k) {
+  { const d = wallDoor(selEnts().filter((e) => !e.lk)); if (d && (k === 'mir' || k === 'rot')) { flipDoor(d, k); return; } }
   if (k === 'hatch') { hatchPick(); return; }
   if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
@@ -1528,6 +1537,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
     const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => { setTool('xf', { kind: 'mirror' }); toast('Lật + copy: chạm điểm 1 rồi điểm 2 của trục'); }, 0); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
   }
+  if (k === 'rot' && wallDoor(selEnts().filter((e) => !e.lk))) { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); ringAct('rot'); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   const bb = selBB(es), sp0 = spOf(ev);
