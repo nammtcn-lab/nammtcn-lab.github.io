@@ -4,7 +4,7 @@ import { readDxf, writeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids, setBlockSource, userItem } from './thu-vien.js';
 import { canBool, boolOp } from './khoi.js';
-import { HATCHES, hatchLines } from './hatch.js';
+import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
 const $ = (id) => document.getElementById(id);
@@ -44,7 +44,7 @@ let dirty = true;
 
 try {
   const s = JSON.parse(LS.getItem('sadcu-doc') || 'null');
-  if (s && Array.isArray(s.ents)) { doc = s; for (const e of doc.ents) nid = Math.max(nid, (e.id || 0) + 1); for (const [k, v] of Object.entries(DEF_LAYERS())) if (!doc.layers[k]) doc.layers[k] = v; }
+  if (s && Array.isArray(s.ents)) { doc = s; for (const e of doc.ents) nid = Math.max(nid, (e.id || 0) + 1); for (const [k, v] of Object.entries(DEF_LAYERS())) if (!doc.layers[k]) doc.layers[k] = v; hatchLayer(); }
   const v = JSON.parse(LS.getItem('sadcu-view') || 'null'); if (v) Object.assign(view, v);
 } catch { /* bản lưu hỏng: bắt đầu mới */ }
 
@@ -68,8 +68,9 @@ function undo() {
   fut.push(JSON.stringify(doc)); doc = JSON.parse(hist.pop()); sel.clear(); cache = new WeakMap(); afterChange();
 }
 function redo() { if (!fut.length) return; hist.push(JSON.stringify(doc)); doc = JSON.parse(fut.pop()); sel.clear(); cache = new WeakMap(); afterChange(); }
-function afterChange() { saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || { c: 7, on: true, lw: 0 }) }; }
+function afterChange() { hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : { c: 7, on: true, lw: 0 })) }; }
+function hatchLayer() { if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
   if (!e.L) e.L = AUTO[layerKey] || 'NOI-THAT';
   ensureLayer(e.L); e.id = nid++; doc.ents.push(e); return e;
@@ -205,9 +206,9 @@ function drawText(c, V, p, h, a, s, at, color) {
 }
 // hatch của hình kín (e.hatch; bản cũ e.fill='wall' coi như chéo)
 const isClosedEnt = (e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl);
-const hatchOf = (e) => isClosedEnt(e) ? (e.hatch || (e.fill === 'wall' ? 'cheo' : null)) : null;
+const hatchOf = (e) => isClosedEnt(e) ? hatchName(e.hatch || (e.fill === 'wall' ? 'ANSI31' : null)) : null;
 const hatchMemo = new WeakMap();
-function hatchCached(e, k) { const sc = SET.sc; let m = hatchMemo.get(e); if (!m || m.k !== k || m.sc !== sc) { m = { k, sc, L: hatchLines(k, info(e).segs, sc) }; hatchMemo.set(e, m); } return m.L; }
+function hatchCached(e, k) { const sc = SET.sc, hs = e.hs || 1; let m = hatchMemo.get(e); if (!m || m.k !== k || m.sc !== sc || m.hs !== hs) { m = { k, sc, hs, L: k === 'SOLID' ? ringOf(info(e).segs) : patLines(k, info(e).segs, hatchScale(k, sc, hs)) }; hatchMemo.set(e, m); } return m.L; }
 function drawEnt(c, V, e, o = {}) {
   const color = o.color || colOf(e);
   c.strokeStyle = color; c.fillStyle = color;
@@ -227,9 +228,14 @@ function drawEnt(c, V, e, o = {}) {
     return;
   }
   const hk = hatchOf(e);
-  if (hk) { // hatch: nét mảnh màu ghi, cắt gọn trong biên
-    const L = hatchCached(e, hk); c.save(); c.strokeStyle = o.color && o.color !== colOf(e) ? o.color : (isLight() ? '#6b7280' : '#8a8f98'); c.globalAlpha = 0.9; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.8; c.setLineDash([]);
-    c.beginPath(); for (const [a, b] of L) { const p = V.T(a), q = V.T(b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.stroke(); c.restore();
+  const HL = doc.layers.HATCH;
+  if (hk && (!HL || HL.on !== false)) { // hatch: nét mảnh theo layer HATCH, cắt gọn trong biên
+    const L = hatchCached(e, hk), hc = !HL || HL.c === 8 ? (isLight() ? '#6b7280' : '#8a8f98') : aci(HL.c);
+    c.save(); c.strokeStyle = c.fillStyle = o.color && o.color !== colOf(e) ? o.color : hc; c.globalAlpha = 0.9; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.8; c.setLineDash([]);
+    c.beginPath();
+    if (hk === 'SOLID') { L.forEach((a, i) => { const p = V.T(a); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.closePath(); c.globalAlpha = 0.45; c.fill(); }
+    else { for (const [a, b] of L) { const p = V.T(a), q = V.T(b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.stroke(); }
+    c.restore();
   }
   const lt = o.lt != null ? o.lt : ltOf(e);
   c.setLineDash(lt ? dashFor(lt, e.ltsc || SET.sc, V.k) : (o.dash || []));
@@ -793,7 +799,7 @@ function lineTool(kind) {
         let e;
         if (pts.length === 2 && !close) e = { t: 'line', a: pts[0], b: pts[1] };
         else e = { t: 'pl', v: pts.map((p) => [p[0], p[1], 0, 0]), cl: !!close };
-        if (kind === 'wall' && e.cl && wallFillOf(e.v)) e.hatch = 'cheo';
+        if (kind === 'wall' && e.cl && wallFillOf(e.v)) e.hatch = 'ANSI31';
         addEnt(e, lay); afterChange();
       }
       pts = []; trackPts = []; refreshPrompt(); redraw();
@@ -935,7 +941,7 @@ function autoJoin(id) {
       else if (dist(S, t0) < 1e-6) nv = catV(w, v); else if (dist(S, s0) < 1e-6) nv = catV(revV(w), v);
       if (!nv) continue;
       const n = { ...e, t: 'pl', v: nv, cl: false }; delete n.a; delete n.b;
-      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; if (n.L === 'TUONG' && wallFillOf(nv)) n.hatch = 'cheo'; }
+      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; if (n.L === 'TUONG' && wallFillOf(nv)) n.hatch = 'ANSI31'; }
       doc.ents = doc.ents.filter((x) => x !== o); e = replaceEnt(e, n); done = true; break;
     }
     if (!done) break;
@@ -1527,16 +1533,30 @@ function hatchPick() {
   const old = $('hpick'); if (old) { old.remove(); return; }
   const e = selEnts().find(isClosedEnt); if (!e) return; const cur = hatchOf(e) || '';
   const box = document.createElement('div'); box.id = 'hpick'; box.className = 'hpick';
-  for (const h of [{ k: '', name: 'Không' }, ...HATCHES]) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = h.k === cur ? 'on' : '';
-    if (h.k) { const cv = document.createElement('canvas'), S = 30, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px'; const c = cv.getContext('2d'); c.scale(dpr, dpr); c.strokeStyle = '#3b3355'; c.lineWidth = 1; c.strokeRect(1.5, 1.5, S - 3, S - 3); c.beginPath(); for (const [p, q] of hatchLines(h.k, [{ k: 'L', a: [0, 0], b: [600, 0] }, { k: 'L', a: [600, 0], b: [600, 600] }, { k: 'L', a: [600, 600], b: [0, 600] }, { k: 'L', a: [0, 600], b: [0, 0] }], 25)) { c.moveTo(1.5 + p[0] / 600 * (S - 3), S - 1.5 - p[1] / 600 * (S - 3)); c.lineTo(1.5 + q[0] / 600 * (S - 3), S - 1.5 - q[1] / 600 * (S - 3)); } c.lineWidth = 0.8; c.stroke(); b.append(cv); }
-    const t = document.createElement('span'); t.textContent = h.name; b.append(t);
-    b.onclick = () => { const x = selEnts().find(isClosedEnt); if (x) { snapshot(); const n = { ...x }; delete n.fill; if (h.k) n.hatch = h.k; else delete n.hatch; replaceEnt(x, n); afterChange(); } box.remove(); };
-    box.append(b);
+  const grid = document.createElement('div'); grid.className = 'hp-grid'; box.append(grid);
+  const apply = (fn) => { const xs = selEnts().filter(isClosedEnt).filter((x) => !x.lk); if (!xs.length) return; snapshot(); for (const x of xs) { const n = { ...x }; delete n.fill; fn(n); replaceEnt(x, n); } afterChange(); };
+  const S = 34, dpr = Math.min(2, devicePixelRatio || 1), W = 600, sq = [[0, 0], [W, 0], [W, W], [0, W]].map((a, i, A) => ({ k: 'L', a, b: A[(i + 1) % 4] }));
+  for (const k of ['', ...HATCH_NAMES]) {
+    const b = document.createElement('button'); b.type = 'button'; b.title = k || 'Bỏ hatch'; if (k === cur) b.className = 'on';
+    const cv = document.createElement('canvas'); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
+    const c = cv.getContext('2d'); c.scale(dpr, dpr); c.strokeStyle = c.fillStyle = '#3b3355'; c.lineWidth = 1; c.strokeRect(1.5, 1.5, S - 3, S - 3);
+    const T = (p) => [1.5 + p[0] / W * (S - 3), S - 1.5 - p[1] / W * (S - 3)];
+    if (!k) { c.strokeStyle = '#ef4444'; c.beginPath(); c.moveTo(S - 6, 6); c.lineTo(6, S - 6); c.stroke(); }
+    else if (k === 'SOLID') { c.globalAlpha = 0.5; c.fillRect(1.5, 1.5, S - 3, S - 3); }
+    else { c.beginPath(); c.lineWidth = 0.7; for (const [p, q] of patLines(k, sq, W / 4.5 / patSize(k))) { const a = T(p), z = T(q); c.moveTo(a[0], a[1]); c.lineTo(z[0] + (a[0] === z[0] && a[1] === z[1] ? 0.6 : 0), z[1]); } c.stroke(); }
+    b.append(cv);
+    b.onclick = () => { apply((n) => { if (k) n.hatch = k; else { delete n.hatch; delete n.hs; } }); grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
+    grid.append(b);
   }
+  // to nhỏ mẫu hatch (nhân hệ số)
+  const bar = document.createElement('div'); bar.className = 'hp-bar';
+  const lab = document.createElement('span'); const show = () => { const x = selEnts().find(isClosedEnt); const v = (x && x.hs) || 1; lab.textContent = v >= 1 ? '×' + v : '×1/' + Math.round(1 / v); };
+  for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { apply((n) => { const v = Math.min(64, Math.max(1 / 64, (n.hs || 1) * f)); if (Math.abs(v - 1) < 1e-9) delete n.hs; else n.hs = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
+  show(); box.append(bar);
   document.body.append(box);
   const r = $('ring').querySelector('[data-r="hatch"]').getBoundingClientRect(); const bw = box.offsetWidth;
-  box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, r.top - box.offsetHeight - 10) + 'px';
+  box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, r.top - box.offsetHeight - 10)) + 'px';
+  const cb = grid.querySelector('.on'); if (cb) cb.scrollIntoView({ block: 'nearest' });
 }
 function makeBlock() { // gom vùng chọn thành 1 block, lưu vào bản vẽ và thư viện "Của tôi"
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
