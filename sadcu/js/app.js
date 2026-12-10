@@ -758,12 +758,12 @@ function lineTool(kind) {
     prompt: () => [pts.length ? 'Chạm điểm tiếp, hoặc gõ chiều dài theo hướng tay' : (kind === 'wall' ? 'Tường: chạm điểm đầu (nét cắt 0.35)' : 'Chạm điểm đầu, hoặc kéo một phát ra line'),
       pts.length >= 2 ? [...(pts.length >= 3 ? [{ t: 'Đóng', f: () => T.finish(true) }] : []), { t: 'Lùi', f: () => { T.undoStep(); } }, finishBtn(() => T.finish())] : []],
     extra: () => pts.flatMap((p, i) => i ? [{ p, k: 'end' }, { p: mid(pts[i - 1], p), k: 'mid' }] : [{ p, k: 'end' }]),
-    down(sp) { down = { sp, p: snapAt(sp, T.base, T.extra()).p }; },
+    down(sp) { down = { sp, p: snapAt(sp, T.base, T.extra()).p }; if (!pts.length) { pts.push(down.p); down.first = true; cur = down.p; refreshPrompt(); redraw(); } }, // đặt bút là có điểm đầu, kéo là thấy nét
     move(sp) { snapRes = snapAt(sp, T.base, T.extra()); cur = snapRes.p; redraw(); },
     up(sp) {
       const s = snapAt(sp, T.base, T.extra()); const p = s.p;
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
-      if (!pts.length && dragged) { pts.push(down.p, p); }
+      if (down && down.first) { if (dragged && dist(p, pts[0]) > 1e-6) pts.push(p); }
       else if (pts.length && dist(p, pts[pts.length - 1]) < 1e-6) { T.finish(); return; }
       else if (pts.length >= 2 && dist(p, pts[0]) < 1e-6) { T.finish(true); return; }
       else pts.push(p);
@@ -859,13 +859,12 @@ function circleTool() {
     btn: 'circle', num: true, idle: () => !c0, kpLab: () => c0 ? (dia ? 'Đường kính Ø' : 'Bán kính R') : 'Tâm x,y',
     get base() { return c0; },
     prompt: () => [c0 ? 'Chạm để chốt bán kính, hoặc gõ số' : 'Chạm tâm, hoặc kéo từ tâm ra', c0 ? [{ t: 'Gõ R', on: !dia, f: () => { dia = false; refreshPrompt(); } }, { t: 'Gõ Ø', on: dia, f: () => { dia = true; refreshPrompt(); } }] : []],
-    down(sp) { down = { sp, p: snapAt(sp).p }; },
+    down(sp) { down = { sp, p: snapAt(sp).p }; if (!c0) { c0 = down.p; down.first = true; cur = c0; refreshPrompt(); redraw(); } }, // đặt bút là có tâm, kéo là thấy hình tròn
     move(sp) { if (c0) { snapRes = null; cur = T.rPt(sp); } else { snapRes = snapAt(sp); cur = snapRes.p; } redraw(); },
     /* bán kính chỉ kéo theo phương X hoặc Y (0/90/180/270°), không bắt điểm, tròn theo bước lưới */
     rPt(sp) { const w = toW(sp), v = sub(w, c0), x = Math.abs(v[0]) >= Math.abs(v[1]); const L = gridR(Math.abs(x ? v[0] : v[1])) || 0, sg = Math.sign(x ? v[0] : v[1]) || 1; return x ? [c0[0] + sg * L, c0[1]] : [c0[0], c0[1] + sg * L]; },
     up(sp) {
-      if (!c0 && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { c0 = down.p; T.make(dist(T.rPt(sp), c0)); return; }
-      if (!c0) { c0 = snapAt(sp).p; refreshPrompt(); redraw(); return; }
+      if (down && down.first) { const dr = Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12; down = null; if (dr) T.make(dist(T.rPt(sp), c0)); return; }
       T.make(dist(T.rPt(sp), c0));
     },
     make(r) { if (r < 1e-6) return; snapshot(); const e = addEnt({ t: 'circle', c: c0, r }, 'circle'); afterChange(); c0 = null; sel = new Set([e.id]); setTool('sel'); },
