@@ -220,6 +220,9 @@ function drawEnt(c, V, e, o = {}) {
     drawText(c, V, g.text.p, g.text.h, g.text.a, g.text.s, 'mc', color);
     return;
   }
+  if (e.fill === 'wall' && (e.t === 'rect' || (e.t === 'pl' && e.cl))) { // tường kín: tô đặc màu ghi
+    c.save(); c.fillStyle = isLight() ? '#4d4d4d' : '#5c5c5c'; c.beginPath(); pathSegs(c, V, info(e).segs); c.closePath(); c.fill(); c.restore();
+  }
   const lt = o.lt != null ? o.lt : ltOf(e);
   c.setLineDash(lt ? dashFor(lt, e.ltsc || SET.sc, V.k) : (o.dash || []));
   c.beginPath(); pathSegs(c, V, info(e).segs); c.stroke();
@@ -307,6 +310,7 @@ function ghostDim(c, a, b, side = 1, txt) {
 // ================= BẮT ĐIỂM =================
 let snapRes = null; // {p, k, guide:[...]}
 let acq = [];
+let trackPts = []; // điểm gióng tự có khi đang vẽ (các điểm đã chạm của nét đang vẽ)
 let hover = null;
 const hide = new Set();
 const tolPx = () => (lastPT === 'touch' ? 20 : 11);
@@ -386,7 +390,7 @@ function snapAt(sp, base, extra) {
       }
     }
   }
-  if (SET.snap) for (const a of acq) {
+  if (SET.snap) for (const a of [...acq, ...trackPts]) {
     const s = toS(a);
     if (Math.abs(s[0] - sp[0]) < tol * 0.8 && Math.abs(s[1] - sp[1]) > tol) lines.push({ o: a, d: [0, 1], trk: true });
     if (Math.abs(s[1] - sp[1]) < tol * 0.8 && Math.abs(s[0] - sp[0]) > tol) lines.push({ o: a, d: [1, 0], trk: true });
@@ -759,9 +763,9 @@ function lineTool(kind) {
       pts.length >= 2 ? [...(pts.length >= 3 ? [{ t: 'Đóng', f: () => T.finish(true) }] : []), { t: 'Lùi', f: () => { T.undoStep(); } }, finishBtn(() => T.finish())] : []],
     extra: () => pts.flatMap((p, i) => i ? [{ p, k: 'end' }, { p: mid(pts[i - 1], p), k: 'mid' }] : [{ p, k: 'end' }]),
     down(sp) { down = { sp, p: snapAt(sp, T.base, T.extra()).p }; if (!pts.length) { pts.push(down.p); down.first = true; cur = down.p; refreshPrompt(); redraw(); } }, // đặt bút là có điểm đầu, kéo là thấy nét
-    move(sp) { snapRes = snapAt(sp, T.base, T.extra()); cur = snapRes.p; redraw(); },
+    move(sp) { trackPts = pts.slice(0, -1); snapRes = snapAt(sp, T.base, T.extra()); cur = snapRes.p; redraw(); }, // gióng tự từ các điểm đã vẽ (vd điểm đầu)
     up(sp) {
-      const s = snapAt(sp, T.base, T.extra()); const p = s.p;
+      trackPts = pts.slice(0, -1); const s = snapAt(sp, T.base, T.extra()); const p = s.p;
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
       if (down && down.first) { if (dragged && dist(p, pts[0]) > 1e-6) pts.push(p); }
       else if (pts.length && dist(p, pts[pts.length - 1]) < 1e-6) { T.finish(); return; }
@@ -781,11 +785,12 @@ function lineTool(kind) {
         let e;
         if (pts.length === 2 && !close) e = { t: 'line', a: pts[0], b: pts[1] };
         else e = { t: 'pl', v: pts.map((p) => [p[0], p[1], 0, 0]), cl: !!close };
+        if (kind === 'wall' && e.cl && wallFillOf(e.v)) e.fill = 'wall';
         addEnt(e, lay); afterChange();
       }
-      pts = []; refreshPrompt(); redraw();
+      pts = []; trackPts = []; refreshPrompt(); redraw();
     },
-    end() { T.finish(); },
+    end() { T.finish(); trackPts = []; },
     cancel() { if (pts.length >= 2) T.finish(); else { pts = []; refreshPrompt(); } },
     draw(c, V) {
       const L = doc.layers[AUTO[lay]] || {};
@@ -901,6 +906,11 @@ function dimCutTool() {
   };
 }
 
+// tường vẽ khép kín mà bề dày 100–250 thì tự tô đặc (bề dày ước bằng 2 × diện tích / chu vi)
+function wallFillOf(v) {
+  let A = 0, P = 0; const n = v.length; for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; P += Math.hypot(b[0] - a[0], b[1] - a[1]); }
+  const t = P > 0 ? Math.abs(A) / P : 0; return t >= 95 && t <= 260;
+}
 // ---------- tự nối: 2 nét chạm đầu mút vào nhau thì thành 1 polyline ----------
 const plVerts = (e) => e.t === 'line' ? [[e.a[0], e.a[1], 0, 0], [e.b[0], e.b[1], 0, 0]] : (e.t === 'pl' && !e.cl ? e.v.map((v) => [v[0], v[1], v[2] || 0, v[3] || 0]) : null);
 const revV = (v) => { const n = v.length; return v.map((_, j) => { const o = v[n - 1 - j]; return [o[0], o[1], j < n - 1 ? -(v[n - 2 - j][2] || 0) : 0, o[3] || 0]; }); };
@@ -917,7 +927,7 @@ function autoJoin(id) {
       else if (dist(S, t0) < 1e-6) nv = catV(w, v); else if (dist(S, s0) < 1e-6) nv = catV(revV(w), v);
       if (!nv) continue;
       const n = { ...e, t: 'pl', v: nv, cl: false }; delete n.a; delete n.b;
-      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; }
+      if (nv.length > 2 && dist(nv[0], nv[nv.length - 1]) < 1e-6) { nv.pop(); n.cl = true; if (n.L === 'TUONG' && wallFillOf(nv)) n.fill = 'wall'; }
       doc.ents = doc.ents.filter((x) => x !== o); e = replaceEnt(e, n); done = true; break;
     }
     if (!done) break;

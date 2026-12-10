@@ -381,6 +381,12 @@ export function writeDxf(doc, opts = {}) {
         const s = shapeOf(e);
         ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
         for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+        if (e.fill === 'wall' && s.closed) { // tường tô đặc: HATCH SOLID màu ghi (ACI 8)
+          ent('HATCH', MS, L, 'AcDbHatch', { ci: 8 }); w(10, 0); w(20, 0); w(30, 0); w(210, 0); w(220, 0); w(230, 1); w(2, 'SOLID'); w(70, 1); w(71, 0); w(91, 1);
+          const hb = s.pts.some((p) => p[2]); w(92, 2); w(72, hb ? 1 : 0); w(73, 1); w(93, s.pts.length);
+          for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (hb) w(42, p[2] || 0); }
+          w(97, 0); w(75, 0); w(76, 1); w(98, 0);
+        }
         break;
       }
       case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); break;
