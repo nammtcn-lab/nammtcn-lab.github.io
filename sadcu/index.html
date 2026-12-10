@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=52">
+<link rel="stylesheet" href="sadcu.css?v=53">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -95,6 +95,7 @@
   <button data-r="del" class="del" type="button" title="Xoá" aria-label="Xoá"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
   <button data-r="rot" type="button" title="Giữ kéo để xoay (bước 15°), chạm để gõ góc" aria-label="Xoay"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
   <button data-r="move" type="button" title="Giữ kéo để dời, chạm để Move theo điểm gốc" aria-label="Dời"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
+  <button data-r="mp" type="button" title="Cọ lăn sơn: bôi thuộc tính hình này sang hình khác" aria-label="Bôi thuộc tính" hidden><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="14" height="6" rx="1.6"/><path d="M17.5 6.5h2.5v5.5h-8v3"/><rect x="10.5" y="15" width="3" height="6" rx="1"/></svg></button>
   <button data-r="hatch" type="button" title="Hatch: chéo, bê tông, đá, kính" aria-label="Hatch" hidden><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12 12 4M4 20 20 4M12 20l8-8"/></svg></button>
   <button data-r="meet" type="button" title="Nối 2 line cho chạm nhau (fillet)" aria-label="Nối 2 line" hidden><svg viewBox="0 0 24 24"><path d="M8 20V5h9M8 12.5h7" stroke-width="2.6"/></svg></button>
   <button data-r="grp" type="button" title="Nhóm tạm" aria-label="Nhóm" hidden><svg viewBox="0 0 24 24"></svg></button>
@@ -223,6 +224,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=52"></script>
+<script type="module" src="js/app.js?v=53"></script>
 </body>
 </html>

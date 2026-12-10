@@ -920,6 +920,40 @@ function textTool() {
   };
 }
 // ---------- kéo cắt chân dim: chạm 1 chỗ, chân các dim đang chọn cắt đều tới đó ----------
+// ---------- cọ lăn sơn: bôi thuộc tính của 1 hình sang các hình khác ----------
+const MP_KEYS = ['L', 'c', 'lt', 'lts', 'lw'], MP_HATCH = ['hatch', 'hs', 'fill'];
+function mpPick(sp) {
+  const e = hitEnt(sp); if (e) return e;
+  const wp = toW(sp); let best = null, ba = Infinity; // chạm vào lòng hình kín có hatch (vd giữa tường) cũng được
+  for (const x of doc.ents) {
+    if (!isClosedEnt(x) || !hatchOf(x) || !visible(x)) continue; let R0; try { R0 = ringOf(info(x).segs); } catch { continue; }
+    if (R0.length > 2 && G.pointInPoly(wp, R0)) { const bb = info(x).bb || [0, 0, 1e9, 1e9], a = (bb[2] - bb[0]) * (bb[3] - bb[1]); if (a < ba) { ba = a; best = x; } }
+  }
+  return best;
+}
+function mpropTool() {
+  const src = selEnts()[0]; if (!src) return null; let n = 0;
+  const apply = (e) => {
+    const m = { ...e };
+    for (const k of MP_KEYS) { if (src[k] === undefined) delete m[k]; else m[k] = src[k]; }
+    if (isClosedEnt(e) && isClosedEnt(src)) for (const k of MP_HATCH) { if (src[k] === undefined) delete m[k]; else m[k] = src[k]; }
+    if (e.t === 'text' && src.t === 'text') { m.h = src.h; if (src.b !== undefined) m.b = src.b; }
+    return m;
+  };
+  return {
+    btn: 'sel', idle: () => true,
+    prompt: () => [n ? `Đã bôi ${n} hình. Chạm tiếp hình khác, chạm chỗ trống là xong` : 'Cọ lăn sơn: chạm các hình cần bôi thuộc tính (layer, nét, màu, hatch); chạm chỗ trống là xong', [{ t: 'Xong', f: () => setTool('sel') }]],
+    down() {},
+    move() {},
+    up(sp) {
+      const e = mpPick(sp); if (!e) { setTool('sel'); return; }
+      if (e === src || e.lk) return;
+      snapshot(); replaceEnt(e, apply(e)); afterChange(); n++; refreshPrompt(); redraw();
+    },
+    cancel() { setTool('sel'); },
+    draw(c, V) { drawEnt(c, V, src, { color: C_PRE(), lwpx: 2 }); },
+  };
+}
 function dimCutTool() {
   const ds = selEnts().filter((e) => e.t === 'dim' && !e.lk); if (!ds.length) return null;
   let cur = null;
@@ -1577,7 +1611,9 @@ function posRing() {
   for (const k of ['mir', 'mirc']) el.querySelector(`[data-r="${k}"]`).hidden = allTx || allDim || allLn || allWall || symm;
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
-  { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && es.length === 1 && isClosedEnt(es[0]); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.classList.toggle('on', !!hatchOf(es[0])); } }
+  { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && es.length === 1 && isClosedEnt(es[0]); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.classList.toggle('on', !!hatchOf(es[0])); }
+    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && es.length === 1 && es[0].t !== 'dim'; mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
+    if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
   { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ord.length === 2 && canBool(ord[0], ord[1]);
@@ -1627,6 +1663,7 @@ function layQuick() {
 function ringAct(k) {
   { const d = wallDoor(selEnts().filter((e) => !e.lk)); if (d && (k === 'mir' || k === 'rot')) { flipDoor(d, k); return; } }
   if (k === 'hatch') { hatchPick(); return; }
+  if (k === 'mp') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('mprop'), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
   if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
@@ -1684,7 +1721,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
+  mprop: mpropTool, dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool,
 };
 
