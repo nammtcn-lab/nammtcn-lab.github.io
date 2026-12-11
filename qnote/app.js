@@ -344,6 +344,12 @@ function drawLine(c, o) {
   if (o.dash) c.setLineDash([o.lw * 3, o.lw * 2.2]);
   c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
   c.setLineDash([]);
+  if (o.dim) {                                   // đường kích thước kiểu dim CAD: 2 gạch chặn vuông góc ở 2 đầu
+    const L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) || 1, nx = -(o.y2 - o.y1) / L, ny = (o.x2 - o.x1) / L, k = Math.max(o.lw * 3.2, 7 * scr());
+    c.beginPath(); c.lineCap = 'round';
+    c.moveTo(o.x1 + nx * k, o.y1 + ny * k); c.lineTo(o.x1 - nx * k, o.y1 - ny * k);
+    c.moveTo(o.x2 + nx * k, o.y2 + ny * k); c.lineTo(o.x2 - nx * k, o.y2 - ny * k); c.stroke();
+  }
 }
 function normRectSk(o) { if (o.w < 0 && o.sk) { o.y += o.sk; o.sk = -o.sk; } Object.assign(o, normRect(o)); }
 function normRect(o) {
@@ -394,6 +400,7 @@ function drawText(c, o) {
     rrPath(c, o.x, o.y, t.bw, t.bh, o.size * 0.4);
     c.globalAlpha = o.bgOpacity; c.fillStyle = o.bg; c.fill();
   }
+  if (o.bd) { rrPath(c, o.x, o.y, t.bw, t.bh, o.size * 0.4); c.globalAlpha = 1; c.strokeStyle = o.bd; c.lineWidth = Math.max(1, o.size * 0.09); c.stroke(); }
   c.globalAlpha = o.textOpacity; c.fillStyle = o.color;
   c.font = `600 ${o.size}px ${FONT}`; c.textBaseline = 'middle';
   t.lines.forEach((l, i) => {
@@ -425,6 +432,11 @@ function syncAtt(m = im()) {
     if (o.t !== 'text' || !o.att) continue;
     const n = m.objects.find((x) => x.id === o.att);
     if (!n) { delete o.att; continue; }
+    if (n.t === 'line') {                     // số kích thước: luôn nằm giữa đường dim
+      const t = textMetrics({ ...o, text: o.text || ' ' });
+      o.x = (n.x1 + n.x2) / 2 - t.bw / 2; o.y = (n.y1 + n.y2) / 2 - t.bh / 2; o.bd = n.color; o.color = n.color;
+      continue;
+    }
     if (n.t === 'arrow' && o.free) {          // chữ tự do: ĐẦU mũi tên đứng yên, đuôi bám theo ô chữ (Nam 08/12/2026)
       const t = textMetrics({ ...o, text: o.text || ' ' }), hw = t.bw / 2, hh = t.bh / 2;
       const cx = o.x + hw, cy = o.y + hh, dx = n.x2 - cx, dy = n.y2 - cy, gap = n.lw * 3.5;
@@ -647,7 +659,7 @@ function beginGesture(q, e) {
     if (h) return { ...g, kind: 'move', obj: h, orig: structuredClone(h), wasSel: S.sel === h.id };
     return { ...g, kind: 'num' };
   }
-  if (S.tool === 'arrow' || S.tool === 'arrowtext' || S.tool === 'line' || S.tool === 'rect' || S.tool === 'pen') {
+  if (S.tool === 'arrow' || S.tool === 'arrowtext' || S.tool === 'line' || S.tool === 'dim' || S.tool === 'rect' || S.tool === 'pen') {
     // Chạm vào hình VỪA VẼ (cả trong lòng khung) hoặc vào nét của hình khác → chọn & kéo di chuyển, không vẽ hình mới
     if (sel && S.tool !== 'pen') {
       const bb = bbox(sel), t = (IS_TOUCH ? 14 : 7) / S.view.s;
@@ -699,7 +711,8 @@ function moveGesture(g, q, e) {
     }
     case 'draw': {
       if (first) {
-        const o = newObj(S.tool === 'arrowtext' ? 'arrow' : S.tool, g.p0);
+        const o = newObj(S.tool === 'arrowtext' ? 'arrow' : S.tool === 'dim' ? 'line' : S.tool, g.p0);
+        if (S.tool === 'dim') { o.dim = true; o.dash = false; }
         m.objects.push(o); g.obj = o;
         if (S.tool !== 'pen') S.sel = o.id; else S.sel = null;
         S.selTap = false;
@@ -764,6 +777,12 @@ function endGesture(g, cancelled) {
                  (o.t === 'rect' && (Math.abs(o.w) < 4 / S.view.s || Math.abs(o.h) < 4 / S.view.s));
     if (tiny) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; refresh(); return; }
     if (o.t === 'rect') normRectSk(o);
+    if (o.t === 'line' && o.dim && S.tool === 'dim') {   // dim: kéo xong là gõ số kích thước ngay giữa đường
+      const t = newObj('text', { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 });
+      Object.assign(t, { att: o.id, bg: '#ffffff', bgOpacity: 1, textOpacity: 1, align: 'center', color: o.color, bd: o.color });
+      m.objects.push(t); syncAtt(m); S.sel = t.id; startEdit(t, g.before);
+      return;
+    }
     if (o.t === 'arrow' && S.tool === 'arrowtext') {     // mũi tên kèm chữ: kéo xong là gõ chữ ngay ở đuôi
       const t = newObj('text', { x: o.x1, y: o.y1 }); t.att = o.id; m.objects.push(t); syncAtt(m); t.free = true;
       S.sel = t.id; startEdit(t, g.before); return;
@@ -1009,7 +1028,7 @@ function ctxObj() {
   // đối tượng đang chọn (nếu có) và kiểu tùy chọn cần hiển thị
   const o = getObj(S.sel);
   if (o) return { o, type: o.t };
-  return { o: null, type: S.tool === 'arrowtext' ? 'arrow' : S.tool };
+  return { o: null, type: S.tool === 'arrowtext' ? 'arrow' : S.tool === 'dim' ? 'line' : S.tool };
 }
 function curVal(o, type, key) { return o ? o[key] : prefs[type][key]; }
 function widthLevel(o, type) {
@@ -1047,7 +1066,7 @@ function renderOpts() {
     r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
   }
   if (type === 'pen' && !o) r1 += `<button class="ic sm${S.eraser ? ' on' : ''}" data-o="eraser" title="Tẩy nét bút">${IC.eraser}</button>`;
-  if (type === 'line') { const dsh = curVal(o, 'line', 'dash');       // nút hình nét: đứt ⇄ liền
+  if (type === 'line' && !(S.tool === 'dim' && !o)) { const dsh = curVal(o, 'line', 'dash');       // nút hình nét: đứt ⇄ liền
     r1 += `<button class="dashbtn" data-o="dash" title="${dsh ? 'Đang nét đứt – chạm để đổi sang nét liền' : 'Đang nét liền – chạm để đổi sang nét đứt'}"><svg viewBox="0 0 24 24"><path d="M3 12h18"${dsh ? ' stroke-dasharray="4 3"' : ''}/></svg></button>`; }
   if (type === 'text' || type === 'rect') r1 += `<button class="more${S.more ? ' on' : ''}" data-o="more" title="Tuỳ chỉnh thêm">${S.more ? '▾' : '•••'}</button>`;
   if (o) r1 += `<button class="ic sm del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button>`;
@@ -1164,6 +1183,7 @@ function deleteSel() {
   const m = im(), o = getObj(S.sel); if (!o) return;
   if (editing) { editing = null; ta.hidden = true; }
   const before = snap(m);
+  if (o.dim) m.objects = m.objects.filter((x) => x.att !== o.id);   // xoá đường dim: xoá luôn số kích thước
   for (const x of m.objects) if (x.att === o.id) delete x.att;   // xoá số / mũi tên: chữ ở lại
   m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; pushUndo(before); refresh();
 }
@@ -1181,6 +1201,7 @@ function setTool(t) {
   S.tool = (t === 'hand' || S.tool === t) ? null : t;
   if (S.tool === 'text') toast('Chạm vào ảnh để viết chữ · chạm vào số ① để viết ngay sau số');
   if (S.tool === 'pen') toast('Bút vẽ tự do · chọn màu, độ dày; nút tẩy để xoá nét');
+  if (S.tool === 'dim') toast('Kéo từ điểm đầu tới điểm cuối · thả ra là gõ số kích thước ở giữa');
   if (S.tool === 'arrowtext') toast('Kéo mũi tên tới chỗ cần chỉ · thả ra là gõ chữ ngay ở đuôi');
   if (S.tool === 'num') toast('Chạm lên ảnh để đánh số 1, 2, 3… · kéo số để dời chỗ');
   S.sel = null; S.eraser = false; S.target = 'main';
@@ -1488,7 +1509,7 @@ document.addEventListener('keydown', (e) => {
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); return; }
   if (k === 'escape') { closeMenu(); if (S.crop) cancelCrop(); else { S.sel = null; S.tool = null; refresh(); } return; }
   if (k === 'enter' && S.crop) { applyCrop(); return; }
-  const map = { p: 'pen', b: 'pen', a: 'arrowtext', g: 'arrowtext', l: 'line', r: 'rect', t: 'text', n: 'num', h: 'hand', v: 'hand' };
+  const map = { p: 'pen', b: 'pen', a: 'arrowtext', g: 'arrowtext', l: 'line', d: 'dim', r: 'rect', t: 'text', n: 'num', h: 'hand', v: 'hand' };
   if (map[k]) setTool(map[k]);
   if (k === '0') fitView();
   if (k === '=' || k === '+') zoomAt(W / 2, H / 2, 1.25);
