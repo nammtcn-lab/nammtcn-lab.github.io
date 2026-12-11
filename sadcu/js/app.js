@@ -336,7 +336,7 @@ let acq = [];
 let trackPts = []; // điểm gióng tự có khi đang vẽ (các điểm đã chạm của nét đang vẽ)
 let hover = null;
 const hide = new Set();
-const tolPx = () => (lastPT === 'touch' ? 20 : 11);
+const tolPx = () => (lastPT === 'touch' ? 20 : lastPT === 'pen' ? 16 : 11); // bút iPad khó chạm trúng như chuột, cho rộng hơn
 function near(wp, r, fn) {
   for (const e of doc.ents) {
     if (!visible(e) || hide.has(e.id)) continue;
@@ -430,8 +430,14 @@ function snapAt(sp, base, extra) {
     if (!done) {
       const A = SET.ortho && base ? lines[0] : lines.reduce((m, l) => { const pr = add(l.o, mul(l.d, dot(sub(wp, l.o), l.d))); const d = dist(pr, wp); return !m || d < m.dd ? { ...l, dd: d } : m; }, null);
       p = add(A.o, mul(A.d, gridR(dot(sub(wp, A.o), A.d)))); guides.push(A);
+      // vẽ nét theo hướng thẳng (ortho / polar) tới gần nét có sẵn: cho chạm hẳn vào nét, không dừng cách một khoảng
+      if (base && SET.snap && A.o === base) { const t = touchSeg(sp, base, A.d); if (t) return { p: t, k: 'tou', guides }; }
     }
     return { p, k: 'trk', guides };
+  }
+  if (base && SET.snap) { // vẽ xiên tự do mà đầu bút nằm trên nét có sẵn: đặt đúng lên nét
+    let bn = null, bdn = r; near(wp, r, (e) => { if (e.t === 'text' || e.t === 'dim') return; for (const g of info(e).segs) { const q = G.nearestOnSeg(wp, g); const d = dist(q, wp); if (d < bdn) { bdn = d; bn = q; } } });
+    if (bn) return { p: bn, k: 'nea' };
   }
   if (SET.grid > 0) {
     if (base) { const v = sub(wp, base), L = len(v); if (L > 1e-9) return { p: add(base, mul(v, gridR(L) / L)), k: null }; }
@@ -439,7 +445,20 @@ function snapAt(sp, base, extra) {
   }
   return { p: wp, k: null };
 }
-const SN_LAB = { end: 'Điểm cuối', mid: 'Trung điểm', cen: 'Tâm', int: 'Giao điểm', per: 'Vuông góc', nea: 'Gần nhất', qua: 'Góc phần tư', ins: 'Điểm chèn', vtx: 'Đỉnh', m2p: 'Giữa 2 điểm' };
+/* tia từ base theo hướng d cắt nét có sẵn ở gần đầu bút (trong 2 lần vùng bắt) → điểm chạm */
+function touchSeg(sp, base, d) {
+  const wp = toW(sp), R = tolPx() * 2, r = R / view.z; let best = null, bd = R;
+  const far = add(base, mul(d, 1e9)), ray = { k: 'L', a: base, b: far };
+  near(wp, r, (e) => {
+    if (e.t === 'text' || e.t === 'dim') return;
+    for (const g of info(e).segs) {
+      if (G.distSeg(wp, g) > r) continue;
+      for (const x of G.intersect(ray, g)) { if (dist(x, base) < 1e-6) continue; const s = toS(x); const dd = Math.hypot(s[0] - sp[0], s[1] - sp[1]); if (dd < bd) { bd = dd; best = x; } }
+    }
+  });
+  return best;
+}
+const SN_LAB = { end: 'Điểm cuối', mid: 'Trung điểm', cen: 'Tâm', int: 'Giao điểm', per: 'Vuông góc', nea: 'Gần nhất', qua: 'Góc phần tư', ins: 'Điểm chèn', vtx: 'Đỉnh', m2p: 'Giữa 2 điểm', tou: 'Chạm nét' };
 function drawSnap(c) {
   const s = snapRes; if (!s) return;
   const p = toS(s.p), col = C_SNAP();
@@ -456,7 +475,7 @@ function drawSnap(c) {
     else if (s.k === 'mid' || s.k === 'm2p') { c.moveTo(p[0], p[1] - r - 1); c.lineTo(p[0] + r + 1, p[1] + r - 1); c.lineTo(p[0] - r - 1, p[1] + r - 1); c.closePath(); }
     else if (s.k === 'cen') c.arc(p[0], p[1], r, 0, G.TAU);
     else if (s.k === 'qua') { c.moveTo(p[0], p[1] - r); c.lineTo(p[0] + r, p[1]); c.lineTo(p[0], p[1] + r); c.lineTo(p[0] - r, p[1]); c.closePath(); }
-    else if (s.k === 'int') { c.moveTo(p[0] - r, p[1] - r); c.lineTo(p[0] + r, p[1] + r); c.moveTo(p[0] + r, p[1] - r); c.lineTo(p[0] - r, p[1] + r); }
+    else if (s.k === 'int' || s.k === 'tou') { c.moveTo(p[0] - r, p[1] - r); c.lineTo(p[0] + r, p[1] + r); c.moveTo(p[0] + r, p[1] - r); c.lineTo(p[0] - r, p[1] + r); }
     else if (s.k === 'per') { c.moveTo(p[0] - r, p[1] - r); c.lineTo(p[0] - r, p[1] + r); c.lineTo(p[0] + r, p[1] + r); c.moveTo(p[0] - r, p[1]); c.lineTo(p[0], p[1]); c.lineTo(p[0], p[1] + r); }
     else if (s.k === 'nea') { c.moveTo(p[0] - r, p[1] - r); c.lineTo(p[0] + r, p[1] - r); c.lineTo(p[0] - r, p[1] + r); c.lineTo(p[0] + r, p[1] + r); c.closePath(); }
     c.stroke();
@@ -1258,6 +1277,14 @@ function dimTool() {
     return ang(sub(b, a));
   };
   const realSnap = (s) => !!(s && s.k && s.k !== 'trk' && s.k !== 'nea');
+  // chạm vào cạnh: chỉ dim cả cạnh khi chạm ở khúc giữa cạnh; chạm gần đầu cạnh (lệch góc một chút) thì lấy đúng điểm góc để đo tự do
+  const edgeOrEnd = (sp) => {
+    const seg = hitSeg(sp); if (!seg) return null;
+    const a = toS(seg[0]), b = toS(seg[1]), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const da = Math.hypot(sp[0] - a[0], sp[1] - a[1]), db = Math.hypot(sp[0] - b[0], sp[1] - b[1]);
+    if (Math.min(da, db) < Math.min(Math.max(L * 0.3, tolPx() * 1.2), tolPx() * 3)) return { end: da < db ? seg[0] : seg[1] };
+    return { seg };
+  };
   const mkDim = (q) => { const an = autoAn(p1, p2, q); const d = { t: 'dim', p1, p2, q, an, sc: SET.sc }; const r = dimOffsetSnap(d, q); d.q = r.q; return { d, r }; };
   const T = {
     btn: 'dim', num: true, idle: () => !p1 && !last, kpLab: () => p2 ? 'Cách vật (mm)' : 'Dài (mm)',
@@ -1269,7 +1296,11 @@ function dimTool() {
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
     },
-    down(sp) { const s0 = snapAt(sp, T.base); down = { sp, s: s0, seg: !p1 && !last && !realSnap(s0) ? hitSeg(sp) : null }; pressing = true; },
+    down(sp) {
+      let s0 = snapAt(sp, T.base), seg = null;
+      if (!p1 && !realSnap(s0)) { const h = edgeOrEnd(sp); if (h && h.end) s0 = { p: h.end, k: 'end' }; else if (h && !last) seg = h.seg; }
+      down = { sp, s: s0, seg }; pressing = true;
+    },
     move(sp) {
       if (p1 && p2) { cur = toW(sp); snapRes = null; } else { snapRes = snapAt(sp, T.base); cur = snapRes.p; }
       redraw();
@@ -1278,16 +1309,18 @@ function dimTool() {
       pressing = false;
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
       if (last && !p1) { // nối tiếp: chỉ khi chạm vào điểm bắt được, chạm chỗ trống là ngắt
-        const s0 = snapAt(sp);
+        let s0 = snapAt(sp);
+        if (!realSnap(s0)) { const h = edgeOrEnd(sp); if (h && h.end) s0 = { p: h.end, k: 'end' }; }
         if (!realSnap(s0)) { last = null; setTool('sel'); return; } // chạm chỗ trống: kết thúc dim, về chọn
         const p = s0.p; const d = { t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc };
-        if (Math.abs(dot(sub(p, last.p2), dir(last.an))) < 1e-6) return;
+        if (Math.abs(dot(sub(p, last.p2), dir(last.an))) < 1e-6) { last = null; p1 = p; refreshPrompt(); redraw(); return; } // điểm không nối tiếp được theo hướng cũ: bắt đầu dim mới từ điểm này
         snapshot(); addEnt(d, 'dim'); afterChange(); last = d; refreshPrompt(); return;
       }
       if (!p1) {
-        const s = snapAt(sp);
-        if (!dragged && (!s.k || s.k === 'nea' || s.k === 'trk')) { // chạm vào cạnh → dim cả cạnh
-          const seg = hitSeg(sp); if (seg) { p1 = seg[0]; p2 = seg[1]; refreshPrompt(); redraw(); return; }
+        let s = snapAt(sp);
+        if (!realSnap(s)) { const h = edgeOrEnd(sp); if (h && h.end) s = { p: h.end, k: 'end' }; }
+        if (!dragged && (!s.k || s.k === 'nea' || s.k === 'trk')) { // chạm vào khúc giữa cạnh → dim cả cạnh
+          const h = edgeOrEnd(sp); if (h && h.seg) { p1 = h.seg[0]; p2 = h.seg[1]; refreshPrompt(); redraw(); return; }
           if (!realSnap(s)) { setTool('sel'); return; } // chạm chỗ trống (không bắt điểm, không trúng cạnh): thoát về chọn
         }
         if (dragged && !realSnap(down.s) && !realSnap(s)) { // nhấn vào cạnh rồi kéo ra thả tay: dim cả cạnh, đặt đường dim ngay chỗ thả (chuột, bút, ngón tay như nhau)
@@ -1296,7 +1329,7 @@ function dimTool() {
         if (dragged) { p1 = down.s.p; p2 = s.p; if (dist(p1, p2) < 1e-6) p2 = null; refreshPrompt(); redraw(); return; }
         p1 = s.p; refreshPrompt(); redraw(); return;
       }
-      if (!p2) { const p = snapAt(sp, p1).p; if (dist(p, p1) < 1e-6) return; p2 = p; refreshPrompt(); redraw(); return; }
+      if (!p2) { let s2 = snapAt(sp, p1); if (!realSnap(s2)) { const h = edgeOrEnd(sp); if (h && h.end) s2 = { p: h.end, k: 'end' }; } const p = s2.p; if (dist(p, p1) < 1e-6) return; p2 = p; refreshPrompt(); redraw(); return; }
       const { d } = mkDim(toW(sp));
       T.place(d);
     },
