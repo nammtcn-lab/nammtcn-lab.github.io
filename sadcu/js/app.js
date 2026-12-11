@@ -1282,7 +1282,7 @@ function dimTool() {
     const seg = hitSeg(sp); if (!seg) return null;
     const a = toS(seg[0]), b = toS(seg[1]), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const da = Math.hypot(sp[0] - a[0], sp[1] - a[1]), db = Math.hypot(sp[0] - b[0], sp[1] - b[1]);
-    if (Math.min(da, db) < L * 0.3 && Math.min(da, db) < tolPx() * 3) return { end: da < db ? seg[0] : seg[1] };
+    if (Math.min(da, db) < Math.min(Math.max(L * 0.3, tolPx() * 1.2), tolPx() * 3)) return { end: da < db ? seg[0] : seg[1] };
     return { seg };
   };
   const mkDim = (q) => { const an = autoAn(p1, p2, q); const d = { t: 'dim', p1, p2, q, an, sc: SET.sc }; const r = dimOffsetSnap(d, q); d.q = r.q; return { d, r }; };
