@@ -229,7 +229,7 @@ export function transform(e, kind, o) {
       if (kind === 'mir') { const a0 = 2 * axis - n.a1, a1 = 2 * axis - n.a0; n.a0 = a0; n.a1 = a1; }
       break;
     case 'text':
-      n.p = P(n.p); if (kind === 'rot') n.a = (n.a || 0) + o.t; if (kind === 'scale') n.h *= o.k;
+      n.p = P(n.p); if (kind === 'rot') n.a = (n.a || 0) + o.t; if (kind === 'scale') { n.h *= o.k; if (n.tw) n.tw *= o.k; }
       if (n.ld) { // leader: vai luôn nằm ngang, chữ đứng thẳng, đặt lại chữ theo phía của vai
         n.ld = n.ld.map(P); n.a = 0; const [, k, en] = n.ld; en[1] = k[1];
         const right = en[0] >= k[0]; n.at = right ? 'tl' : 'tr'; n.p = [en[0] + (right ? 1 : -1) * n.h * 0.4, en[1] + n.h * 0.65];

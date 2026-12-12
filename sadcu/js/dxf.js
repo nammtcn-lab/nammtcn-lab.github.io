@@ -169,7 +169,7 @@ export function readDxf(txt) {
         else { const hz = num(72, 0), vt = num(73, 0); at = (['b', 'b', 'm', 't'][vt] || 'b') + (['l', 'c', 'r', 'l', 'c', 'l'][hz] || 'l'); if (hz === 4) at = 'mc'; }
         const tx = { t: 'text', ...base, p: P2(ip[0], ip[1]), s: str, h, a: a + rotOf(m), at };
         if (bold) tx.b = true; if (und) tx.u = true;
-        if (e.type === 'MTEXT' && num(41, 0) > 0) tx.wd = num(41, 0) * k * s; // khung rộng: app tự ngắt dòng khi mở
+        if (e.type === 'MTEXT' && num(41, 0) > 0) tx.tw = num(41, 0) * k * s; // khung rộng: chữ tự ngắt dòng theo khung
         out.push(tx);
         break;
       }
@@ -509,13 +509,13 @@ export function writeDxf(doc, opts = {}) {
       case 'arc': ent('ARC', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); w(100, 'AcDbArc'); w(50, ((e.a0 * 180 / Math.PI) % 360 + 360) % 360); w(51, ((e.a1 * 180 / Math.PI) % 360 + 360) % 360); break;
       case 'text': {
         const lines = String(e.s).split('\n'), at = e.at || 'bl', sty = e.b ? 'SAD_DAM' : 'Standard';
-        if (lines.length === 1) { // chữ 1 dòng: TEXT đơn giản, nhẹ file, CAD nào cũng đọc; gạch chân bằng %%u
+        if (lines.length === 1 && !e.tw) { // chữ 1 dòng không khung: TEXT đơn giản, nhẹ file, CAD nào cũng đọc; gạch chân bằng %%u
           ent('TEXT', MS, L, 'AcDbText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(1, (e.u ? '%%u' : '') + encode(e.s)); w(50, ((e.a || 0) * 180 / Math.PI % 360 + 360) % 360); w(7, sty);
           const hz = { l: 0, c: 1, r: 2 }[at[1]] || 0, vt = { b: 0, m: 2, t: 3 }[at[0]] || 0;
           if (hz || vt) { w(72, hz); w(11, e.p[0]); w(21, e.p[1]); w(31, 0); }
           w(100, 'AcDbText'); if (vt) w(73, vt);
         } else {
-        ent('MTEXT', MS, L, 'AcDbMText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(41, 0);
+        ent('MTEXT', MS, L, 'AcDbMText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(41, e.tw || 0);
         const am = { tl: 1, tc: 2, tr: 3, ml: 4, mc: 5, mr: 6, bl: 7, bc: 8, br: 9 }[at] || 7;
         w(71, am); w(72, 1); w(1, (e.u ? '\\L' : '') + encode(lines.join('\\P'))); w(7, sty); w(11, Math.cos(e.a || 0)); w(21, Math.sin(e.a || 0)); w(31, 0);
         w(73, 2); w(44, 0.87); } // xuống dòng \P, cách dòng 1,45 chiều cao chữ như SADCU (AutoCAD mặc định 1,667 × hệ số)
