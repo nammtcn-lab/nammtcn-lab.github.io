@@ -92,18 +92,21 @@ function dimFollow() {
   };
   for (const d of dims) {
     const n1 = to(d.p1), n2 = to(d.p2); if (!n1 && !n2) continue;
-    const p1 = n1 || d.p1, p2 = n2 || d.p2;
-    if (dist(p1, d.p1) < 1e-9 && dist(p2, d.p2) < 1e-9) continue;
-    const n = { ...d, p1: [p1[0], p1[1]], p2: [p2[0], p2[1]] };
-    const an = d.an || 0, u = dir(an), v = sub(d.p2, d.p1), w = sub(p2, p1);
-    const d1 = sub(p1, d.p1), d2 = sub(p2, d.p2);
-    if (dist(d1, d2) < 1e-6) n.q = add(d.q, d1); // cả hai chân cùng dời: đường dim dời theo
-    else if (len(v) > 1e-6 && len(w) > 1e-6 && Math.abs(crs(u, v)) / len(v) < 1e-6) { // dim xiên theo cạnh: giữ xiên theo cạnh mới, giữ khoảng cách tới vật
-      const off = dot(sub(d.q, d.p1), perp(u)); let a2 = Math.atan2(w[1], w[0]); if (dot(u, v) < 0) a2 += Math.PI;
-      n.an = Math.abs(Math.sin(a2 - an)) < 1e-9 ? an : a2; n.q = add(p1, mul(perp(dir(n.an)), off));
-    }
-    replaceEnt(d, n);
+    const n = dimFeet(d, n1 || d.p1, n2 || d.p2); if (n) replaceEnt(d, n);
   }
+}
+// dim d có chân mới p1, p2 → dim mới (null nếu chân không đổi). Dùng chung cho dim liên kết và Stretch
+function dimFeet(d, p1, p2) {
+  if (dist(p1, d.p1) < 1e-9 && dist(p2, d.p2) < 1e-9) return null;
+  const n = { ...d, p1: [p1[0], p1[1]], p2: [p2[0], p2[1]] };
+  const an = d.an || 0, u = dir(an), v = sub(d.p2, d.p1), w = sub(p2, p1);
+  const d1 = sub(p1, d.p1), d2 = sub(p2, d.p2);
+  if (dist(d1, d2) < 1e-6) n.q = add(d.q, d1); // cả hai chân cùng dời: đường dim dời theo
+  else if (len(v) > 1e-6 && len(w) > 1e-6 && Math.abs(crs(u, v)) / len(v) < 1e-6) { // dim xiên theo cạnh: giữ xiên theo cạnh mới, giữ khoảng cách tới vật
+    const off = dot(sub(d.q, d.p1), perp(u)); let a2 = Math.atan2(w[1], w[0]); if (dot(u, v) < 0) a2 += Math.PI;
+    n.an = Math.abs(Math.sin(a2 - an)) < 1e-9 ? an : a2; n.q = add(p1, mul(perp(dir(n.an)), off));
+  }
+  return n;
 }
 function afterChange() { dimFollow(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
 function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : { c: 7, on: true, lw: 0 })) }; }
@@ -1180,6 +1183,132 @@ function trimTool() {
   return T;
 }
 
+// ---------- Stretch bằng khung (như STRETCH của AutoCAD): điểm nằm trong khung dời theo, phần ngoài đứng yên ----------
+const STR_T = ['line', 'pl', 'rect', 'circle', 'arc', 'text', 'blk', 'dim'];
+// hình e sau khi giãn: inW(p) cho biết điểm p có nằm trong khung không, d là khoảng dời. Không đổi gì thì trả về null
+function stretchEnt(e, inW, d) {
+  const mv = (p) => (inW(p) ? add(p, d) : null);
+  if (e.t === 'line') { const a = mv(e.a), b = mv(e.b); return a || b ? { ...e, a: a || [...e.a], b: b || [...e.b] } : null; }
+  if (e.t === 'pl') { let any = false; const v = e.v.map((q) => { if (!inW(q)) return [...q]; any = true; return [q[0] + d[0], q[1] + d[1], q[2] || 0, q[3] || 0]; }); return any ? { ...e, v } : null; }
+  if (e.t === 'rect') {
+    const C = G.rectCorners(e), m = C.map(inW); if (!m.some(Boolean)) return null;
+    if (m.every(Boolean)) return { ...e, o: add(e.o, d) };
+    const N = C.map((p, i) => (m[i] ? add(p, d) : p)), u = dir(e.a || 0), v = perp(u), e1 = sub(N[1], N[0]), e3 = sub(N[3], N[0]);
+    const tol = 1e-6 * (1 + len(e1) + len(e3));
+    // giãn theo cạnh của hình chữ nhật: vẫn là rectang (giữ bo góc, bóp méo)
+    if (Math.abs(crs(u, e1)) < tol && dist(sub(N[2], N[3]), e1) < tol) { const w = dot(e1, u), h = dot(e3, v); if (Math.abs(w) > 1e-6 && Math.abs(h) > 1e-6) return normRect({ ...e, o: N[0], w, h, k: dot(e3, u) }); }
+    const { o, w, h, k, r, a, ...rest } = e; void o; void w; void h; void k; void a; // kéo xiên một góc: thành polyline kín, giữ bo góc, hatch
+    return { ...rest, t: 'pl', cl: true, v: N.map((p) => [p[0], p[1], 0, r || 0]) };
+  }
+  if (e.t === 'circle' || e.t === 'arc') return inW(e.c) ? { ...e, c: add(e.c, d) } : null; // tâm trong khung thì dời cả hình
+  if (e.t === 'text') {
+    const ip = inW(e.p), tip = !!e.ld && inW(e.ld[0]); if (!ip && !tip) return null;
+    const n = { ...e }; if (ip) { n.p = add(e.p, d); if (e.ld) n.ld = [e.ld[0], add(e.ld[1], d), add(e.ld[2], d)]; }
+    if (tip) n.ld = [add(e.ld[0], d), (n.ld || e.ld)[1], (n.ld || e.ld)[2]];
+    return n;
+  }
+  if (e.t === 'blk') {
+    if (inW(e.p)) return { ...e, p: add(e.p, d) }; // điểm chèn trong khung: dời cả block (giữ nguyên cánh, tay nắm)
+    if (!doorBase(e) || !e.w) return null;
+    const ux = dir(e.a || 0); // cửa, cửa sổ: khung cắt qua một bên khuôn thì đổi rộng cửa, bên kia đứng yên
+    for (const sg of [1, -1]) {
+      const s = add(e.p, mul(ux, sg * e.w / 2)), o = add(e.p, mul(ux, -sg * e.w / 2)); if (!inW(s) || inW(o)) continue;
+      const w = Math.max(50, e.w + dot(d, mul(ux, sg))); return { ...e, w, p: add(o, mul(ux, sg * w / 2)) };
+    }
+    return null;
+  }
+  if (e.t === 'dim') { // chân dim trong khung thì dời chân, số tự đổi
+    const a = mv(e.p1), b = mv(e.p2);
+    if (!a && !b) return inW(e.q) ? { ...e, q: add(e.q, d) } : null;
+    const n = dimFeet(e, a || e.p1, b || e.p2) || { ...e }; if (!(a && b) && inW(e.q)) n.q = add(n.q, d);
+    return n;
+  }
+  return null;
+}
+function stretchTool() {
+  let win = null, st = null, base = null, cur = null, ents = [], n = 0;
+  sel.clear();
+  const inW = (p) => !!win && p[0] >= win[0] && p[0] <= win[2] && p[1] >= win[1] && p[1] <= win[3];
+  const pick = () => {
+    ents = [];
+    for (const e of doc.ents) {
+      if (e.lk || !visible(e) || !STR_T.includes(e.t)) continue; const bb = info(e).bb;
+      if (bb[2] < win[0] || bb[0] > win[2] || bb[3] < win[1] || bb[1] > win[3]) continue;
+      if (stretchEnt(e, inW, [7, 3])) ents.push(e);
+    }
+  };
+  const reset = () => { win = null; base = null; cur = null; ents = []; hide.clear(); snapRes = null; };
+  const setBase = (p) => { base = p; cur = null; for (const e of ents) hide.add(e.id); refreshPrompt(); };
+  const dv = () => (base && cur ? sub(cur, base) : [0, 0]);
+  const apply = (v) => {
+    if (!ents.length || len(v) < 1e-9) return false;
+    snapshot();
+    for (const e of ents) { const ne = stretchEnt(e, inW, v); if (ne) replaceEnt(e, ne); }
+    n++; reset(); afterChange(); refreshPrompt(); redraw(); return true;
+  };
+  const far = (sp, ev) => Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) > (ev && ev.pointerType === 'touch' ? 9 : 4);
+  const T = {
+    btn: 'stretch', num: true, endKeys: true, ownDbl: true, grips: false, idle: () => false,
+    get base() { return base; },
+    kpLab: () => 'Khoảng dời',
+    prompt: () => {
+      const done = n ? `Đã giãn ${n} lần. ` : '';
+      if (!win) return [`${done}Stretch: kéo khung cắt qua phần cần giãn`, [finishBtn(() => setTool('sel'))]];
+      const chips = [{ t: 'Kéo khung lại', f: () => { reset(); refreshPrompt(); redraw(); } }, finishBtn(() => setTool('sel'))];
+      if (!base) return [`Khung cắt qua ${ents.length} hình. Chạm điểm gốc (hoặc kéo luôn), hay gõ khoảng dời rồi bấm mũi tên`, chips];
+      return ['Chạm điểm đến, hoặc gõ khoảng dời', chips];
+    },
+    down(sp) {
+      if (!win) st = { k: 'box', sp, cur: sp };
+      else if (!base) st = { k: 'base', sp, p: snapAt(sp).p };
+      else st = { k: 'dest', sp };
+      redraw();
+    },
+    move(sp, ev) {
+      if (st && st.k === 'box') { if (st.moved || far(sp, ev)) { st.moved = true; st.cur = sp; redraw(); } return; }
+      if (st && st.k === 'base') { if (!far(sp, ev)) return; setBase(st.p); st.k = 'dest'; } // ấn ở điểm gốc rồi kéo luôn tới điểm đến
+      if (!win) return;
+      if (!base) { if (!st && ev && ev.pointerType !== 'touch') { snapRes = snapAt(sp); redraw(); } return; }
+      if (!st && ev && ev.pointerType === 'touch') return;
+      snapRes = snapAt(sp, base); cur = snapRes.p; redraw();
+    },
+    up(sp) {
+      const s = st; st = null; if (!s) return;
+      if (s.k === 'box') {
+        if (!s.moved) { setTool('sel'); return; } // chạm chỗ trống khi chưa có khung: thoát lệnh
+        const a = toW(s.sp), b = toW(s.cur); win = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+        pick(); if (!ents.length) { win = null; toast('Khung chưa cắt qua hình nào'); }
+      } else if (s.k === 'base') setBase(s.p);
+      else { const r = snapAt(sp, base); apply(sub(r.p, base)); }
+      snapRes = null; refreshPrompt(); redraw();
+    },
+    number(str) {
+      if (!win) return false;
+      let dv0 = kpDir || (base && cur ? sub(cur, base) : null);
+      if (!dv0 && lastSp) { const c = [(win[0] + win[2]) / 2, (win[1] + win[3]) / 2], q = sub(toW(lastSp), c); dv0 = Math.abs(q[0]) >= Math.abs(q[1]) ? [Math.sign(q[0]) || 1, 0] : [0, Math.sign(q[1]) || 1]; }
+      const v = parseVec(str, dv0); if (!v) return false;
+      return apply(v.rel);
+    },
+    undoStep() { if (st) st = null; else if (base) { base = null; cur = null; hide.clear(); } else if (win) reset(); else return false; refreshPrompt(); return true; },
+    cancelPress() { st = null; redraw(); },
+    cancel() { st = null; reset(); },
+    end() { hide.clear(); },
+    draw(c, V) {
+      const box = (a, b, fill) => { c.save(); c.fillStyle = fill ? 'rgba(34,197,94,.10)' : 'transparent'; c.strokeStyle = '#22c55e'; c.lineWidth = 1.2; c.setLineDash([6, 4]); c.beginPath(); c.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); c.fill(); c.stroke(); c.restore(); };
+      if (st && st.k === 'box' && st.moved) box(st.sp, st.cur, true);
+      if (!win) return;
+      box(toS([win[0], win[3]]), toS([win[2], win[1]]), !base);
+      if (!base) { for (const e of ents) drawEnt(c, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); return; }
+      const v = dv(); for (const e of ents) drawEnt(c, V, stretchEnt(e, inW, v) || e, { color: C_PRE() });
+      if (!cur || len(v) < 1e-9) return;
+      const a = toS(base), b = toS(cur);
+      c.save(); c.strokeStyle = C_PRE(); c.setLineDash([4, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
+      label(c, b[0] + 50, b[1] - 28, `${fmtNum(len(v))} · ${fmtNum(G.normAng(ang(v)) * 180 / Math.PI)}°`);
+    },
+  };
+  return T;
+}
+
 // tường vẽ khép kín mà bề dày 100–250 thì tự tô đặc (bề dày ước bằng 2 × diện tích / chu vi)
 // độ dày ước tính của dải kín (2·diện tích / chu vi)
 function wallT(v) { let A = 0, P = 0; const n = v.length; for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; P += Math.hypot(b[0] - a[0], b[1] - a[1]); } return P > 0 ? Math.abs(A) / P : 0; }
@@ -1952,7 +2081,7 @@ function drawRingDrag(c, V) {
 
 const TOOLS = {
   mprop: mpropTool, dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
-  xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool,
+  xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
@@ -2364,7 +2493,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { x: 'trim', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
