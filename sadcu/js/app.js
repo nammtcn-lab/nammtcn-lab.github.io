@@ -784,20 +784,20 @@ function selTool() {
     },
     prompt: () => {
       if (!sel.size) return ['', []];
-      const unsel0 = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
+      const unsel = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
       const r90 = selEnts().some((e) => !e.lk) ? [{ t: 'Xoay 90°', f: () => { rotSel90(); redraw(); } }] : []; // như phím ↑ trên máy tính
-      const unsel = [...r90, unsel0];
+      const tail = [...r90, unsel];
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       if (one && !one.lk && (one.t === 'pl' || one.t === 'rect')) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
-        if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...unsel]];
+        if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...tail]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
-        return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, ...unsel] : unsel];
+        return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, ...tail] : tail];
       }
-      const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], ...unsel]];
-      const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...unsel]];
-      return [`Đang chọn ${sel.size} đối tượng`, unsel];
+      const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], ...tail]];
+      const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...tail]];
+      return [`Đang chọn ${sel.size} đối tượng`, tail];
     },
     down(sp, ev) {
       const g = hitGrip(sp);
