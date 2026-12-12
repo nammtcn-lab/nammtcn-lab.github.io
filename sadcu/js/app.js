@@ -2,7 +2,7 @@
 import * as G from './hinh.js';
 import { readDxf, writeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
-import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF } from './thu-vien.js';
+import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt } from './thu-vien.js';
 import { canBool, boolOp } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 
@@ -53,7 +53,7 @@ let saveT = 0;
 function saveDoc() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
-    try { LS.setItem('sadcu-doc', JSON.stringify(doc)); LS.setItem('sadcu-view', JSON.stringify(view)); }
+    try { LS.setItem('sadcu-doc', BE ? BE.before : JSON.stringify(doc)); LS.setItem('sadcu-view', JSON.stringify(view)); }
     catch { toast('Bản vẽ lớn quá, máy không tự lưu được. Nhớ Lưu DXF nhé'); }
   }, 400);
 }
@@ -291,6 +291,11 @@ function render() {
   const V = screenV();
   const a = toW([0, H]), b = toW([W, 0]);
   cx.lineCap = 'round'; cx.lineJoin = 'round';
+  if (BE) { // đang sửa block: phần còn lại của bản vẽ mờ đi
+    cx.save(); cx.globalAlpha = 0.28;
+    for (const e of BE.rest) { if (e.id === BE.inst.id || !visible(e)) continue; const bb = info(e).bb; if (bb[2] < a[0] || bb[0] > b[0] || bb[3] < a[1] || bb[1] > b[1]) continue; drawEnt(cx, V, e); }
+    cx.restore();
+  }
   for (const e of doc.ents) {
     if (!visible(e)) continue;
     const bb = info(e).bb; if (bb[2] < a[0] || bb[0] > b[0] || bb[3] < a[1] || bb[1] > b[1]) continue;
@@ -671,13 +676,14 @@ function selTool() {
       }
       if (s.mode === 'grip') {
         hide.clear();
-        if (!s.moved) { gripTap(s.g); return; }
+        if (!s.moved) { const now = performance.now(); if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && beCanEdit(s.g.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.g.e); return; } lastTap = { t: now, id: s.g.e.id }; gripTap(s.g); return; } // chạm đúp trúng điểm mốc của block vẫn vào sửa block
         if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); const ne = replaceEnt(s.g.e, fin); if (doorHole(s.g.e)) doorsIntoWall([ne.id], [s.g.e], true); if (/^(ln-[ab]|pl-v)$/.test(s.g.kind) && plVerts(ne)) { const nid = autoJoin(ne.id); if (nid !== ne.id || byId(nid) !== ne) { sel = new Set([nid]); toast('Đã nối thành polyline'); } } afterChange(); } }
         redraw(); return;
       }
       if (s.mode === 'ent') {
         const now = performance.now();
         if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e, toW(s.sp)); lastTap = { t: 0 }; return; }
+        if (now - lastTap.t < 380 && lastTap.id === s.e.id && beCanEdit(s.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.e); return; } // kích đúp / chạm đúp block: vào sửa block
         lastTap = { t: now, id: s.e.id };
         if (ev.shiftKey || !s.was) sel.add(s.e.id); else if (s.was) sel.delete(s.e.id);
         updCtx(); refreshPrompt(); redraw();
@@ -1824,7 +1830,8 @@ function updCtx() {
     $('ctx').querySelector('[data-cmd="offset"]').hidden = es.length !== 1; // nhiều vật: bỏ offset
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
     $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
-    $('ctx').querySelector('[data-cmd="mkblk"]').hidden = lk || !es.length || (es.length === 1 && es[0].t === 'blk');
+    $('ctx').querySelector('[data-cmd="mkblk"]').hidden = !!BE || lk || !es.length || (es.length === 1 && es[0].t === 'blk');
+    $('ctx').querySelector('[data-cmd="bedit"]').hidden = !!BE || lk || es.length !== 1 || !beCanEdit(es[0]);
     const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt] || LT_ICON.dash}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
 }
@@ -1883,10 +1890,11 @@ function hatchPick() {
   const cb = grid.querySelector('.on'); if (cb) cb.scrollIntoView({ block: 'nearest' });
 }
 function makeBlock() { // gom vùng chọn thành 1 block, lưu vào bản vẽ và thư viện "Của tôi"
+  if (beBusy()) return;
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   const bb = selBB(es), c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
   const flat = []; for (const e of es) { if (e.t === 'blk') for (const k of blkKids(e)) { const { m, ...q } = k; flat.push({ ...q, L: m ? 'NET-MANH' : e.L }); } else flat.push(e); }
-  const ents = flat.map((e) => { const n = G.transform(e, 'move', { d: [-c[0], -c[1]] }); delete n.id; delete n.gid; delete n.lk; return n; });
+  const ents = flat.map((e) => { const n = G.transform(e, 'move', { d: [-c[0], -c[1]] }); delete n.id; delete n.gid; delete n.lk; if (n.L === 'NET-MANH') n.m = 1; return n; });
   const n0 = Object.keys(USERLIB).length + 1;
   askText(toS([c[0], bb[3]]), `Block ${n0}`, (name) => {
     name = (name || '').trim() || `Block ${n0}`;
@@ -1897,6 +1905,80 @@ function makeBlock() { // gom vùng chọn thành 1 block, lưu vào bản vẽ 
     afterChange(); refreshPrompt(); toast(`Đã tạo block "${name}", có trong Thư viện › Của tôi`);
   });
 }
+// ---------- sửa block (kiểu BEDIT / REFEDIT của CAD): kích đúp hoặc chạm đúp vào block ----------
+// Lúc sửa: nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi và không chạm được.
+// Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường. Lưu thì mọi bản của block đó trong bản vẽ cập nhật theo.
+let BE = null; // { inst, k, name, rest, before, hist, fut, kx, ky, lib }
+const blkDef = (k) => (doc.blocks && doc.blocks[k]) || USERLIB[k] || null;
+const beCanEdit = (e) => e && e.t === 'blk' && !(e.k === 'cote' || (KH_DEF[e.k] || '') !== ''); // cote, ký hiệu có chữ: kích đúp là sửa chữ
+function beFlat(list, L) { // block lồng bên trong: rã ra nét thường
+  const out = [];
+  for (const n of list) { if (n.t === 'blk') out.push(...beFlat(blkKids(n), n.L || L)); else out.push(n); }
+  return out;
+}
+function blockEditStart(e) {
+  if (!beCanEdit(e) || BE) return;
+  if (e.lk) { toast('Block đang khoá, mở khoá trước rồi kích đúp để sửa'); return; }
+  closePops(); setTool('sel');
+  const def = blkDef(e.k), it = ITEM[e.k] || {};
+  BE = { inst: structuredClone(e), k: e.k, name: (def && def.name) || it.name || 'Block', lib: !def, before: JSON.stringify(doc), hist: hist.splice(0), fut: fut.splice(0), rest: doc.ents,
+    kx: def && def.w ? (e.w || def.w) / def.w : 1, ky: def && def.d ? (e.d || def.d) / def.d : 1 };
+  doc.ents = [];
+  for (const k of beFlat(blkKids(e), e.L)) { const { m, id, gid, lk, ...q } = k; void id; void gid; void lk; addEnt({ ...q, L: m ? 'NET-MANH' : e.L }); }
+  sel.clear(); cache = new WeakMap();
+  $('beName').textContent = BE.name; $('beBar').hidden = false; document.body.classList.add('be');
+  afterChange(); refreshPrompt();
+  toast(it.cat === 'Cửa' ? 'Đang sửa cửa. Lưu xong thì cửa thành block thường, không tự khoét tường nữa' : 'Đang sửa block: co kéo, vẽ thêm, xoá bớt rồi bấm Lưu');
+}
+function beLocal(n) { // toạ độ thật → toạ độ gốc của block (bỏ dời, xoay, lật, co giãn của bản đang sửa)
+  const I = BE.inst; let o = G.transform(n, 'move', { d: [-I.p[0], -I.p[1]] });
+  if (I.a) o = G.transform(o, 'rot', { c: [0, 0], t: -I.a });
+  if (I.mx === -1) o = G.transform(o, 'mir', { a: [0, 0], b: [0, 1] });
+  if (Math.abs(BE.kx - 1) > 1e-9 || Math.abs(BE.ky - 1) > 1e-9) o = scaleEnt(o, 1 / BE.kx, 1 / BE.ky);
+  return o;
+}
+function blockEditEnd(save) {
+  if (!BE) return;
+  if (tool && tool.btn !== 'sel') { if (tool.cancel) tool.cancel(); setTool('sel'); }
+  const b = BE;
+  if (save && !doc.ents.length) { toast('Block trống rồi. Vẽ thêm nét hoặc bấm Huỷ'); return; }
+  if (!save) {
+    doc = JSON.parse(b.before);
+  } else {
+    // nét trong block → toạ độ gốc; nét ở layer NET-MANH thành nét chi tiết (m) như block thư viện
+    const ents = beFlat(doc.ents, b.inst.L).map((n) => { const o = beLocal(n); const thin = o.L === 'NET-MANH'; for (const x of ['id', 'gid', 'lk', 'L']) delete o[x]; if (thin) o.m = 1; return o; });
+    const bb = ents.reduce((r, n) => { const x = info(n).bb; return [Math.min(r[0], x[0]), Math.min(r[1], x[1]), Math.max(r[2], x[2]), Math.max(r[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
+    const c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2], r1 = (v) => Math.round(v * 10) / 10;
+    const def = { name: b.name, w: r1(bb[2] - bb[0]), d: r1(bb[3] - bb[1]), ents: ents.map((n) => G.transform(n, 'move', { d: [-c[0], -c[1]] })) };
+    const layers = doc.layers, old = blkDef(b.k);
+    doc = JSON.parse(b.before); doc.layers = layers; doc.blocks = doc.blocks || {};
+    let k = b.k;
+    if (b.lib) { k = 'u' + Date.now().toString(36); def.name = b.name + ' (sửa)'; }
+    doc.blocks[k] = def;
+    if (b.lib || USERLIB[k]) { USERLIB[k] = def; saveUserLib(); }
+    userItem(k, def);
+    // bản nào cập nhật: block của Nam thì mọi bản; block thư viện thì các bản cùng cỡ với bản đang sửa
+    const same = (x) => x.t === 'blk' && x.k === b.k && (!b.lib || x.id === b.inst.id || ['w', 'd', 'tk', 'u', 'th', 's'].every((p) => x[p] === b.inst[p]));
+    let n = 0;
+    doc.ents = doc.ents.map((x) => {
+      if (!same(x)) return x;
+      n++;
+      const kx = old && old.w ? (x.w || old.w) / old.w : 1, ky = old && old.d ? (x.d || old.d) / old.d : 1;
+      let v = [c[0] * kx, c[1] * ky]; if (x.mx === -1) v = [-v[0], v[1]]; if (x.a) v = rotP(v, [0, 0], x.a);
+      const ne = { ...x, k, p: add(x.p, v), w: r1(def.w * kx), d: r1(def.d * ky) };
+      if (b.lib) for (const p of ['tk', 'u', 'th', 's']) delete ne[p];
+      return ne;
+    });
+    b.saved = n; b.newName = def.name;
+  }
+  hist.length = 0; hist.push(...b.hist); fut.length = 0;
+  if (save) { hist.push(b.before); if (hist.length > 80) hist.shift(); }
+  BE = null; $('beBar').hidden = true; document.body.classList.remove('be');
+  cache = new WeakMap(); sel = new Set(byId(b.inst.id) ? [b.inst.id] : []);
+  afterChange(); refreshPrompt(); renderLib();
+  if (save) toast(b.lib ? `Đã lưu thành block "${b.newName}" trong Thư viện › Của tôi, cập nhật ${b.saved} bản` : `Đã lưu block "${b.name}", cập nhật ${b.saved} bản trong bản vẽ`);
+}
+const beBusy = () => { if (!BE) return false; toast('Đang sửa block, bấm Lưu hoặc Huỷ trước'); return true; };
 function dupSel() {
   const es = selEnts(); if (!es.length) return;
   const bb = es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.max(b[1], x[2])]; }, [Infinity, -Infinity]);
@@ -1916,6 +1998,7 @@ $('ctx').addEventListener('click', (ev) => {
     afterChange(); refreshPrompt(); toast(gid ? `Đã nhóm ${es.length} đối tượng, chạm 1 món là chọn cả nhóm` : 'Đã bỏ nhóm'); return;
   }
   if (c === 'mkblk') { makeBlock(); return; }
+  if (c === 'bedit') { blockEditStart(selEnts()[0]); return; }
   if (c.startsWith('b-')) { // gộp / trừ / cắt / giao / tách
     const es = selEnts(), ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); if (ord.length !== 2) return;
     let r; try { r = boolOp(c.slice(2), ord[0], ord[1]); } catch (err) { toast('Không tính được hình này'); return; }
@@ -2253,6 +2336,7 @@ function applyBg() { document.documentElement.dataset.barb = SET.barb || 'auto';
 // menu tệp
 $('pMenu').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; closePops();
+  if ((a === 'new' || a === 'open' || a === 'dxf' || a === 'png') && beBusy()) return;
   if (a === 'new') { const had = doc.ents.length; snapshot(); doc = { ents: [], layers: DEF_LAYERS() }; sel.clear(); cache = new WeakMap(); afterChange(); fit(); if (had) toast('Đã sang bản mới, bấm Hoàn tác nếu nhầm'); }
   if (a === 'open') $('file').click();
   if (a === 'dxf') saveDxf();
@@ -2262,6 +2346,7 @@ $('pMenu').addEventListener('click', (ev) => {
 });
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) openFile(f); };
 async function openFile(f) {
+  if (beBusy()) return;
   try {
     const buf = await f.arrayBuffer();
     let txt = new TextDecoder('utf-8').decode(buf);
@@ -2307,6 +2392,7 @@ async function download(blob, name) {
 }
 function docBbox(list) { const bb = [Infinity, Infinity, -Infinity, -Infinity]; for (const e of list) { const b = info(e).bb; bb[0] = Math.min(bb[0], b[0]); bb[1] = Math.min(bb[1], b[1]); bb[2] = Math.max(bb[2], b[2]); bb[3] = Math.max(bb[3], b[3]); } return bb; }
 function saveDxf() {
+  if (beBusy()) return;
   if (!doc.ents.length) return toast('Bản vẽ đang trống');
   /* block thư viện: rã ra nét thường khi xuất DXF */
   const flat = []; for (const e of doc.ents) { if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) }); }
@@ -2421,4 +2507,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, setTool, SET, view, fit, openFile, sel: () => sel, redraw };
+window.__sadcu = { doc: () => doc, setTool, SET, view, fit, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
+$('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);

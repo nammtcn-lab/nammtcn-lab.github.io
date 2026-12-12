@@ -149,11 +149,11 @@ export function blkKids(e) {
 
 // ---------- block của người dùng (tạo từ vùng chọn, lưu vào "Của tôi") ----------
 // def = { name, w, d, ents:[đối tượng SADCU, gốc ở tâm] }; co kéo thì giãn theo tỷ lệ rộng / sâu
-function scaleEnt(n, kx, ky) {
+export function scaleEnt(n, kx, ky) {
   const S = ([x, y, ...r]) => [x * kx, y * ky, ...r], km = Math.min(kx, ky), o = structuredClone(n);
   if (o.t === 'line') { o.a = S(o.a); o.b = S(o.b); }
   else if (o.t === 'pl') o.v = o.v.map(S);
-  else if (o.t === 'rect') { const c = rectC(o); o.o = S(o.o); o.w *= kx; o.h *= ky; o.r = (o.r || 0) * km; void c; }
+  else if (o.t === 'rect') { o.o = S(o.o); o.w *= kx; o.h *= ky; o.r = (o.r || 0) * km; }
   else if (o.t === 'circle' || o.t === 'arc') { o.c = S(o.c); o.r *= km; }
   else if (o.t === 'text') { o.p = S(o.p); o.h *= km; if (o.ld) o.ld = o.ld.map(S); }
   else if (o.t === 'dim') { o.p1 = S(o.p1); o.p2 = S(o.p2); o.q = S(o.q); }
