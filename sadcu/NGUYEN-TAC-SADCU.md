@@ -176,6 +176,8 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 - **Bo góc và vát góc (Fillet, Chamfer chung nút hồng):**
   - Nam chốt không làm lệnh Chamfer riêng. Vát góc là một tuỳ chọn của nút hồng bo góc: chip "Bo cong" hoặc "Vát góc" trên thanh nhắc, nhớ kiểu dùng lần trước.
   - Polyline: chạm các đỉnh cần làm (chạm lại để bỏ), đỉnh đã chọn có vòng hồng. Chip "Chọn hết góc" là chọn cả hình. Kéo nút hồng thì bo hoặc vát tất cả góc đã chọn, có số xem trước; chạm nút hồng thì gõ số hoặc chọn nhanh, trong đó có chip "Góc đã chọn" và "Cả hình".
+  - Chọn góc polyline (hoặc chọn một rectang) là hiện ngay ô nhập số (Bo góc R / Vát), cả máy tính lẫn iPad, điện thoại. Gõ số rồi Enter là bo, vát luôn, không cần chạm nút hồng. Số gõ lần trước hiện thành chip (mỗi kiểu bo, vát nhớ riêng).
+  - Kéo nút hồng được tới hết cạnh ngắn, làm tròn 5 ly, gần nấc chẵn (5, 10, 15, 20, 30, 40, 50cm) thì hít nấc.
   - Muốn góc này bo, góc kia vát thì chọn góc này làm Bo cong, xong chọn góc kia làm Vát góc.
   - Rectang: nút hồng bo hoặc vát cả 4 góc. Vát thì rectang thành polyline kín (giữ layer, hatch). Chip "Từng góc" đổi rectang thành polyline để chọn từng góc.
   - Vát: gõ `50` là vát đều 50 hai cạnh, gõ `50,30` là 50 trên cạnh tới, 30 trên cạnh đi. Vát 0 là trả về góc vuông. Hai góc vát chung một cạnh ngắn thì tự co lại cho vừa, có báo.
