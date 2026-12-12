@@ -100,6 +100,17 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Bản gốc là bản đầu tiên (kiểu Theo đường thì bản gốc được dời lên đường). Cả mảng được nhóm lại (chạm 1 bản là chọn cả mảng, dời cả dãy), cần sửa lẻ thì Bỏ nhóm. Không làm mảng liên kết như AutoCAD, sửa số thì Ctrl+Z rồi làm lại. Cả mảng là một bước hoàn tác.
   - Tối đa 1000 bản và 20.000 hình mỗi lần cho khỏi treo máy.
   - Code ở `arrayTool()`, `arrPathOf()` trong `app.js`.
+- **Đo nhanh và diện tích** (chip "Đo nhanh, m²" trên thanh nhắc của Dim, phím K):
+  - Không thêm nút trên thanh công cụ (điện thoại đã chật): lệnh Đo nằm chung nút Dim, nút Dim sáng khi đang đo. Trong lệnh Đo có chip "Dim" để quay lại vẽ dim.
+  - Chạm 2 điểm (có bắt điểm), hoặc kéo một phát từ điểm này tới điểm kia: ra khoảng cách, kèm ngang, đứng, góc. Không để lại dim trên bản vẽ.
+  - Chạm tiếp điểm thứ 3, 4…: ra m² và chu vi của vùng các điểm đó. Chạm lại điểm đầu, nút Xong, chuột phải, Space hoặc Esc là chốt vùng.
+  - Chạm vào cạnh hình kín (polyline kín, rectang, circle): ra m² và chu vi của hình. Chạm line, arc, polyline hở: ra chiều dài.
+  - Chạm vào lòng vùng kín (phòng giữa các tường) là tự dò biên như BOUNDARY của AutoCAD. Đồ đứng riêng giữa phòng (bàn, cột vẽ rời) không trừ, diện tích tính cả chỗ đồ đứng. Đồ sát tường (tủ bếp) thì cắt vào vùng, muốn bỏ qua thì bật chip "Chỉ tính tường" (chỉ lấy layer TUONG, tường hatch và lỗ cửa; bản vẽ chưa có tường thì tự lấy mọi nét). Cửa đặt trong tường thì lỗ cửa làm biên, phòng khép kín ở chỗ cửa.
+  - Chip "Cộng dồn": chạm lần lượt nhiều phòng, nhiều hình kín ra tổng m² và tổng chu vi (báo giá). Chạm lại vùng đã cộng là bỏ ra.
+  - Chip "Ghi m²": gõ tên phòng (bỏ trống cũng được) rồi ghi nhãn "tên + m²" vào bản vẽ, layer CHU, căn giữa ở chỗ chạm. Nhãn liên kết (`e.ar`): tường đổi, kéo grip, Stretch… thì số m² tự đổi; dời, copy nhãn sang phòng khác thì ra m² phòng đó; vùng không còn kín thì hiện "? m²". Kích đúp nhãn là sửa tên. Vùng chạm từng điểm thì nhãn không liên kết.
+  - Ô tên phòng (`o-phong` trong ký hiệu) đặt vào lòng phòng thì ô thứ 3 tự ghi m² và tự đổi theo tường. Đặt ngoài vùng kín thì để nguyên số đã gõ.
+  - Số m² ghi 2 số lẻ, dấu phẩy (18,24 m²), chu vi theo mét. Chạm chỗ trống không kín là thoát về chọn. Ctrl+Z khi đang chạm điểm là lùi một điểm.
+  - Code ở `measureTool()`, `regionAt()`, `areaFollow()` trong `app.js` (chạy trong `afterChange()`), dò vùng ở `findFace()` trong `js/dien-tich.js`.
 - **Bo góc và vát góc (Fillet, Chamfer chung nút hồng):**
   - Nam chốt không làm lệnh Chamfer riêng. Vát góc là một tuỳ chọn của nút hồng bo góc: chip "Bo cong" hoặc "Vát góc" trên thanh nhắc, nhớ kiểu dùng lần trước.
   - Polyline: chạm các đỉnh cần làm (chạm lại để bỏ), đỉnh đã chọn có vòng hồng. Chip "Chọn hết góc" là chọn cả hình. Kéo nút hồng thì bo hoặc vát tất cả góc đã chọn, có số xem trước; chạm nút hồng thì gõ số hoặc chọn nhanh, trong đó có chip "Góc đã chọn" và "Cả hình".
@@ -155,13 +166,13 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 
 **Có nhưng còn yếu:**
 - Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.
-- Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.
+- ~~Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.~~ Đã xong (12/12/2026).
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
-**Chưa có:** đo diện tích, mở file DWG.
+**Chưa có:** mở file DWG.
 
 **Thứ tự làm tiếp:**
 1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
@@ -171,6 +182,6 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 5. ~~**Explode và Join nhiều nét.**~~ Đã xong. Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
 6. ~~**Vẽ Arc.**~~ Đã xong. Ba điểm, tâm, hoặc hai đầu + R. Cho cung bàn, quầy bar, tường cong.
 7. ~~**Array theo số.**~~ Đã xong. Lưới hàng cột, tròn, theo đường; gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
-8. **Đo nhanh và diện tích.** Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m². Hợp lúc đi công trường, báo giá.
+8. ~~**Đo nhanh và diện tích.**~~ Đã xong. Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m², cộng dồn nhiều phòng, ghi nhãn tên phòng + m² tự đổi theo tường. Hợp lúc đi công trường, báo giá.
 9. **Mở DWG.** Dùng lại `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG, khỏi đổi sang DXF.
 10. Để sau: Mirror trục xiên, dim góc, dim bán kính.
