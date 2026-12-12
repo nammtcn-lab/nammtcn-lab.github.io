@@ -23,7 +23,7 @@ const goc = (r) => { const q = Math.SQRT2 * r; return [P([[-q, 0], tp(r, 3 * Q4)
 
 export const DEF = {
   'cao-do-tang': 'LEVEL 1|±0.000', 'cote-ffl': 'FFL|±0.000', 'cote-fcl': 'FCL', 'cao-do-tran': '300', 'cao-do-moc': '±0.000',
-  'truc-doc': '1', 'truc-ngang': 'A', 'cl': '', 'ghi-chu-vung': 'Notes',
+  'truc-doc': '1', 'truc-ngang': 'A', 'bong-truc': '1', 'cl': '', 'ghi-chu-vung': 'Notes',
   'tag-tron': '01', 'tag-luc-giac': '01', 'tag-ghim': '01', 'tag-thoi': '01', 'tag-vuong': '01', 'tag-tam-giac': '01', 'tag-vien': '01', 'tag-luc-dai': '01', 'tag-bo-goc': '01',
   'mc-mui': 'A|A.XX', 'mc-bon-huong': 'A.XX|1|2|3|4', 'mc-tron': 'A|A.XX', 'mc-co': '1', 'mc-tam-giac': '1|A.XX', 'mc-goc-trai': 'A|A.XX', 'mc-goc-phai': 'A|A.XX', 'mc-typ': '1|A.XX', 'mc-co-2': '1',
   'ten-trang': 'A|PAGE NAME 1|SCALE: 1/100', 'ten-chi-tiet': '1|A.69|DETAIL 1|NAME OF DETAIL', 'ten-ban-ve': 'DRAWING TITLE|MAIN TITLE', 'o-phong': 'ROOM|101|69.96',
@@ -40,6 +40,7 @@ export const KY_HIEU = {
   'cao-do-tran': (w, d, e) => { const u = e.u, [a] = S(e, 'cao-do-tran'), r = 1.6 * u; return [L(-r * 1.6, 0, r * 2, 0), P([...arc(0, 0, r, Math.PI, TAU)], true, true), T(r * 1.4, 0.8 * u, 2.2 * u, a, 'bl')]; },
   'cao-do-moc': (w, d, e) => { const u = e.u, [a] = S(e, 'cao-do-moc'); return [...moc(0, 0, 1.8 * u), T(3 * u, 0, 2.2 * u, a, 'ml')]; },
   'truc-doc': (w, d, e) => { const u = e.u, [a] = S(e, 'truc-doc'), r = 4.5 * u; return [C(0, 0, r), T(0, 0, 3.4 * u, a, 'mc'), L(0, -r, 0, -r - 40 * u, 'center')]; },
+  'bong-truc': (w, d, e) => { const u = e.u, [a] = S(e, 'bong-truc'), r = 4.5 * u; return [C(0, 0, r), T(0, 0, (a.length > 2 ? 2.6 : 3.4) * u, a, 'mc')]; }, // bóng số của lưới trục (lệnh Lưới trục)
   'truc-ngang': (w, d, e) => { const u = e.u, [a] = S(e, 'truc-ngang'), r = 4.5 * u; return [C(0, 0, r), T(0, 0, 3.4 * u, a, 'mc'), L(-r, 0, -r - 40 * u, 0, 'center')]; },
   'chi-huong': (w, d, e) => { const u = e.u; return [P([[0, 0], [-2.4 * u, 2.6 * u], [2.4 * u, 2.6 * u]], true, true)]; },
   'cl': (w, d, e) => { const u = e.u; return [T(-0.6 * u, 0.4 * u, 6 * u, 'C', 'mc', 1), T(0.9 * u, -0.8 * u, 6 * u, 'L', 'mc', 1), L(0, 5 * u, 0, 22 * u, 'center'), L(0, -5 * u, 0, -22 * u, 'center')]; },
