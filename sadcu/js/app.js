@@ -149,7 +149,7 @@ function info(e) {
   if (!c) {
     let segs = G.segsOf(e), bb;
     if (e.t === 'text') { const b = textBox(e); segs = e.ld ? [{ k: 'L', a: e.ld[0], b: e.ld[1] }, { k: 'L', a: e.ld[1], b: e.ld[2] }] : []; bb = G.bboxSegs(b.map((p, i) => ({ k: 'L', a: p, b: b[(i + 1) % 4] }))); if (segs.length) G.bboxSegs(segs, bb); c = { segs, bb, box: b }; }
-    else if (e.t === 'blk') { const kids = blkKids(e); segs = []; bb = [Infinity, Infinity, -Infinity, -Infinity]; for (const k of kids) { const I = info(k); if (k.t !== 'text' && !k.ho) segs.push(...I.segs); bb[0] = Math.min(bb[0], I.bb[0]); bb[1] = Math.min(bb[1], I.bb[1]); bb[2] = Math.max(bb[2], I.bb[2]); bb[3] = Math.max(bb[3], I.bb[3]); } c = { segs, bb, kids, box: kids.some((k) => k.t === 'text') ? [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]] : null }; }
+    else if (e.t === 'blk') { const kids = blkKids(e); segs = []; bb = [Infinity, Infinity, -Infinity, -Infinity]; for (const k of kids) { const I = info(k); if (k.t !== 'text' && !k.ho && !k.ca) segs.push(...I.segs); bb[0] = Math.min(bb[0], I.bb[0]); bb[1] = Math.min(bb[1], I.bb[1]); bb[2] = Math.max(bb[2], I.bb[2]); bb[3] = Math.max(bb[3], I.bb[3]); } c = { segs, bb, kids, box: e.k !== 'ct-xem' && kids.some((k) => k.t === 'text') ? [[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]] : null }; }
     else if (e.t === 'dim') { const g = dimGeo(e); segs = g.lines.map(([a, b]) => ({ k: 'L', a, b })); for (const [c, r, a0, a1] of g.arcs) segs.push({ k: 'A', c, r, a0, a1, ccw: true, p: add(c, mul(dir(a0), r)), q: add(c, mul(dir(a1), r)) }); bb = G.bboxSegs(segs); const tb = textBoxRaw(g.text.p, g.text.h, g.text.a, g.text.s, 'mc'); G.bboxSegs(tb.map((p, i) => ({ k: 'L', a: p, b: tb[(i + 1) % 4] })), bb); c = { segs, bb, box: tb, g }; }
     else { bb = G.bboxSegs(segs); c = { segs, bb }; }
     cache.set(e, c);
@@ -531,7 +531,7 @@ function entSnapPts(e, out, on = SET.osnap) {
     const g = info(e).segs[0]; if (on.includes('end')) { push(g.p, 'end'); push(g.q, 'end'); }
     if (on.includes('mid')) { let sw = G.normAng(e.a1 - e.a0); push(add(e.c, mul(dir(e.a0 + sw / 2), e.r)), 'mid'); }
   } else if (e.t === 'text') { if (on.includes('end')) push(e.p, 'ins'); }
-  else if (e.t === 'blk') { if (on.includes('end') && e.k !== 'ct-xem') push(e.p, 'ins'); for (const k of info(e).kids) if (k.t !== 'text' && !k.ho) entSnapPts(k, out, on); }
+  else if (e.t === 'blk') { if (on.includes('end') && e.k !== 'ct-xem') push(e.p, 'ins'); for (const k of info(e).kids) if (k.t !== 'text' && !k.ho && !k.ca) entSnapPts(k, out, on); }
   else if (e.t === 'dim') { const g = info(e).g; if (on.includes('end')) { push(g.d1, 'end'); push(g.d2, 'end'); } }
 }
 const gridR = (v) => SET.grid > 0 ? Math.round(v / SET.grid) * SET.grid : v;
@@ -1916,7 +1916,7 @@ function segEnts(segs, st) {
 const canExplode = (e) => !e.lk && (e.t === 'blk' || e.t === 'pl' || e.t === 'rect' || e.t === 'dim');
 // hình e rã ra thành các hình con (chưa có id). null: không rã được
 function explodeEnt(e) {
-  if (e.t === 'blk') return blkKids(e).map((k) => { const { m, id, gid, lk, ctb, ...q } = k; void id; void gid; void lk; void ctb; return { ...q, L: m ? 'NET-MANH' : (e.k === 'ct-xem' && q.L) || e.L }; }); // bản trích: nét giữ layer gốc
+  if (e.t === 'blk') return blkKids(e).map((k) => { const { m, id, gid, lk, ctb, ca, ...q } = k; void id; void gid; void lk; void ctb; void ca; return { ...q, L: m ? 'NET-MANH' : (e.k === 'ct-xem' && q.L) || e.L }; }); // bản trích: nét giữ layer gốc
   if (e.t === 'pl' || e.t === 'rect') { const segs = G.segsOf(e).filter((s) => s.k !== 'L' || dist(s.a, s.b) > 1e-9); return segs.length ? segEnts(segs, styleOf(e)) : null; }
   if (e.t === 'dim') { // dim → nét, gạch chéo / mũi tên, chữ số
     const g = info(e).g, st = styleOf(e), out = [];
@@ -4880,7 +4880,7 @@ function ctClip(s, R, B) {
 }
 const CT_KEEP = ['L', 'ci', 'tc', 'lw', 'lt', 'lts', 'ltsc'];
 const ctPick = (e) => { const o = {}; for (const k of CT_KEEP) if (e[k] != null) o[k] = e[k]; return o; };
-// không trích: chữ, dim, ký hiệu (cote, bóng trục, tag…), chính các khung, bản trích, tiêu đề
+// nét hình không lấy: chữ, dim, ký hiệu (cote, bóng trục, tag…) — các thứ này đi qua ctAnn, giữ cỡ chữ; chính các khung, bản trích, tiêu đề thì bỏ hẳn
 const ctSkip = (e) => e.t === 'dim' || e.t === 'text' || isCtK(e) || isCtV(e) || isCtT(e) || e.k === 'ct-xem' || (e.t === 'blk' && (e.k === 'cote' || KH_DEF[e.k] != null || !!(ITEM[e.k] && ITEM[e.k].ann)));
 // hình con của bản trích (toạ độ cục bộ, gốc ở tâm bản trích)
 function ctLocal(e) {
@@ -4907,7 +4907,38 @@ function ctLocal(e) {
     for (const k of info(n).kids) { if (k.t === 'text') continue; const s2 = k.m ? { L: 'NET-MANH' } : { ...base }; if (k.lt) s2.lt = k.lt; if (k.t === 'blk') walk(k, s2); else one(k, s2); }
   };
   for (const n of doc.ents) { if (!visible(n) || ctSkip(n)) continue; walk(n, ctPick(n)); }
+  if (!R.na) ctAnn(e, R, f, T, out);
   return out;
+}
+// chữ, ghi chú (leader), dim, ký hiệu trong vùng trích: vị trí phóng theo bản trích, cỡ chữ giữ nguyên nên in ra vẫn đọc được như bản gốc.
+// Dim: chân dim phóng theo, đường dim giữ khoảng cách tới vật như bản gốc, số ghi kích thước thật (ds). Hình con đánh dấu ca: không bắt điểm, không cắt nét.
+const CT_ANN_SKIP = /^(ten-|mc-bon-huong)/;
+const ctAnnBlk = (e) => e.t === 'blk' && !isCtK(e) && !isCtV(e) && !isCtT(e) && !e.ctl && !CT_ANN_SKIP.test(e.k) && (e.k === 'cote' || KH_DEF[e.k] != null || !!(ITEM[e.k] && ITEM[e.k].ann));
+function ctAnn(v, R, f, T, out) {
+  // chữ, dim đang nằm trên bản trích khác (vùng trích chồng lên bản trích) thì bỏ, khỏi trích lồng
+  const others = doc.ents.filter((x) => isCtV(x) && x !== v && x.id !== v.id && x.ct.c).map((x) => { const r = Math.max(x.ct.w, x.ct.h) / 2 * (x.ct.f || 1); return [x.p[0] - r, x.p[1] - r, x.p[0] + r, x.p[1] + r]; });
+  const onOther = (p) => others.some((b) => p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]);
+  const inR = (p) => !!p && ctIn(R, p) && !onOther(p);
+  const keep = (n) => { const { id, gid, lk, sel: _s, ...q } = n; void id; void gid; void lk; void _s; return q; };
+  for (const n of doc.ents) {
+    if (!visible(n) || n.ds) continue; // dim có ds là dim đặt trên bản trích
+    if (n.t === 'text') {
+      if (!inR(n.ld ? n.ld[0] : n.p)) continue;
+      const q = keep(n), p0 = n.ld ? n.ld[0] : n.p, d = sub(T(p0), p0);
+      q.p = add(n.p, d); if (n.ld) q.ld = n.ld.map((p) => add(p, d)); // leader: mũi tên chỉ đúng chỗ trên bản trích, vai và chữ giữ cỡ
+      out.push({ ...q, ca: 1 }); continue;
+    }
+    if (n.t === 'dim') {
+      const keys = dimPtKeys(n); if (!keys.every((k) => inR(n[k]))) continue;
+      const q = keep(n); for (const k of keys) q[k] = T(n[k]);
+      if (!n.k) { const u = dir(n.an || 0), nn = perp(u), off = dot(sub(n.q, n.p1), nn); q.q = add(q.p1, add(mul(nn, off), mul(u, dot(sub(n.q, n.p1), u) * f))); }
+      else if (n.k === 'rad' || n.k === 'dia') { q.r = n.r * f; const w = sub(n.q, n.c), L = len(w), u = L > 1e-9 ? mul(w, 1 / L) : [1, 0]; q.q = add(q.c, mul(u, L > n.r ? q.r + (L - n.r) : L * f)); }
+      else q.q = T(n.q);
+      const ds = 1 / f; if (Math.abs(ds - 1) > 1e-9) q.ds = ds; else delete q.ds;
+      out.push({ ...q, ca: 1 }); continue;
+    }
+    if (ctAnnBlk(n) && inR(n.p)) out.push({ ...keep(n), p: T(n.p), ca: 1 });
+  }
 }
 setGeo('ct-xem', (w, d, e) => (e && e.ct ? ctLocal(e) : []));
 // khung đổi (kéo nút, dời…) hay hình trong vùng đổi thì bản trích vẽ lại (chạy trước dim liên kết để dim trên bản trích chạy theo)
@@ -4916,10 +4947,10 @@ function ctLead(pre) {
   const views = doc.ents.filter(isCtV); if (!views.length) return;
   const bbs = [], seen = new Set();
   for (const e of doc.ents) {
-    seen.add(e.id); const o = pre.m.get(e.id); if (o === e || e.t === 'dim' || e.t === 'text' || isCtV(e) || isCtT(e)) continue;
+    seen.add(e.id); const o = pre.m.get(e.id); if (o === e || isCtV(e) || isCtT(e)) continue;
     bbs.push(info(e).bb); if (o) bbs.push(info(o).bb);
   }
-  for (const [id, o] of pre.m) if (!seen.has(id) && o.t !== 'dim' && o.t !== 'text') bbs.push(info(o).bb);
+  for (const [id, o] of pre.m) if (!seen.has(id)) bbs.push(info(o).bb);
   if (!bbs.length) return;
   for (const v of views) {
     const K = byId(v.ct.id); let ct = v.ct;
@@ -4966,7 +4997,8 @@ function ctSelChips() {
     const ls = l.some((s) => Math.abs(s - cur) < 1e-6) ? l : [...l, Math.round(cur * 100) / 100].sort((a, b) => a - b);
     const chips = ls.map((s) => ({ t: `TL 1/${fmtNum(s)}`, on: Math.abs(s - cur) < 1e-6, f: () => pick(s) }));
     chips.push({ t: 'TL khác…', f: () => ctAskSc(e.p, cur, pick) });
-    return [`Bản trích chi tiết TL 1/${ctTL(e.ct.f)} (phóng ×${fmtNum(e.ct.f)}), sống theo bản gốc. Dim trên bản trích ghi số thật`, chips];
+    chips.push({ t: 'Chữ, dim gốc', on: !e.ct.na, f: () => { const ct = { ...e.ct }; if (ct.na) delete ct.na; else ct.na = 1; set({ ...e, ct }); } });
+    return [`Bản trích chi tiết TL 1/${ctTL(e.ct.f)} (phóng ×${fmtNum(e.ct.f)}), sống theo bản gốc${e.ct.na ? '' : ', lấy cả chữ, dim gốc'}. Dim trên bản trích ghi số thật`, chips];
   }
   return null;
 }
@@ -6125,7 +6157,7 @@ function saveDxf() {
       blocks[name] = { ents: ks.map((k) => ({ ...k, L: '0' })) };
       flat.push({ t: 'ins', name, p: e.p, a: e.a || 0, L: e.L, xd: cotePack(e), ...(e.ci ? { ci: e.ci } : {}) }); continue;
     }
-    if (isCtV(e)) { for (const k of info(e).kids) { const { ctb, ...q } = k; void ctb; flat.push({ ...q, L: q.L || e.L }); } continue; } // bản trích: nét theo layer gốc, hatch cắt theo khung
+    if (isCtV(e)) { for (const k of info(e).kids) { const { ctb, ca, ...q } = k; void ctb; void ca; if (q.t === 'dim' && q.ds && !q.tx) q.tx = dimGeo(q).text.s; if (q.t === 'blk') { for (const kk of info(k).kids) flat.push({ ...kk, L: q.L || e.L }); continue; } flat.push({ ...q, L: q.L || e.L }); } continue; } // bản trích: nét theo layer gốc, hatch cắt theo khung
     if (e.t === 'dim' && e.ds && !e.tx) { flat.push({ ...e, tx: dimGeo(e).text.s }); continue; } // dim trên bản trích: ghi số thật
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
