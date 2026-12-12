@@ -38,6 +38,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Chạm hai điểm để đo.
   - Hoặc chạm hay kéo từ một cạnh ra thì đo hết cạnh đó.
   - Đo nối tiếp được. Chạm chỗ trống là kết thúc.
+  - Trên máy tính: chuột phải, Space hoặc Esc là kết thúc lệnh (kể cả khi đang gõ số dở). Đang trong lệnh thì chuột phải không bật menu của trình duyệt.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.

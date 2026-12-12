@@ -1287,7 +1287,7 @@ function dimTool() {
   };
   const mkDim = (q) => { const an = autoAn(p1, p2, q); const d = { t: 'dim', p1, p2, q, an, sc: SET.sc }; const r = dimOffsetSnap(d, q); d.q = r.q; return { d, r }; };
   const T = {
-    btn: 'dim', num: true, idle: () => !p1 && !last, kpLab: () => p2 ? 'Cách vật (mm)' : 'Dài (mm)',
+    btn: 'dim', num: true, endKeys: true, idle: () => !p1 && !last, // endKeys: chuột phải / Space / Esc là thoát hẳn lệnh như AutoCAD kpLab: () => p2 ? 'Cách vật (mm)' : 'Dài (mm)',
     get base() { return p2 ? null : p1; },
     prompt: () => {
       const chips = [['auto', 'Tự động'], ['h', 'Ngang'], ['v', 'Đứng'], ['al', 'Xiên']].map(([k, t]) => ({ t, on: mode === k, f: () => { mode = k; refreshPrompt(); redraw(); } }));
@@ -1979,6 +1979,7 @@ cv.addEventListener('pointerdown', (ev) => {
   if (ev.button === 1 || ev.button === 2 && false || spaceDown) { spacePanned = spaceDown; panM = { sp, v: { ...view } }; ev.preventDefault(); return; }
   if (ev.button === 2 && (ev.shiftKey || ev.pointerType === 'pen')) { startFrom(); return; }
   if (fromSt && ev.button === 0) { if (!fromSt.ref) { fromSt.ref = snapAt(sp, tool && tool.base ? tool.base : null).p; fromSt.eat = true; refreshPrompt(); redraw(); return; } fromSt = null; refreshPrompt(); }
+  if (ev.button === 2 && tool && tool.endKeys) { ev.preventDefault(); escKey(); return; } // chuột phải trong lệnh dim: kết thúc lệnh
   if (ev.button === 2) { if (tool && tool.finish) tool.finish(); else if (tool && tool.cancel) tool.cancel(); else setTool('sel'); return; }
   if (tool && tool.btn !== 'sel' && tool.idle && tool.idle() && sel.size && hitGrip(sp)) { proxy = proxy || selTool(); proxy.down(sp, ev); return; }
   if (tool) tool.down(sp, ev);
@@ -2034,6 +2035,8 @@ cv.addEventListener('pointerup', endPtr);
 cv.addEventListener('pointercancel', endPtr);
 cv.addEventListener('pointerleave', () => { if (lastPT === 'mouse' && !ptrs.size) { hover = null; redraw(); } });
 cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
+// đang trong lệnh thì chuột phải ở đâu cũng không bật menu của trình duyệt
+document.addEventListener('contextmenu', (ev) => { if (tool && tool.btn !== 'sel' && !(ev.target.closest && ev.target.closest('input, textarea'))) ev.preventDefault(); });
 cv.addEventListener('wheel', (ev) => {
   ev.preventDefault();
   const sp = spOf(ev); const w = toW(sp);
@@ -2113,7 +2116,7 @@ document.addEventListener('keydown', (ev) => {
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
 });
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh
-function escKey() { if (kpBuf) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
+function escKey() { if (kpBuf && !(tool && tool.endKeys)) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
 document.addEventListener('keyup', (ev) => {
   if (ev.key !== ' ') return; const was = spaceDown; spaceDown = false;
   if (was && !spacePanned && !(ev.target.closest && ev.target.closest('input, textarea'))) escKey();
