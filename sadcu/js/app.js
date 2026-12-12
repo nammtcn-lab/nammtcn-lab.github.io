@@ -3143,6 +3143,9 @@ function wallMake(nsegs) {
 // trục dời (kéo grip, Move, Stretch, kéo bóng số): tường bám trục dựng lại theo, cửa chạy theo đoạn tường, dim liên kết đổi số
 function wallFollow(pre) {
   const own = new Set(waOwn); waOwn.clear();
+  try { wallFollow1(pre, own); } finally { waOwn.clear(); } // tường dựng lại ngay trong lượt này không tính cho lượt sau
+}
+function wallFollow1(pre, own) {
   if (!pre || pre.doc !== doc) return;
   const groups = waGroups(); if (!groups.size) return;
   const preG = new Map(); for (const e of pre.m.values()) if (e.wt) { if (!preG.has(e.wt.g)) preG.set(e.wt.g, []); preG.get(e.wt.g).push(e); }
