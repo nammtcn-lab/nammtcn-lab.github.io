@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=63">
+<link rel="stylesheet" href="sadcu.css?v=64">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -49,6 +49,7 @@
   <button data-tool="line" title="Line, tự nối thành polyline (L)" aria-label="Line"><svg viewBox="0 0 24 24"><path d="M4.5 18.5 10 8l9.5 3.5"/><circle cx="4.5" cy="18.5" r="1.6" class="f"/><circle cx="10" cy="8" r="1.6" class="f"/><circle cx="19.5" cy="11.5" r="1.6" class="f"/></svg><i>Line</i></button>
   <button data-tool="rect" title="Rectang (R)" aria-label="Rectang"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="3"/></svg><i>Rec</i></button>
   <button data-tool="circle" title="Circle (C)" aria-label="Circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 12h7.5"/><circle cx="12" cy="12" r="1.2" class="f"/></svg><i>Circle</i></button>
+  <button data-tool="arc" title="Arc: 3 điểm, tâm, hoặc 2 đầu + R (A)" aria-label="Arc"><svg viewBox="0 0 24 24"><path d="M4.5 18A8.5 8.5 0 0 1 19.5 18"/><circle cx="4.5" cy="18" r="1.6" class="f"/><circle cx="12" cy="8.9" r="1.6" class="f"/><circle cx="19.5" cy="18" r="1.6" class="f"/></svg><i>Arc</i></button>
   <button data-tool="trim" title="Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao (X)" aria-label="Trim"><svg viewBox="0 0 24 24"><circle cx="6" cy="6.5" r="2.6"/><circle cx="6" cy="17.5" r="2.6"/><path d="M8.2 8 20 17M8.2 16 20 7"/></svg><i>Trim</i></button>
   <button data-tool="stretch" title="Stretch: kéo khung qua phần cần giãn, điểm trong khung dời theo (S)" aria-label="Stretch"><svg viewBox="0 0 24 24"><path d="M11 5.5H3.5v13H11"/><rect x="8" y="3" width="13" height="18" rx="1.5" stroke-dasharray="2.4 2.2"/><path d="M12.5 12h7M17 9.5l2.5 2.5-2.5 2.5"/></svg><i>Stretch</i></button>
   <button data-tool="wall" hidden title="Tường: nét cắt 0.35 (W)" aria-label="Tường"><svg viewBox="0 0 24 24"><path d="M4 19V6.5h15.5" stroke-width="3.2"/></svg><i>Tường</i></button>
@@ -233,6 +234,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=63"></script>
+<script type="module" src="js/app.js?v=64"></script>
 </body>
 </html>
