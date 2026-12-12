@@ -773,18 +773,24 @@ const finishBtn = (f) => ({ t: 'Xong ✓', go: true, f });
 function selTool() {
   let st = null; // {mode:'grip'|'drag'|'box'|'pan', ...}
   let lastTap = { t: 0, id: null };
+  // đang chọn góc polyline hoặc một rectang: hiện luôn ô nhập số để gõ R / khoảng vát
+  const filTgt = () => { if (sel.size !== 1) return null; const o = byId([...sel][0]); if (!o || o.lk) return null; if (o.t === 'rect') return { id: o.id, is: 'all' }; if (o.t === 'pl' && plPick && plPick.id === o.id && plPick.is.length) return { id: o.id, is: [...plPick.is] }; return null; };
   const T = {
     btn: 'sel', grips: true,
+    get num() { return !!filTgt(); },
+    kpLab: filLab,
+    number(str) { const f = filTgt(), q = filParse(str); if (!f || !q) return false; filApply(f.id, f.is, q[0], FILMODE === 'bo' ? undefined : (q.length > 1 ? q[1] : q[0])); refreshPrompt(); return true; },
     prompt: () => {
       if (!sel.size) return ['', []];
       const unsel = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       if (one && !one.lk && (one.t === 'pl' || one.t === 'rect')) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
-        if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, unsel]];
+        const lv = filLast(), last = lv ? [{ t: (FILMODE === 'bo' ? 'R' : 'Vát ') + fmtNum(lv), f: () => T.number(String(lv)) }] : [];
+        if (one.t === 'rect') return [`${FILMODE === 'bo' ? 'Bo' : 'Vát'} 4 góc: gõ số vào ô dưới, hoặc kéo nút hồng`, [...mode, ...last, unsel]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
-        return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, unsel] : [unsel]];
+        return [pk ? `${FILMODE === 'bo' ? 'Bo' : 'Vát'} ${pk} góc: gõ số vào ô dưới, hoặc kéo nút hồng` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, ...(pk ? last : []), pickAll, unsel] : [unsel]];
       }
       const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], unsel]];
       return [`Đang chọn ${sel.size} đối tượng`, [unsel]];
@@ -984,7 +990,11 @@ function gripApply(st, final) {
 }
 // nấc bo góc: 5, 10, 15, 20, 30, 40, 50cm
 const FIL_STEPS = [0, 50, 100, 150, 200, 300, 400, 500];
-function filStep(r, maxr) { let b = 0; for (const s of FIL_STEPS) if (s <= maxr + 1e-6 && Math.abs(s - r) < Math.abs(b - r)) b = s; return r > 500 ? Math.min(maxr, Math.round(r / 100) * 100) : b; }
+function filStep(r, maxr) { // kéo tay: tròn 5 ly; gần nấc chẵn (trong 12px màn hình) thì hít nấc
+  r = Math.max(0, Math.min(r, maxr)); const tol = 12 / view.z;
+  for (const s of FIL_STEPS) if (s <= maxr + 1e-6 && Math.abs(s - r) < tol) return s;
+  return Math.min(Math.floor(maxr / 5) * 5, Math.round(r / 5) * 5);
+}
 let plPick = null; // {id, is:[đỉnh], i: đỉnh chọn sau cùng} các góc polyline đang chọn để bo, vát
 // ---------- bo góc (fillet) và vát góc (chamfer) chung một nút hồng ----------
 let FILMODE = LS.getItem('sadcu-filmode') === 'vat' ? 'vat' : 'bo';
@@ -1033,7 +1043,7 @@ function plFilHandle(e, i) {
   const da = norm(sub(a, v)), db = norm(sub(b, v)); const th = Math.acos(Math.max(-1, Math.min(1, dot(da, db))));
   if (th < 0.02 || th > Math.PI - 0.02) return null;
   const tan = Math.tan(th / 2), r = v[3] || 0, t = r ? r / tan : 26 / view.z;
-  const maxt = Math.min(dist(a, v), dist(b, v)) * 0.5;
+  const maxt = Math.min(dist(a, v), dist(b, v)); // cho bo tới hết cạnh ngắn (hai góc chung cạnh thì expand tự co)
   return { v: [v[0], v[1]], d: db, tan, maxr: maxt * tan, p: add([v[0], v[1]], mul(db, Math.min(t, maxt))) };
 }
 function gripTap(g) {
@@ -3485,47 +3495,52 @@ function offsetTool() {
 }
 
 // ---------- bo góc / vát góc: một góc, nhiều góc, hoặc cả hình ----------
+const filLast = () => { const v = Number(LS.getItem('sadcu-filv-' + FILMODE)); return v > 0 ? v : null; }; // số gõ lần trước theo kiểu bo / vát
+const filLab = () => FILMODE === 'bo' ? 'Bo góc R' : 'Vát (50 hoặc 50,30)';
+const filParse = (str) => { const q = String(str).split(',').map((x) => Number(x.trim())); return q.length && q.length <= 2 && q.every((x) => x >= 0) ? q : null; };
+// bo / vát hình id ở các đỉnh is (polyline; 'all' = cả hình; rectang luôn 4 góc). a: R hoặc khoảng vát, b: khoảng vát cạnh đi
+function filApply(id, is, a, b) {
+  const o = byId(id); if (!o) return false;
+  const tg = o.t === 'rect' ? [0, 1, 2, 3] : is === 'all' ? allCorners(o) : is;
+  let res;
+  if (FILMODE === 'bo') res = o.t === 'rect' ? { n: { ...structuredClone(o), r: a }, skip: 0, cnt: 4 } : filletPl(o, tg, a);
+  else if (!(a > 0) && !(b > 0)) res = o.t === 'rect' ? { n: { ...structuredClone(o), r: 0 }, skip: 0, cnt: 4 } : filletPl(o, tg, 0);
+  else res = chamferPl(o.t === 'rect' ? rectToPl(o) : o, tg, a, b ?? a);
+  if (!res.cnt) { toast('Không có góc nào bo, vát được (góc nằm giữa 2 nét thẳng)'); return false; }
+  if (a > 0) LS.setItem('sadcu-filv-' + FILMODE, String(a));
+  snapshot(); replaceEnt(o, res.n); afterChange(); sel = new Set([id]);
+  if (FILMODE === 'vat' && o.t === 'pl') plPick = null; // vát làm đổi số đỉnh
+  const msg = [FILMODE === 'bo' ? (a ? `Đã bo ${res.cnt} góc R ${fmtNum(a)}` : `Đã trả ${res.cnt} góc về góc vuông`) : (a || b ? `Đã vát ${res.cnt} góc ${fmtNum(a)}${b != null && b !== a ? ' × ' + fmtNum(b) : ''}` : `Đã trả ${res.cnt} góc về góc vuông`)];
+  if (res.skip) msg.push(`bỏ qua ${res.skip} góc dính cung`); if (res.clip) msg.push('cạnh ngắn nên vát co lại');
+  toast(msg.join(', ')); return true;
+}
 function filletTool({ e, i, is }) {
   const id = e.id;
   const picked = is ? [...is] : (i >= 0 ? [i] : []);
   let all = e.t === 'pl' && !picked.length;
   const tg = (o) => o.t === 'rect' ? [0, 1, 2, 3] : (all ? allCorners(o) : picked);
   const curVal = () => { const o = byId(id); if (!o || FILMODE !== 'bo') return null; if (o.t === 'rect') return o.r || 0; const t = tg(o); const r = t.length ? (o.v[t[0]][3] || 0) : null; return t.every((j) => (o.v[j][3] || 0) === r) ? r : null; };
-  const apply = (a, b) => {
-    const o = byId(id); if (!o) return;
-    let res;
-    if (FILMODE === 'bo') res = o.t === 'rect' ? { n: { ...structuredClone(o), r: a }, skip: 0, cnt: 4 } : filletPl(o, tg(o), a);
-    else if (!(a > 0) && !(b > 0)) res = o.t === 'rect' ? { n: { ...structuredClone(o), r: 0 }, skip: 0, cnt: 4 } : filletPl(o, tg(o), 0);
-    else res = chamferPl(o.t === 'rect' ? rectToPl(o) : o, tg(o), a, b ?? a);
-    if (!res.cnt) { toast('Không có góc nào bo, vát được (góc nằm giữa 2 nét thẳng)'); return; }
-    snapshot(); replaceEnt(o, res.n); plPick = null; afterChange(); sel = new Set([id]); setTool('sel');
-    const msg = [FILMODE === 'bo' ? (a ? `Đã bo ${res.cnt} góc R ${fmtNum(a)}` : `Đã trả ${res.cnt} góc về góc vuông`) : (a || b ? `Đã vát ${res.cnt} góc ${fmtNum(a)}${b != null && b !== a ? ' × ' + fmtNum(b) : ''}` : `Đã trả ${res.cnt} góc về góc vuông`)];
-    if (res.skip) msg.push(`bỏ qua ${res.skip} góc dính cung`); if (res.clip) msg.push('cạnh ngắn nên vát co lại');
-    toast(msg.join(', '));
-  };
+  const apply = (a, b) => { if (filApply(id, all ? 'all' : picked, a, b)) { plPick = null; setTool('sel'); } };
   const toRectPick = () => { // rectang: đổi thành polyline để chọn từng góc
     const o = byId(id); if (!o || o.t !== 'rect') return; snapshot(); const n = replaceEnt(o, rectToPl(o)); afterChange(); sel = new Set([n.id]); plPick = null; setTool('sel'); toast('Đã đổi rectang thành polyline: chạm các góc cần bo, vát rồi chạm nút hồng');
   };
   const T = {
-    btn: 'sel', num: true, grips: true, kpLab: () => FILMODE === 'bo' ? 'Bo góc R' : 'Vát (50 hoặc 50,30)',
+    btn: 'sel', num: true, grips: true, kpLab: filLab,
     prompt: () => {
       const o = byId(id); if (!o) return ['', []];
       const nC = tg(o).length;
       const where = o.t === 'rect' ? '4 góc rectang' : all ? `cả hình (${nC} góc)` : nC === 1 ? 'góc này' : `${nC} góc đã chọn`;
-      const txt = FILMODE === 'bo' ? `Bo ${where}: gõ R hoặc chọn nhanh` : `Vát ${where}: gõ 50, hoặc 50,30 nếu 2 cạnh vát khác nhau`;
+      const txt = FILMODE === 'bo' ? `Bo ${where}: gõ R vào ô số hoặc chọn nhanh` : `Vát ${where}: gõ 50, hoặc 50,30 nếu 2 cạnh khác nhau`;
       const cv0 = curVal();
       const chips = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
       if (o.t === 'pl') { if (picked.length) chips.push({ t: `Góc đã chọn (${picked.length})`, on: !all, f: () => { all = false; refreshPrompt(); redraw(); } }); chips.push({ t: 'Cả hình', on: all, f: () => { all = true; refreshPrompt(); redraw(); } }); }
       else chips.push({ t: 'Từng góc', f: toRectPick });
+      const lv = filLast(); if (lv && !FIL_STEPS.includes(lv)) chips.push({ t: (FILMODE === 'bo' ? 'R' : 'Vát ') + fmtNum(lv), on: cv0 === lv, f: () => apply(lv) }); // số gõ lần trước
       for (const v of FIL_STEPS) chips.push({ t: v ? (FILMODE === 'bo' ? 'R' : 'Vát ') + v : 'Vuông', on: cv0 === v, f: () => apply(v) });
       return [txt, chips];
     },
     down() {}, move() {}, up() { setTool('sel'); },
-    number(str) {
-      const q = String(str).split(',').map((x) => Number(x.trim()));
-      if (!q.length || q.some((x) => !(x >= 0))) return false;
-      if (FILMODE === 'bo') apply(q[0]); else apply(q[0], q.length > 1 ? q[1] : q[0]); return true;
-    },
+    number(str) { const q = filParse(str); if (!q) return false; if (FILMODE === 'bo') apply(q[0]); else apply(q[0], q.length > 1 ? q[1] : q[0]); return true; },
     cancel() { setTool('sel'); },
     draw(c, V) {
       const o = byId(id); if (!o) return;
