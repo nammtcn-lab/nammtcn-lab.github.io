@@ -247,7 +247,8 @@ export function transform(e, kind, o) {
       if (kind === 'scale') { if (n.w) n.w *= o.k; if (n.d) n.d *= o.k; if (n.u) n.u *= o.k; if (n.th) n.th *= o.k; }
       break;
     case 'dim':
-      n.p1 = P(n.p1); n.p2 = P(n.p2); n.q = P(n.q); n.an = A(n.an || 0);
+      for (const k of ['p1', 'p2', 'p3', 'p4', 'c', 'q']) if (n[k]) n[k] = P(n[k]);
+      if (n.k) { if (kind === 'scale' && n.r) n.r *= o.k; } else n.an = A(n.an || 0);
       break;
   }
   return n;
