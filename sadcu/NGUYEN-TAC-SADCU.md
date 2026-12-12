@@ -39,6 +39,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Hoặc chạm hay kéo từ một cạnh ra thì đo hết cạnh đó.
   - Đo nối tiếp được. Chạm chỗ trống là kết thúc.
   - Trên máy tính: chuột phải, Space hoặc Esc là kết thúc lệnh (kể cả khi đang gõ số dở). Đang trong lệnh thì chuột phải không bật menu của trình duyệt.
+  - Dim liên kết: chân dim nằm đúng điểm bắt của một hình (đầu mút, trung điểm, tâm, góc, điểm của block như cửa) thì hình đổi (kéo grip, gõ số, dời, xoay, đổi rộng cửa…) dim tự chạy theo và đổi số. Dim xiên theo cạnh thì vẫn xiên theo cạnh mới. Cả hình lẫn dim cùng được dời thì dim chỉ dời một lần. Code ở `dimFollow()` trong `app.js`, chạy trong `afterChange()`.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
