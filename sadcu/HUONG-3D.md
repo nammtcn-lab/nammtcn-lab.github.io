@@ -34,6 +34,14 @@ Vẽ được 3D kiểu SketchUp ngay trên SADCU, nằm chung một chỗ với
    - Mặt đứng nội thất từng vách đi trước, rồi mặt cắt, rồi mặt đứng ngoài.
 7. **Vật liệu:** màu trơn trước (theo layer hoặc theo món), dữ liệu chừa sẵn chỗ cho vật liệu có vân làm sau.
 8. **Ảnh cho AI:** lưu góc camera như scene (tên, khung ảnh 16:9, 4:3, dọc, tiêu cự, giữ đường đứng thẳng). Xuất một bộ ảnh cùng góc: ảnh màu trơn có bóng, ảnh nét (cạnh đen nền trắng), ảnh độ sâu, để đưa sang công cụ AI tạo ảnh và ánh sáng mà giữ đúng hình khối, kích thước.
+9. **Đồ 3D từ ngoài vào (Nam chốt 12/12/2026):**
+   - Không đọc thẳng file `.skp`, `.max` (định dạng đóng) và không lấy thẳng từ 3D Warehouse (không mở cho app khác).
+   - Nhập các định dạng chung bằng kéo thả: glTF/GLB, OBJ, FBX, DAE. Đồ 3D Warehouse thì mở bằng SU rồi xuất DAE hoặc glTF; đồ 3ds Max thì xuất FBX hoặc OBJ.
+   - Đồ nhập vào tự quy về mm và thành block luôn, có nét mặt bằng (nhìn từ trên xuống) tự sinh để dùng ở 2D, đúng tinh thần 2D với 3D liên kết.
+   - Tự làm nhẹ đồ nặng (giảm mặt, hoặc dùng khối thay thế khi xoay) để iPad vẫn chạy nổi.
+   - Thư viện mở có giấy phép rõ ràng: Poly Haven (đồ, vật liệu, HDRI miễn phí), Sketchfab (chỉ đồ được phép tải). Ô tìm đồ ngay trong app làm sau.
+   - Xuất ngược ra glTF hoặc DAE để mang sang SU, D5, Enscape render tiếp, không ép ai ở lại trong SADCU.
+   - Với hướng ảnh cho AI: khối đúng, kích thước đúng, góc máy đúng quan trọng hơn đồ nhiều chi tiết. Thư viện gốc chỉ cần đủ dáng và đúng quy cách; đồ "đẹp nặng" chỉ nhập khi thật cần.
 
 ## Kỹ thuật
 
@@ -46,9 +54,10 @@ Vẽ được 3D kiểu SketchUp ngay trên SADCU, nằm chung một chỗ với
 
 1. **Móng dữ liệu:** cao độ đáy và chiều cao cho mọi món 2D, quy tắc theo layer và loại block, lưu file có 3D.
 2. **Xem 3D:** nút chuyển 2D ↔ 3D, nền ghi nhạt, bóng đổ, xoay, lia, zoom bằng tay, bút, chuột. Tường, cửa, cửa sổ, sàn tự mọc. Lưu góc camera, xuất ảnh trơn.
-3. **Cái bay:** kéo polyline, rectang, line thành khối; chạm mặt push/pull; chạm cạnh dời, copy; bắt điểm 3D, gõ số. Phần khó nhất, thử trên iPad nhiều nhất.
-4. **Tủ có tham số kiểu AutoCabinet:** tủ bếp trên và dưới, tủ áo, dựng từng tấm; đặt ở 2D hay 3D đều được, kéo grip đổi kích thước.
-5. **Hồ sơ liên kết sống:** mặt đứng nội thất từng vách, rồi mặt cắt, rồi mặt đứng ngoài.
-6. **Ảnh cho AI và vật liệu vân:** ảnh nét, ảnh độ sâu, thư viện vật liệu.
+3. **Nhập, xuất đồ 3D:** kéo thả glTF/GLB, OBJ, FBX, DAE thành block có nét mặt bằng tự sinh, tự làm nhẹ; xuất glTF, DAE sang SU, D5, Enscape.
+4. **Cái bay:** kéo polyline, rectang, line thành khối; chạm mặt push/pull; chạm cạnh dời, copy; bắt điểm 3D, gõ số. Phần khó nhất, thử trên iPad nhiều nhất.
+5. **Tủ có tham số kiểu AutoCabinet:** tủ bếp trên và dưới, tủ áo, dựng từng tấm; đặt ở 2D hay 3D đều được, kéo grip đổi kích thước.
+6. **Hồ sơ liên kết sống:** mặt đứng nội thất từng vách, rồi mặt cắt, rồi mặt đứng ngoài.
+7. **Ảnh cho AI và vật liệu vân:** ảnh nét, ảnh độ sâu, thư viện vật liệu, ô tìm đồ Poly Haven, Sketchfab trong app.
 
-Bước 2 và 3 nặng nhất, mỗi bước chia làm vài luồng. Mỗi luồng vẫn theo cách làm trong `NGUYEN-TAC-SADCU.md`.
+Bước 2 và 4 nặng nhất, mỗi bước chia làm vài luồng. Mỗi luồng vẫn theo cách làm trong `NGUYEN-TAC-SADCU.md`.
