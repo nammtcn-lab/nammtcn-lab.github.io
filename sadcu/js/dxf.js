@@ -92,7 +92,7 @@ export function readDxf(txt) {
     return { type, g };
   };
   let k = 1, ready = false;
-  const out = [], usedLayers = new Set();
+  const out = [], usedLayers = new Set(); let insN = 0;
   const M0 = [1, 0, 0, 1, 0, 0];
   const ap = (m, p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
   const mm = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -226,7 +226,11 @@ export function readDxf(txt) {
         // điểm trong block đã nhân k ở P2 → bù lại: dùng ma trận theo đơn vị mm
         const full = mm(m, bm);
         // P2 nhân k trước rồi áp ma trận; ma trận bm áp cho điểm đã nhân k nên giữ nguyên
+        const n0 = out.length;
         for (const be of b.ents) conv(be, full, L === '0' ? parentLayer : L, depth + 1);
+        // nhớ tên block và lần chèn trên các nét rã ra (block lớp ngoài cùng, bỏ block vô danh *U, *D…): SADCU đếm block được
+        const bn = get(2, '').trim();
+        if (!depth && bn && bn[0] !== '*' && out.length > n0) { const bi = ++insN, bk = out.length - n0; for (let i = n0; i < out.length; i++) { out[i].bn = bn; out[i].bi = bi; out[i].bk = bk; } }
         break;
       }
       default: break;

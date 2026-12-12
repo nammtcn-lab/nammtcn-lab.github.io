@@ -95,7 +95,7 @@ const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – g
 export const LIB = [
   ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi' && cat !== 'Người').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat && cat !== 'Người').map((it) => [it.k, it.name, it.w, it.d]), ...CAD.filter((it) => it.cat === cat).map((it) => [it.k, it.n, it.w, it.d])] })).filter((g) => g.items.length),
   { cat: 'Cửa, thang', items: [['cua-1', 'Cửa 1 cánh', 900, 900], ['cua-2', 'Cửa 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200], ['tam-cap', 'Tam cấp', 0, 0, true], ['thang', 'Cầu thang', 0, 0, true]] },
-  { cat: 'Ký hiệu', items: [['cote', 'Cote cao độ', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
+  { cat: 'Ký hiệu', items: [['cote', 'Cote cao độ', 0, 0, true], ['bang-tk', 'Bảng thống kê', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
 ];
 /* hình Tập bố trí → đối tượng SADCU, co giãn theo rộng w, sâu d */
 function tbtGeo(it) {
