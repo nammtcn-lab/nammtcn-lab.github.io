@@ -27,7 +27,10 @@ export const DEF = {
   'tag-tron': '01', 'tag-luc-giac': '01', 'tag-ghim': '01', 'tag-thoi': '01', 'tag-vuong': '01', 'tag-tam-giac': '01', 'tag-vien': '01', 'tag-luc-dai': '01', 'tag-bo-goc': '01',
   'mc-mui': 'A|A.XX', 'mc-bon-huong': 'A.XX|1|2|3|4', 'mc-tron': 'A|A.XX', 'mc-co': '1', 'mc-tam-giac': '1|A.XX', 'mc-goc-trai': 'A|A.XX', 'mc-goc-phai': 'A|A.XX', 'mc-typ': '1|A.XX', 'mc-co-2': '1',
   'ten-trang': 'A|PAGE NAME 1|SCALE: 1/100', 'ten-chi-tiet': '1|A.69|DETAIL 1|NAME OF DETAIL', 'ten-ban-ve': 'DRAWING TITLE|MAIN TITLE', 'o-phong': 'ROOM|101|69.96',
+  'ct-khung': '1|-',
 };
+// callout trích chi tiết: bán kính bo góc của khung (kiểu 'b'), dùng chung cho khung trên bản gốc và bản trích
+export const ctR = (ct) => ct && ct.sh === 'b' ? Math.min(ct.w, ct.h) * 0.15 : 0;
 
 export const KY_HIEU = {
   // thước tỷ lệ 0 – 5 – 10 m, kích thước thật (đo được trên bản vẽ)
@@ -80,6 +83,20 @@ export const KY_HIEU = {
   'ten-trang': (w, d, e) => { const u = e.u, [a, b, c] = S(e, 'ten-trang'), r = 5 * u; return [C(0, 0, r), T(0, 0, 3.4 * u, a, 'mc'), T(r + 3 * u, 1.4 * u, 4 * u, b, 'bl', 1), L(r + 3 * u, 0, r + 50 * u, 0), T(r + 3 * u, -1.4 * u, 2.4 * u, c, 'tl')]; },
   'ten-chi-tiet': (w, d, e) => { const u = e.u, [a, b, c, n] = S(e, 'ten-chi-tiet'), r = 5 * u; return [...bub2(0, 0, r, a, b, u), T(r + 3 * u, 1.4 * u, 3.4 * u, c, 'bl', 1), L(r + 3 * u, 0, r + 40 * u, 0), T(r + 3 * u, -1.4 * u, 2.4 * u, n, 'tl')]; },
   'ten-ban-ve': (w, d, e) => { const u = e.u, [a, b] = S(e, 'ten-ban-ve'), W = 30 * u; return [Rc(-W, 0, W, 6 * u), Rc(-W, -16 * u, W, 0), T(0, 3 * u, 3 * u, a, 'mc', 1), T(0, -8 * u, 5 * u, b, 'mc', 1)]; },
+  // callout trích chi tiết trên bản vẽ gốc: khung nét đứt (chữ nhật, bo góc, tròn) + nét dẫn + bóng số chi tiết / số tờ. e.ct = { w, h, sh: 'r' | 'b' | 'c', b: [x, y] tâm bóng so với tâm khung }
+  'ct-khung': (w, d, e) => {
+    const u = e.u, R = 5 * u, ct = e.ct || { w: 30 * u, h: 20 * u, sh: 'b', b: [27 * u, 17 * u] }, [a, b] = S(e, 'ct-khung'), hw = ct.w / 2, hh = ct.h / 2, rr = ctR(ct), o = [];
+    o.push(ct.sh === 'c' ? { ...C(0, 0, hw), lt: 'dash' } : { ...Rc(-hw, -hh, hw, hh, false, rr), lt: 'dash' });
+    const [bx, by] = ct.b || [hw + 2 * R, hh + 2 * R]; let q = null;
+    if (ct.sh === 'c') { const l = Math.hypot(bx, by); if (l > hw) q = [bx * hw / l, by * hw / l]; }
+    else if (Math.abs(bx) > hw || Math.abs(by) > hh) {
+      q = [Math.max(-hw, Math.min(hw, bx)), Math.max(-hh, Math.min(hh, by))];
+      const cx = Math.sign(q[0]) * (hw - rr), cy = Math.sign(q[1]) * (hh - rr);
+      if (rr > 0 && Math.abs(q[0]) > hw - rr && Math.abs(q[1]) > hh - rr) { const v = [bx - cx, by - cy], l = Math.hypot(v[0], v[1]) || 1; q = [cx + v[0] / l * rr, cy + v[1] / l * rr]; }
+    }
+    if (q) { const l = Math.hypot(bx - q[0], by - q[1]); if (l > R) o.push(L(q[0], q[1], bx - (bx - q[0]) / l * R, by - (by - q[1]) / l * R)); }
+    o.push(...bub2(bx, by, R, a, b, u)); return o;
+  },
   'o-phong': (w, d, e) => { const u = e.u, [a, b, c] = S(e, 'o-phong'), W = 9 * u, h = 4.4 * u; return [Rc(-W, -h, W, h), L(-W, 0, W, 0), L(0, -h, 0, 0), T(0, h / 2, 2.4 * u, a, 'mc', 1), T(-W / 2, -h / 2, 2.2 * u, b, 'mc'), T(W / 2, -h / 2, 2.2 * u, c, 'mc')]; },
 };
 
@@ -90,5 +107,5 @@ export const KY_HIEU_LIST = [
   ['ucs', 'Trục toạ độ'], ['ghi-chu-vung', 'Ghi chú vùng'],
   ['tag-tron', 'Tag tròn'], ['tag-luc-giac', 'Tag lục giác'], ['tag-ghim', 'Tag ghim'], ['tag-thoi', 'Tag thoi'], ['tag-vuong', 'Tag vuông'], ['tag-tam-giac', 'Tag tam giác'], ['tag-vien', 'Tag viên'], ['tag-luc-dai', 'Tag lục giác dài'], ['tag-bo-goc', 'Tag bo góc'],
   ['mc-mui', 'Mặt cắt mũi'], ['mc-bon-huong', 'Mặt đứng 4 hướng'], ['mc-tron', 'Ký hiệu chi tiết'], ['mc-co', 'Cờ mặt cắt'], ['mc-tam-giac', 'Mặt cắt tam giác'], ['mc-goc-trai', 'Hướng nhìn tô đặc'], ['mc-goc-phai', 'Hướng nhìn nét'], ['mc-typ', 'Chi tiết TYP.'], ['mc-co-2', 'Cờ mặt cắt 2'],
-  ['ten-trang', 'Tên trang'], ['ten-chi-tiet', 'Tên chi tiết'], ['ten-ban-ve', 'Khung tên bản vẽ'], ['o-phong', 'Ô tên phòng'],
+  ['ten-trang', 'Tên trang'], ['ten-chi-tiet', 'Tên chi tiết'], ['ct-khung', 'Callout chi tiết'], ['ten-ban-ve', 'Khung tên bản vẽ'], ['o-phong', 'Ô tên phòng'],
 ];

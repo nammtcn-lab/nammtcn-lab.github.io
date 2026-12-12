@@ -507,8 +507,10 @@ export function writeDxf(doc, opts = {}) {
       case 'line': ent('LINE', MS, L, 'AcDbLine', e); w(10, e.a[0]); w(20, e.a[1]); w(30, 0); w(11, e.b[0]); w(21, e.b[1]); w(31, 0); break;
       case 'pl': case 'rect': {
         const s = shapeOf(e);
-        ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
-        for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+        if (!e.ho) { // ho: chỉ có hatch, không viền (hatch cắt theo khung bản trích chi tiết)
+          ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
+          for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+        }
         const hk = e.hatch || (e.fill === 'wall' ? 'ANSI31' : null);
         if (hk && s.closed) hatchOut(hk, e, s.pts, MS);
         break;

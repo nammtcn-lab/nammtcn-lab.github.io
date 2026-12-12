@@ -5,10 +5,10 @@ import { transform } from './hinh.js';
 import { TBT } from './thu-vien-tbt.js';
 import { Rn } from './tbt-ve.js';
 import { veDo } from './tbt-dong.js';
-import { KY_HIEU, KY_HIEU_LIST, DEF as KH_DEF } from './ky-hieu.js';
+import { KY_HIEU, KY_HIEU_LIST, DEF as KH_DEF, ctR } from './ky-hieu.js';
 import { CAD } from './thu-vien-cad.js';
 import { stLocal } from './thang.js';
-export { KH_DEF };
+export { KH_DEF, ctR };
 
 const H = Math.PI / 2;
 const R = (x0, y0, x1, y1, r = 0) => ({ t: 'rect', o: [Math.min(x0, x1), Math.min(y0, y1)], w: Math.abs(x1 - x0), h: Math.abs(y1 - y0), a: 0, k: 0, r: Math.min(r, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2) });
@@ -171,3 +171,5 @@ function userGeo(k) {
   return (w, d) => { const kx = def.w ? w / def.w : 1, ky = def.d ? d / def.d : 1; return Math.abs(kx - 1) < 1e-9 && Math.abs(ky - 1) < 1e-9 ? def.ents.map((n) => structuredClone(n)) : def.ents.map((n) => scaleEnt(n, kx, ky)); };
 }
 export function geoOf(k) { return GEO[k] || userGeo(k); }
+// app cấp hình cho block cần đọc bản vẽ (bản trích chi tiết của Callout)
+export function setGeo(k, f) { GEO[k] = f; }
