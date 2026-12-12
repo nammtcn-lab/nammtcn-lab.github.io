@@ -131,7 +131,7 @@ function dimFeet(d, p1, p2) {
   return n;
 }
 function afterChange() { const pre = dimPre; gridLead(pre); wallFollow(pre); ctLead(pre); dimFollow(); stairFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); ctTail(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : n === 'GIONG' ? { c: 6, on: true, lw: 0.09 } : n === 'MAT-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'CHI-TIET' ? { c: 7, on: true, lw: 0.25 } : { c: 7, on: true, lw: 0 })) }; }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : n === 'GIONG' ? { c: 6, on: true, lw: 0.09 } : n === 'MAT-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'CHI-TIET' ? { c: 7, on: true, lw: 0.25 } : n === 'GHI-CHU' ? { c: 1, on: true, lw: 0.18 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
@@ -692,6 +692,14 @@ function gripsOf(e) {
   const out = [];
   const g = (p, kind, data) => out.push({ p, kind, e, ...data });
   if (e.t === 'line') { g(e.a, 'ln-a'); g(e.b, 'ln-b'); g(mid(e.a, e.b), 'ln-m'); }
+  else if (G.isCloud(e)) { // đám mây: nút kéo trên đường gốc, kéo là cung tự chia lại
+    const rv = e.rv;
+    if (rv.ci) { g(rv.ci.c, 'cv-c'); for (let i = 0; i < 4; i++) g(add(rv.ci.c, mul(dir(i * Math.PI / 2), rv.ci.r)), 'cv-r'); }
+    else if (rv.b.length <= 80) {
+      rv.b.forEach((p, i) => g([p[0], p[1]], 'cv-v', { i }));
+      const n = rv.b.length; if (!rv.f) for (let i = 0; i < (rv.cl ? n : n - 1); i++) if (!rv.b[i][2]) g(mid(rv.b[i], rv.b[(i + 1) % n]), 'cv-e', { i });
+    }
+  }
   else if (e.t === 'pl') {
     e.v.forEach((v, i) => g([v[0], v[1]], 'pl-v', { i }));
     const n = e.v.length, m = e.cl ? n : n - 1;
@@ -800,13 +808,14 @@ function selTool() {
       const tail = [...nums, ...r90, unsel];
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       const wc = wallSelChips(); if (wc) return [wc[0], [...wc[1], ...tail]];
-      if (one && !one.lk && (one.t === 'pl' || one.t === 'rect')) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
+      if (one && !one.lk && (one.t === 'pl' || one.t === 'rect') && !G.isCloud(one)) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
         if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...tail]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
         return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, ...tail] : tail];
       }
+      const rc = cloudSelChips(); if (rc) return [rc[0], [...rc[1], ...tail]];
       const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], ...tail]];
       const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...tail]];
       const cc = ctSelChips(); if (cc) return [cc[0], [...cc[1], ...tail]];
@@ -922,6 +931,27 @@ function crossHit(e, x0, y0, x1, y1) {
   }
   return false;
 }
+// kéo nút của đám mây: gốc chữ nhật thì vẫn là chữ nhật (góc đối diện đứng yên), gốc tròn thì đổi tâm, bán kính
+function cloudGrip(rv, g, p) {
+  const n = structuredClone(rv);
+  if (g.kind === 'cv-c') { n.ci.c = [p[0], p[1]]; return n; }
+  if (g.kind === 'cv-r') { n.ci.r = Math.max(dist(p, rv.ci.c), 1e-3); return n; }
+  const B = rv.b, N = B.length, i = g.i;
+  if (rv.rc && N === 4) {
+    if (g.kind === 'cv-v') {
+      const o = B[(i + 2) % 4], e1 = norm(sub(B[(i + 1) % 4], o)), e3 = norm(sub(B[(i + 3) % 4], o)), d = sub(p, o);
+      const a = dot(d, e1), b = dot(d, e3); if (Math.abs(a) < 1e-6 || Math.abs(b) < 1e-6) return n;
+      n.b[i] = [o[0] + e1[0] * a + e3[0] * b, o[1] + e1[1] * a + e3[1] * b, 0]; n.b[(i + 1) % 4] = [o[0] + e1[0] * a, o[1] + e1[1] * a, 0]; n.b[(i + 3) % 4] = [o[0] + e3[0] * b, o[1] + e3[1] * b, 0];
+      return n;
+    }
+    const a = B[i], b = B[(i + 1) % 4], nv = perp(norm(sub(b, a))), t = dot(sub(p, g.p), nv);
+    for (const j of [i, (i + 1) % 4]) n.b[j] = [B[j][0] + nv[0] * t, B[j][1] + nv[1] * t, 0];
+    return n;
+  }
+  if (g.kind === 'cv-v') { n.b[i] = [p[0], p[1], B[i][2] || 0]; return n; }
+  const d = sub(p, g.p); for (const j of [i, (i + 1) % N]) n.b[j] = [B[j][0] + d[0], B[j][1] + d[1], B[j][2] || 0];
+  return n;
+}
 // kéo grip: trả về đối tượng mới
 function gripApply(st, final) {
   const g = st.g, o = st.orig, p = st.cur; let n = structuredClone(o); let lab = null;
@@ -929,6 +959,7 @@ function gripApply(st, final) {
   if (k === 'ln-a') n.a = p; else if (k === 'ln-b') n.b = p;
   else if (k === 'ln-m') { const d = sub(p, g.p); n.a = add(o.a, d); n.b = add(o.b, d); }
   else if (k === 'pl-v') { n.v[g.i][0] = p[0]; n.v[g.i][1] = p[1]; }
+  else if (k[0] === 'c' && k[1] === 'v' && k[2] === '-') { n.rv = cloudGrip(o.rv, g, p); n.v = G.cloudVerts(n.rv); }
   else if (k === 'pl-r') {
     const h = plFilHandle(o, g.i), is = plPick && plPick.id === o.id ? plPick.is : [g.i];
     if (h) {
@@ -1492,7 +1523,7 @@ function trimPlan(e, x) {
   const keep = []; if (lo != null) keep.push(pathPiece(P, 0, lo)); if (hi != null) keep.push(pathPiece(P, hi, N));
   return { P, keep, gone: pathPiece(P, lo == null ? 0 : lo, hi == null ? N : hi) };
 }
-const GEO_KEYS = ['a', 'b', 'o', 'w', 'h', 'k', 'r', 'v', 'cl', 'c', 'a0', 'a1', 'hatch', 'hs', 'fill', 'sf', 'id'];
+const GEO_KEYS = ['a', 'b', 'o', 'w', 'h', 'k', 'r', 'v', 'cl', 'c', 'a0', 'a1', 'hatch', 'hs', 'fill', 'sf', 'id', 'rv'];
 function trimPiece(e, v) {
   const n = { ...e }; for (const k of GEO_KEYS) delete n[k];
   if (e.t === 'line') return { ...n, t: 'line', a: [v[0][0], v[0][1]], b: [v[v.length - 1][0], v[v.length - 1][1]] };
@@ -1571,6 +1602,13 @@ const STR_T = ['line', 'pl', 'rect', 'circle', 'arc', 'text', 'blk', 'dim'];
 function stretchEnt(e, inW, d) {
   const mv = (p) => (inW(p) ? add(p, d) : null);
   if (e.t === 'line') { const a = mv(e.a), b = mv(e.b); return a || b ? { ...e, a: a || [...e.a], b: b || [...e.b] } : null; }
+  if (G.isCloud(e)) { // đám mây: giãn đường gốc rồi chia cung lại
+    const rv = e.rv;
+    if (rv.ci) return inW(rv.ci.c) ? { ...e, rv: { ...rv, ci: { ...rv.ci, c: add(rv.ci.c, d) } }, v: G.cloudVerts({ ...rv, ci: { ...rv.ci, c: add(rv.ci.c, d) } }) } : null;
+    let any = false; const b = rv.b.map((q) => { if (!inW(q)) return [...q]; any = true; return [q[0] + d[0], q[1] + d[1], q[2] || 0]; });
+    if (!any) return null; const nr = { ...rv, b }; if (rv.rc && !b.every((q, i) => Math.abs(dot(sub(b[(i + 1) % 4], q), sub(b[(i + 3) % 4], q))) < 1e-6 * (1 + dist(b[(i + 1) % 4], q) * dist(b[(i + 3) % 4], q)))) delete nr.rc; // giãn lệch thì thôi giữ chữ nhật
+    return { ...e, rv: nr, v: G.cloudVerts(nr) };
+  }
   if (e.t === 'pl') { let any = false; const v = e.v.map((q) => { if (!inW(q)) return [...q]; any = true; return [q[0] + d[0], q[1] + d[1], q[2] || 0, q[3] || 0]; }); return any ? { ...e, v } : null; }
   if (e.t === 'rect') {
     const C = G.rectCorners(e), m = C.map(inW); if (!m.some(Boolean)) return null;
@@ -2063,7 +2101,7 @@ function renderLib() {
     const it = ITEM[k], b = document.createElement('button'); b.type = 'button'; b.className = 'lib-it'; b.title = it.name;
     b.append(thumb(it)); const n = document.createElement('span'); n.textContent = it.name; b.append(n);
     if (!it.ann) { const z = document.createElement('i'); z.textContent = `${it.w}×${it.d}`; b.append(z); }
-    b.onclick = () => { closePops(); setTool(k === 'cote' ? 'level' : k === 'ct-khung' ? 'callout' : k === 'thang' || k === 'tam-cap' ? 'stair' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
+    b.onclick = () => { closePops(); setTool(k === 'cote' ? 'level' : k === 'ct-khung' ? 'callout' : k === 'dam-may' ? 'cloud' : k === 'thang' || k === 'tam-cap' ? 'stair' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
     if (it.user) { const x = document.createElement('b'); x.className = 'lib-x'; x.textContent = '×'; x.title = 'Xoá khỏi thư viện'; x.onclick = (ev) => { ev.stopPropagation(); delete USERLIB[k]; saveUserLib(); renderLib(); toast('Đã xoá khỏi thư viện (bản vẽ vẫn giữ)'); }; b.append(x); }
     grid.appendChild(b);
   }
@@ -2234,6 +2272,7 @@ function dimTool() {
       chips.push({ t: 'Lưới trục', f: () => setTool('axis') });
       chips.push({ t: 'Gióng', f: () => setTool('giong') });
       chips.push({ t: 'Chi tiết', f: () => setTool('callout') });
+      chips.push({ t: 'Đám mây', f: () => setTool('cloud') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
@@ -4919,8 +4958,158 @@ function calloutTool() {
   return T;
 }
 
+// ---------- đám mây ghi chú (REVCLOUD của AutoCAD) ----------
+// Ba cách: kéo khung chữ nhật, vẽ tay (vuốt vòng quanh), chạm hình có sẵn để đổi thành đám mây.
+// Đám mây là polyline có cung (e.rv giữ đường gốc, xem cloudVerts trong hinh.js). Kèm tam giác Δ số và leader ghi chú.
+const CL_M = [['r', 'Chữ nhật'], ['f', 'Vẽ tay'], ['o', 'Chọn hình']], CL_L = [5, 8, 12, 16];
+const CLS = Object.assign({ m: 'r', L: 8, dt: true, gc: true }, JSON.parse(LS.getItem('sadcu-may') || '{}'));
+const saveCLS = () => LS.setItem('sadcu-may', JSON.stringify(CLS));
+const clL = () => CLS.L * SET.sc; // dài cung theo giấy × tỷ lệ bản vẽ
+const clNo = () => { let last = null; for (const e of doc.ents) if (e.t === 'blk' && e.k === 'tag-rev') last = e; return last ? String(last.s != null ? last.s : '1').split('|')[0] : '1'; };
+function cloudOf(e, L) { // hình có sẵn → đường gốc của đám mây
+  if (e.t === 'circle') return { ci: { c: [...e.c], r: e.r }, cl: 1 };
+  if (e.t === 'rect') return { b: G.shapeOf(e).pts.map((p) => [p[0], p[1], p[2] || 0]), cl: 1, ...(!(e.r > 0) && !e.k ? { rc: 1 } : {}) };
+  if (e.t === 'pl') return { b: G.expand(e.v, e.cl).map((p) => [p[0], p[1], p[2] || 0]), cl: e.cl ? 1 : 0 };
+  if (e.t === 'line') return { b: [[...e.a, 0], [...e.b, 0]], cl: 0 };
+  if (e.t === 'arc') { const s = G.segsOf(e)[0], sw = G.normAng(e.a1 - e.a0); return { b: [[...s.p, Math.tan(sw / 4)], [...s.q, 0]], cl: 0 }; }
+  void L; return null;
+}
+const mkCloud = (rv, base) => { const r = { L: clL(), ...rv }; return { ...(base || {}), t: 'pl', cl: !!(r.cl || r.ci), v: G.cloudVerts(r), rv: r }; };
+// đơn giản hoá nét vẽ tay (Douglas–Peucker)
+function dpSimp(P, tol) {
+  if (P.length < 3) return P;
+  const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) { const d = G.distSeg(P[i], { k: 'L', a: P[a], b: P[b] }); if (d > md) { md = d; mi = i; } }
+    if (md > tol && mi > 0) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  return P.filter((_, i) => keep[i]);
+}
+// Δ đặt ngoài góc trên phải của đám mây
+function clDelta(cl, no) {
+  const pts = cl.v, bb = G.bboxSegs(G.segsOf(cl)), c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  let best = pts[0]; for (const p of pts) if (p[0] + p[1] > best[0] + best[1]) best = p;
+  const u = SET.sc, d = norm(sub(best, c)), q = add(best, mul(d, 6 * u));
+  return { t: 'blk', k: 'tag-rev', p: q, a: 0, u, th: SET.txt * u, s: String(no), L: cl.L };
+}
+function clNearest(cl, p) { let bd = Infinity, bq = null; for (const s of G.segsOf(cl)) { const q = G.nearestOnSeg(p, s); const d = q ? dist(p, q) : Infinity; if (d < bd) { bd = d; bq = q; } } return bq; }
+function cloudTool() {
+  let st = null, c0 = null, cur = null, note = null, n = 0;
+  const H = () => SET.txt * SET.sc;
+  const free = () => CLS.m === 'f';
+  const reset = () => { st = null; c0 = null; note = null; snapRes = null; };
+  const lchip = () => ({ t: `Cung ${CLS.L}mm`, f: () => { const i = CL_L.indexOf(CLS.L); CLS.L = CL_L[i < 0 ? 0 : (i + 1) % CL_L.length]; saveCLS(); refreshPrompt(); redraw(); } });
+  const opts = () => [
+    { t: 'Đảo cung', on: !!CLS.iv, f: () => { CLS.iv = !CLS.iv; saveCLS(); refreshPrompt(); redraw(); } },
+    { t: CLS.dt ? `Δ${CLS.no || clNo()}` : 'Δ', on: CLS.dt, f: () => {
+      if (!CLS.dt) { CLS.dt = true; saveCLS(); refreshPrompt(); return; }
+      askText(lastSp || [W / 2, 120], String(CLS.no || clNo()), (v) => { const t = v.replace(/\s+/g, ' ').replace(/\|/g, '').trim(); if (t) CLS.no = t; else CLS.dt = false; saveCLS(); refreshPrompt(); });
+    } },
+    { t: 'Ghi chú', on: CLS.gc, f: () => { CLS.gc = !CLS.gc; saveCLS(); refreshPrompt(); } },
+  ];
+  // đặt đám mây xong: Δ, rồi chạm chỗ ghi chú (leader)
+  const placed = (cl, kill) => {
+    snapshot();
+    if (kill) { doc.ents = doc.ents.filter((x) => x !== kill); sel.delete(kill.id); }
+    ensureLayer('GHI-CHU'); const E = addEnt(cl.L ? cl : { ...cl, L: 'GHI-CHU' }, 'ann');
+    if (CLS.dt) addEnt(clDelta({ ...E, L: E.L }, CLS.no || clNo()), 'ann');
+    afterChange(); n++;
+    if (CLS.gc) { note = { id: E.id }; cur = null; }
+    refreshPrompt(); redraw();
+  };
+  const leader = (p) => { // tip trên đám mây, khuỷu ở chỗ chạm, vai ngang 2 chữ ra phía ngoài
+    const cl = byId(note.id); if (!cl) return null; const tip = clNearest(cl, p); if (!tip || dist(tip, p) < H()) return null;
+    const right = p[0] >= tip[0], h = H(), en = [p[0] + (right ? 2 : -2) * h, p[1]];
+    return { t: 'text', s: ' ', h, a: 0, at: right ? 'tl' : 'tr', p: [en[0] + (right ? 1 : -1) * h * 0.4, en[1] + h * 0.65], ld: [tip, [p[0], p[1]], en] };
+  };
+  const T = {
+    btn: 'dim', num: true, endKeys: true, grips: false, ownDbl: true, noFrom: true, kpQuiet: () => true, idle: () => !st && !c0 && !note,
+    kpLab: () => 'Dài cung', // gõ số dưới 50 là mm trên giấy, từ 50 trở lên là mm thật
+    number(s) { const v = parseFloat(String(s).replace(',', '.')); if (!(v > 0)) return false; CLS.L = v >= 50 ? Math.round(v / SET.sc * 10) / 10 : v; saveCLS(); refreshPrompt(); redraw(); return true; },
+    prompt: () => {
+      const fin = finishBtn(() => setTool('sel'));
+      if (note) return ['Chạm chỗ đặt ghi chú (leader từ đám mây ra), rồi gõ chữ. Xong là bỏ qua', [{ t: 'Bỏ qua', f: () => { note = null; refreshPrompt(); redraw(); } }, fin]];
+      const chips = CL_M.map(([k, t]) => ({ t, on: CLS.m === k, f: () => { CLS.m = k; saveCLS(); c0 = null; refreshPrompt(); redraw(); } }));
+      chips.push(lchip(), ...opts(), { t: 'Dim', f: () => setTool('dim') }, fin);
+      const done = n ? `Đã vẽ ${n} đám mây. ` : '';
+      const t = CLS.m === 'f' ? 'Đám mây: vuốt tay, bút hoặc kéo chuột vòng quanh chỗ cần ghi chú, thả ra là tự khép' : CLS.m === 'o' ? 'Đám mây: chạm polyline, rectang, circle, line, arc để đổi thành đám mây' : c0 ? 'Chạm góc đối diện' : 'Đám mây: kéo khung quanh chỗ cần ghi chú, hoặc chạm 2 góc';
+      return [done + t, chips];
+    },
+    down(sp) { st = { sp, moved: false, pts: free() ? [toW(sp)] : null }; },
+    move(sp, ev) {
+      if (note) { cur = toW(sp); snapRes = null; redraw(); return; }
+      if (st) {
+        if (!st.moved && Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) > (ev && ev.pointerType === 'touch' ? 9 : 4)) st.moved = true;
+        if (st.pts) { const w = toW(sp), l = st.pts[st.pts.length - 1]; if (dist(w, l) * view.z > 3) st.pts.push(w); }
+        st.cur = sp; redraw(); return;
+      }
+      if (CLS.m === 'o') { const e = hitEnt(sp); hover = e && cloudOf(e) && !e.lk ? e : null; redraw(); return; }
+      if (CLS.m === 'r') { snapRes = snapAt(sp); cur = snapRes.p; } redraw();
+    },
+    up(sp) {
+      const s = st; st = null; if (!s) return;
+      if (note) {
+        const p = toW(sp), ld = leader(p);
+        if (!ld) { note = null; refreshPrompt(); redraw(); return; } // chạm sát đám mây: thôi ghi chú
+        note = null; refreshPrompt(); redraw();
+        askText(toS(ld.ld[2]), '', (v, sty) => { if (!v.trim()) return; snapshot(); addEnt(fmtSet({ ...ld, s: v }, sty), 'leader'); afterChange(); }, TXT_ST);
+        return;
+      }
+      if (CLS.m === 'o') {
+        const e = hitEnt(sp), rv = e && !e.lk && cloudOf(e);
+        if (!rv) { if (!e && !n) { setTool('sel'); return; } toast(e ? 'Hình này chưa đổi được thành đám mây' : 'Chạm vào polyline, rectang, circle…'); return; }
+        hover = null; placed(mkCloud({ ...rv, iv: !!CLS.iv }), e); return; // hình mẫu bị thay bằng đám mây (layer GHI-CHU) như REVCLOUD chọn Object
+      }
+      if (CLS.m === 'f') {
+        if (!s.moved || !s.pts || s.pts.length < 3) { if (!n) setTool('sel'); return; } // chạm chỗ trống: thoát
+        let P = dpSimp(s.pts, Math.max(clL() * 0.12, 1.5 / view.z)); if (dist(P[0], P[P.length - 1]) < 1e-6) P = P.slice(0, -1);
+        let tot = 0; for (let i = 0; i < P.length; i++) tot += dist(P[i], P[(i + 1) % P.length]);
+        if (P.length < 3 || tot < clL() * 3) { toast('Vòng nhỏ quá, vuốt to hơn hoặc giảm dài cung'); return; }
+        placed(mkCloud({ b: P.map((p) => [p[0], p[1], 0]), cl: 1, f: 1, iv: !!CLS.iv })); return;
+      }
+      const p = snapAt(sp).p; let a, b;
+      if (s.moved) { a = snapAt(s.sp).p; b = p; } else if (!c0) { c0 = p; cur = p; refreshPrompt(); redraw(); return; } else { a = c0; b = p; }
+      c0 = null; snapRes = null;
+      if (Math.abs(b[0] - a[0]) < 1e-6 || Math.abs(b[1] - a[1]) < 1e-6) { toast('Khung dẹt quá, kéo lại nhé'); refreshPrompt(); redraw(); return; }
+      const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+      placed(mkCloud({ b: [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], cl: 1, rc: 1, iv: !!CLS.iv }));
+    },
+    endKey() { if (c0 || note) { c0 = null; note = null; return true; } return false; },
+    undoStep() { if (note) note = null; else if (c0) c0 = null; else return false; refreshPrompt(); return true; },
+    cancelPress() { st = null; redraw(); },
+    cancel() { reset(); hover = null; },
+    draw(c, V) {
+      const pre = (e) => drawEnt(c, V, e, { color: C_PRE(), lwpx: 1.4 });
+      if (note && cur) { const ld = leader(cur); if (ld) drawLeader(c, V, ld, C_PRE(), 1.3); return; }
+      if (st && st.pts && st.moved) { const P = st.pts; c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 1.2; c.setLineDash([6, 4]); c.beginPath(); P.forEach((p, i) => { const q = V.T(p); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke(); c.restore();
+        if (P.length > 2) { const Q = dpSimp(P, Math.max(clL() * 0.12, 1.5 / view.z)); if (Q.length > 2) pre(mkCloud({ b: Q.map((p) => [p[0], p[1], 0]), cl: 1, f: 1, iv: !!CLS.iv })); } return; }
+      if (CLS.m === 'o') { if (hover) { const rv = cloudOf(hover); if (rv) pre(mkCloud({ ...rv, iv: !!CLS.iv })); } return; }
+      if (CLS.m !== 'r') return;
+      const a = st && st.moved ? snapAt(st.sp).p : c0, b = st && st.moved ? toW(st.cur) : cur;
+      if (!a || !b || Math.abs(b[0] - a[0]) < 1e-6 || Math.abs(b[1] - a[1]) < 1e-6) return;
+      const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+      pre(mkCloud({ b: [[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], cl: 1, rc: 1, iv: !!CLS.iv }));
+    },
+  };
+  return T;
+}
+// chọn một đám mây: đổi dài cung, đảo cung, thêm Δ
+function cloudSelChips() {
+  if (sel.size !== 1) return null; const e = byId([...sel][0]); if (!G.isCloud(e) || e.lk) return null;
+  const set = (rv) => { snapshot(); const n = replaceEnt(e, { ...e, rv, v: G.cloudVerts(rv) }); void n; afterChange(); refreshPrompt(); redraw(); };
+  const Lp = Math.round(e.rv.L / SET.sc * 10) / 10;
+  const chips = [
+    { t: `Cung ${fmtNum(Lp)}mm`, f: () => { const i = CL_L.findIndex((x) => x > Lp + 1e-6); set({ ...e.rv, L: CL_L[i < 0 ? 0 : i] * SET.sc }); } },
+    { t: 'Đảo cung', on: !!e.rv.iv, f: () => set({ ...e.rv, iv: !e.rv.iv }) },
+  ];
+  const bb = G.bboxSegs(G.segsOf(e)), has = doc.ents.some((x) => x.t === 'blk' && x.k === 'tag-rev' && x.p[0] > bb[0] - 20 * SET.sc && x.p[0] < bb[2] + 20 * SET.sc && x.p[1] > bb[1] - 20 * SET.sc && x.p[1] < bb[3] + 20 * SET.sc);
+  if (!has) chips.push({ t: `Thêm Δ${CLS.no || clNo()}`, f: () => { snapshot(); addEnt(clDelta(e, CLS.no || clNo()), 'ann'); afterChange(); refreshPrompt(); } });
+  return [`Đám mây ${e.v.length} cung · kéo nút là cung tự chia lại`, chips];
+}
+
 const TOOLS = {
-  wallax: wallAxTool, mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
+  wallax: wallAxTool, mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -5348,7 +5537,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { b: 'callout', y: 'giong', h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wallax', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { u: 'cloud', b: 'callout', y: 'giong', h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wallax', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
