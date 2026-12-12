@@ -1967,12 +1967,13 @@ const fmtM2 = (a) => (Math.abs(a) / 1e6).toFixed(2).replace('.', ',');
 const fmtM = (L) => (L / 1000).toFixed(2).replace('.', ',');
 const arText = (ar) => (ar.n ? ar.n + '\n' : '') + (ar.a != null ? fmtM2(ar.a) : '?') + ' m²';
 let AREA_WALL = LS.getItem('sadcu-dt-tuong') === '1'; // chỉ lấy tường (và lỗ cửa) làm biên vùng
+const isRoomTag = (e) => e.t === 'blk' && e.k === 'o-phong'; // ô tên phòng trong thư viện ký hiệu: ô thứ 3 tự ghi m²
 const bbHit = (a, b, m = 0) => !(a[2] < b[0] - m || a[0] > b[2] + m || a[3] < b[1] - m || a[1] > b[3] + m);
 // các đoạn làm biên vùng trong khung win. Cửa đặt trong tường: lấy luôn lỗ cửa làm biên để phòng khép kín ở chỗ cửa
 function regionSegs(win, wallOnly) {
   const S = [];
   for (const e of doc.ents) {
-    if (!visible(e) || e.t === 'text' || e.t === 'dim' || (BE && e.id === BE.inst.id)) continue;
+    if (!visible(e) || e.t === 'text' || e.t === 'dim' || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue;
     if (!bbHit(info(e).bb, win)) continue;
     const h = doorHole(e); if (h) flatSegs(G.segsOf(h), S);
     if (wallOnly && !(e.L === 'TUONG' || e.fill === 'wall')) continue;
@@ -2009,12 +2010,12 @@ function entMeasure(e) {
 // ar.k 'r': vùng kín quanh điểm đặt chữ; ar.k 'e': diện tích của hình ar.id
 function areaFollow(pre) {
   if (!pre || pre.doc !== doc) return; // mở file, hoàn tác: giữ nguyên
-  const labs = doc.ents.filter((e) => e.t === 'text' && e.ar); if (!labs.length) return;
+  const labs = doc.ents.filter((e) => (e.t === 'text' && e.ar) || isRoomTag(e)); if (!labs.length) return;
   const bbs = [], now = new Set();
   for (const e of doc.ents) { now.add(e.id); const o = pre.m.get(e.id); if (o === e || e.t === 'text' || e.t === 'dim') continue; bbs.push(info(e).bb); if (o) bbs.push(info(o).bb); }
   for (const [id, o] of pre.m) if (!now.has(id) && o.t !== 'text' && o.t !== 'dim') bbs.push(info(o).bb);
   for (const L of labs) {
-    const ar = L.ar, moved = pre.m.get(L.id) !== L; let na = null, nb = ar.bb;
+    const tag = isRoomTag(L), ar = L.ar || { k: 'r', w: false }, moved = pre.m.get(L.id) !== L; let na = null, nb = ar.bb;
     if (ar.k === 'e') {
       const t = byId(ar.id); if (!moved && t && t === pre.m.get(ar.id)) continue;
       na = t && isClosedEnt(t) ? entMeasure(t).area : null;
@@ -2023,16 +2024,23 @@ function areaFollow(pre) {
       const f = regionAt(L.p, ar.w, ar.bb); na = f ? f.area : null; nb = f ? f.bb : ar.bb;
     }
     const same = (na == null ? ar.a == null : ar.a != null && Math.abs(na - ar.a) < 0.5) && JSON.stringify(nb) === JSON.stringify(ar.bb);
-    if (same) continue;
-    const nar = { ...ar, a: na, bb: nb }, ne = replaceEnt(L, { ...L, ar: nar, s: arText(nar) });
+    if (same || (tag && na == null)) continue; // ô phòng nằm ngoài vùng kín: để nguyên số Nam gõ
+    const nar = { ...ar, a: na, bb: nb };
+    let s2; if (tag) { const ps = String(L.s != null ? L.s : KH_DEF['o-phong']).split('|'), dp = KH_DEF['o-phong'].split('|'); while (ps.length < dp.length) ps.push(dp[ps.length]); ps[2] = fmtM2(na); s2 = ps.join('|'); } else s2 = arText(nar);
+    const ne = replaceEnt(L, { ...L, ar: nar, s: s2 });
     if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne);
   }
 }
 function measureTool() {
-  let pts = [], cur = null, res = null, down = null;
+  let pts = [], cur = null, res = null, down = null, sum = LS.getItem('sadcu-dt-cong') === '1' ? [] : null; // sum: các vùng đang cộng dồn
   const realSnap = (s) => !!(s && s.k && s.k !== 'trk' && s.k !== 'nea');
   const MEAS_T = ['line', 'pl', 'rect', 'circle', 'arc'];
-  const setRes = (r) => { res = r; pts = []; refreshPrompt(); redraw(); };
+  const rKey = (r) => r.k === 'e' ? 'e' + r.id : r.bb ? r.bb.map((v) => Math.round(v)).join(',') + ':' + Math.round(r.area) : Math.random();
+  const setRes = (r) => {
+    res = r; pts = [];
+    if (sum && r && r.area != null) { const k = rKey(r), i = sum.findIndex((x) => x.key === k); if (i >= 0) { sum.splice(i, 1); res = null; } else { res = { ...r, key: k }; sum.push(res); } } // chạm lại vùng đã cộng là bỏ ra
+    refreshPrompt(); redraw();
+  };
   const chainRes = (P) => {
     if (P.length === 2) return { k: 'd', a: P[0], b: P[1] };
     const ring = P.map((p) => [p[0], p[1]]); let open = 0; for (let i = 1; i < ring.length; i++) open += dist(ring[i - 1], ring[i]);
@@ -2062,11 +2070,14 @@ function measureTool() {
       let t;
       if (pts.length === 1) t = 'Chạm điểm thứ hai';
       else if (pts.length >= 2) t = resText(chainRes(pts)) + (pts.length === 2 ? ' · chạm tiếp để đo vùng' : ' · chạm điểm đầu hoặc Xong là khép vùng');
+      else if (sum && sum.length) t = `Cộng ${sum.length} vùng: ${fmtM2(sum.reduce((a, r) => a + r.area, 0))} m² · chu vi ${fmtM(sum.reduce((a, r) => a + r.perim, 0))} m`;
       else if (res) t = resText(res);
+      else if (sum) t = 'Cộng dồn: chạm lần lượt các phòng, các hình kín. Chạm lại vùng đã cộng là bỏ ra';
       else t = 'Đo: chạm 2 điểm ra khoảng cách · chạm vào hình kín hay trong lòng phòng ra m² · chạm từng điểm quanh vùng';
       const chips = [{ t: 'Chỉ tính tường', on: AREA_WALL, f: () => { AREA_WALL = !AREA_WALL; LS.setItem('sadcu-dt-tuong', AREA_WALL ? '1' : '0'); if (res && res.k === 'r') res = regionRes(res.at); refreshPrompt(); redraw(); } }];
+      chips.push({ t: 'Cộng dồn', on: !!sum, f: () => { sum = sum ? null : []; LS.setItem('sadcu-dt-cong', sum ? '1' : '0'); if (sum && res && res.area != null) setRes(res); refreshPrompt(); redraw(); } });
       if (pts.length >= 3 || (res && res.area != null)) chips.push({ t: 'Ghi m²', f: writeLabel });
-      if (pts.length || res) chips.push({ t: 'Đo lại', f: () => { pts = []; res = null; refreshPrompt(); redraw(); } });
+      if (pts.length || res || (sum && sum.length)) chips.push({ t: 'Đo lại', f: () => { pts = []; res = null; if (sum) sum = []; refreshPrompt(); redraw(); } });
       chips.push({ t: 'Dim', f: () => setTool('dim') });
       chips.push(finishBtn(() => { if (pts.length >= 2) T.endKey(); else setTool('sel'); refreshPrompt(); redraw(); }));
       return [t, chips];
@@ -2098,7 +2109,7 @@ function measureTool() {
     },
     // chuột phải, Space, Esc, Xong: đang chạm chuỗi điểm thì chốt kết quả, ở lại lệnh; không thì thoát
     endKey() {
-      if (pts.length >= 2) { res = chainRes(pts); pts = []; return true; }
+      if (pts.length >= 2) { const r = chainRes(pts); pts = []; if (sum && r.area != null) setRes(r); else res = r; return true; }
       if (pts.length === 1) { pts = []; return true; }
       return false;
     },
@@ -2118,6 +2129,7 @@ function measureTool() {
       };
       const areaLab = (at, area, perim) => { const s = toS(at); label(c, s[0], s[1] - 13, `${fmtM2(area)} m²`, LB); label(c, s[0], s[1] + 13, `chu vi ${fmtM(perim)} m`); };
       c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+      if (sum) for (const r of sum) { if (r === res || !r.ring) continue; path(r.ring, true); c.fillStyle = fillA; c.fill(); c.strokeStyle = green; c.lineWidth = 2; c.stroke(); const q = toS(r.at); label(c, q[0], q[1], `${fmtM2(r.area)} m²`, LB); }
       if (res) {
         if (res.ring && res.k !== 'o') { path(res.ring, true); c.fillStyle = fillA; c.fill(); c.strokeStyle = green; c.lineWidth = 2.5; c.stroke(); }
         if (res.k === 'o') { path(res.path, false); c.strokeStyle = green; c.lineWidth = 3; c.stroke(); const s = toS(res.at); label(c, s[0], s[1] - 24, `Dài ${fmtNum(res.len)} mm`, LB); }
