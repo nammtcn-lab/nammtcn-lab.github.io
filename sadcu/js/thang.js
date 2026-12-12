@@ -17,7 +17,7 @@ const F0 = 600, F1 = 640, FC = 620; // 2h + b
 
 export function stFull(st, k) {
   const ki = (st && st.ki) || (k === 'tam-cap' ? 'tc' : 'i');
-  return { v: 'mb', nf: 0, hw: 0, n1: 0, t: ki === 'tc' ? 0 : 120, z0: null, cut: ki !== 'tc', lp: ST_DEF[ki].lp || ST_DEF[ki].w, g: 100, ...ST_DEF[ki], ...(st || {}), ki };
+  return { v: 'mb', nf: 0, hw: 0, n1: 0, t: ki === 'tc' ? 0 : 100, op: 'g', ft: 30, fr: 15, fv: 15, nose: 15, z0: null, cut: ki !== 'tc', lp: ST_DEF[ki].lp || ST_DEF[ki].w, g: 100, ...ST_DEF[ki], ...(st || {}), ki };
 }
 // chọn số bậc: gõ số bậc thì theo số đó; gõ cao bậc thì chia gần cao đó; tự thì lấy 2h + b gần 620 nhất mà bậc không cao quá 180
 export function stPickN(H, b, nf, hw) {
@@ -107,37 +107,75 @@ function planGeo(c, s, u, th) {
 }
 // răng cưa bậc từ (x0, y0), đi theo hướng dx (1 hoặc -1), nn cổ bậc
 const saw = (x0, y0, dx, nn, b, h) => { const p = [[x0, y0]]; for (let i = 0; i < nn; i++) { const x = x0 + dx * i * b, y = y0 + (i + 1) * h; p.push([x, y]); if (i < nn - 1) p.push([x + dx * b, y]); } return p; };
+// mặt cắt chi tiết theo mẫu bậc thang điển hình Nam gửi (12/12/2026): mặt bậc ốp dày ft có mũi bậc bo nhô ra nose,
+// cổ bậc ốp dày fr, lớp vữa trát fv dưới lớp ốp, bậc xây gạch, bản thang BTCT dày t, đáy thang trát vữa fv.
+// Răng cưa ngoài cùng là mặt hoàn thiện đúng cao bậc h, rộng bậc b (mép cổ bậc).
+// kiểu ốp mặt bậc (Nam 12/12/2026): g = tấm ốp 30 mũi bo tròn cả đầu; dv = đá tự nhiên 20 mũi mài vát 5; dr = đá tự nhiên 20 mũi mài tròn R5
+export const ST_OP = [['g', 'Ốp mũi bo', { ft: 30, fr: 15 }], ['dv', 'Đá 20 vát', { ft: 20, fr: 20 }], ['dr', 'Đá 20 R5', { ft: 20, fr: 20 }]];
+const lay = (s) => ({ op: s.op || 'g', ft: Math.max(0, s.ft), fr: Math.max(0, s.fr), fv: Math.max(0, s.fv), nose: Math.max(0, s.nose) });
+// các lớp hoàn thiện của một vế: ốp mặt bậc (mũi bo), ốp cổ bậc, vữa trát. dE: mép xa của chiếu nghỉ / sàn trên (tính từ chân vế)
+function finishes(o, x0, y0, dx, nn, b, h, s, dE) {
+  const { op, ft, fr, fv, nose } = lay(s), X = (d) => x0 + dx * d, Ht = y0 + nn * h;
+  const tread = (d0, d1, yt) => { // tấm ốp mặt bậc, đầu mũi bo tròn bán kính ft/2
+    if (ft <= 0) return; const xf = d0 - nose, yb = yt - ft;
+    let v;
+    if (op === 'g') { const r = ft / 2; v = [[X(xf + r), yt, dx, 0], [X(xf + r), yb, 0, 0]]; } // mũi bo nửa tròn
+    else { const c = Math.min(5, ft / 3), k = op === 'dr' ? dx * Math.tan(Math.PI / 8) : 0; // mài vát 5 hoặc mài tròn R5 hai cạnh mũi
+      v = [[X(xf + c), yt, k, 0], [X(xf), yt - c, 0, 0], [X(xf), yb + c, k, 0], [X(xf + c), yb, 0, 0]]; }
+    o.push({ t: 'pl', cl: true, v: [[X(d1), yt, 0, 0], ...v, [X(d1), yb, 0, 0]] });
+  };
+  for (let i = 0; i < nn; i++) {
+    const yt = y0 + (i + 1) * h, yb = y0 + i * h;
+    if (fr > 0) o.push(P([[X(i * b), yb], [X(i * b), yt - ft], [X(i * b + fr), yt - ft], [X(i * b + fr), yb]], true)); // ốp cổ bậc
+    tread(i * b, i < nn - 1 ? (i + 1) * b + fr : dE, yt);
+  }
+  if (fv > 0) { // vữa trát dưới lớp ốp
+    const a = [[X(fr), y0]], q = [[X(fr + fv), y0]];
+    for (let i = 0; i < nn; i++) {
+      const yt = y0 + (i + 1) * h; a.push([X(i * b + fr), yt - ft]); q.push([X(i * b + fr + fv), yt - ft - fv]);
+      if (i < nn - 1) { a.push([X((i + 1) * b + fr), yt - ft]); q.push([X((i + 1) * b + fr + fv), yt - ft - fv]); }
+    }
+    o.push(P([...a, [X(dE), Ht - ft], [X(dE), Ht - ft - fv], ...q.reverse()], true, { hatch: 'AR-SAND' }));
+  }
+  return { ft: ft + fv, fr: fr + fv, Ht }; // mặt kết cấu (xây, bê tông) lùi vào chừng này
+}
+function flightD(o, x0, y0, dx, nn, c, s, dEnd) {
+  const { b, h } = c, t = Math.max(40, s.t || 100), cs = Math.hypot(b, h) / b, tv = t * cs, fvv = lay(s).fv * cs;
+  const X = (d) => x0 + dx * d, dE0 = Math.max(dEnd, (nn - 1) * b + 50);
+  const F = finishes(o, x0, y0, dx, nn, b, h, s, dE0), ft = F.ft, fr = F.fr, Ht = F.Ht, dE = Math.max(dE0, (nn - 1) * b + fr + 50);
+  const T = (d) => y0 - ft + (d - fr) * h / b; // mặt trên bản (qua các góc trong của bậc xây)
+  const dBot = fr + (Ht - y0 - t + tv) * b / h, dF = fr + (tv - t) * b / h, d6 = Math.min(dBot, dE);
+  const p6 = [X(d6), Math.min(Ht - ft - t, T(d6) - tv)], p7 = [X(dF), y0 - ft - t];
+  o.push(P([[X(fr), y0 - ft], [X((nn - 1) * b + fr), T((nn - 1) * b + fr)], [X((nn - 1) * b + fr), Ht - ft], [X(dE), Ht - ft], [X(dE), Ht - ft - t], p6, p7, [X(fr), y0 - ft - t]], true, { hatch: 'AR-CONC' }));
+  for (let i = 0; i < nn - 1; i++) { const a = i * b + fr, yt = y0 + (i + 1) * h - ft; o.push(P([[X(a), y0 + i * h - ft], [X(a), yt], [X(a + b), yt]], true, { hatch: 'ANSI31' })); } // bậc xây gạch
+  if (fvv > 0) { // trát đáy thang, đáy chiếu nghỉ
+    o.push(P([p7, p6, [p6[0], p6[1] - fvv], [p7[0], p7[1] - fvv]], true, { hatch: 'AR-SAND' }));
+    if (d6 < dE - 1) o.push(P([p6, [X(dE), Ht - ft - t], [X(dE), Ht - ft - t - lay(s).fv], [p6[0], p6[1] - lay(s).fv]], true, { hatch: 'AR-SAND' }));
+  }
+  return { dE, Ht };
+}
 function secGeo(c, s, u) {
-  const { b, h } = c, o = [];
-  if (s.ki === 'tc') { // tam cấp xây đặc
-    const pts = saw(0, 0, 1, c.n, b, h); pts.push([c.run, 0]);
-    o.push(P(pts, true, { hatch: 'ANSI31' }));
+  const { b, h } = c, o = [], ft = lay(s).ft + lay(s).fv, fr = lay(s).fr + lay(s).fv;
+  if (s.ki === 'tc') { // tam cấp: lót bê tông 100, thân xây gạch, vữa trát, ốp mặt bậc (mũi bo) và cổ bậc, lấn lên sảnh 300
+    const dE = c.run + 300, F = finishes(o, 0, 0, 1, c.n, b, h, s, dE), inn = [];
+    for (let i = 0; i < c.n; i++) { const a = i * b + F.fr, yt = (i + 1) * h - F.ft; inn.push([a, yt]); if (i < c.n - 1) inn.push([a + b, yt]); }
+    o.push(P([[F.fr, -F.ft - 100], [dE, -F.ft - 100], [dE, -F.ft], [F.fr, -F.ft]], true, { hatch: 'AR-CONC' }));
+    o.push(P([[F.fr, -F.ft], ...inn, [dE, c.H - F.ft], [dE, -F.ft]], true, { hatch: 'ANSI31' }));
     return o;
   }
-  const t = Math.max(40, s.t || 120), cs = b / Math.hypot(b, h), tv = t / cs; // dày bản thang theo phương đứng
-  const flight = (x0, y0, dx, nn, hatch) => { // vế thang bê tông: răng cưa + mặt dưới bản song song đường dốc
-    const pts = saw(x0, y0, dx, nn, b, h), xe = x0 + dx * (nn - 1) * b, ye = y0 + nn * h;
-    const bot = (x) => y0 + Math.abs(x - x0) * h / b - tv; // mặt dưới bản
-    const xs = x0 + dx * tv * b / h; // chỗ mặt dưới bản chạm cao độ chân vế
-    pts.push([xe, Math.min(ye - t, bot(xe))]);
-    if (Math.abs(xs - x0) < Math.abs(xe - x0)) pts.push([xs, y0]); else pts.push([xe, y0]);
-    return P(pts, true, hatch ? { hatch: 'AR-CONC' } : {});
-  };
-  if (s.ki === 'i') { o.push(flight(0, 0, 1, c.n, true)); return o; }
-  const H1 = c.n1 * h, r1 = c.run1;
-  o.push(flight(0, 0, 1, c.n1, true));
+  if (s.ki === 'i') { flightD(o, 0, 0, 1, c.n, c, s, (c.n - 1) * b + 300); return o; }
+  const H1 = c.n1 * h, r1 = c.run1, tv = Math.max(40, s.t || 100) * Math.hypot(b, h) / b, t = Math.max(40, s.t || 100);
+  flightD(o, 0, 0, 1, c.n1, c, s, r1 + (s.ki === 'u' ? c.lp : c.w));
   if (s.ki === 'u') {
-    const lp = c.lp; o.push(P([[r1, H1], [r1 + lp, H1], [r1 + lp, H1 - t], [r1, H1 - t]], true, { hatch: 'AR-CONC' }));
-    if (c.n2 > 0) { // vế 2 nhìn thấy: răng cưa đi ngược lại
-      const p2 = saw(r1, H1, -1, c.n2, b, h), xe = r1 - c.run2;
-      o.push(P(p2, false));
-      const bot = (x) => H1 + (r1 - x) * h / b - tv, xa = r1 - Math.max(0, (H1 - t) - (H1 - tv)) * b / h;
-      o.push(L(xa, Math.max(H1 - t, bot(xa)), xe, bot(xe)), L(xe, bot(xe), xe, c.H - h));
+    if (c.n2 > 0) { // vế 2 nhìn thấy: mặt hoàn thiện + mặt dưới bản
+      const xe = r1 - c.run2; o.push(P(saw(r1, H1, -1, c.n2, b, h), false));
+      const bot = (x) => H1 - ft + (r1 + fr - x) * h / b - tv, xa = r1 + fr - (tv - t) * b / h;
+      o.push(L(xa, H1 - ft - t, xe, bot(xe)), L(xe, bot(xe), xe, c.H - h));
     }
     return o;
   }
   // chữ L: vế 2 đi ngang hướng nhìn, thấy các cổ bậc thành vạch ngang
-  const w = c.w; o.push(P([[r1, H1], [r1 + w, H1], [r1 + w, H1 - t], [r1, H1 - t]], true, { hatch: 'AR-CONC' }));
+  const w = c.w;
   if (c.n2 > 0) { o.push(P([[r1, H1], [r1, c.H], [r1 + w, c.H], [r1 + w, H1]], false)); for (let j = 1; j < c.n2; j++) o.push(L(r1, H1 + j * h, r1 + w, H1 + j * h)); }
   return o;
 }
@@ -161,7 +199,7 @@ export function stToW(e, q) { let x = q[0], y = q[1]; if (e.mx === -1) x = -x; c
 export function stToL(e, p) { const a = e.a || 0, c = Math.cos(a), s = Math.sin(a), dx = p[0] - e.p[0], dy = p[1] - e.p[1]; let x = dx * c + dy * s; const y = -dx * s + dy * c; if (e.mx === -1) x = -x; return [x, y]; }
 export const stAnchors = (e) => stAnchorsLocal(e).map((q) => stToW(e, q));
 // lưu gọn vào DXF (XDATA của INSERT)
-const KEYS = ['ki', 'v', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'z0', 'cut'];
+const KEYS = ['ki', 'v', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'z0', 'cut', 'op'];
 export function stPack(e) { const s = stFull(e.st), o = {}; for (const k of KEYS) if (s[k] != null) o[k] = typeof s[k] === 'boolean' ? (s[k] ? 1 : 0) : s[k]; o.mx = e.mx === -1 ? 1 : 0; o.u = e.u; o.th = e.th; return 'THANG:' + JSON.stringify(o); }
 export function stUnpack(str) {
   if (!/^THANG:/.test(str || '')) return null;
