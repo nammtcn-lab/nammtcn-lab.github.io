@@ -6,7 +6,7 @@ import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt } from '
 import { canBool, boolOp } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid } from './dien-tich.js';
-import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx } from './thang.js';
+import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
 const $ = (id) => document.getElementById(id);
@@ -2693,7 +2693,7 @@ function levelTool() {
 const isStair = (e) => e && e.t === 'blk' && e.k === 'thang' && e.st;
 const STS = (() => { const d = { ki: 'tc', kt: 'i', v: 'mb', dim: true, p: {} }; try { const o = Object.assign(d, JSON.parse(LS.getItem('sadcu-thang') || '{}')); if (!ST_DEF[o.ki]) o.ki = 'tc'; return o; } catch { return d; } })();
 const saveSTS = () => LS.setItem('sadcu-thang', JSON.stringify(STS));
-const ST_KEEP = ['H', 'b', 'w', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'cut'];
+const ST_KEEP = ['H', 'b', 'w', 'lp', 'g', 't', 'op', 'ft', 'fr', 'fv', 'nose', 'cut'];
 const stMem = (st) => { const m = {}; for (const k of ST_KEEP) if (st[k] != null) m[k] = st[k]; STS.p[st.ki] = m; if (st.ki !== 'tc') STS.kt = st.ki; STS.ki = st.ki; saveSTS(); };
 const stNew = (ki) => ({ ...stFull({ ki }), ...(STS.p[ki] || {}), ki, v: STS.v === 'mc' ? 'mc' : 'mb', nf: 0, hw: 0, n1: 0, z0: null });
 const ST_NAME = Object.fromEntries(ST_KINDS);
@@ -2808,7 +2808,7 @@ function stairTool(o) {
       chips.push(F('H', `Chênh ${fx(c.H)}`), F('b', `Rộng bậc ${fx(c.b)}`), F('hw', `Cao bậc ${fx(c.h)}${st.hw || st.nf ? '' : ' (tự)'}`), F('nf', `${c.n} bậc${st.nf ? '' : ' (tự)'}`), F('w', `Rộng vế ${fx(c.w)}`));
       if (two) chips.push(F('n1', `Vế 1: ${c.n1} bậc`));
       if (st.ki === 'u') chips.push(F('lp', `Chiếu nghỉ ${fx(c.lp)}`));
-      if (st.v === 'mc') { if (st.ki !== 'tc') chips.push(F('t', `Bản ${fx(st.t)}`)); chips.push(F('ft', `Ốp ${fx(st.ft)}/${fx(st.fr)}/${fx(st.fv)}`)); }
+      if (st.v === 'mc') { if (st.ki !== 'tc') chips.push(F('t', `Bản ${fx(st.t)}`)); for (const [k, t, d] of ST_OP) chips.push({ t, on: (st.op || 'g') === k, f: () => { if ((st.op || 'g') === k) return; st.op = k; Object.assign(st, d); apply(); } }); chips.push(F('ft', `Ốp ${fx(st.ft)}/${fx(st.fr)}/${fx(st.fv)}`)); } // kiểu ốp: chạm là đổi luôn dày ốp mặt, cổ theo kiểu
       chips.push(F('z0', `Đáy ${fmtLv(c.z0)}`));
       if (two) chips.push({ t: 'Đổi bên', f: () => { mx = mx === -1 ? 1 : -1; apply(); } });
       if (!ed) { if (st.v !== 'mc') chips.push({ t: 'Xoay 90°', f: () => { a = (a + Math.PI / 2) % (2 * Math.PI); redraw(); } }); chips.push({ t: 'Kèm dim', on: STS.dim, f: () => { STS.dim = !STS.dim; saveSTS(); refreshPrompt(); } }); }

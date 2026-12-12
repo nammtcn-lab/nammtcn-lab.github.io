@@ -17,7 +17,7 @@ const F0 = 600, F1 = 640, FC = 620; // 2h + b
 
 export function stFull(st, k) {
   const ki = (st && st.ki) || (k === 'tam-cap' ? 'tc' : 'i');
-  return { v: 'mb', nf: 0, hw: 0, n1: 0, t: ki === 'tc' ? 0 : 100, ft: 30, fr: 15, fv: 15, nose: 15, z0: null, cut: ki !== 'tc', lp: ST_DEF[ki].lp || ST_DEF[ki].w, g: 100, ...ST_DEF[ki], ...(st || {}), ki };
+  return { v: 'mb', nf: 0, hw: 0, n1: 0, t: ki === 'tc' ? 0 : 100, op: 'g', ft: 30, fr: 15, fv: 15, nose: 15, z0: null, cut: ki !== 'tc', lp: ST_DEF[ki].lp || ST_DEF[ki].w, g: 100, ...ST_DEF[ki], ...(st || {}), ki };
 }
 // chọn số bậc: gõ số bậc thì theo số đó; gõ cao bậc thì chia gần cao đó; tự thì lấy 2h + b gần 620 nhất mà bậc không cao quá 180
 export function stPickN(H, b, nf, hw) {
@@ -110,13 +110,19 @@ const saw = (x0, y0, dx, nn, b, h) => { const p = [[x0, y0]]; for (let i = 0; i 
 // mặt cắt chi tiết theo mẫu bậc thang điển hình Nam gửi (12/12/2026): mặt bậc ốp dày ft có mũi bậc bo nhô ra nose,
 // cổ bậc ốp dày fr, lớp vữa trát fv dưới lớp ốp, bậc xây gạch, bản thang BTCT dày t, đáy thang trát vữa fv.
 // Răng cưa ngoài cùng là mặt hoàn thiện đúng cao bậc h, rộng bậc b (mép cổ bậc).
-const lay = (s) => ({ ft: Math.max(0, s.ft), fr: Math.max(0, s.fr), fv: Math.max(0, s.fv), nose: Math.max(0, s.nose) });
+// kiểu ốp mặt bậc (Nam 12/12/2026): g = tấm ốp 30 mũi bo tròn cả đầu; dv = đá tự nhiên 20 mũi mài vát 5; dr = đá tự nhiên 20 mũi mài tròn R5
+export const ST_OP = [['g', 'Ốp mũi bo', { ft: 30, fr: 15 }], ['dv', 'Đá 20 vát', { ft: 20, fr: 20 }], ['dr', 'Đá 20 R5', { ft: 20, fr: 20 }]];
+const lay = (s) => ({ op: s.op || 'g', ft: Math.max(0, s.ft), fr: Math.max(0, s.fr), fv: Math.max(0, s.fv), nose: Math.max(0, s.nose) });
 // các lớp hoàn thiện của một vế: ốp mặt bậc (mũi bo), ốp cổ bậc, vữa trát. dE: mép xa của chiếu nghỉ / sàn trên (tính từ chân vế)
 function finishes(o, x0, y0, dx, nn, b, h, s, dE) {
-  const { ft, fr, fv, nose } = lay(s), X = (d) => x0 + dx * d, Ht = y0 + nn * h;
+  const { op, ft, fr, fv, nose } = lay(s), X = (d) => x0 + dx * d, Ht = y0 + nn * h;
   const tread = (d0, d1, yt) => { // tấm ốp mặt bậc, đầu mũi bo tròn bán kính ft/2
-    if (ft <= 0) return; const r = ft / 2, xf = d0 - nose;
-    o.push({ t: 'pl', cl: true, v: [[X(d1), yt, 0, 0], [X(xf + r), yt, dx, 0], [X(xf + r), yt - ft, 0, 0], [X(d1), yt - ft, 0, 0]] });
+    if (ft <= 0) return; const xf = d0 - nose, yb = yt - ft;
+    let v;
+    if (op === 'g') { const r = ft / 2; v = [[X(xf + r), yt, dx, 0], [X(xf + r), yb, 0, 0]]; } // mũi bo nửa tròn
+    else { const c = Math.min(5, ft / 3), k = op === 'dr' ? dx * Math.tan(Math.PI / 8) : 0; // mài vát 5 hoặc mài tròn R5 hai cạnh mũi
+      v = [[X(xf + c), yt, k, 0], [X(xf), yt - c, 0, 0], [X(xf), yb + c, k, 0], [X(xf + c), yb, 0, 0]]; }
+    o.push({ t: 'pl', cl: true, v: [[X(d1), yt, 0, 0], ...v, [X(d1), yb, 0, 0]] });
   };
   for (let i = 0; i < nn; i++) {
     const yt = y0 + (i + 1) * h, yb = y0 + i * h;
@@ -193,7 +199,7 @@ export function stToW(e, q) { let x = q[0], y = q[1]; if (e.mx === -1) x = -x; c
 export function stToL(e, p) { const a = e.a || 0, c = Math.cos(a), s = Math.sin(a), dx = p[0] - e.p[0], dy = p[1] - e.p[1]; let x = dx * c + dy * s; const y = -dx * s + dy * c; if (e.mx === -1) x = -x; return [x, y]; }
 export const stAnchors = (e) => stAnchorsLocal(e).map((q) => stToW(e, q));
 // lưu gọn vào DXF (XDATA của INSERT)
-const KEYS = ['ki', 'v', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'z0', 'cut'];
+const KEYS = ['ki', 'v', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'z0', 'cut', 'op'];
 export function stPack(e) { const s = stFull(e.st), o = {}; for (const k of KEYS) if (s[k] != null) o[k] = typeof s[k] === 'boolean' ? (s[k] ? 1 : 0) : s[k]; o.mx = e.mx === -1 ? 1 : 0; o.u = e.u; o.th = e.th; return 'THANG:' + JSON.stringify(o); }
 export function stUnpack(str) {
   if (!/^THANG:/.test(str || '')) return null;
