@@ -100,6 +100,16 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Bản gốc là bản đầu tiên (kiểu Theo đường thì bản gốc được dời lên đường). Cả mảng được nhóm lại (chạm 1 bản là chọn cả mảng, dời cả dãy), cần sửa lẻ thì Bỏ nhóm. Không làm mảng liên kết như AutoCAD, sửa số thì Ctrl+Z rồi làm lại. Cả mảng là một bước hoàn tác.
   - Tối đa 1000 bản và 20.000 hình mỗi lần cho khỏi treo máy.
   - Code ở `arrayTool()`, `arrPathOf()` trong `app.js`.
+- **Bo góc và vát góc (Fillet, Chamfer chung nút hồng):**
+  - Nam chốt không làm lệnh Chamfer riêng. Vát góc là một tuỳ chọn của nút hồng bo góc: chip "Bo cong" hoặc "Vát góc" trên thanh nhắc, nhớ kiểu dùng lần trước.
+  - Polyline: chạm các đỉnh cần làm (chạm lại để bỏ), đỉnh đã chọn có vòng hồng. Chip "Chọn hết góc" là chọn cả hình. Kéo nút hồng thì bo hoặc vát tất cả góc đã chọn, có số xem trước; chạm nút hồng thì gõ số hoặc chọn nhanh, trong đó có chip "Góc đã chọn" và "Cả hình".
+  - Muốn góc này bo, góc kia vát thì chọn góc này làm Bo cong, xong chọn góc kia làm Vát góc.
+  - Rectang: nút hồng bo hoặc vát cả 4 góc. Vát thì rectang thành polyline kín (giữ layer, hatch). Chip "Từng góc" đổi rectang thành polyline để chọn từng góc.
+  - Vát: gõ `50` là vát đều 50 hai cạnh, gõ `50,30` là 50 trên cạnh tới, 30 trên cạnh đi. Vát 0 là trả về góc vuông. Hai góc vát chung một cạnh ngắn thì tự co lại cho vừa, có báo.
+  - Bo là tham số (`v[i][3]` của đỉnh, đổi R lúc nào cũng được). Vát thì thay đỉnh bằng 2 đỉnh mới, sửa lại bằng Ctrl+Z.
+  - Chỉ bo, vát được góc nằm giữa 2 nét thẳng. Góc dính cung thì bỏ qua, có báo.
+  - Hai line chưa chạm nhau: chọn cả hai, bấm nút nối góc trên vòng nút. Nối xong hiện luôn thanh Bo cong / Vát góc cho góc vừa nối (vát 0 là góc vuông như AutoCAD).
+  - Code ở `filletTool()`, `chamferPl()`, `filletPl()`, `rectToPl()`, `plCorner()` trong `app.js`; grip `pl-r`, `rc-r` trong `gripApply()` theo `FILMODE`.
 - **Sửa block (kiểu BEDIT/REFEDIT):**
   - Kích đúp chuột hoặc chạm đúp tay/bút vào block là vào sửa block. Trên thanh dưới cũng có nút "Sửa block". Cote và ký hiệu có chữ thì kích đúp vẫn là sửa chữ.
   - Nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi, không chạm được. Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường, hoàn tác được từng bước.
@@ -149,14 +159,14 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường (12/12/2026). Nam chốt Extend và Fillet coi như đã có.
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
-**Chưa có:** Chamfer, đo diện tích, mở file DWG.
+**Chưa có:** đo diện tích, mở file DWG.
 
 **Thứ tự làm tiếp:**
 1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
 2. ~~**Extend.**~~ Nam chốt coi như đã có.
-3. ~~**Fillet.**~~ Nam chốt coi như đã có. Chamfer (vát) để sau.
+3. ~~**Fillet.**~~ Nam chốt coi như đã có. ~~Chamfer (vát)~~ đã xong, gộp vào nút hồng bo góc.
 4. ~~**Stretch bằng khung.**~~ Đã xong. Kéo khung cắt qua cụm rồi kéo dài: tủ bếp, tủ áo đổi kích thước mà giữ nguyên cánh, tay nắm. Đây là việc ae nội thất làm nhiều nhất.
 5. ~~**Explode và Join nhiều nét.**~~ Đã xong. Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
 6. ~~**Vẽ Arc.**~~ Đã xong. Ba điểm, tâm, hoặc hai đầu + R. Cho cung bàn, quầy bar, tường cong.
