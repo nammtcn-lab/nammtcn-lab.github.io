@@ -5,10 +5,21 @@ import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shap
 import { PAT, hatchName, hatchScale } from './hatch.js';
 
 // =============== ĐỌC ===============
-function pairs(txt) {
-  const L = txt.split(/\r?\n/), out = [];
-  for (let i = 0; i + 1 < L.length; i += 2) out.push([parseInt(L[i], 10), L[i + 1]]);
-  return out;
+// byte → chữ: thử UTF-8, lỗi thì theo bảng mã ghi trong $DWGCODEPAGE (Trung, Nhật, Hàn, Việt…)
+const CODEPAGE = { 936: 'gbk', 950: 'big5', 932: 'shift_jis', 949: 'euc-kr', 874: 'windows-874' };
+export function decodeDxf(buf) {
+  const txt = new TextDecoder('utf-8').decode(buf);
+  if (!txt.includes('\ufffd')) return txt;
+  const m = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/.exec(txt.slice(0, 20000));
+  const cp = m ? +m[1] : 1258;
+  try { return new TextDecoder(CODEPAGE[cp] || 'windows-' + cp).decode(buf); } catch { return txt; }
+}
+
+// đọc lần lượt từng cặp (mã, giá trị), không tách cả file thành mảng: file DWG đổi ra DXF có khi vài trăm MB
+function reader(txt) {
+  let p = 0; const n = txt.length;
+  const line = () => { let e = txt.indexOf('\n', p); if (e < 0) e = n; let s = txt.slice(p, e); p = e + 1; if (s.endsWith('\r')) s = s.slice(0, -1); return s; };
+  return () => { if (p >= n) return null; const c = parseInt(line(), 10); if (p > n) return null; return [c, line()]; };
 }
 const UNIT = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 14: 100, 0: 1 };
 function cleanMtext(s) {
@@ -19,52 +30,67 @@ function cleanMtext(s) {
 const cleanText = (s) => s.replace(/\\U\+([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
   .replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±').replace(/%%[uUoO]/g, '');
 
-export function readDxf(txt) {
-  const P = pairs(txt);
-  let i = 0;
-  const header = {}, layers = {}, blocks = {}, ents = [];
-  const readEnt = () => { // đọc một đối tượng từ P[i] (code 0)
-    const type = P[i][1].trim(); const g = []; i++;
-    while (i < P.length && P[i][0] !== 0) { g.push(P[i]); i++; }
-    return { type, g };
-  };
-  while (i < P.length) {
-    const [c, v] = P[i];
-    if (c === 0 && v.trim() === 'SECTION') {
-      const name = P[i + 1][1].trim(); i += 2;
-      if (name === 'HEADER') {
-        let key = null;
-        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
-          if (P[i][0] === 9) key = P[i][1].trim(); else if (key && !(key in header)) header[key] = P[i][1].trim();
-          i++;
-        }
-      } else if (name === 'TABLES') {
-        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
-          if (P[i][0] === 0 && P[i][1].trim() === 'LAYER') {
-            const e = readEnt(); const o = {};
-            for (const [k, val] of e.g) { if (k === 2) o.name = val.trim(); if (k === 62) o.c = +val; if (k === 6) o.lt = val.trim(); if (k === 370) o.lw = +val; if (k === 420) o.tc = +val; if (k === 70) o.fl = +val; }
-            if (o.name) layers[o.name] = o;
-          } else i++;
-        }
-      } else if (name === 'BLOCKS') {
-        let cur = null;
-        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
-          if (P[i][0] !== 0) { i++; continue; }
-          const e = readEnt();
-          if (e.type === 'BLOCK') { cur = { name: '', base: [0, 0], ents: [] }; for (const [k, val] of e.g) { if (k === 2) cur.name = val.trim(); if (k === 10) cur.base[0] = +val; if (k === 20) cur.base[1] = +val; } }
-          else if (e.type === 'ENDBLK') { if (cur) blocks[cur.name] = cur; cur = null; }
-          else if (cur) cur.ents.push(e);
-        }
-      } else if (name === 'ENTITIES') {
-        while (i < P.length && !(P[i][0] === 0 && P[i][1].trim() === 'ENDSEC')) {
-          if (P[i][0] !== 0) { i++; continue; }
-          ents.push(readEnt());
-        }
+// HATCH: đọc các vòng biên (dạng polyline hoặc cạnh line, arc, ellipse). Cạnh spline thì bỏ cả hatch.
+function hatchLoops(g) {
+  let i = 0; const N = g.length, num = () => +g[i][1];
+  const seek = (c, stop) => { while (i < N && g[i][0] !== c) { if (stop && stop.includes(g[i][0])) return false; i++; } return i < N; };
+  let name = '', solid = false;
+  for (const [c, v] of g) { if (c === 2 && !name) name = v.trim().toUpperCase(); if (c === 70) { solid = +v === 1; break; } }
+  if (!seek(91)) return null; const nl = num(); i++;
+  const all = [];
+  for (let l = 0; l < nl; l++) {
+    if (!seek(92)) break; const flag = num(); i++; const pts = [];
+    if (flag & 2) {
+      if (!seek(93)) break; const n = num(); i++;
+      for (let j = 0; j < n; j++) {
+        if (!seek(10)) break; const x = num(); i++; const y = num(); i++;
+        let b = 0; if (i < N && g[i][0] === 42) { b = num(); i++; }
+        pts.push([x, y, b]);
+      }
+    } else {
+      if (!seek(93)) break; const n = num(); i++;
+      for (let j = 0; j < n; j++) {
+        if (!seek(72)) break; const ty = num(); i++;
+        const rd = () => { const o = {}; while (i < N && ![72, 92, 97, 75].includes(g[i][0])) { if (!(g[i][0] in o)) o[g[i][0]] = num(); i++; } return o; };
+        const o = rd();
+        if (ty === 1) pts.push([o[10], o[20], 0]);
+        else if (ty === 2) {
+          const ccw = o[73] !== 0; let a0 = o[50] * Math.PI / 180, a1 = o[51] * Math.PI / 180;
+          if (!ccw) { a0 = -a0; a1 = -a1; }
+          let sw = ccw ? a1 - a0 : a0 - a1; while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU;
+          if (sw > TAU - 1e-6) { // cả vòng tròn: chia đôi
+            pts.push([o[10] + o[40] * Math.cos(a0), o[20] + o[40] * Math.sin(a0), ccw ? 1 : -1]);
+            pts.push([o[10] + o[40] * Math.cos(a0 + Math.PI), o[20] + o[40] * Math.sin(a0 + Math.PI), ccw ? 1 : -1]);
+          } else pts.push([o[10] + o[40] * Math.cos(a0), o[20] + o[40] * Math.sin(a0), (ccw ? 1 : -1) * Math.tan(sw / 4)]);
+        } else if (ty === 3) {
+          const ccw = o[73] !== 0, mj = [o[11], o[21]], mn = mul(perp(mj), o[40]);
+          let t0 = o[50] * Math.PI / 180, t1 = o[51] * Math.PI / 180; if (!ccw) { t0 = -t0; t1 = -t1; }
+          let sw = ccw ? t1 - t0 : t0 - t1; while (sw <= 1e-9) sw += TAU; if (sw > TAU) sw = TAU; if (!ccw) sw = -sw;
+          const M = Math.max(8, Math.ceil(Math.abs(sw) / TAU * 48));
+          for (let q = 0; q < M; q++) { const t = t0 + sw * q / M; pts.push([o[10] + mj[0] * Math.cos(t) + mn[0] * Math.sin(t), o[20] + mj[1] * Math.cos(t) + mn[1] * Math.sin(t), 0]); }
+        } else return null; // spline
       }
     }
-    i++;
+    if (pts.length >= 2 && pts.every((p) => isFinite(p[0]) && isFinite(p[1]))) all.push({ ext: (flag & 1) === 1, pts });
   }
-  const k = UNIT[+header.$INSUNITS] || 1;
+  let sc = 1; if (seek(41)) sc = num() || 1;
+  const ext = all.filter((x) => x.ext);
+  const loops = (ext.length ? ext : all.slice(0, 1)).map((x) => x.pts);
+  return loops.length ? { name, solid, sc, loops } : null;
+}
+
+export function readDxf(txt) {
+  const next = reader(txt);
+  let cur = next();
+  const adv = () => { cur = next(); };
+  const endSec = () => cur[0] === 0 && cur[1].trim() === 'ENDSEC';
+  const header = {}, layers = {}, blocks = {};
+  const readEnt = () => { // đọc một đối tượng từ cặp hiện tại (code 0)
+    const type = cur[1].trim(); const g = []; adv();
+    while (cur && cur[0] !== 0) { g.push(cur); adv(); }
+    return { type, g };
+  };
+  let k = 1, ready = false;
   const out = [], usedLayers = new Set();
   const M0 = [1, 0, 0, 1, 0, 0];
   const ap = (m, p) => [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]];
@@ -144,6 +170,12 @@ export function readDxf(txt) {
         break;
       }
       case 'POLYLINE': break; // xử lý riêng
+      case 'HATCH': { // mỗi vòng biên ngoài thành một polyline kín có hatch (đảo bên trong thì bỏ)
+        const H = hatchLoops(g); if (!H) break;
+        const name = H.solid ? 'SOLID' : PAT[H.name] ? H.name : 'ANSI31';
+        for (const lp of H.loops) out.push({ t: 'pl', ...base, cl: true, hatch: name, hsA: H.sc * k * s, v: lp.map((p) => { const q = P2(p[0], p[1]); return [q[0], q[1], fl ? -p[2] : p[2], 0]; }) });
+        break;
+      }
       case 'DIMENSION': {
         const ty = num(70, 0) & 7;
         if ((ty === 0 || ty === 1) && depth === 0) {
@@ -174,45 +206,95 @@ export function readDxf(txt) {
       default: break;
     }
   }
-  // POLYLINE cũ: gom VERTEX
-  function convList(list, m, parentLayer, depth) {
-    for (let j = 0; j < list.length; j++) {
-      const e = list[j];
-      if (e.type === 'POLYLINE') {
-        const flags = +(e.g.find((x) => x[0] === 70) || [0, 0])[1];
-        const v = [];
-        j++;
-        while (j < list.length && list[j].type === 'VERTEX') {
-          const vg = list[j].g; const vf = +(vg.find((x) => x[0] === 70) || [0, 0])[1];
-          if (!(vf & 16)) v.push([+(vg.find((x) => x[0] === 10) || [0, 0])[1], +(vg.find((x) => x[0] === 20) || [0, 0])[1], +(vg.find((x) => x[0] === 42) || [0, 0])[1], 0]);
-          j++;
-        }
-        if (flags & 64 || flags & 16) continue; // lưới 3D: bỏ qua
-        const fake = { type: 'LWPOLYLINE', g: e.g.filter((x) => x[0] !== 10 && x[0] !== 20) };
-        for (const p of v) { fake.g.push([10, String(p[0])], [20, String(p[1])], [42, String(p[2])]); }
-        conv(fake, m, parentLayer, depth);
-        continue;
+  // POLYLINE cũ: gom VERTEX rồi đổi thành LWPOLYLINE
+  const polyOf = (e, verts) => {
+    const flags = +(e.g.find((x) => x[0] === 70) || [0, 0])[1];
+    if (flags & 64 || flags & 16) return null; // lưới 3D: bỏ qua
+    const fake = { type: 'LWPOLYLINE', g: e.g.filter((x) => x[0] !== 10 && x[0] !== 20) };
+    for (const vg of verts) {
+      const vf = +(vg.find((x) => x[0] === 70) || [0, 0])[1]; if (vf & 16) continue;
+      fake.g.push([10, (vg.find((x) => x[0] === 10) || [0, '0'])[1]], [20, (vg.find((x) => x[0] === 20) || [0, '0'])[1]], [42, (vg.find((x) => x[0] === 42) || [0, '0'])[1]]);
+    }
+    return fake;
+  };
+  // trước khi đọc ENTITIES: đơn vị + gom POLYLINE trong block
+  const prepare = () => {
+    if (ready) return; ready = true;
+    k = UNIT[+header.$INSUNITS] || 1;
+    for (const b of Object.values(blocks)) {
+      const nb = []; let poly = null;
+      for (const e of b.ents) {
+        if (poly && e.type === 'VERTEX') { poly.v.push(e.g); continue; }
+        if (poly) { const f = polyOf(poly.e, poly.v); if (f) nb.push(f); poly = null; }
+        if (e.type === 'POLYLINE') poly = { e, v: [] };
+        else if (e.type !== 'SEQEND' && e.type !== 'VERTEX') nb.push(e);
       }
-      conv(e, m, parentLayer, depth);
+      if (poly) { const f = polyOf(poly.e, poly.v); if (f) nb.push(f); }
+      b.ents = nb;
     }
-  }
-  for (const b of Object.values(blocks)) {
-    // block cũng có POLYLINE → chuyển trước thành LWPOLYLINE
-    const nb = [];
-    for (let j = 0; j < b.ents.length; j++) {
-      const e = b.ents[j];
-      if (e.type === 'POLYLINE') {
-        const v = []; j++;
-        while (j < b.ents.length && b.ents[j].type === 'VERTEX') { const vg = b.ents[j].g; v.push([+(vg.find((x) => x[0] === 10) || [0, 0])[1], +(vg.find((x) => x[0] === 20) || [0, 0])[1], +(vg.find((x) => x[0] === 42) || [0, 0])[1]]); j++; }
-        if (b.ents[j] && b.ents[j].type === 'SEQEND') { /* bỏ */ } else j--;
-        const fake = { type: 'LWPOLYLINE', g: e.g.filter((x) => x[0] !== 10 && x[0] !== 20) };
-        for (const p of v) fake.g.push([10, String(p[0])], [20, String(p[1])], [42, String(p[2])]);
-        nb.push(fake);
-      } else if (e.type !== 'SEQEND' && e.type !== 'VERTEX') nb.push(e);
+  };
+  // đọc file: ENTITIES đổi ngay từng đối tượng, không giữ lại cả danh sách
+  while (cur) {
+    if (cur[0] === 0 && cur[1].trim() === 'SECTION') {
+      adv(); const name = cur ? cur[1].trim() : ''; adv();
+      if (name === 'HEADER') {
+        let key = null;
+        while (cur && !endSec()) {
+          if (cur[0] === 9) key = cur[1].trim(); else if (key && !(key in header)) header[key] = cur[1].trim();
+          adv();
+        }
+      } else if (name === 'TABLES') {
+        while (cur && !endSec()) {
+          if (cur[0] === 0 && cur[1].trim() === 'LAYER') {
+            const e = readEnt(); const o = {};
+            for (const [k, val] of e.g) { if (k === 2) o.name = val.trim(); if (k === 62) o.c = +val; if (k === 6) o.lt = val.trim(); if (k === 370) o.lw = +val; if (k === 420) o.tc = +val; if (k === 70) o.fl = +val; }
+            if (o.name) layers[o.name] = o;
+          } else adv();
+        }
+      } else if (name === 'BLOCKS') {
+        let bl = null;
+        while (cur && !endSec()) {
+          if (cur[0] !== 0) { adv(); continue; }
+          const e = readEnt();
+          if (e.type === 'BLOCK') { bl = { name: '', base: [0, 0], ents: [] }; for (const [k, val] of e.g) { if (k === 2) bl.name = val.trim(); if (k === 10) bl.base[0] = +val; if (k === 20) bl.base[1] = +val; } }
+          else if (e.type === 'ENDBLK') { if (bl) blocks[bl.name] = bl; bl = null; }
+          else if (bl) bl.ents.push(e);
+        }
+      } else if (name === 'ENTITIES') {
+        prepare();
+        let poly = null;
+        while (cur && !endSec()) {
+          if (cur[0] !== 0) { adv(); continue; }
+          const e = readEnt();
+          if (poly && e.type === 'VERTEX') { poly.v.push(e.g); continue; }
+          if (poly) { const f = polyOf(poly.e, poly.v); if (f) conv(f, M0, null, 0); poly = null; }
+          if (e.type === 'POLYLINE') poly = { e, v: [] };
+          else if (e.type !== 'SEQEND' && e.type !== 'VERTEX') conv(e, M0, null, 0);
+        }
+        if (poly) { const f = polyOf(poly.e, poly.v); if (f) conv(f, M0, null, 0); }
+      }
     }
-    b.ents = nb;
+    if (cur) adv();
   }
-  convList(ents.filter((e) => e.type !== 'SEQEND'), M0, null, 0);
+  prepare();
+  // hatch trùng biên với một hình kín đã có (tường SADCU lưu ra, hatch liên kết của AutoCAD): gắn hatch vào hình đó, bỏ bản trùng
+  const keyOf = (e) => {
+    const r = (x) => Math.round(x * 100) / 100;
+    if (e.t === 'circle') return 'c' + r(e.c[0]) + ',' + r(e.c[1]) + ',' + r(e.r);
+    if (e.t !== 'pl' || !e.cl) return null;
+    if (e.v.length === 2 && e.v.every((q) => Math.abs(Math.abs(q[2]) - 1) < 1e-6)) return 'c' + r((e.v[0][0] + e.v[1][0]) / 2) + ',' + r((e.v[0][1] + e.v[1][1]) / 2) + ',' + r(dist(e.v[0], e.v[1]) / 2);
+    return e.v.map((q) => r(q[0]) + ',' + r(q[1]) + ',' + r(Math.abs(q[2]))).sort().join(';');
+  };
+  if (out.some((e) => e.hsA != null)) {
+    const plain = new Map();
+    for (const e of out) if (e.hsA == null && !e.hatch) { const kk = keyOf(e); if (kk && !plain.has(kk)) plain.set(kk, e); }
+    const drop = new Set();
+    for (const h of out) {
+      if (h.hsA == null) continue; const t = plain.get(keyOf(h)); if (!t) continue;
+      t.hatch = h.hatch; t.hsA = h.hsA; plain.delete(keyOf(h)); drop.add(h);
+    }
+    if (drop.size) { const keep = out.filter((e) => !drop.has(e)); out.length = 0; for (const e of keep) out.push(e); }
+  }
   const lay = {};
   for (const n of usedLayers) {
     const l = layers[n] || { name: n, c: 7 };

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=67">
+<link rel="stylesheet" href="sadcu.css?v=68">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -142,7 +142,7 @@
 <!-- Bảng nổi: menu tệp -->
 <div class="pop" id="pMenu" hidden>
   <button data-act="new"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M12 11v6M9 14h6"/></svg>Bản vẽ mới</button>
-  <button data-act="open"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>Mở file DXF</button>
+  <button data-act="open"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>Mở file DWG, DXF</button>
   <button data-act="dxf"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>Lưu DXF (CAD, SU mở tiếp)</button>
   <button data-act="png"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>Xuất ảnh có khung tên</button>
   <button data-act="khung"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M12 14.5h8.5M12 14.5v4M16 14.5v4"/></svg>Sửa khung tên</button>
@@ -215,7 +215,7 @@
       <li><b>Gõ số</b> bằng bàn phím nổi: 600 ↵ là line dài 600, 600,720 ↵ là rectang.</li>
       <li><b>Hai ngón</b> để kéo, phóng to thu nhỏ. Chuột: lăn để zoom, giữ nút giữa để kéo.</li>
     </ul>
-    <div class="mbtn"><button id="hOpen" type="button">Mở DXF</button><button id="hGo" class="pri" type="button">Vẽ luôn</button></div>
+    <div class="mbtn"><button id="hOpen" type="button">Mở DWG, DXF</button><button id="hGo" class="pri" type="button">Vẽ luôn</button></div>
   </div>
 </div>
 
@@ -234,7 +234,7 @@
 </div>
 
 <div class="toast" id="toast" hidden></div>
-<input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=67"></script>
+<input type="file" id="file" accept=".dxf,.dwg" hidden>
+<script type="module" src="js/app.js?v=68"></script>
 </body>
 </html>
