@@ -27,7 +27,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 ## Thao tác chung
 
 - Ba thiết bị (điện thoại, iPad, máy tính) phải dùng được như nhau, không làm riêng cho một máy.
-- Thanh công cụ vẽ trên điện thoại phải vừa một hàng (máy rộng 375 và 390). Thêm nút thì thu nút lại trong `@media (max-width: 430px)` của `sadcu.css`, đo bằng Playwright.
+- Thanh công cụ vẽ trên điện thoại phải vừa một hàng (máy rộng 375 và 390). Hiện có 11 nút, nút rộng 28 (27 ở máy 375). Thêm nút thì thu nút lại trong `@media (max-width: 430px)` của `sadcu.css`, đo bằng Playwright.
 - Chạm chỗ trống khi đang trong lệnh (dim…) thì thoát về lệnh chọn.
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
@@ -75,6 +75,18 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Polyline mới lấy layer, màu, kiểu nét của nét đầu tiên trong chuỗi. Nét không nối được với ai thì để nguyên và vẫn được chọn.
   - Nút chỉ hiện khi có ít nhất 2 nét nối được. Hai line chưa chạm nhau thì vẫn dùng nút nối góc (fillet) trên vòng nút như cũ.
   - Code ở `doJoin()`, `joinPlan()` trong `app.js`, dùng chung `revV`, `catV` với tự nối.
+- **Arc** (nút Arc cạnh Circle, phím A):
+  - Ba cách, chọn bằng nút trên thanh nhắc (nhớ cách dùng lần trước):
+    - **3 điểm** (mặc định, như AutoCAD): điểm đầu, một điểm trên cung, điểm cuối.
+    - **Tâm**: tâm, điểm đầu (gõ R được, hướng theo con trỏ), điểm cuối (gõ góc ở tâm được). Rê theo chiều nào thì cung đi chiều đó, mặc định ngược kim đồng hồ; chạm tay không rê được thì có nút "Đảo chiều". Gõ góc âm là đi chiều ngược lại.
+    - **2 đầu + R**: chạm hai đầu (hoặc kéo một phát từ đầu tới cuối), rồi kéo cho cung phồng ra và chạm, hoặc gõ R. Cung phồng về phía con trỏ; R âm là lấy cung lớn. Hợp với mặt bàn, quầy bar, tường cong.
+  - Ấn rồi kéo một phát là có luôn hai điểm đầu. Có bắt điểm. Khoá phương X, Y và hít góc chỉ áp cho bán kính (cách Tâm) và dây cung (cách 2 đầu); các điểm của cung 3 điểm và điểm phồng thì tự do để khỏi bị kéo lệch.
+  - Rê chuột là thấy cung xem trước kèm R và góc ở tâm. Ba điểm thẳng hàng thì báo, không tạo cung.
+  - Vẽ xong vẫn ở lệnh, vẽ tiếp được. Ctrl+Z khi đang dở là lùi một điểm. Kết thúc: nút Xong, chuột phải, Space hoặc Esc.
+  - Chọn cung có grip: tâm (dời cả cung), hai đầu (kéo một đầu thì đầu kia và điểm giữa đứng yên), điểm giữa (hai đầu đứng yên, cung phồng theo tay).
+  - Cung vẽ ra là hình `arc` giống cung đọc từ DXF, nên dùng được ngay với Trim, Nối, Offset, Stretch, Rã, dim liên kết (dim gắn ở đầu, giữa, tâm cung chạy theo khi kéo grip), lưu DXF ra ARC.
+  - Layer mặc định như line (NOI-THAT).
+  - Code ở `arcTool()`, `arc3()`, `arcSER()` trong `app.js`; grip `ar-a`, `ar-b`, `ar-m` trong `gripApply()`.
 - **Sửa block (kiểu BEDIT/REFEDIT):**
   - Kích đúp chuột hoặc chạm đúp tay/bút vào block là vào sửa block. Trên thanh dưới cũng có nút "Sửa block". Cote và ký hiệu có chữ thì kích đúp vẫn là sửa chữ.
   - Nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi, không chạm được. Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường, hoàn tác được từng bước.
@@ -119,16 +131,15 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 **Đã có, dùng tốt:** Line và Polyline (kéo một phát, chạm từng điểm, gõ số, tự nối), Rectang (bo góc, bóp méo, gõ rộng,cao), Circle (R hoặc Ø), Hatch, Chữ và Leader (có nói thay gõ), chèn Block từ thư viện và Tạo block, Move, Copy (copy nhiều lần), Xoay (có copy), Scale (hệ số hoặc gõ rộng mới), Offset, Xoá, Cọ lăn sơn, Layer, Kiểu nét, Dim thẳng và nối tiếp. Thêm ngoài danh sách: Gộp, Trừ, Cắt, Giao, Tách hình, Nhóm, Khoá, Tường.
 
 **Có nhưng còn yếu:**
-- Arc: chỉ đọc được cung từ DXF, chưa có lệnh vẽ cung.
 - Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.
 - Array: mới copy tay nhiều lần, chưa gõ số bản.
 - Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét (12/12/2026). Nam chốt Extend và Fillet coi như đã có.
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc (12/12/2026). Nam chốt Extend và Fillet coi như đã có.
 
-**Chưa có:** Array theo số, vẽ Arc, Chamfer, đo diện tích, mở file DWG.
+**Chưa có:** Array theo số, Chamfer, đo diện tích, mở file DWG.
 
 **Thứ tự làm tiếp:**
 1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
@@ -136,7 +147,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 3. ~~**Fillet.**~~ Nam chốt coi như đã có. Chamfer (vát) để sau.
 4. ~~**Stretch bằng khung.**~~ Đã xong. Kéo khung cắt qua cụm rồi kéo dài: tủ bếp, tủ áo đổi kích thước mà giữ nguyên cánh, tay nắm. Đây là việc ae nội thất làm nhiều nhất.
 5. ~~**Explode và Join nhiều nét.**~~ Đã xong. Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
-6. **Vẽ Arc.** Ba điểm, hoặc tâm rồi hai đầu. Cho cung bàn, quầy bar, tường cong.
+6. ~~**Vẽ Arc.**~~ Đã xong. Ba điểm, tâm, hoặc hai đầu + R. Cho cung bàn, quầy bar, tường cong.
 7. **Array theo số.** Gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
 8. **Đo nhanh và diện tích.** Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m². Hợp lúc đi công trường, báo giá.
 9. **Mở DWG.** Dùng lại `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG, khỏi đổi sang DXF.

@@ -584,7 +584,7 @@ function gripsOf(e) {
     g(add(c[3], mul(u, Math.min(rr, Math.abs(e.w) / 2) * sw)), 'rc-r', { round: true });
     const tm = mid(c[2], c[3]), vv = norm(sub(c[3], c[0])); g(add(tm, mul(vv, 22 / view.z)), 'rc-k', { diamond: true });
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
-  else if (e.t === 'arc') { g(e.c, 'ci-c'); }
+  else if (e.t === 'arc') { g(e.c, 'ci-c'); g(add(e.c, mul(dir(e.a0), e.r)), 'ar-a'); g(add(e.c, mul(dir(e.a1), e.r)), 'ar-b'); g(arcMidOf(e), 'ar-m'); }
   else if (e.t === 'blk') { g(e.p, 'bk-p'); if (e.w && e.d) { const ux = dir(e.a || 0), uy = perp(ux); for (const sg of [1, -1]) { g(add(e.p, mul(ux, sg * e.w / 2)), 'bk-w', { sg }); g(add(e.p, mul(uy, sg * e.d / 2)), 'bk-d', { sg }); } } }
   else if (e.t === 'text') { g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); } }
   else if (e.t === 'dim') { const G2 = info(e).g; g(e.p1, 'dm-1'); g(e.p2, 'dm-2'); g(mid(G2.d1, G2.d2), 'dm-q'); }
@@ -800,6 +800,12 @@ function gripApply(st, final) {
     n.k = kk; const deg = Math.round(Math.atan2(Math.abs(o.h), kk) * 180 / Math.PI * 10) / 10;
     lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, kk ? `Xiên ${kk} · ${deg}°` : 'Thẳng'); };
   } else if (k === 'ci-c') { n.c = p; }
+  else if (k === 'ar-a' || k === 'ar-b' || k === 'ar-m') { // kéo đầu cung: giữ đầu kia và điểm giữa; kéo điểm giữa: giữ hai đầu, cung phồng theo tay
+    const A = add(o.c, mul(dir(o.a0), o.r)), B = add(o.c, mul(dir(o.a1), o.r)), Mi = arcMidOf(o);
+    const a = k === 'ar-a' ? arc3(p, Mi, B) : k === 'ar-b' ? arc3(A, Mi, p) : arc3(A, p, B);
+    if (a) { n.c = a.c; n.r = a.r; n.a0 = a.a0; n.a1 = a.a1; }
+    lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `R ${fmtNum(n.r)} · ${fmtNum(Math.round(arcSweep(n) * 1800 / Math.PI) / 10)}°`); };
+  }
   else if (k === 'ci-r') { n.r = Math.max(0.1, dist(p, o.c)); lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `R ${fmtNum(n.r)} · Ø ${fmtNum(n.r * 2)}`); }; }
   else if (k === 'tx-p') { const d = sub(p, o.p); n.p = p; if (o.ld) n.ld = [o.ld[0], add(o.ld[1], d), add(o.ld[2], d)]; }
   else if (k === 'ld-t') { n.ld = [p, o.ld[1], o.ld[2]]; }
@@ -975,6 +981,125 @@ function circleTool() {
     undoStep() { if (!c0) return false; c0 = null; refreshPrompt(); return true; },
     cancel() { c0 = null; refreshPrompt(); },
     draw(c, V) { if (c0 && cur) { const r = dist(c0, cur); drawEnt(c, V, { t: 'circle', c: c0, r }, { color: C_PRE(), lwpx: 1.3 }); const s = toS(cur), o = toS(c0); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 5]); c.beginPath(); c.moveTo(o[0], o[1]); c.lineTo(s[0], s[1]); c.stroke(); c.restore(); label(c, s[0] + 46, s[1] - 28, `R ${fmtNum(r)} · Ø ${fmtNum(r * 2)}`); } },
+  };
+  return T;
+}
+// ---------- arc ----------
+// cung qua 3 điểm: điểm đầu p, điểm giữa m (nằm trên cung), điểm cuối q → {c, r, a0, a1} (a0 → a1 ngược chiều kim đồng hồ)
+function arc3(p, m, q) {
+  const b = sub(m, p), c = sub(q, p), d = 2 * crs(b, c), s = Math.max(len(b), len(c), len(sub(q, m)));
+  if (s < 1e-6 || Math.abs(d) < 1e-9 * s * s) return null; // thẳng hàng
+  const bb = dot(b, b), cc = dot(c, c), o = add(p, [(c[1] * bb - b[1] * cc) / d, (b[0] * cc - c[0] * bb) / d]), r = dist(o, p);
+  if (r > 1e8) return null;
+  const t1 = ang(sub(p, o)), t2 = ang(sub(m, o)), t3 = ang(sub(q, o));
+  return G.normAng(t2 - t1) < G.normAng(t3 - t1) ? { c: o, r, a0: t1, a1: t3 } : { c: o, r, a0: t3, a1: t1 };
+}
+// cung nối hai đầu p, q với bán kính R, phồng về phía điểm s. R âm: lấy cung lớn
+function arcSER(p, q, R, s) {
+  const h = dist(p, q) / 2, A = Math.abs(R); if (h < 1e-6 || A < h - 1e-9) return null;
+  const m = mid(p, q), n = perp(norm(sub(q, p))), sd = Math.sign(dot(sub(s, m), n)) || 1, k = Math.sqrt(Math.max(0, A * A - h * h));
+  return arc3(p, add(m, mul(n, sd * (R > 0 ? A - k : A + k))), q);
+}
+const arcSweep = (a) => G.normAng(a.a1 - a.a0) || G.TAU;
+const arcMidOf = (a) => add(a.c, mul(dir(a.a0 + arcSweep(a) / 2), a.r));
+let arcMode = LS.getItem('sadcu-arc') || '3p';
+function arcTool() {
+  let pts = [], cur = null, down = null, acc = 0, prevT = null, flip = false;
+  const M = () => arcMode;
+  const setM = (m) => { arcMode = m; LS.setItem('sadcu-arc', m); pts = []; acc = 0; refreshPrompt(); redraw(); };
+  // cung tâm c, điểm đầu s, hướng tới điểm e; chiều theo đường rê chuột (acc), mặc định ngược kim đồng hồ
+  const ceArc = (e, sweepDeg) => {
+    const [c, s] = pts, r = dist(c, s), ts = ang(sub(s, c)); if (r < 1e-6) return null;
+    let sg = (Math.abs(acc) > 1e-6 ? Math.sign(acc) : 1) * (flip ? -1 : 1), sw;
+    if (sweepDeg != null) { if (sweepDeg < 0) { sg = -sg; sweepDeg = -sweepDeg; } sw = Math.min(360, sweepDeg) * Math.PI / 180; }
+    else { if (!e || dist(e, c) < 1e-6) return null; sw = sg > 0 ? G.normAng(ang(sub(e, c)) - ts) : G.normAng(ts - ang(sub(e, c))); }
+    if (sw < 1e-6) return null;
+    return sg > 0 ? { c, r, a0: ts, a1: ts + sw } : { c, r, a0: ts - sw, a1: ts };
+  };
+  const preview = (p) => { // cung đang dựng tới điểm p
+    if (pts.length < 2 || !p) return null;
+    if (M() === 'ce') return ceArc(p);
+    if (M() === 'se') return arc3(pts[0], p, pts[1]);
+    return arc3(pts[0], pts[1], p);
+  };
+  const base = () => (M() === 'ce' ? pts[0] : pts[pts.length - 1]) || null;
+  // khoá phương X, Y và hít góc chỉ áp cho bán kính (tâm) và dây cung (2 đầu); cung 3 điểm, điểm phồng thì tự do
+  const sb = () => (M() === 'ce' ? pts[0] : M() === 'se' && pts.length === 1 ? pts[0] : null) || null;
+  const T = {
+    btn: 'arc', num: true, endKeys: true, idle: () => !pts.length,
+    get base() { return base(); },
+    kpLab: () => { const n = pts.length, m = M(); if (!n) return m === 'ce' ? 'Tâm x,y' : 'Điểm đầu x,y'; if (m === 'ce') return n === 1 ? 'Bán kính R' : 'Góc ở tâm °'; if (m === 'se') return n === 1 ? 'Dây cung dài' : 'Bán kính R'; return 'Dài, hoặc x,y'; },
+    prompt: () => {
+      const n = pts.length, m = M();
+      const txt = m === 'ce' ? ['Chạm tâm cung', 'Chạm điểm đầu, hoặc gõ R', 'Rê theo chiều muốn vẽ rồi chạm điểm cuối, hoặc gõ góc'][n]
+        : m === 'se' ? ['Chạm điểm đầu, hoặc kéo một phát từ đầu tới cuối', 'Chạm điểm cuối', 'Kéo cho cung phồng ra rồi chạm, hoặc gõ R (R âm là cung lớn)'][n]
+          : ['Arc 3 điểm: chạm điểm đầu, hoặc kéo một phát ra 2 điểm', 'Chạm điểm thứ hai trên cung', 'Chạm điểm cuối'][n];
+      const chips = [{ t: '3 điểm', on: m === '3p', f: () => setM('3p') }, { t: 'Tâm', on: m === 'ce', f: () => setM('ce') }, { t: '2 đầu + R', on: m === 'se', f: () => setM('se') }];
+      if (m === 'ce' && n === 2) chips.push({ t: 'Đảo chiều', f: () => { flip = !flip; redraw(); } });
+      chips.push(finishBtn(() => setTool('sel')));
+      return [txt, chips];
+    },
+    down(sp) { down = { sp, p: snapAt(sp, sb()).p, first: !pts.length }; if (!pts.length) { pts = [down.p]; cur = down.p; acc = 0; prevT = null; refreshPrompt(); redraw(); } },
+    move(sp) {
+      snapRes = snapAt(sp, sb()); cur = snapRes.p;
+      if (M() === 'ce' && pts.length === 2) { const t = ang(sub(cur, pts[0])); if (prevT != null) { let d = t - prevT; d -= Math.round(d / G.TAU) * G.TAU; acc += d; } prevT = t; }
+      redraw();
+    },
+    up(sp) {
+      const p = snapAt(sp, sb()).p, d = down; down = null;
+      if (d && d.first) { // vừa đặt điểm đầu: kéo một phát thì có luôn điểm thứ hai
+        if (Math.hypot(sp[0] - d.sp[0], sp[1] - d.sp[1]) > 12 && dist(p, pts[0]) > 1e-6) T.add(p);
+        refreshPrompt(); redraw(); return;
+      }
+      if (!pts.length) { pts = [p]; refreshPrompt(); redraw(); return; }
+      if (dist(p, pts[pts.length - 1]) < 1e-6) return; // chạm lại đúng chỗ cũ
+      T.add(p);
+    },
+    add(p) {
+      if (pts.length < 2) { pts.push(p); if (M() === 'ce' && pts.length === 2) { acc = 0; prevT = ang(sub(p, pts[0])); } refreshPrompt(); redraw(); return; }
+      const a = preview(p); if (!a) { toast('Ba điểm thẳng hàng, chưa ra cung'); return; }
+      T.make(a);
+    },
+    make(a) {
+      snapshot(); const e = addEnt({ t: 'arc', c: [a.c[0], a.c[1]], r: a.r, a0: a.a0, a1: a.a1 }, 'line'); afterChange();
+      pts = []; acc = 0; prevT = null; flip = false; sel = new Set([e.id]); refreshPrompt(); updCtx(); redraw(); // vẽ tiếp được
+    },
+    number(str) {
+      const n = pts.length, m = M();
+      if (!n) { const v = parseVec(str); if (!v || !v.abs) return false; pts = [v.abs]; refreshPrompt(); redraw(); return true; }
+      const hv = kpDir || (cur && sub(cur, base()));
+      if (n === 1) { // R (tâm), hay khoảng tới điểm kế
+        const v = parseVec(str, hv); if (!v || (m === 'ce' && v.len != null && !(v.len > 0))) return false;
+        T.add(add(pts[0], v.rel)); return true;
+      }
+      if (m === 'ce') { const g = Number(str); if (!isFinite(g) || !g) return false; const a = ceArc(null, g); if (!a) return false; T.make(a); return true; }
+      if (m === 'se') { const R = Number(str); if (!isFinite(R) || !R) return false; const a = arcSER(pts[0], pts[1], R, cur || add(mid(pts[0], pts[1]), perp(sub(pts[1], pts[0])))); if (!a) { toast(`R phải từ ${fmtNum(dist(pts[0], pts[1]) / 2)} trở lên`); return true; } T.make(a); return true; }
+      const v = parseVec(str, hv); if (!v) return false; T.add(add(pts[1], v.rel)); return true;
+    },
+    undoStep() { if (!pts.length) return false; pts.pop(); acc = 0; prevT = null; refreshPrompt(); return true; },
+    cancelPress() { if (down && down.first) pts = []; down = null; refreshPrompt(); redraw(); },
+    cancel() { pts = []; down = null; refreshPrompt(); },
+    draw(c, V) {
+      if (!pts.length) return;
+      const st = { color: C_PRE(), lwpx: 1.3 }, m = M();
+      c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 5]); c.beginPath();
+      const ln = (a, b) => { const s1 = toS(a), s2 = toS(b); c.moveTo(s1[0], s1[1]); c.lineTo(s2[0], s2[1]); };
+      if (m === 'ce') { ln(pts[0], pts[1] || cur || pts[0]); if (pts.length === 2 && cur) ln(pts[0], cur); }
+      else if (pts.length === 2 && m === 'se') ln(pts[0], pts[1]);
+      c.stroke(); c.restore();
+      for (const p of pts) { const s = toS(p); c.fillStyle = C_PRE(); c.beginPath(); c.arc(s[0], s[1], 3.5, 0, G.TAU); c.fill(); }
+      if (!cur) return;
+      const s = toS(cur);
+      if (pts.length === 1) {
+        if (m !== 'ce') drawEnt(c, V, { t: 'line', a: pts[0], b: cur }, st);
+        const L = dist(pts[0], cur); if (L > 1e-6) label(c, s[0] + 46, s[1] - 28, m === 'ce' ? `R ${fmtNum(L)}` : `${fmtNum(L)} · ${fmtNum(G.normAng(ang(sub(cur, pts[0]))) * 180 / Math.PI)}°`);
+        return;
+      }
+      const a = preview(cur);
+      if (!a) { drawEnt(c, V, { t: 'line', a: pts[0], b: m === '3p' ? cur : pts[1] }, st); return; }
+      drawEnt(c, V, { t: 'arc', ...a }, st);
+      label(c, s[0] + 46, s[1] - 28, `R ${fmtNum(a.r)} · ${fmtNum(Math.round(arcSweep(a) * 1800 / Math.PI) / 10)}°`);
+    },
   };
   return T;
 }
@@ -2162,7 +2287,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  mprop: mpropTool, dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
+  mprop: mpropTool, dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool,
 };
 
@@ -2579,7 +2704,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
@@ -2910,5 +3035,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, setTool, SET, view, fit, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
+window.__sadcu = { doc: () => doc, setTool, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
