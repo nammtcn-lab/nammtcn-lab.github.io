@@ -655,7 +655,8 @@ function hitEnt(sp) {
   let best = null, bd = r;
   near(wp, r, (e) => {
     const I = info(e); let d = Infinity;
-    if (I.box && (e.t === 'text' || e.t === 'dim' || e.t === 'blk')) { if (G.pointInPoly(wp, I.box)) d = 0; }
+    // khung callout chỉ bắt ở viền, leader, bóng số: chạm vào trong khung là chọn vật gốc (cửa, tường…) để sửa
+    if (I.box && (e.t === 'text' || e.t === 'dim' || e.t === 'blk') && !isCtK(e)) { if (G.pointInPoly(wp, I.box)) d = 0; }
     for (const g of I.segs) d = Math.min(d, G.distSeg(wp, g));
     if (d < bd || (d === bd && best && sel.has(best.id))) { bd = d; best = e; }
   });
