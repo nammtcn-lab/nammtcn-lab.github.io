@@ -65,3 +65,4 @@ Bước 2 và 4 nặng nhất, mỗi bước chia làm vài luồng. Mỗi luồ
 ## Dữ liệu 2D đã chừa sẵn cho 3D
 
 - **Tam cấp, cầu thang** (12/12/2026): `e.st` có cao độ đáy `z0` (mét, null là tự: tam cấp đỉnh ±0.000, thang đáy ±0.000), chênh cao `H`, số bậc, rộng bậc, rộng vế, chiếu nghỉ, dày bản `t`. Đủ để dựng khối bậc và bản thang khi lên 3D, không cần vẽ thêm. Lưu trong XDATA của DXF nên mở lại vẫn còn.
+- **Tường theo trục** (12/12/2026): `e.wt.s` giữ đường tâm, dày, lệch của từng đoạn tường theo trục. Lên 3D chỉ cần thêm cao tường theo tầng là dựng được khối tường, không phải dò lại từ polyline.
