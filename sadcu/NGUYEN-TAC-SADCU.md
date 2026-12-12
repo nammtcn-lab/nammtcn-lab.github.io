@@ -185,3 +185,23 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 8. ~~**Đo nhanh và diện tích.**~~ Đã xong. Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m², cộng dồn nhiều phòng, ghi nhãn tên phòng + m² tự đổi theo tường. Hợp lúc đi công trường, báo giá.
 9. **Mở DWG.** Dùng lại `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG, khỏi đổi sang DXF.
 10. Để sau: Mirror trục xiên, dim góc, dim bán kính.
+
+## Lộ trình vẽ nhanh kiểu YQArch, LISP (rà ngày 12/12/2026)
+
+Làm sau khi xong lộ trình lệnh ở trên. Nguồn: các lệnh của YQArch (trục `ax`, tường `ww`, cửa tự khoét `AD`, cầu thang `HJ`, dim nhanh `ddQ`, cộng diện tích `MJ`), các bộ LISP ae Việt Nam dùng nhiều (ghi diện tích phòng bằng field, cộng chiều dài, copy tăng số `C+`, đếm block `TKB`, lưới trục `DGRID`, offset hai phía, gióng `XLINE`), và các clip mẹo vẽ nhanh. Ảnh mặt cắt nhà 1 tầng Nam gửi là đúng kiểu bản vẽ cần nhanh: dim chuỗi ba tầng, trục A–D có bóng, cao độ ±0.000, -0.770, +3.520, +4.100, +7.502, nền lệch cốt, tam cấp 4 bậc 350, mái ngói, hatch đất.
+
+Nhận xét chung: ae nhanh không phải nhờ vẽ nét nhanh, mà nhờ **khỏi phải vẽ phần ghi chú lặp lại** (dim, trục, cao độ, diện tích, số thứ tự) và **khỏi phải tính** (chia bậc, cao độ, m²). SADCU đã có nền tốt: dim liên kết, ký hiệu cao độ và trục trong thư viện ký hiệu, Array, tường tự hatch, cửa tự khoét. Việc còn lại là cho các ký hiệu đó **tự đọc số từ bản vẽ**.
+
+**Thứ tự đề xuất:**
+1. **Dim nhanh cả dãy (kiểu QDIM, `ddQ`).** Bật lệnh rồi kéo một nét cắt ngang qua dãy tường, trục, cửa: ra luôn chuỗi dim tại mọi chỗ nét cắt qua cạnh, kèm dim tổng ở ngoài. Có nút chọn tầng: chi tiết (mép tường, cửa), trục, tổng; bật cả ba là ra ba hàng dim xếp đều như ảnh. Chân dim gắn vào điểm của hình nên tường đổi là dim chạy theo (dùng lại dim liên kết). Trên điện thoại, iPad chỉ một lần vuốt, giống Trim.
+2. **Cao độ tự đọc số.** Đặt mốc ±0.000 một lần (chạm điểm hoặc chạm một nét ngang). Ký hiệu cao độ đặt ở đâu thì tự ghi chênh Y so với mốc, đổi ra mét, có dấu +, -. Dời ký hiệu, kéo grip, Stretch nền thì số tự đổi. Ghi được nhiều ký hiệu một lượt bằng cách chạm liên tiếp lên các mặt sàn, mái, nền. Đây là đúng phần khung đỏ trong ảnh Nam gửi.
+3. **Lưới trục và số trục (`ax`, `DGRID`).** Gõ chuỗi khoảng cách như `4000,1600,3960,3650` cho phương ngang và một chuỗi cho phương dọc: ra trục nét chấm gạch, bóng tròn tự đánh A, B, C… và 1, 2, 3…, kèm một hàng dim trục. Kéo một trục thì dim trục chạy theo. Đổi chiều đánh (A từ trái hay từ phải) bằng một nút, vì ảnh mặt cắt đánh D, C, B, A từ trái.
+4. **Diện tích phòng (`MJ`, LISP ghi diện tích bằng field).** Gộp vào mục "Đo nhanh và diện tích" ở trên: chạm vào lòng phòng (vùng kín tạo bởi tường) là ra nhãn tên phòng và m², dùng ô `o-phong` có sẵn trong ký hiệu. Tường đổi thì m² tự tính lại. Chọn nhiều phòng thì hiện tổng m² để báo giá.
+5. **Cầu thang và tam cấp (`HJ`).** Gõ chênh cao (ví dụ 770) và bề rộng bậc (350): tự chia số bậc, cao bậc (ví dụ 4 bậc × 192,5), báo nếu bậc cao quá 180. Ra cả hai kiểu: mặt bằng (bậc, mũi tên lên, nét cắt) và mặt cắt (răng cưa bậc, có thể hatch). Thang 1 vế, 2 vế chữ U, chữ L để sau.
+6. **Gióng dựng mặt cắt, mặt đứng từ mặt bằng (`XLINE`).** Chọn mặt bằng, bấm "Gióng": từ mọi mép tường, cửa thả đường gióng thẳng xuống vùng vẽ mặt cắt; đường ngang theo các cao độ đã đặt (nền, sàn, đáy dầm, mái). Vẽ đè lên rồi Trim bằng một lần vuốt. Đường gióng nằm layer riêng, tắt một nút là ẩn.
+7. **Tường đôi theo trục (`ww`, MPL, offset hai phía).** Chạm theo trục, chọn dày 110, 220: ra tường hai mép đều hai bên trục, chỗ giao chữ T, chữ L tự nối liền và hatch, cửa vẫn tự khoét. Hiện tường vẽ bằng polyline kín nên vẽ nhà cả dãy còn chậm.
+8. **Copy tăng số (`C+`).** Copy tag, số trục, số phòng, số cửa D1, D2… thì số tự tăng. Dùng chung với Copy nhiều lần và Array.
+9. **Đếm block, bảng cửa (`TKB`, `MCB`).** Chọn vùng là ra bảng đếm theo tên block (ghế, cửa D1 900, cửa sổ…), chèn bảng vào bản vẽ hoặc chép ra để báo giá.
+10. **Để sau:** dựng mặt đứng cửa từ cửa mặt bằng (`adE`, `wdE`), hatch mái ngói và đất có sẵn mẫu, khung tên theo khổ và tỷ lệ (đi cùng việc in theo tỷ lệ), gom chữ, dim ra bảng.
+
+**Cách làm hợp với điện thoại, iPad:** mỗi món phải xong bằng một lần vuốt hoặc vài lần chạm, số gõ trên thanh nhập số có sẵn. Ưu tiên "tự đọc từ bản vẽ" (dim, cao độ, m² tự đổi) hơn là hộp thoại nhiều ô như YQArch, vì gõ nhiều ô trên điện thoại rất mệt.
