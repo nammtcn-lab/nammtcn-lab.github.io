@@ -182,6 +182,16 @@ export function readDxf(txt) {
       }
       case 'DIMENSION': {
         const ty = num(70, 0) & 7;
+        if ((ty === 2 || ty === 5 || ty === 3 || ty === 4) && depth === 0) { // dim góc, bán kính, đường kính: giữ là dim, số tự đo
+          const pt = (c) => P2(num(c), num(c + 10));
+          let d = null;
+          if (ty === 2) d = { k: 'ang', p1: pt(13), p2: pt(14), p3: pt(15), p4: pt(10), q: pt(16) };
+          else if (ty === 5) { const v = pt(15); d = { k: 'ang', p1: v, p2: pt(13), p3: [v[0], v[1]], p4: pt(14), q: pt(10) }; }
+          else { const a = pt(15), b = pt(10), c = ty === 3 ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : b, r = Math.hypot(a[0] - c[0], a[1] - c[1]); if (r > 1e-9) d = { k: ty === 3 ? 'dia' : 'rad', c, r, q: pt(11) }; }
+          if (d) { const txt = get(1, ''); Object.assign(d, { t: 'dim', ...base, sc: 0 }); if (txt && !txt.includes('<>')) d.tx = cleanMtext(txt); out.push(d); }
+          else { const b = blocks[get(2, '')]; if (b) for (const be of b.ents) conv(be, m, L, depth + 1); }
+          break;
+        }
         if ((ty === 0 || ty === 1) && depth === 0) {
           const p1 = P2(num(13), num(23)), p2 = P2(num(14), num(24)), q = P2(num(10), num(20));
           const an = ty === 1 ? ang(sub(p2, p1)) : num(50, 0) * Math.PI / 180 + rotOf(m);
@@ -326,6 +336,8 @@ function encode(s) { // AC1015: ký tự ngoài ASCII viết dạng \U+XXXX
   return o;
 }
 
+const deg = (a) => ((a * 180 / Math.PI) % 360 + 360) % 360;
+const dimSym = (s) => String(s).replace(/Ø/g, '%%c').replace(/°/g, '%%d');
 export function writeDxf(doc, opts = {}) {
   let H = 0x100;
   const hnd = () => (H++).toString(16).toUpperCase();
@@ -446,15 +458,16 @@ export function writeDxf(doc, opts = {}) {
     blk(B.b, B.br, B.name, 1, B.eb, () => {
       const G = dimGeo(d);
       for (const [a, b] of G.lines) { ent('LINE', B.br, '0', 'AcDbLine', { ci: 0 }); w(10, a[0]); w(20, a[1]); w(30, 0); w(11, b[0]); w(21, b[1]); w(31, 0); }
+      for (const [c, r, a0, a1] of G.arcs || []) { ent('ARC', B.br, '0', 'AcDbCircle', { ci: 0 }); w(10, c[0]); w(20, c[1]); w(30, 0); w(40, r); w(100, 'AcDbArc'); w(50, deg(a0)); w(51, deg(a1)); }
       for (const s of G.solids) { ent('SOLID', B.br, '0', 'AcDbTrace', { ci: 0 }); const q = [s[0], s[1], s[2], s[2]]; for (let t = 0; t < 4; t++) { w(10 + t, q[t][0]); w(20 + t, q[t][1]); w(30 + t, 0); } }
       for (const [c, r] of G.dots) {
         ent('LWPOLYLINE', B.br, '0', 'AcDbPolyline', { ci: 0 }); w(90, 2); w(70, 1); w(43, r);
         w(10, c[0] - r / 2); w(20, c[1]); w(42, 1); w(10, c[0] + r / 2); w(20, c[1]); w(42, 1);
       }
       const T = G.text;
-      ent('MTEXT', B.br, '0', 'AcDbMText', { ci: 0 }); w(10, T.p[0]); w(20, T.p[1]); w(30, 0); w(40, T.h); w(41, 0); w(71, 5); w(72, 1); w(1, encode(T.s)); w(7, 'Standard');
+      ent('MTEXT', B.br, '0', 'AcDbMText', { ci: 0 }); w(10, T.p[0]); w(20, T.p[1]); w(30, 0); w(40, T.h); w(41, 0); w(71, 5); w(72, 1); w(1, encode(dimSym(T.s))); w(7, 'Standard');
       w(11, Math.cos(T.a)); w(21, Math.sin(T.a)); w(31, 0);
-      for (const p of [d.q, d.p1, d.p2]) { ent('POINT', B.br, 'Defpoints', 'AcDbPoint'); w(10, p[0]); w(20, p[1]); w(30, 0); }
+      for (const p of [d.q, ...(d.k === 'ang' ? [d.p1, d.p2, d.p3, d.p4] : d.k ? [d.c] : [d.p1, d.p2])]) { ent('POINT', B.br, 'Defpoints', 'AcDbPoint'); w(10, p[0]); w(20, p[1]); w(30, 0); }
     });
   });
   if (dotBR) blk(dotBlk[0], dotBR, '_DOT', 0, dotBlk[1], () => {
@@ -519,6 +532,19 @@ export function writeDxf(doc, opts = {}) {
         const B = dimBlocks[dj++]; const G = dimGeo(e);
         const S = e.sc || sc;
         ent('DIMENSION', MS, L, 'AcDbDimension', e);
+        if (e.k) { // dim góc, bán kính, đường kính: đúng loại DIMENSION của AutoCAD, sửa tiếp được trong CAD
+          const P = (c, p) => { w(c, p[0]); w(c + 10, p[1]); w(c + 20, 0); };
+          const three = e.k === 'ang' && Math.hypot(e.p1[0] - e.p3[0], e.p1[1] - e.p3[1]) < 1e-9;
+          const ty = e.k === 'ang' ? (three ? 5 : 2) : e.k === 'dia' ? 3 : 4;
+          let u = [e.q[0] - (e.c || [0, 0])[0], e.q[1] - (e.c || [0, 0])[1]]; const ul = Math.hypot(u[0], u[1]) || 1; u = [u[0] / ul, u[1] / ul];
+          const onC = e.c ? [e.c[0] + u[0] * e.r, e.c[1] + u[1] * e.r] : null, opp = e.c ? [e.c[0] - u[0] * e.r, e.c[1] - u[1] * e.r] : null;
+          w(2, B.name); P(10, e.k === 'ang' ? (three ? e.q : e.p4) : e.k === 'dia' ? opp : e.c); P(11, G.text.p);
+          w(70, ty | 32); w(71, 5); w(1, e.tx ? encode(dimSym(e.tx)) : ''); w(3, dsName(S));
+          if (e.k === 'ang' && three) { w(100, 'AcDb3PointAngularDimension'); P(13, e.p2); P(14, e.p4); P(15, e.p1); }
+          else if (e.k === 'ang') { w(100, 'AcDb2LineAngularDimension'); P(13, e.p1); P(14, e.p2); P(15, e.p3); P(16, e.q); }
+          else { w(100, e.k === 'dia' ? 'AcDbDiametricDimension' : 'AcDbRadialDimension'); P(15, onC); w(40, Math.max(0, ul - e.r)); }
+          break;
+        }
         w(2, B.name); w(10, G.d1[0]); w(20, G.d1[1]); w(30, 0); w(11, G.text.p[0]); w(21, G.text.p[1]); w(31, 0);
         w(70, 32); w(71, 5); w(1, e.tx ? encode(e.tx) : ''); w(3, dsName(S));
         w(100, 'AcDbAlignedDimension'); w(13, e.p1[0]); w(23, e.p1[1]); w(33, 0); w(14, e.p2[0]); w(24, e.p2[1]); w(34, 0);

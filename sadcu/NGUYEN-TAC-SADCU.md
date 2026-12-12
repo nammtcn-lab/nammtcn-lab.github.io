@@ -42,6 +42,21 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Đo nối tiếp được. Chạm chỗ trống là kết thúc.
   - Trên máy tính: chuột phải, Space hoặc Esc là kết thúc lệnh (kể cả khi đang gõ số dở). Đang trong lệnh thì chuột phải không bật menu của trình duyệt.
   - Dim liên kết: chân dim nằm đúng điểm bắt của một hình (đầu mút, trung điểm, tâm, góc, điểm của block như cửa) thì hình đổi (kéo grip, gõ số, dời, xoay, đổi rộng cửa…) dim tự chạy theo và đổi số. Dim xiên theo cạnh thì vẫn xiên theo cạnh mới. Cả hình lẫn dim cùng được dời thì dim chỉ dời một lần. Code ở `dimFollow()` trong `app.js`, chạy trong `afterChange()`.
+- **Dim góc, dim bán kính, đường kính** (chip "Góc, R" trên thanh nhắc của Dim, như DIMANGULAR, DIMRADIUS, DIMDIAMETER của AutoCAD):
+  - Không thêm nút trên thanh công cụ. Trong lệnh Dim có chip "Góc, R"; vào dim góc thì thanh nhắc có chip Thẳng, Góc, "R, Ø"; vào dim bán kính thì có Thẳng, Góc, R, Ø (nhớ R hay Ø dùng lần trước). Nút Dim vẫn sáng.
+  - **Dim góc**, ba cách, tự nhận theo chỗ chạm đầu tiên:
+    - Chạm khúc giữa 2 nét thẳng (line, cạnh polyline, rectang, nét trong block), hoặc ấn vào nét này kéo sang nét kia. Hai nét không cần chạm nhau. Hai nét song song thì báo.
+    - Chạm đỉnh góc (bắt điểm đầu mút, giao…) rồi chạm 1 điểm trên mỗi cạnh (kiểu 3 điểm).
+    - Chạm vào cung (arc, góc bo polyline): đo góc ở tâm cung, chân dim đi từ hai đầu cung.
+  - Xong thì rê ra chỗ đặt cung rồi chạm (ấn rồi kéo thì thấy xem trước, thả tay là đặt). Rê sang góc nào thì đo góc đó: hai nét cắt nhau có 4 góc (góc kề bù, góc đối đỉnh); kiểu 3 điểm, kiểu cung thì có góc trong và góc ngoài (trên 180°). Nét không chạm tới cung thì tự kéo chân dim ra tới cung.
+  - Số ghi độ, lẻ 1 số (45°, 22.5°). Đầu dim theo cài đặt (gạch chéo, chấm, mũi tên); số theo cài đặt "Số dim" (theo đường dim thì xoay theo cung, đọc xuôi; luôn nằm ngang thì đứng ngang). Cỡ chữ, tỷ lệ như dim thẳng.
+  - **Dim bán kính, đường kính:** chạm cung, đường tròn hay góc bo polyline (cả đồ trong block), rồi chạm chỗ đặt chữ; hoặc ấn vào cung rồi kéo ra thả tay là đặt luôn. Chữ ngoài vòng thì nét dẫn chạy từ cung ra, gạch dưới chữ; chữ trong vòng thì nét đi từ tâm (R) hoặc xuyên tâm (Ø). Ghi "R600", "Ø1200".
+  - Dim bán kính, đường kính luôn dùng mũi tên đặc (vạch xiên trên cung nhìn như nét cắt), dim góc theo cài đặt đầu dim.
+  - Liên kết sống: đầu nét, đỉnh, tâm cung của dim góc nằm ở điểm bắt của hình thì hình đổi (kéo grip, dời, xoay, Stretch…) dim chạy theo, số góc đổi, cung giữ đúng góc đang đo. Dim bán kính bám theo cung, đường tròn có đúng tâm và R: đổi R (kéo grip, đổi bo góc polyline), dời tâm là số đổi, chữ giữ khoảng cách tới cung. Dời cả hình lẫn dim thì dim chỉ dời một lần.
+  - Chọn dim góc, bán kính có một nút kéo: kéo cung (sang góc khác là đo góc đó), kéo chữ. Move, Copy, Xoay, Mirror (số vẫn đọc xuôi), Scale, Stretch, Rã (ra nét, cung, chữ) đều dùng được. Nút cắt chân dim chỉ hiện khi có dim thẳng.
+  - Lưu DXF ra đúng loại DIMENSION của AutoCAD: góc 2 nét (kiểu 2), góc 3 điểm (kiểu 5), đường kính (kiểu 3), bán kính (kiểu 4), kèm block hình dim để CAD nào cũng thấy. Mở DXF, DWG có các loại dim này thì giữ là dim, số tự đo.
+  - Vẽ xong vẫn ở lệnh, dim tiếp được. Ctrl+Z khi đang dở là lùi một bước. Kết thúc: chạm chỗ trống, chuột phải, Space hoặc Esc.
+  - Code ở `dimAngTool()`, `dimRadTool()`, `angSector()`, `angRefit()`, `angGeo()`, `radGeo()`, `radFollow()` trong `app.js`; dim góc có `k: 'ang'` (nét 1 là `p1→p2`, nét 2 là `p3→p4`, kiểu 3 điểm thì `p1 = p3` là đỉnh, `ka: 1` là góc của cung), dim bán kính `k: 'rad'`, đường kính `k: 'dia'` (tâm `c`, bán kính `r`). `q` là chỗ đặt cung hoặc chữ. Ghi DXF ở `writeDxf()`, đọc ở `readDxf()` trong `dxf.js`.
 - **Trim** (nút kéo, phím X):
   - Không cần chọn nét làm biên trước: mọi nét đang hiện (kể cả nét trong block) đều là biên cắt, như Trim nhanh của AutoCAD.
   - Vuốt ngón tay, bút hoặc kéo chuột qua đoạn thừa: nét nào bị đường vuốt cắt qua thì cắt luôn tới chỗ giao gần nhất hai bên. Vuốt một đường cắt được nhiều nét.
@@ -100,7 +115,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Bản gốc là bản đầu tiên (kiểu Theo đường thì bản gốc được dời lên đường). Cả mảng được nhóm lại (chạm 1 bản là chọn cả mảng, dời cả dãy), cần sửa lẻ thì Bỏ nhóm. Không làm mảng liên kết như AutoCAD, sửa số thì Ctrl+Z rồi làm lại. Cả mảng là một bước hoàn tác.
   - Tối đa 1000 bản và 20.000 hình mỗi lần cho khỏi treo máy.
   - Code ở `arrayTool()`, `arrPathOf()` trong `app.js`.
-- **Đo nhanh và diện tích** (chip "Đo nhanh, m²" trên thanh nhắc của Dim, phím K):
+- **Đo nhanh và diện tích** (chip "Đo, m²" trên thanh nhắc của Dim, phím K):
   - Không thêm nút trên thanh công cụ (điện thoại đã chật): lệnh Đo nằm chung nút Dim, nút Dim sáng khi đang đo. Trong lệnh Đo có chip "Dim" để quay lại vẽ dim.
   - Chạm 2 điểm (có bắt điểm), hoặc kéo một phát từ điểm này tới điểm kia: ra khoảng cách, kèm ngang, đứng, góc. Không để lại dim trên bản vẽ.
   - Chạm tiếp điểm thứ 3, 4…: ra m² và chu vi của vùng các điểm đó. Chạm lại điểm đầu, nút Xong, chuột phải, Space hoặc Esc là chốt vùng.
@@ -202,10 +217,10 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 **Có nhưng còn yếu:**
 - ~~Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.~~ Đã xong (12/12/2026): trục bất kỳ qua 2 điểm.
 - ~~Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.~~ Đã xong (12/12/2026).
-- Dim: mới có dim thẳng, chưa có dim góc, bán kính.
+- ~~Dim: mới có dim thẳng, chưa có dim góc, bán kính.~~ Đã xong (12/12/2026): dim góc, bán kính, đường kính, liên kết sống.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
@@ -219,7 +234,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 7. ~~**Array theo số.**~~ Đã xong. Lưới hàng cột, tròn, theo đường; gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
 8. ~~**Đo nhanh và diện tích.**~~ Đã xong. Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m², cộng dồn nhiều phòng, ghi nhãn tên phòng + m² tự đổi theo tường. Hợp lúc đi công trường, báo giá.
 9. ~~**Mở DWG.**~~ Đã xong. Dùng chung `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG ở luồng nền, khỏi đổi sang DXF.
-10. ~~Mirror trục xiên~~ đã xong (12/12/2026). Để sau: dim góc, dim bán kính.
+10. ~~Mirror trục xiên~~ đã xong (12/12/2026). ~~Dim góc, dim bán kính~~ đã xong (12/12/2026).
 
 ## Lộ trình vẽ nhanh kiểu YQArch, LISP (rà ngày 12/12/2026)
 
