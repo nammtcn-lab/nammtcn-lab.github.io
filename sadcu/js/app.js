@@ -131,7 +131,7 @@ function dimFeet(d, p1, p2) {
   return n;
 }
 function afterChange() { const pre = dimPre; gridLead(pre); dimFollow(); stairFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : { c: 7, on: true, lw: 0 })) }; }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : n === 'GIONG' ? { c: 6, on: true, lw: 0.09 } : n === 'MAT-CAT' ? { c: 7, on: true, lw: 0.25 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
@@ -2083,6 +2083,7 @@ function dimTool() {
       chips.push({ t: 'Đo, m²', f: () => setTool('measure') });
       chips.push({ t: 'Cao độ', f: () => setTool('level') });
       chips.push({ t: 'Lưới trục', f: () => setTool('axis') });
+      chips.push({ t: 'Gióng', f: () => setTool('giong') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
@@ -2684,6 +2685,202 @@ function levelTool() {
       if (!cur) return; const g = ghost(cur);
       if (g.D) { const a = toS(g.D.p), b = toS(cur); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[0], b[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); }
       for (const k of blkKids(g.e)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.4 });
+    },
+  };
+  return T;
+}
+// ---------- gióng dựng mặt cắt, mặt đứng từ mặt bằng (kiểu XLINE): vuốt đường cắt A-A có mũi tên hướng nhìn, chạm chỗ đặt cốt ±0.000 là ra gióng đứng + đường cao độ ----------
+// gióng là line layer GIONG (e.gi = 'v' gióng đứng | 'h' đường cao độ), mỗi lần đặt là một nhóm (gid). Ký hiệu đường cắt ở layer MAT-CAT (e.mcs = chữ A, B…).
+// cote: mốc ±0.000 + cote tự đọc theo mốc (dời đường nền là số tự đổi). Mặt cắt đặt ngay dưới mặt bằng khi mũi tên chỉ lên: gióng nối thẳng từ mặt bằng xuống
+const GI = Object.assign({ m: 'mc', ht: 3300, nt: 1, bau: 900, lt: 2200, nen: -0.45, kh: true }, JSON.parse(LS.getItem('sadcu-giong') || '{}'));
+const saveGI = () => LS.setItem('sadcu-giong', JSON.stringify(GI));
+const GI_LAB = { ht: 'Cao tầng (mm)', nt: 'Số tầng', bau: 'Bậu cửa sổ (mm)', lt: 'Lanh tô (mm)', nen: 'Cốt nền ngoài (m)' };
+const GI_PRI = { x: 5, w: 4, d: 3, c: 2, s: 1 };
+const isColE = (e) => {
+  if (e.t === 'dim' || e.t === 'text' || isGridL(e) || isBub(e) || doorBase(e)) return false;
+  if (!(e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl) || e.t === 'blk')) return false;
+  const b = info(e).bb, w = b[2] - b[0], h = b[3] - b[1]; if (w < 100 || h < 100 || w > 1500 || h > 1500 || Math.max(w, h) > 4 * Math.min(w, h)) return false;
+  const it = e.t === 'blk' ? (ITEM[e.k] || {}) : {};
+  return !!(e.hatch || e.sf || (e.fill && e.fill !== 'wall') || COL_RE.test(e.L || '') || (e.t === 'blk' && (COL_RE.test(e.k) || COL_RE.test(it.name || ''))));
+};
+const giSkip = (e) => !visible(e) || hide.has(e.id) || e.L === 'GIONG' || e.L === 'MAT-CAT' || e.t === 'text' || e.t === 'dim' || isRoomTag(e) || isBub(e) || isCote(e) || (BE && e.id === BE.inst.id);
+const giHole = (e) => doorHole(e) || (e.w ? (() => { const ux = dir(e.a || 0), uy = perp(ux), P = (x, y) => add(e.p, add(mul(ux, x), mul(uy, y))), dd = (e.d || 100) / 2; return { t: 'pl', cl: true, v: [P(-e.w / 2, -dd), P(e.w / 2, -dd), P(e.w / 2, dd), P(-e.w / 2, dd)] }; })() : null);
+// các điểm cần thả gióng. Mặt cắt: chỗ đường cắt cắt qua mép tường, lỗ cửa, cột, trục, thang. Mặt đứng: mọi góc tường, mép cửa, cột, thang nhìn thấy được từ phía mũi tên
+function giongHits(a, b, d, m) {
+  const r = [d[1], -d[0]], out = [], stairs = new Set(); let win = false, door = false;
+  const F = { k: 'L', a, b }, push = (p, k) => out.push({ p: [p[0], p[1]], k });
+  if (m === 'mc') {
+    const fb = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    for (const e of doc.ents) {
+      if (giSkip(e) || !bbHit(info(e).bb, fb, 1)) continue;
+      const db = doorBase(e);
+      if (db) { const h = giHole(e); if (!h) continue; let hit = false; for (const g of G.segsOf(h)) for (const x of G.intersect(F, g)) { push(x, 'd'); hit = true; } if (hit) { if (db === 'cua-so') win = true; else door = true; } continue; }
+      const k = isWallE(e) ? 'w' : isAxisE(e) || isGridL(e) ? 'x' : isStair(e) ? 's' : isColE(e) ? 'c' : null; if (!k) continue;
+      let hit = false; for (const g of info(e).segs) for (const x of G.intersect(F, g)) { push(x, k); hit = true; }
+      if (hit && k === 's') stairs.add(e);
+    }
+  } else {
+    const s0 = Math.min(dot(a, r), dot(b, r)) - 1, s1 = Math.max(dot(a, r), dot(b, r)) + 1;
+    const inR = (p) => { const s = dot(p, r); return s >= s0 && s <= s1 && dot(sub(p, a), d) > 0.5; };
+    const WS = []; for (const e of doc.ents) if (!giSkip(e) && isWallE(e) && !doorBase(e)) for (const g of info(e).segs) if (g.k === 'L' || g.k === 'A') WS.push(g);
+    const ends = (g) => g.k === 'L' ? [g.a, g.b] : g.k === 'A' ? [g.p, g.q] : [];
+    const seen = (p) => { // tia từ điểm về phía người nhìn không vướng mặt tường nào
+      const t = dot(sub(p, a), d), R = { k: 'L', a: sub(p, mul(d, 1)), b: sub(p, mul(d, t)) };
+      const rb = [Math.min(R.a[0], R.b[0]), Math.min(R.a[1], R.b[1]), Math.max(R.a[0], R.b[0]), Math.max(R.a[1], R.b[1])];
+      for (const g of WS) { if (ends(g).some((q) => dist(q, p) < 1)) continue; const gb = G.bboxSegs([g]); if (!bbHit(gb, rb, 1)) continue; if (G.intersect(R, g).length) return false; }
+      return true;
+    };
+    for (const e of doc.ents) {
+      if (giSkip(e)) continue;
+      const db = doorBase(e);
+      if (db) { const h = giHole(e); if (!h) continue; let hit = false; for (const p of h.v) if (inR(p) && seen(p)) { push(p, 'd'); hit = true; } if (hit) { if (db === 'cua-so') win = true; else door = true; } continue; }
+      if (isAxisE(e) || isGridL(e)) { // trục chạy theo hướng nhìn
+        if (e.t !== 'line') continue; const v = sub(e.b, e.a), L = len(v); if (L < 1 || Math.abs(crs(v, d)) / L > 0.0175) continue;
+        const s = dot(e.a, r); if (s >= s0 && s <= s1) push(e.a, 'x'); continue;
+      }
+      const k = isWallE(e) ? 'w' : isStair(e) ? 's' : isColE(e) ? 'c' : null; if (!k) continue;
+      let hit = false; const ps = k === 'c' ? (() => { const B = info(e).bb; return [[B[0], B[1]], [B[2], B[1]], [B[2], B[3]], [B[0], B[3]]]; })() : info(e).segs.flatMap(ends);
+      for (const p of ps) if (inR(p) && seen(p)) { push(p, k); hit = true; }
+      if (hit && k === 's') stairs.add(e);
+    }
+  }
+  // gộp điểm trùng chỗ (lệch dưới 1mm theo phương ngang mặt cắt), giữ loại ưu tiên (trục > tường > cửa > cột > thang)
+  const srt = out.map((q) => ({ ...q, s: dot(q.p, r) })).sort((x, y) => x.s - y.s), pts = [];
+  for (const q of srt) { const l = pts[pts.length - 1]; if (l && q.s - l.s < 1) { if (GI_PRI[q.k] > GI_PRI[l.k] || (GI_PRI[q.k] === GI_PRI[l.k] && dot(q.p, d) < dot(l.p, d))) pts[pts.length - 1] = q; } else pts.push(q); }
+  return { pts, r, win, door, stairs: [...stairs], Z: giongLevels(win, door, [...stairs]) };
+}
+// các cao độ (mm so với ±0.000): nền ngoài, ±0, bậu, lanh tô, sàn từng tầng, đáy và đỉnh thang, cote đã ghi tay trên mặt bằng
+function giongLevels(win, door, stairs) {
+  const Z = [], put = (z, k) => { if (isFinite(z)) Z.push({ z: Math.round(z), k }); };
+  put(0, 'o'); if (GI.nen) put(GI.nen * 1000, 'n');
+  for (let i = 0; i < Math.max(1, GI.nt); i++) { const b0 = i * GI.ht; if (win) put(b0 + GI.bau, 'b'); if (win || door) put(b0 + GI.lt, 'l'); put(b0 + GI.ht, 't'); }
+  for (const S of stairs) { const c = stCalc(S.st); put(c.z0 * 1000, 's'); put(c.z1 * 1000, 's'); }
+  for (const e of doc.ents) if (isCote(e) && !e.lv && visible(e)) { const v = parseLv(e.s); if (v != null && Math.abs(v) < 300) put(v * 1000, 'p'); }
+  const KP = { o: 6, t: 5, n: 4, s: 3, p: 2, l: 1, b: 0 }, out = [];
+  for (const q of Z.sort((x, y) => x.z - y.z)) { const l = out[out.length - 1]; if (l && q.z - l.z < 1) { if (KP[q.k] > KP[l.k]) out[out.length - 1] = q; } else out.push(q); }
+  return out;
+}
+const giLetter = () => { let mx = 0; for (const e of doc.ents) if (e.mcs) { const s = String(e.mcs).toUpperCase(); let v = 0; for (const ch of s) v = v * 26 + (ch.charCodeAt(0) - 64); if (v > mx) mx = v; } let v = mx + 1, s = ''; while (v > 0) { const k = (v - 1) % 26; s = String.fromCharCode(65 + k) + s; v = Math.floor((v - 1) / 26); } return s; };
+const giAligned = (d) => Math.abs(d[0]) < 1e-9 && d[1] > 0;
+// dựng hình: gióng đứng, đường cao độ, chữ bậu / lanh tô (layer GIONG), cote, tên mặt cắt, ký hiệu đường cắt trên mặt bằng
+function giongBuild(F, d, h, at, lt) {
+  const u = SET.sc, g = 8 * u, r = h.r, al = giAligned(d);
+  const ss = h.pts.map((q) => dot(q.p, r)), smin = Math.min(...ss), smax = Math.max(...ss); // đường cao độ chỉ dài quá gióng ngoài cùng 1 khoảng hàng
+  const X = (p) => al ? p[0] : at[0] + g + dot(p, r) - smin, y0 = at[1];
+  const zs = h.Z.map((q) => q.z), top = y0 + Math.max(...zs) + 2 * g, bot = y0 + Math.min(...zs) - g;
+  const xl = al ? smin - g : at[0], xr = al ? smax + g : at[0] + 2 * g + smax - smin;
+  const gi = [], ann = [], mark = [];
+  for (const q of h.pts) { const x = X(q.p), y1 = al ? Math.max(q.p[1], top) : top; gi.push({ t: 'line', a: [x, y1], b: [x, bot], L: 'GIONG', gi: 'v', ...(q.k === 'x' ? { lt: 'center' } : {}) }); }
+  const NAME = { b: 'bậu cửa', l: 'lanh tô' };
+  for (const q of h.Z) {
+    const y = y0 + q.z; gi.push({ t: 'line', a: [xl, y], b: [xr, y], L: 'GIONG', gi: 'h', ...(q.k === 'o' ? {} : { lt: 'dash' }) });
+    if (NAME[q.k]) gi.push({ t: 'text', p: [xl, y + 0.8 * u], h: 2 * u, a: 0, s: `${NAME[q.k]} ${fmtLv(q.z / 1000)}`, at: 'bl', L: 'GIONG' });
+    else ann.push({ t: 'blk', k: 'cote', p: [xr, y], a: 0, u, th: SET.txt * u, s: fmtLv(q.z / 1000), L: 'CHU', lv: q.k === 'o' ? { m: 1, v: 0 } : { id: 0 } });
+  }
+  ann.push({ t: 'text', p: [(xl + xr) / 2, bot - 1.5 * g], h: 5 * u, a: 0, s: `${GI.m === 'mc' ? 'MẶT CẮT' : 'MẶT ĐỨNG'} ${lt}${GI.m === 'mc' ? '-' + lt : ''}`, at: 'tc', b: 1, u: 1, L: 'CHU' });
+  if (GI.kh) { // ký hiệu trên mặt bằng: mặt cắt có vạch đậm ở 2 đầu + mũi tên hướng nhìn + chữ; mặt đứng có 1 mũi tên ở giữa
+    const v = norm(sub(F[1], F[0])), arrow = (S) => {
+      const tip = add(S, mul(d, 9 * u)), bs = add(S, mul(d, 5.5 * u)), w = perp(d);
+      mark.push({ t: 'line', a: S, b: bs, L: 'MAT-CAT', lw: 0.25 }, { t: 'pl', v: [[...tip, 0, 0], [...add(bs, mul(w, 1.4 * u)), 0, 0], [...add(bs, mul(w, -1.4 * u)), 0, 0]], cl: true, hatch: 'SOLID', L: 'MAT-CAT' });
+    };
+    const txt = (p) => mark.push({ t: 'text', p, h: 4 * u, a: 0, s: lt, at: 'mc', b: 1, L: 'MAT-CAT', mcs: lt });
+    if (GI.m === 'mc') for (const [E, o] of [[F[0], mul(v, -1)], [F[1], v]]) {
+      const S = add(E, mul(o, 2 * u));
+      mark.push({ t: 'line', a: sub(E, mul(o, 6 * u)), b: S, L: 'MAT-CAT', lw: 0.6 });
+      arrow(S); txt(add(add(S, mul(d, 6 * u)), mul(o, 4 * u)));
+    } else { const M = mid(F[0], F[1]); mark.push({ t: 'line', a: F[0], b: F[1], L: 'MAT-CAT', lw: 0.13, lt: 'center' }); arrow(M); txt(add(add(M, mul(d, 6 * u)), mul(v, 4.5 * u))); }
+  }
+  return { gi, ann, mark, al, xl, xr, top, bot };
+}
+function giongTool() {
+  let st = null, F = null, h = null, d = null, cur = null, n = 0, field = null, forced = false, lt = giLetter();
+  const g = () => 8 * SET.sc;
+  const docBB = () => { const B = [Infinity, Infinity, -Infinity, -Infinity]; for (const e of doc.ents) { if (!visible(e)) continue; const b = info(e).bb; if (!isFinite(b[0])) continue; B[0] = Math.min(B[0], b[0]); B[1] = Math.min(B[1], b[1]); B[2] = Math.max(B[2], b[2]); B[3] = Math.max(B[3], b[3]); } return isFinite(B[0]) ? B : [0, 0, 0, 0]; };
+  const recompute = () => { if (!F) return; h = giongHits(F[0], F[1], d, GI.m); if (!h.pts.length) toast(GI.m === 'mc' ? 'Đường cắt chưa cắt qua tường, cửa, cột, thang nào' : 'Chưa thấy tường, cửa nào ở phía mũi tên. Bấm Đảo hướng thử'); };
+  const setFence = (a, b) => {
+    const v = sub(b, a); if (len(v) < 1) return; const an = ang(v), s15 = Math.sin(15 * Math.PI / 180);
+    if (Math.abs(Math.sin(an)) < s15) b = [b[0], a[1]]; else if (Math.abs(Math.cos(an)) < s15) b = [a[0], b[1]]; // gần ngang, gần đứng thì hít ngang, đứng
+    F = [a, b]; let nn = perp(norm(sub(b, a)));
+    if (GI.m === 'md') { const B = docBB(), c = [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2]; if (dot(sub(c, a), nn) < 0) nn = mul(nn, -1); } // mặt đứng: nhìn vào phía có nhà
+    else if (nn[1] < -1e-9 || (Math.abs(nn[1]) < 1e-9 && nn[0] < 0)) nn = mul(nn, -1); // mặt cắt: mặc định nhìn lên, mặt cắt đặt ngay dưới mặt bằng
+    d = [Math.abs(nn[0]) < 1e-12 ? 0 : nn[0], Math.abs(nn[1]) < 1e-12 ? 0 : nn[1]]; cur = null; recompute();
+  };
+  const defAt = () => { // chỗ đặt khi chưa chạm: ngay dưới bản vẽ, cách 3 khoảng hàng
+    const B = docBB(), zmax = Math.max(...h.Z.map((q) => q.z)); return [B[0], B[1] - 3 * g() - zmax];
+  };
+  const build = () => h && h.pts.length ? giongBuild(F, d, h, cur || defAt(), lt) : null;
+  const place = () => {
+    const R = build(); if (!R) return;
+    snapshot(); ensureLayer('GIONG'); ensureLayer('MAT-CAT'); doc.layers.GIONG.on = true;
+    const gid = (Date.now() % 1e9) + Math.floor(Math.random() * 1e3), mid0 = gid + 1;
+    for (const e of R.gi) addEnt({ ...e, gid });
+    let D = null; for (const e of R.ann) { const x = addEnt({ ...e }); if (x.lv && x.lv.m) D = x; }
+    if (D) for (const e of doc.ents) if (isCote(e) && e.lv && e.lv.id === 0) e.lv = { id: D.id };
+    for (const e of R.mark) addEnt({ ...e, gid: mid0 });
+    afterChange(); n++;
+    toast(`Đã dựng gióng ${GI.m === 'mc' ? 'mặt cắt ' + lt + '-' + lt : 'mặt đứng ' + lt}: ${h.pts.length} gióng đứng, ${h.Z.length} cao độ`);
+    F = h = null; cur = null; lt = giLetter(); refreshPrompt(); redraw();
+  };
+  const pick = (f) => { field = f; kpBuf = ''; kpHide = false; if (!kpForce) { kpForce = true; forced = true; } refreshPrompt(); updKeypad(); };
+  const ok1 = () => { if (forced) { kpForce = false; forced = false; } field = null; saveGI(); if (F) h = giongHits(F[0], F[1], d, GI.m); refreshPrompt(); redraw(); };
+  const hasGi = () => doc.ents.some((e) => e.L === 'GIONG');
+  const T = {
+    btn: 'dim', num: true, endKeys: true, ownDbl: true, grips: false,
+    idle: () => !F && !st,
+    kpLab: () => GI_LAB[field] || 'Số',
+    kpQuiet: () => true, // chạm ô số trên thanh nhắc mới bật bàn phím, khỏi che bản vẽ
+    prompt: () => {
+      const Fc = (k, t) => ({ t, on: field === k, f: () => pick(k) });
+      const chips = [{ t: 'Mặt cắt', on: GI.m === 'mc', f: () => { GI.m = 'mc'; saveGI(); if (F) setFence(F[0], F[1]); refreshPrompt(); redraw(); } }, { t: 'Mặt đứng', on: GI.m === 'md', f: () => { GI.m = 'md'; saveGI(); if (F) setFence(F[0], F[1]); refreshPrompt(); redraw(); } }];
+      if (F) chips.push({ t: 'Đảo hướng', f: () => { d = mul(d, -1); d = [d[0] || 0, d[1] || 0]; cur = null; recompute(); refreshPrompt(); redraw(); } });
+      chips.push(Fc('ht', `Tầng ${fmtNum(GI.ht)}`), Fc('nt', `${GI.nt} tầng`), Fc('bau', `Bậu ${fmtNum(GI.bau)}`), Fc('lt', `Lanh tô ${fmtNum(GI.lt)}`), Fc('nen', `Nền ${fmtLv(GI.nen)}`));
+      chips.push({ t: `Ký hiệu ${GI.m === 'mc' ? lt + '-' + lt : lt}`, on: GI.kh, f: () => { GI.kh = !GI.kh; saveGI(); refreshPrompt(); redraw(); } });
+      if (hasGi()) {
+        const on = doc.layers.GIONG && doc.layers.GIONG.on !== false;
+        chips.push({ t: on ? 'Ẩn gióng' : 'Hiện gióng', f: () => { ensureLayer('GIONG'); doc.layers.GIONG.on = !on; saveDoc(); if (!$('pLop').hidden) renderLayers(); refreshPrompt(); redraw(); } });
+        chips.push({ t: 'Xoá gióng', f: () => { snapshot(); const k = doc.ents.filter((e) => e.L === 'GIONG').length; doc.ents = doc.ents.filter((e) => e.L !== 'GIONG'); sel = new Set([...sel].filter((id) => byId(id))); afterChange(); toast(`Đã xoá ${k} nét gióng (Ctrl+Z để lấy lại)`); refreshPrompt(); redraw(); } });
+      }
+      chips.push({ t: 'Dim', f: () => setTool('dim') });
+      chips.push(finishBtn(F ? place : () => setTool('sel')));
+      let t;
+      if (F && h && h.pts.length) t = `${h.pts.length} gióng, ${h.Z.length} cao độ. ${giAligned(d) ? 'Chạm chỗ đặt cốt ±0.000 dưới mặt bằng' : 'Chạm chỗ đặt đầu trái cốt ±0.000'} (hoặc Xong). Mũi tên ngược thì Đảo hướng`;
+      else if (F) t = 'Vuốt lại đường khác, hoặc Đảo hướng';
+      else if (n) t = `Đã dựng ${n} lần. Vuốt tiếp đường khác; chạm chỗ trống, chuột phải, Space, Esc là xong`;
+      else t = GI.m === 'mc' ? 'Gióng mặt cắt: vuốt đường cắt qua mặt bằng (qua tường, cửa, cột, thang)' : 'Gióng mặt đứng: vuốt một nét ở ngoài nhà, chạy dọc mặt nhà cần dựng';
+      return [t, chips];
+    },
+    number(str) {
+      if (!field) field = 'ht'; // chưa chọn ô nào mà gõ số: hiểu là cao tầng
+      const s = String(str).trim();
+      if (field === 'nen') { const v = parseLv(s); if (v == null) return false; GI.nen = v; ok1(); return true; }
+      let v = Number(s.replace(',', '.')); if (!isFinite(v) || v < 0) return false;
+      if (field === 'nt') { v = Math.round(v); if (!(v >= 1 && v <= 60)) return false; GI.nt = v; }
+      else { if (v > 0 && v < 20) v *= 1000; if (field === 'ht' && !(v >= 1000)) return false; GI[field] = Math.round(v); } // gõ 3.3 hiểu là mét
+      ok1(); return true;
+    },
+    down(sp) { st = { sp, a: snapAt(sp).p, b: null, moved: false }; redraw(); },
+    move(sp, ev) {
+      if (!st) { if (F && ev && ev.pointerType !== 'touch') { snapRes = snapAt(sp); cur = snapRes.p; redraw(); } return; }
+      if (!st.moved && Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) < (ev && ev.pointerType === 'touch' ? 12 : 6)) return;
+      st.moved = true; st.b = toW(sp); redraw();
+    },
+    up(sp) {
+      const s = st; st = null; if (!s) return;
+      if (s.moved && s.b) { setFence(s.a, snapAt(sp).p); refreshPrompt(); redraw(); return; }
+      if (F) { cur = snapAt(sp).p; place(); return; } // đã có đường cắt: chạm là đặt cốt ±0.000 ở đó
+      setTool('sel'); // chạm chỗ trống khi chưa vuốt: thoát về chọn
+    },
+    undoStep() { if (F) { F = h = null; cur = null; refreshPrompt(); return true; } return false; },
+    cancelPress() { st = null; redraw(); },
+    end() { if (forced) { kpForce = false; forced = false; } },
+    cancel() { st = null; F = h = null; cur = null; },
+    draw(c, V) {
+      const fence = st && st.moved && st.b ? [st.a, st.b] : F;
+      if (fence) { c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 2; c.setLineDash([7, 5]); const a = toS(fence[0]), b = toS(fence[1]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); }
+      const R = !st || !st.moved ? build() : null; if (!R) return;
+      for (const e of [...R.gi, ...R.mark]) drawEnt(c, V, e, { color: C_PRE() });
+      for (const e of R.ann) drawEnt(c, V, e.t === 'blk' ? { ...e } : e, { color: C_PRE() });
+      c.fillStyle = C_PRE(); for (const q of h.pts) { const s = toS(q.p); c.beginPath(); c.arc(s[0], s[1], 3, 0, G.TAU); c.fill(); }
     },
   };
   return T;
@@ -3963,7 +4160,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
+  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -4382,7 +4579,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { y: 'giong', h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
