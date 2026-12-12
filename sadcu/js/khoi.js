@@ -65,6 +65,19 @@ function rebuild(ring, arcs) {
 
 function toEnts(mp, arcs, from) {
   const out = [];
+  const keep0 = () => { const keep = { ...from }; for (const k of ['t', 'o', 'w', 'h', 'a', 'k', 'r', 'c', 'v', 'cl', 'id', 'lk']) delete keep[k]; return keep; };
+  // hình có hatch (tường) mà có lỗ (phòng giữa các tường): ghép lỗ vào vòng ngoài bằng đường nối ẩn, khỏi tô hatch kín cả phòng
+  if (from && (from.hatch || from.fill || from.sf)) {
+    const rest = [];
+    for (const pg of mp) {
+      if (pg.length < 2) { rest.push(pg); continue; }
+      const gs = pg.map((r) => rebuild(r, arcs));
+      const B = gs.every((g) => g && g.t === 'pl') ? G.bridgeHoles(gs[0].v, gs.slice(1).map((g) => g.v)) : null;
+      if (!B) { rest.push(pg); continue; }
+      out.push({ ...keep0(), t: 'pl', cl: true, v: B.map((p) => p[2] ? [p[0], p[1], p[2]] : [p[0], p[1]]) });
+    }
+    mp = rest;
+  }
   for (const pg of mp) for (const ring of pg) {
     const g = rebuild(ring, arcs); if (!g) continue;
     const keep = { ...from }; for (const k of ['t', 'o', 'w', 'h', 'a', 'k', 'r', 'c', 'v', 'cl', 'id', 'lk']) delete keep[k];
