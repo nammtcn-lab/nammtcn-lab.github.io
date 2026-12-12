@@ -140,6 +140,18 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Lưu vẫn ra DXF, không ghi DWG.
   - Sức máy: file DWG vài MB mở trong 1, 2 giây trên mọi máy. File thử DT (2).dwg 50 MB (763 nghìn nét) mở mất khoảng 10 giây trên máy tính, cần khoảng 1,5 GB bộ nhớ nên điện thoại gần như chắc chắn không mở nổi, iPad đời mới thì tuỳ máy. Bản vẽ trên 200 nghìn nét thì báo máy yếu sẽ giật, và máy không tự lưu được (nhắc Lưu DXF). iPhone, iPad, Android bỏ bộ lọc đuôi file để file .dwg không bị làm mờ.
   - Code ở `openFile()`, `openDwg()`, `loadRead()`, `fitCore()` trong `app.js`; `decodeDxf()`, `hatchLoops()` trong `dxf.js`. `readDxf()` đọc lần lượt từng cặp mã, không tách cả file ra mảng.
+- **Mirror** (nút gương có dấu + bên trái hình đang chọn, phím I khi đang chọn), như MIRROR của AutoCAD:
+  - Không thêm nút trên thanh công cụ (điện thoại đã chật). Bên trái hình đang chọn có 2 nút: nút gương thường là **lật nhanh** tại cạnh trái như cũ, nút gương có dấu + là **Mirror 2 điểm**.
+  - Mirror 2 điểm: chạm điểm 1 rồi điểm 2 của trục, hoặc ấn ở điểm 1 rồi kéo luôn tới điểm 2. Trục xiên bao nhiêu cũng được. Có bắt điểm (đầu mút, trung điểm, tâm…), chip "Giữa 2 điểm"; khoá phương X, Y (F8) thì trục chỉ ngang hoặc dọc, tắt thì hít góc 15°.
+  - Gõ số sau điểm 1: gõ góc trục (độ, ví dụ 45), hoặc `x,y` / `dài<góc` tính từ điểm 1.
+  - Rê chuột (hay đang kéo ngón tay) là thấy bản lật xem trước, kèm nét trục và góc trục.
+  - Chip "Giữ bản gốc" bật sẵn (như AutoCAD trả lời No khi hỏi xoá bản gốc). Tắt chip là lật luôn bản gốc, không để lại bản cũ. Bản lật copy ra được chọn sẵn, nằm nhóm riêng (không dính nhóm của bản gốc), không mang khoá.
+  - Chữ không lật ngược (như MIRRTEXT=0): chữ vẫn đọc xuôi, lật theo tâm khung chữ nên không lệch chỗ; chữ đứng thì đọc từ dưới lên. Leader giữ vai nằm ngang. Dim lật xong số vẫn đọc xuôi.
+  - Block, cửa, cửa sổ lật đúng (đổi bản lề). Cửa lật sang tường khác thì tự khoét tường đó; tắt "Giữ bản gốc" thì tường chỗ cửa cũ tự liền lại. Lật cả tường lẫn cửa thì cửa vẫn nằm trong lỗ tường mới.
+  - Dim liên kết chạy theo hình bị lật (khi không giữ bản gốc). Một lần lật là một bước hoàn tác. Ctrl+Z khi đang dở là bỏ điểm 1.
+  - Lật nhanh, Mirror 2 điểm đều dùng được cho nhiều hình một lúc. Nút lật nhanh vẫn ẩn với line, chữ, tường, hình tròn, rectang nguyên; nút Mirror 2 điểm chỉ ẩn khi chọn toàn dim hoặc toàn tường. Cửa đang nằm trong tường thì nút lật nhanh là đổi bản lề tại chỗ như cũ.
+  - Kết thúc: chuột phải, Space hoặc Esc. Lật xong là về lệnh chọn.
+  - Code ở `xformTool({ kind: 'mirror' })` và `mirEnt()` trong `app.js`, cửa dùng `doorsIntoWall()`; chữ đọc xuôi ở `transform()` trong `hinh.js`.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
@@ -176,12 +188,12 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 **Đã có, dùng tốt:** Line và Polyline (kéo một phát, chạm từng điểm, gõ số, tự nối), Rectang (bo góc, bóp méo, gõ rộng,cao), Circle (R hoặc Ø), Hatch, Chữ và Leader (có nói thay gõ), chèn Block từ thư viện và Tạo block, Move, Copy (copy nhiều lần), Xoay (có copy), Scale (hệ số hoặc gõ rộng mới), Offset, Xoá, Cọ lăn sơn, Layer, Kiểu nét, Dim thẳng và nối tiếp. Thêm ngoài danh sách: Gộp, Trừ, Cắt, Giao, Tách hình, Nhóm, Khoá, Tường.
 
 **Có nhưng còn yếu:**
-- Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.
+- ~~Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.~~ Đã xong (12/12/2026): trục bất kỳ qua 2 điểm.
 - ~~Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.~~ Đã xong (12/12/2026).
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
@@ -195,7 +207,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 7. ~~**Array theo số.**~~ Đã xong. Lưới hàng cột, tròn, theo đường; gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
 8. ~~**Đo nhanh và diện tích.**~~ Đã xong. Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m², cộng dồn nhiều phòng, ghi nhãn tên phòng + m² tự đổi theo tường. Hợp lúc đi công trường, báo giá.
 9. ~~**Mở DWG.**~~ Đã xong. Dùng chung `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG ở luồng nền, khỏi đổi sang DXF.
-10. Để sau: Mirror trục xiên, dim góc, dim bán kính.
+10. ~~Mirror trục xiên~~ đã xong (12/12/2026). Để sau: dim góc, dim bán kính.
 
 ## Lộ trình vẽ nhanh kiểu YQArch, LISP (rà ngày 12/12/2026)
 

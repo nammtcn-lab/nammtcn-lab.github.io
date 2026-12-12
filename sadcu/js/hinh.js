@@ -236,7 +236,7 @@ export function transform(e, kind, o) {
         break;
       }
       if (kind === 'mir') { // giữ chữ đọc xuôi
-        const t = normAng(A(n.a || 0) + Math.PI); n.a = t > Math.PI / 2 && t <= 3 * Math.PI / 2 ? t - Math.PI : t;
+        const t = normAng(A(n.a || 0) + Math.PI), e = 1e-6; n.a = t > Math.PI / 2 + e && t <= 3 * Math.PI / 2 + e ? t - Math.PI : t; if (Math.abs(n.a - 2 * Math.PI) < e || Math.abs(n.a) < e) n.a = 0; // chữ đứng thì đọc từ dưới lên
       }
       break;
     case 'blk': // block thư viện: gốc + góc + lật
