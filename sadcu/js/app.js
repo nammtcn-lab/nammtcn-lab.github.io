@@ -67,7 +67,7 @@ function undo() {
   if (!hist.length) return toast('Hết bước hoàn tác');
   fut.push(JSON.stringify(doc)); doc = JSON.parse(hist.pop()); sel.clear(); cache = new WeakMap(); afterChange();
 }
-function redo() { if (!fut.length) return; hist.push(JSON.stringify(doc)); doc = JSON.parse(fut.pop()); sel.clear(); cache = new WeakMap(); afterChange(); }
+function redo() { if (!fut.length) return; hist.push(JSON.stringify(doc)); doc = JSON.parse(fut.pop()); sel.clear(); afterChange(); }
 // ---------- dim liên kết: chân dim nằm đúng điểm bắt (đầu mút, trung điểm, tâm, góc block…) của một hình thì hình đổi, dim chạy theo ----------
 let dimPre = null; // ảnh chụp lần trước: doc nào, id → hình
 const FOLLOW_ON = ['end', 'mid', 'cen'];
@@ -1035,6 +1035,151 @@ function dimCutTool() {
   };
 }
 
+// ---------- Trim: vuốt / bấm qua đoạn thừa là cắt tới chỗ giao gần nhất ----------
+// mọi hình đưa về đường có bulge: line, polyline, rectang (kể cả bo góc), circle, arc
+const TRIM_T = ['line', 'pl', 'rect', 'circle', 'arc'];
+const trimOk = (e) => TRIM_T.includes(e.t) && !e.lk && visible(e) && !hatchOf(e) && !e.sf;
+function trimPath(e) {
+  if (e.t === 'line') return { pts: [[e.a[0], e.a[1], 0], [e.b[0], e.b[1], 0]], closed: false };
+  if (e.t === 'pl' || e.t === 'rect') { const s = G.shapeOf(e); return { pts: s.pts.map((p) => [p[0], p[1], p[2] || 0]), closed: s.closed }; }
+  if (e.t === 'circle') return { pts: [[e.c[0] + e.r, e.c[1], 1], [e.c[0] - e.r, e.c[1], 1]], closed: true };
+  if (e.t === 'arc') { const sw = G.normAng(e.a1 - e.a0) || G.TAU; return { pts: [[...add(e.c, mul(dir(e.a0), e.r)), Math.tan(sw / 4)], [...add(e.c, mul(dir(e.a0 + sw), e.r)), 0]], closed: false }; }
+  return null;
+}
+// điểm ở tỉ lệ f (0..1) trên đoạn p→q có bulge b
+function bPt(p, q, b, f) {
+  if (!b) return G.lerp(p, q, f);
+  const A = G.bulgeArc(p, q, b); return add(A.c, mul(dir(A.a0 + f * 4 * Math.atan(b)), A.r));
+}
+// tỉ lệ f của điểm x (đã nằm trên đoạn) trên đoạn p→q
+function bPar(p, q, b, x) {
+  if (!b) { const d = sub(q, p), L2 = dot(d, d); return L2 ? dot(sub(x, p), d) / L2 : 0; }
+  const A = G.bulgeArc(p, q, b), th = 4 * Math.atan(b), t = ang(sub(x, A.c));
+  return (b > 0 ? G.normAng(t - A.a0) : G.normAng(A.a0 - t)) / Math.abs(th);
+}
+// khúc đường từ tham số u0 tới u1 (u = số thứ tự đoạn + tỉ lệ; đường kín thì u1 được vượt quá số đoạn)
+function pathPiece(P, u0, u1) {
+  const n = P.pts.length, N = P.closed ? n : n - 1, out = [];
+  let u = u0;
+  while (u < u1 - 1e-9) {
+    const i = Math.floor(u + 1e-9), im = ((i % N) + N) % N, e = Math.min(i + 1, u1);
+    const p = P.pts[im], q = P.pts[(im + 1) % n], b = p[2] || 0, f0 = Math.max(0, u - i), f1 = e - i;
+    const a = bPt(p, q, b, f0); out.push([a[0], a[1], b ? Math.tan((f1 - f0) * Math.atan(b)) : 0]);
+    u = e;
+  }
+  const i = Math.ceil(u1 - 1e-12) - 1, im = ((i % N) + N) % N;
+  const z = bPt(P.pts[im], P.pts[(im + 1) % n], P.pts[im][2] || 0, u1 - i); out.push([z[0], z[1], 0]);
+  return out;
+}
+// tham số các chỗ cắt trên hình e (giao với nét khác và tự giao)
+function trimCuts(e, P, S) {
+  const cuts = [], bb = info(e).bb, n = P.pts.length, N = S.length;
+  const at = (i, x) => i + Math.min(1, Math.max(0, bPar(P.pts[i], P.pts[(i + 1) % n], P.pts[i][2] || 0, x)));
+  for (const o of doc.ents) {
+    if (o === e || !visible(o) || o.t === 'dim' || o.t === 'text') continue;
+    const ob = info(o).bb; if (ob[0] > bb[2] + 1e-6 || ob[2] < bb[0] - 1e-6 || ob[1] > bb[3] + 1e-6 || ob[3] < bb[1] - 1e-6) continue;
+    for (const g of info(o).segs) for (let i = 0; i < N; i++) for (const x of G.intersect(S[i], g)) cuts.push(at(i, x));
+  }
+  for (let i = 0; i < N; i++) for (let j = i + 2; j < N; j++) { // tự cắt (polyline vắt chéo qua chính nó)
+    if (P.closed && i === 0 && j === N - 1) continue;
+    for (const x of G.intersect(S[i], S[j])) { cuts.push(at(i, x)); cuts.push(at(j, x)); }
+  }
+  cuts.sort((a, b) => a - b);
+  const out = []; for (const c of cuts) if (!out.length || c - out[out.length - 1] > 1e-7) out.push(c);
+  if (P.closed && out.length > 1 && out[0] + N - out[out.length - 1] < 1e-7) out.pop();
+  return P.closed ? out : out.filter((c) => c > 1e-7 && c < N - 1e-7);
+}
+// tính phương án cắt hình e tại điểm x: {keep:[khúc giữ lại], gone: khúc bị cắt}. Không nét nào cắt qua thì xoá cả hình
+function trimPlan(e, x) {
+  const P = trimPath(e); if (!P) return null;
+  const S = G.segsOfVerts(P.pts, P.closed), N = S.length; if (!N) return null;
+  let bi = 0, bd = Infinity; for (let i = 0; i < N; i++) { const d = G.distSeg(x, S[i]); if (d < bd) { bd = d; bi = i; } }
+  const n = P.pts.length, f = Math.min(1, Math.max(0, bPar(P.pts[bi], P.pts[(bi + 1) % n], P.pts[bi][2] || 0, G.nearestOnSeg(x, S[bi])))), u = bi + f;
+  const cuts = trimCuts(e, P, S);
+  if (P.closed) {
+    if (cuts.length < 2) return { P, keep: [], gone: pathPiece(P, 0, N) }; // không có gì cắt qua: xoá cả hình như Trim nhanh của AutoCAD
+    let lo = null, hi = null; for (const c of cuts) { if (c < u - 1e-9) lo = c; else if (c > u + 1e-9 && hi == null) hi = c; }
+    if (lo == null) lo = cuts[cuts.length - 1] - N; if (hi == null) hi = cuts[0] + N;
+    return { P, keep: [pathPiece(P, hi, lo + N)], gone: pathPiece(P, lo, hi) };
+  }
+  if (!cuts.length) return { P, keep: [], gone: pathPiece(P, 0, N) };
+  let lo = null, hi = null; for (const c of cuts) { if (c < u - 1e-9) lo = c; else if (c > u + 1e-9 && hi == null) hi = c; }
+  const keep = []; if (lo != null) keep.push(pathPiece(P, 0, lo)); if (hi != null) keep.push(pathPiece(P, hi, N));
+  return { P, keep, gone: pathPiece(P, lo == null ? 0 : lo, hi == null ? N : hi) };
+}
+const GEO_KEYS = ['a', 'b', 'o', 'w', 'h', 'k', 'r', 'v', 'cl', 'c', 'a0', 'a1', 'hatch', 'hs', 'fill', 'sf', 'id'];
+function trimPiece(e, v) {
+  const n = { ...e }; for (const k of GEO_KEYS) delete n[k];
+  if (e.t === 'line') return { ...n, t: 'line', a: [v[0][0], v[0][1]], b: [v[v.length - 1][0], v[v.length - 1][1]] };
+  if (e.t === 'circle' || e.t === 'arc') return { ...n, t: 'arc', c: [...e.c], r: e.r, a0: ang(sub(v[0], e.c)), a1: ang(sub(v[v.length - 1], e.c)) };
+  return { ...n, t: 'pl', v: v.map((p) => [p[0], p[1], p[2] || 0, 0]), cl: false };
+}
+const pieceLen = (v) => { let s = 0; for (let i = 1; i < v.length; i++) s += dist(v[i - 1], v[i]); return s; };
+// cắt thật: hình e đổi thành các khúc giữ lại. Trả về true nếu có cắt
+function doTrim(e, x) {
+  const pl = trimPlan(e, x); if (!pl) return false;
+  const keep = pl.keep.filter((v) => pieceLen(v) > 1e-6 || (e.t === 'circle' || e.t === 'arc'));
+  if (!keep.length) { doc.ents = doc.ents.filter((o) => o !== e); return true; }
+  replaceEnt(e, trimPiece(e, keep[0]));
+  for (const v of keep.slice(1)) addEnt(trimPiece(e, v));
+  return true;
+}
+function trimTool() {
+  let st = null, prev = null, n = 0;
+  sel.clear();
+  // hình có thể cắt nằm dưới điểm màn hình sp
+  const pickAt = (sp) => {
+    const wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r, hat = null;
+    near(wp, r, (e) => { if (!TRIM_T.includes(e.t)) return; for (const g of info(e).segs) { const d = G.distSeg(wp, g); if (d < bd) { if (trimOk(e)) { bd = d; best = e; } else hat = e; } } });
+    return best ? { e: best, x: wp } : hat ? { bad: hat } : null;
+  };
+  const start = () => { if (!st.snap) { snapshot(); st.snap = true; } };
+  // đoạn vuốt a→b (toạ độ thật) cắt qua nét nào thì cắt nét đó
+  const fence = (a, b) => {
+    const F = { k: 'L', a, b }, lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])], xs = [];
+    for (const e of doc.ents) {
+      if (!trimOk(e)) continue; const bb = info(e).bb; if (bb[0] > hi[0] || bb[2] < lo[0] || bb[1] > hi[1] || bb[3] < lo[1]) continue;
+      const P = trimPath(e); for (const s of G.segsOfVerts(P.pts, P.closed)) for (const x of G.intersect(F, s)) xs.push(x);
+    }
+    let any = false;
+    for (const x of xs) { // sau mỗi lần cắt hình đã đổi, tìm lại hình đang nằm đúng chỗ x
+      let best = null, bd = 1e-4;
+      for (const e of doc.ents) { if (!trimOk(e)) continue; const bb = info(e).bb; if (x[0] < bb[0] - bd || x[0] > bb[2] + bd || x[1] < bb[1] - bd || x[1] > bb[3] + bd) continue; for (const g of info(e).segs) { const d = G.distSeg(x, g); if (d <= bd) { bd = d; best = e; } } }
+      if (!best) continue; start(); if (doTrim(best, x)) { any = true; n++; }
+    }
+    if (any) { afterChange(); }
+  };
+  const T = {
+    btn: 'trim', endKeys: true, ownDbl: true, idle: () => false, grips: false,
+    prompt: () => [n ? `Đã cắt ${n} đoạn. Chạm chỗ trống là xong` : 'Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao', [finishBtn(() => setTool('sel'))]],
+    down(sp) { st = { sp, path: [toW(sp)], moved: false, snap: false }; prev = null; redraw(); },
+    move(sp, ev) {
+      if (!st) { if (ev && ev.pointerType === 'mouse') { const h = pickAt(sp); const pl = h && h.e ? trimPlan(h.e, h.x) : null; prev = pl ? pl.gone : null; redraw(); } return; }
+      if (!st.moved && Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) < (ev && ev.pointerType === 'touch' ? 9 : 4)) return;
+      st.moved = true; prev = null;
+      const w = toW(sp), a = st.path[st.path.length - 1]; st.path.push(w); fence(a, w); refreshPrompt(); redraw();
+    },
+    up(sp) {
+      const s = st; st = null; if (!s) return;
+      if (!s.moved) {
+        const h = pickAt(sp);
+        if (!h) { setTool('sel'); return; } // chạm chỗ trống: thoát lệnh
+        if (h.bad) { toast(h.bad.lk ? 'Nét này đang khoá' : 'Hình có hatch: bỏ hatch trước rồi mới cắt được'); return; }
+        snapshot(); doTrim(h.e, h.x); n++; afterChange();
+        prev = null; refreshPrompt();
+      }
+      redraw();
+    },
+    cancelPress() { st = null; prev = null; redraw(); },
+    cancel() { st = null; prev = null; },
+    draw(c, V) {
+      if (prev) { c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, G.segsOfVerts(prev, false)); c.stroke(); c.restore(); }
+      if (st && st.moved && st.path.length > 1) { c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); st.path.forEach((p, i) => { const s = toS(p); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.stroke(); c.restore(); }
+    },
+  };
+  return T;
+}
+
 // tường vẽ khép kín mà bề dày 100–250 thì tự tô đặc (bề dày ước bằng 2 × diện tích / chu vi)
 // độ dày ước tính của dải kín (2·diện tích / chu vi)
 function wallT(v) { let A = 0, P = 0; const n = v.length; for (let i = 0; i < n; i++) { const a = v[i], b = v[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; P += Math.hypot(b[0] - a[0], b[1] - a[1]); } return P > 0 ? Math.abs(A) / P : 0; }
@@ -1807,7 +1952,7 @@ function drawRingDrag(c, V) {
 
 const TOOLS = {
   mprop: mpropTool, dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, text: textTool, dim: dimTool,
-  xf: xformTool, offset: offsetTool, fillet: filletTool,
+  xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
@@ -2219,7 +2364,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { x: 'trim', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;

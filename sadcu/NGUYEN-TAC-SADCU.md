@@ -40,6 +40,15 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Đo nối tiếp được. Chạm chỗ trống là kết thúc.
   - Trên máy tính: chuột phải, Space hoặc Esc là kết thúc lệnh (kể cả khi đang gõ số dở). Đang trong lệnh thì chuột phải không bật menu của trình duyệt.
   - Dim liên kết: chân dim nằm đúng điểm bắt của một hình (đầu mút, trung điểm, tâm, góc, điểm của block như cửa) thì hình đổi (kéo grip, gõ số, dời, xoay, đổi rộng cửa…) dim tự chạy theo và đổi số. Dim xiên theo cạnh thì vẫn xiên theo cạnh mới. Cả hình lẫn dim cùng được dời thì dim chỉ dời một lần. Code ở `dimFollow()` trong `app.js`, chạy trong `afterChange()`.
+- **Trim** (nút kéo, phím X):
+  - Không cần chọn nét làm biên trước: mọi nét đang hiện (kể cả nét trong block) đều là biên cắt, như Trim nhanh của AutoCAD.
+  - Vuốt ngón tay, bút hoặc kéo chuột qua đoạn thừa: nét nào bị đường vuốt cắt qua thì cắt luôn tới chỗ giao gần nhất hai bên. Vuốt một đường cắt được nhiều nét.
+  - Bấm hay chạm vào đoạn thừa cũng cắt. Trên máy tính, rê chuột tới đâu đoạn sắp cắt hiện nét đứt đỏ tới đó.
+  - Nét không có gì cắt qua thì bị xoá cả nét.
+  - Cắt được line, polyline (cả cung, cả góc bo), rectang, circle, arc. Rectang bị cắt thành polyline hở, circle thành arc. Hình có hatch, hình đang khoá thì không cắt, có báo.
+  - Cả một lượt vuốt là một bước hoàn tác.
+  - Kết thúc lệnh: chạm chỗ trống, nút Xong, chuột phải, Space hoặc Esc.
+  - Code ở `trimTool()` trong `app.js` (cùng `trimPlan`, `pathPiece`).
 - **Sửa block (kiểu BEDIT/REFEDIT):**
   - Kích đúp chuột hoặc chạm đúp tay/bút vào block là vào sửa block. Trên thanh dưới cũng có nút "Sửa block". Cote và ký hiệu có chữ thì kích đúp vẫn là sửa chữ.
   - Nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi, không chạm được. Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường, hoàn tác được từng bước.
@@ -92,12 +101,14 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - Array: mới copy tay nhiều lần, chưa gõ số bản.
 - Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
-- Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đang làm ở luồng khác.**
+- Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Chưa có:** Trim, Extend, Explode, Array theo số, vẽ Arc, Chamfer, đo diện tích, mở file DWG.
+**Đã làm thêm:** Trim (12/12/2026). Nam chốt Extend và Fillet coi như đã có, làm tiếp Stretch bằng khung.
+
+**Chưa có:** Extend, Explode, Array theo số, vẽ Arc, Chamfer, đo diện tích, mở file DWG.
 
 **Thứ tự làm tiếp:**
-1. **Trim.** Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
+1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
 2. **Extend.** Đi cặp với Trim, dùng chung hàm tìm giao trong `hinh.js`. Chạm gần đầu nét là kéo tới nét gần nhất.
 3. **Fillet, Chamfer hai nét.** Mở rộng nút "Nối 2 line": thêm bán kính, thêm vát. Góc tường, góc bàn đá dùng suốt.
 4. **Stretch bằng khung.** Kéo khung cắt qua cụm rồi kéo dài: tủ bếp, tủ áo đổi kích thước mà giữ nguyên cánh, tay nắm. Đây là việc ae nội thất làm nhiều nhất.
