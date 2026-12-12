@@ -339,6 +339,19 @@ function drawArrow(c, o) {
   c.closePath(); c.lineWidth = Math.max(1, o.lw * 0.5); c.fill(); c.stroke();
 }
 // Đường thẳng: mặc định nét đứt đỏ
+// Đường thẳng nối liền (ziczac) – Nam 12/12/2026: bắt đầu nét mới ở đầu mút nét có sẵn thì tự nối, các nét nối thành 1 nhóm (grp)
+const grpOf = (o) => (o && o.t === 'line' && o.grp) ? im().objects.filter((x) => x.t === 'line' && x.grp === o.grp) : (o ? [o] : []);
+function snapEnd(p, exclude) {
+  const tol = (IS_TOUCH ? 22 : 12) / S.view.s; let best = null, bd = tol;
+  for (const x of im()?.objects || []) if (x.t === 'line' && !x.dim && x !== exclude)
+    for (const [ex, ey] of [[x.x1, x.y1], [x.x2, x.y2]]) { const d = Math.hypot(p.x - ex, p.y - ey); if (d < bd) { bd = d; best = { x: ex, y: ey, o: x }; } }
+  return best;
+}
+function joinGrp(a, b) {                       // gộp nhóm của 2 nét
+  const ga = a.grp || (a.grp = a.id), gb = b.grp || b.id;
+  if (ga !== gb) for (const x of im().objects) if (x.t === 'line' && x.grp === gb) x.grp = ga;
+  b.grp = ga;
+}
 function drawLine(c, o) {
   c.strokeStyle = o.color; c.lineWidth = o.lw;
   if (o.dash) c.setLineDash([o.lw * 3, o.lw * 2.2]);
@@ -652,6 +665,7 @@ function beginGesture(q, e) {
     return { ...g, kind: 'pan', v0: { ...S.view } };
   }
   const sel = getObj(S.sel);
+  if (S.tool === 'line') { const sn = snapEnd(p); if (sn) return { ...g, kind: 'draw', snap: sn }; }   // chấm vào đầu nét có sẵn = vẽ tiếp nối liền
   if (sel) { const k = hitHandle(sel, q.x, q.y); if (k) return { ...g, kind: 'handle', k, orig: structuredClone(sel) }; }
   if (S.tool === 'pen' && S.eraser) return { ...g, kind: 'erase' };
   const h = topHit(p);
@@ -690,13 +704,15 @@ function moveGesture(g, q, e) {
         const n = g.obj.t === 'text' && g.obj.att && getObj(g.obj.att);   // kéo chữ gắn số = kéo cả số
         if (n && n.t === 'arrow') g.obj.free = true;                        // chữ gắn mũi tên: chỉ dời chữ, đầu mũi tên đứng yên
         else if (n) { g.obj = n; g.orig = structuredClone(n); }
+        if (g.obj.t === 'line' && g.obj.grp) g.grpO = grpOf(g.obj).filter((x) => x !== g.obj).map((x) => ({ o: x, a: structuredClone(x) }));
         if (g.obj.t === 'arrow') {                                           // kéo thân mũi tên: chữ đi cùng
           const tx = m.objects.find((x) => x.t === 'text' && x.att === g.obj.id);
           if (tx) g.txo = { o: tx, x: tx.x, y: tx.y };
         }
       }
       const o = g.obj, a = g.orig;
-      if (o.t === 'arrow' || o.t === 'line') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; if (g.txo) { g.txo.o.x = g.txo.x + dx; g.txo.o.y = g.txo.y + dy; } }
+      if (o.t === 'arrow' || o.t === 'line') { o.x1 = a.x1 + dx; o.y1 = a.y1 + dy; o.x2 = a.x2 + dx; o.y2 = a.y2 + dy; if (g.txo) { g.txo.o.x = g.txo.x + dx; g.txo.o.y = g.txo.y + dy; }
+        for (const { o: x, a: b } of g.grpO || []) { x.x1 = b.x1 + dx; x.y1 = b.y1 + dy; x.x2 = b.x2 + dx; x.y2 = b.y2 + dy; } }
       else if (o.t === 'pen') o.p = a.p.map((v, i) => (i % 2 ? v + dy : v + dx));
       else { o.x = a.x + dx; o.y = a.y + dy; }
       syncAtt(m);
@@ -713,6 +729,8 @@ function moveGesture(g, q, e) {
       if (first) {
         const o = newObj(S.tool === 'arrowtext' ? 'arrow' : S.tool === 'dim' ? 'line' : S.tool, g.p0);
         if (S.tool === 'dim') { o.dim = true; o.dash = false; }
+        if (g.snap) { const z = g.snap.o; o.x1 = o.x2 = g.snap.x; o.y1 = o.y2 = g.snap.y;
+          Object.assign(o, { color: z.color, lw: z.lw, wl: z.wl, dash: z.dash }); joinGrp(z, o); }
         m.objects.push(o); g.obj = o;
         if (S.tool !== 'pen') S.sel = o.id; else S.sel = null;
         S.selTap = false;
@@ -722,6 +740,7 @@ function moveGesture(g, q, e) {
       else if (o.t === 'line') {                      // giữ Shift: thẳng ngang / dọc / chéo 45°
         let x = p.x, y = p.y;
         if (e.shiftKey) { const a = Math.round(Math.atan2(y - o.y1, x - o.x1) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(x - o.x1, y - o.y1); x = o.x1 + l * Math.cos(a); y = o.y1 + l * Math.sin(a); }
+        if (!o.dim && !e.shiftKey) { const sn = snapEnd({ x, y }, o); if (sn) { x = sn.x; y = sn.y; g.snapEnd = sn.o; } else g.snapEnd = null; }
         o.x2 = x; o.y2 = y;
       }
       else if (o.t === 'rect') { o.w = p.x - o.x; o.h = p.y - o.y; }
@@ -777,6 +796,7 @@ function endGesture(g, cancelled) {
                  (o.t === 'rect' && (Math.abs(o.w) < 4 / S.view.s || Math.abs(o.h) < 4 / S.view.s));
     if (tiny) { m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; refresh(); return; }
     if (o.t === 'rect') normRectSk(o);
+    if (o.t === 'line' && g.snapEnd && getObj(g.snapEnd.id)) joinGrp(g.snapEnd, o);   // kéo tới đầu nét khác: nối luôn (khép kín hình)
     if (o.t === 'line' && o.dim && S.tool === 'dim') {   // dim: kéo xong là gõ số kích thước ngay giữa đường
       const t = newObj('text', { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 });
       Object.assign(t, { att: o.id, bg: '#ffffff', bgOpacity: 1, textOpacity: 1, align: 'center', color: o.color, bd: o.color });
@@ -862,6 +882,11 @@ function dragHandle(o, k, a, p, g) {
   if (!o) return;
   if (o.t === 'arrow' || o.t === 'line') {
     const tx = o.t === 'arrow' && im().objects.find((x) => x.t === 'text' && x.att === o.id);
+    if (o.t === 'line' && o.grp) {                 // nét trong đường ziczac: đỉnh chung đi cùng nhau
+      if (!g.co) { const ex = k === 'p1' ? [a.x1, a.y1] : [a.x2, a.y2], e2 = 0.5;
+        g.co = grpOf(o).filter((x) => x !== o).flatMap((x) => [['x1', 'y1'], ['x2', 'y2']].filter(([kx, ky]) => Math.abs(x[kx] - ex[0]) < e2 && Math.abs(x[ky] - ex[1]) < e2).map((kk) => [x, ...kk])); }
+      for (const [x, kx, ky] of g.co) { x[kx] = p.x; x[ky] = p.y; }
+    }
     if (k === 'p1') { o.x1 = p.x; o.y1 = p.y; if (tx) tx.free = false; }      // kéo đuôi: chữ đi theo đuôi
     else { o.x2 = p.x; o.y2 = p.y; }                                            // kéo đầu: chỉ đầu đổi chỗ
     return;
@@ -921,9 +946,15 @@ let editing = null;  // { id, before }
 function startEdit(o, before) {
   editing = { id: o.id, before };
   ta.value = o.text; ta.hidden = false;
-  placeTA(); ta.focus({ preventScroll: true });
+  placeTA(); focusTA();
   const n = ta.value.length; ta.setSelectionRange(n, n);
   refresh(); setTimeout(keepTAVisible, 350);
+}
+function focusTA() {                          // Nam 12/12: ô số dim không gõ được – ép lấy bàn phím về ô chữ
+  try { if (!document.hasFocus()) window.focus(); } catch {}
+  ta.focus({ preventScroll: true });
+  requestAnimationFrame(() => { if (editing && document.activeElement !== ta) ta.focus({ preventScroll: true }); });
+  setTimeout(() => { if (editing && document.activeElement !== ta) ta.focus({ preventScroll: true }); }, 60);
 }
 function placeTA() {
   const o = getObj(editing?.id); if (!o) return;
@@ -1100,7 +1131,9 @@ function applyProp(fn, opt = {}) {
   const { o, type } = ctxObj(); if (!type || type === 'crop') return;
   const before = opt.before || snap(im());
   fn(prefs[type], null); savePrefs();
-  if (o) { fn(null, o); if (!opt.noUndo) pushUndo(before); }
+  if (o) { fn(null, o);
+    if (o.t === 'line' && o.grp) for (const x of grpOf(o)) if (x !== o) Object.assign(x, { color: o.color, lw: o.lw, wl: o.wl, dash: o.dash });
+    if (!opt.noUndo) pushUndo(before); }
   if (!opt.noRender) renderOpts();
   draw(); if (editing) placeTA();
 }
@@ -1185,7 +1218,9 @@ function deleteSel() {
   const before = snap(m);
   if (o.dim) m.objects = m.objects.filter((x) => x.att !== o.id);   // xoá đường dim: xoá luôn số kích thước
   for (const x of m.objects) if (x.att === o.id) delete x.att;   // xoá số / mũi tên: chữ ở lại
-  m.objects.splice(m.objects.indexOf(o), 1); S.sel = null; pushUndo(before); refresh();
+  if (o.t === 'line' && o.grp) { const gs = new Set(grpOf(o)); m.objects = m.objects.filter((x) => !gs.has(x)); }   // xoá cả đường ziczac
+  else m.objects.splice(m.objects.indexOf(o), 1);
+  S.sel = null; pushUndo(before); refresh();
 }
 function clearAll() {
   const m = im(); if (!m.objects.length) return;
@@ -1500,6 +1535,14 @@ $('#ccText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ct
 document.addEventListener('keydown', (e) => {
   if (!im() || $('#editor').hidden) return;
   if (e.target === ta || e.target.isContentEditable || !$('#cc').hidden) return;
+  if (editing && !ta.hidden && !e.ctrlKey && !e.metaKey && !e.altKey) {     // đang gõ chữ mà bàn phím chưa vào ô → vẫn gõ vào ô
+    if (e.key === 'Escape') { e.preventDefault(); finishEdit(); return; }
+    if (e.key.length === 1 || e.key === 'Backspace') {
+      e.preventDefault(); ta.focus({ preventScroll: true });
+      ta.value = e.key === 'Backspace' ? ta.value.slice(0, -1) : ta.value + e.key;
+      ta.dispatchEvent(new Event('input')); return;
+    }
+  }
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
