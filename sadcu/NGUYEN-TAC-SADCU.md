@@ -13,6 +13,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 - Tự kiểm thử trước khi báo Nam:
   - `node --input-type=module --check < file.js`
   - Chạy Playwright (Chromium có sẵn), dùng `window.__sadcu` (doc, setTool, view, redraw…) để đặt hình và đổi toạ độ.
+- Mỗi lệnh, tính năng mới làm xong phải gửi Nam ảnh chụp ví dụ đã vẽ được (cả máy tính và điện thoại nếu khác nhau), kèm lúc báo PR. Chụp bằng Playwright, lưu vào `/mnt/project-files/sadcu/` rồi đính kèm (Nam chốt 12/12/2026).
 - Bản xem thử nằm ở artifact `6vTEcfQoUBr499UhKAxakw`. Mỗi lần sửa thì cập nhật các file đã đổi lên đó.
 
 ## Code
