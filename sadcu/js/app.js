@@ -774,7 +774,7 @@ const finishBtn = (f) => ({ t: 'Xong ✓', go: true, f });
 // ---------- Chọn ----------
 const dragRot = (s) => (e) => s.rk ? G.transform(e, 'rot', { c: s.base, t: s.rk * Q90 }) : e; // hình đang kéo đã bấm ↑ mấy lần
 function selTool() {
-  let st = null; // {mode:'grip'|'drag'|'box'|'pan', ...}
+  let st = null, pickPiv = false; // {mode:'grip'|'drag'|'box'|'pan', ...}
   let lastTap = { t: 0, id: null };
   const T = {
     btn: 'sel', grips: true,
@@ -785,7 +785,10 @@ function selTool() {
     prompt: () => {
       if (!sel.size) return ['', []];
       const unsel = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
-      const r90 = selEnts().some((e) => !e.lk) ? [{ t: 'Xoay 90°', f: () => { rotSel90(); redraw(); } }] : []; // như phím ↑ trên máy tính
+      if (pickPiv) return ['Chạm điểm quay (có bắt điểm), Esc là thôi', [{ t: 'Thôi', f: () => { pickPiv = false; refreshPrompt(); redraw(); } }]];
+      const pv = pivOf();
+      const r90 = selEnts().some((e) => !e.lk) ? [{ t: 'Xoay 90°', f: () => { rotSel90(); redraw(); } }, // như phím ↑ trên máy tính
+        pv ? { t: 'Điểm quay ✕', on: true, f: () => { rotPiv = null; refreshPrompt(); redraw(); } } : { t: 'Điểm quay', f: () => { pickPiv = true; refreshPrompt(); redraw(); } }] : [];
       const tail = [...r90, unsel];
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       if (one && !one.lk && (one.t === 'pl' || one.t === 'rect')) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
@@ -799,7 +802,9 @@ function selTool() {
       const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...tail]];
       return [`Đang chọn ${sel.size} đối tượng`, tail];
     },
+    endKey() { if (pickPiv) { pickPiv = false; return true; } return false; },
     down(sp, ev) {
+      if (pickPiv) { st = { mode: 'piv', sp }; return; }
       const g = hitGrip(sp);
       if (g) { st = { mode: 'grip', g, sp, orig: structuredClone(g.e), moved: false }; hotGrip = g; return; }
       const e = hitEnt(sp);
@@ -808,6 +813,7 @@ function selTool() {
       else st = { mode: 'box', sp, cur: sp };
     },
     move(sp, ev) {
+      if (pickPiv) { snapRes = snapAt(sp); redraw(); return; }
       if (!st) { const e = hitEnt(sp); if (e !== hover) { hover = e; redraw(); } return; }
       const moved = Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) > (ev.pointerType === 'touch' ? 9 : 4);
       if (st.mode === 'pan') {
@@ -833,6 +839,7 @@ function selTool() {
     up(sp, ev) {
       if (!st) return;
       const s = st; st = null; snapRes = null; hotGrip = null;
+      if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc Xoay 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
       if (s.mode === 'pan') {
         if (!s.moved) { if (!ev.shiftKey) { sel.clear(); updCtx(); refreshPrompt(); } }
         redraw(); return;
@@ -874,6 +881,7 @@ function selTool() {
       }
     },
     draw(c, V) {
+      { const pv = pivOf(); if (pv) { const q = toS(pv); c.save(); c.strokeStyle = '#ec4899'; c.lineWidth = 1.5; c.beginPath(); c.arc(q[0], q[1], 7, 0, 2 * Math.PI); c.moveTo(q[0] - 11, q[1]); c.lineTo(q[0] + 11, q[1]); c.moveTo(q[0], q[1] - 11); c.lineTo(q[0], q[1] + 11); c.stroke(); c.restore(); } } // điểm quay tự chọn
       if (st && st.mode === 'box' && st.cur) {
         const cross = st.cur[0] < st.sp[0];
         c.save(); c.fillStyle = cross ? 'rgba(34,197,94,.12)' : 'rgba(118,50,247,.12)'; c.strokeStyle = cross ? '#22c55e' : '#8b5cf6'; c.lineWidth = 1; c.setLineDash(cross ? [5, 4] : []);
@@ -3317,7 +3325,7 @@ function xformTool({ kind }) {
     kpLab: () => !base ? 'Điểm gốc x,y' : kind === 'rotate' ? 'Góc (độ)' : kind === 'scale' ? (byW ? 'Rộng mới (mm)' : 'Hệ số') : kind === 'mirror' ? 'Góc trục (độ)' : 'Khoảng dời',
     get base() { return m2p || base; },
     rot90() {
-      const c = base || (() => { const b = selBB(ents.map(pre)); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
+      const c = base || pivOf() || (() => { const b = selBB(ents.map(pre)); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
       if (kind === 'move' || kind === 'copy') { rots.push(c); return; }
       if (kind !== 'rotate') return;
       if (keep) { base = c; T.apply(add(c, dir(Q90))); return; } // xoay có copy: ra bản xoay 90°
@@ -3923,8 +3931,12 @@ function flipDoor(e, k) { const n = doorFlip(e, k); if (!n) return; snapshot(); 
 const doorQuarter = (e) => doorFlip(e, e.mx === -1 ? 'rot' : 'mir');
 // phím ↑ (hoặc chip Xoay 90°): xoay vùng chọn 90° ngược kim đồng hồ quanh tâm khung bao, mỗi lần một bước hoàn tác
 const Q90 = Math.PI / 2;
+// điểm quay tự chọn (chip "Điểm quay"): giữ cho tới khi đổi vùng chọn; không có thì quay quanh tâm khung bao
+let rotPiv = null; const selKey = () => [...sel].sort().join(',');
+const pivOf = () => rotPiv && rotPiv.k === selKey() ? rotPiv.p : null;
 function rotSel90(c0) {
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return false;
+  c0 = c0 || pivOf();
   const d = wallDoor(es);
   if (d) { if (doorBase(d) === 'cua-so') { toast('Cửa sổ đang nằm trong tường, kéo ra khỏi tường mới xoay được'); return false; } flipDoor(d, d.mx === -1 ? 'rot' : 'mir'); return true; }
   const bb = selBB(es), c = c0 || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
