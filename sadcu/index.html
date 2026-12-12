@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=65">
+<link rel="stylesheet" href="sadcu.css?v=66">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -107,7 +107,7 @@
   <button data-r="move" type="button" title="Giữ kéo để dời, chạm để Move theo điểm gốc" aria-label="Dời"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
   <button data-r="mp" type="button" title="Cọ lăn sơn: bôi thuộc tính hình này sang hình khác" aria-label="Bôi thuộc tính" hidden><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="14" height="6" rx="1.6"/><path d="M17.5 6.5h2.5v5.5h-8v3"/><rect x="10.5" y="15" width="3" height="6" rx="1"/></svg></button>
   <button data-r="hatch" type="button" title="Hatch: chéo, bê tông, đá, kính" aria-label="Hatch" hidden><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12 12 4M4 20 20 4M12 20l8-8"/></svg></button>
-  <button data-r="meet" type="button" title="Nối 2 line cho chạm nhau (fillet)" aria-label="Nối 2 line" hidden><svg viewBox="0 0 24 24"><path d="M8 20V5h9M8 12.5h7" stroke-width="2.6"/></svg></button>
+  <button data-r="meet" type="button" title="Nối 2 line cho chạm nhau ở góc, rồi bo cong hoặc vát góc" aria-label="Nối 2 line" hidden><svg viewBox="0 0 24 24"><path d="M8 20V5h9M8 12.5h7" stroke-width="2.6"/></svg></button>
   <button data-r="grp" type="button" title="Nhóm tạm" aria-label="Nhóm" hidden><svg viewBox="0 0 24 24"></svg></button>
   <button data-r="cp2" type="button" title="Copy: chạm điểm gốc rồi điểm đặt (bắt điểm, gióng)" aria-label="Copy tới chỗ" hidden><svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg></button>
   <button data-r="union" type="button" title="Gộp 2 hình thành 1" aria-label="Gộp hình" hidden><svg viewBox="0 0 24 24"><path d="M4 4h10v6h6v10H10v-6H4z"/></svg></button>
@@ -235,6 +235,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=65"></script>
+<script type="module" src="js/app.js?v=66"></script>
 </body>
 </html>
