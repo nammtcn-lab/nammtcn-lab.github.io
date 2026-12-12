@@ -1083,7 +1083,7 @@ function trimCuts(e, P, S) {
   if (P.closed && out.length > 1 && out[0] + N - out[out.length - 1] < 1e-7) out.pop();
   return P.closed ? out : out.filter((c) => c > 1e-7 && c < N - 1e-7);
 }
-// tính phương án cắt hình e tại điểm x: {keep:[khúc giữ lại], gone: khúc bị cắt} hoặc null nếu không có gì cắt qua
+// tính phương án cắt hình e tại điểm x: {keep:[khúc giữ lại], gone: khúc bị cắt}. Không nét nào cắt qua thì xoá cả hình
 function trimPlan(e, x) {
   const P = trimPath(e); if (!P) return null;
   const S = G.segsOfVerts(P.pts, P.closed), N = S.length; if (!N) return null;
@@ -1091,12 +1091,12 @@ function trimPlan(e, x) {
   const n = P.pts.length, f = Math.min(1, Math.max(0, bPar(P.pts[bi], P.pts[(bi + 1) % n], P.pts[bi][2] || 0, G.nearestOnSeg(x, S[bi])))), u = bi + f;
   const cuts = trimCuts(e, P, S);
   if (P.closed) {
-    if (cuts.length < 2) return null;
+    if (cuts.length < 2) return { P, keep: [], gone: pathPiece(P, 0, N) }; // không có gì cắt qua: xoá cả hình như Trim nhanh của AutoCAD
     let lo = null, hi = null; for (const c of cuts) { if (c < u - 1e-9) lo = c; else if (c > u + 1e-9 && hi == null) hi = c; }
     if (lo == null) lo = cuts[cuts.length - 1] - N; if (hi == null) hi = cuts[0] + N;
     return { P, keep: [pathPiece(P, hi, lo + N)], gone: pathPiece(P, lo, hi) };
   }
-  if (!cuts.length) return null;
+  if (!cuts.length) return { P, keep: [], gone: pathPiece(P, 0, N) };
   let lo = null, hi = null; for (const c of cuts) { if (c < u - 1e-9) lo = c; else if (c > u + 1e-9 && hi == null) hi = c; }
   const keep = []; if (lo != null) keep.push(pathPiece(P, 0, lo)); if (hi != null) keep.push(pathPiece(P, hi, N));
   return { P, keep, gone: pathPiece(P, lo == null ? 0 : lo, hi == null ? N : hi) };
@@ -1145,7 +1145,7 @@ function trimTool() {
   };
   const T = {
     btn: 'trim', endKeys: true, ownDbl: true, idle: () => false, grips: false,
-    prompt: () => [n ? `Đã cắt ${n} đoạn. Vuốt hoặc bấm tiếp, xong thì chạm chỗ trống` : 'Trim: vuốt ngón tay (hoặc kéo chuột) qua đoạn thừa, hoặc bấm vào nó, là cắt tới chỗ giao gần nhất', [finishBtn(() => setTool('sel'))]],
+    prompt: () => [n ? `Đã cắt ${n} đoạn. Chạm chỗ trống là xong` : 'Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao', [finishBtn(() => setTool('sel'))]],
     down(sp) { st = { sp, path: [toW(sp)], moved: false, snap: false }; prev = null; redraw(); },
     move(sp, ev) {
       if (!st) { if (ev && ev.pointerType === 'mouse') { const h = pickAt(sp); const pl = h && h.e ? trimPlan(h.e, h.x) : null; prev = pl ? pl.gone : null; redraw(); } return; }
@@ -1159,7 +1159,6 @@ function trimTool() {
         const h = pickAt(sp);
         if (!h) { setTool('sel'); return; } // chạm chỗ trống: thoát lệnh
         if (h.bad) { toast(h.bad.lk ? 'Nét này đang khoá' : 'Hình có hatch: bỏ hatch trước rồi mới cắt được'); return; }
-        if (!trimPlan(h.e, h.x)) { toast('Không có nét nào cắt qua nét này'); return; }
         snapshot(); doTrim(h.e, h.x); n++; afterChange();
         prev = null; refreshPrompt();
       }
