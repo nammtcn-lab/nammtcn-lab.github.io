@@ -278,6 +278,7 @@ function paint() {
   ctx.restore();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (S.crop) paintCrop(); else paintSelection();
+  paintSnap();
   if (editing) placeTA();
   placeDel(); placeSelDel();
 }
@@ -346,6 +347,39 @@ function snapEnd(p, exclude) {
   for (const x of im()?.objects || []) if (x.t === 'line' && !x.dim && x !== exclude)
     for (const [ex, ey] of [[x.x1, x.y1], [x.x2, x.y2]]) { const d = Math.hypot(p.x - ex, p.y - ey); if (d < bd) { bd = d; best = { x: ex, y: ey, o: x }; } }
   return best;
+}
+// Bắt điểm kiểu CAD (Nam 12/12/2026) cho Đường thẳng & Kích thước: đầu mút / góc → trung điểm → điểm trên nét.
+// Bật / tắt bằng nút nam châm trên bảng màu; máy tính giữ Alt để tạm tắt.
+let snapOn = (() => { try { return localStorage.getItem('qnote.snap') !== '0'; } catch { return true; } })();
+let snapMark = null;
+function segsOf(o) {
+  if (o.t === 'line' || o.t === 'arrow') return [[o.x1, o.y1, o.x2, o.y2]];
+  if (o.t === 'rect') { const P = rectPts(o); return P.map((a, i) => [...a, ...P[(i + 1) % 4]]); }
+  return [];
+}
+function snapPt(p, exclude, e) {
+  if (!snapOn || e?.altKey || !im()) return null;
+  const tol = (IS_TOUCH ? 22 : 12) / S.view.s, objs = im().objects.filter((o) => o !== exclude);
+  let best = null, bd = tol;
+  const take = (x, y, k, o, lim = bd) => { const d = Math.hypot(p.x - x, p.y - y); if (d < lim && d < bd) { bd = d; best = { x, y, k, o }; } };
+  for (const o of objs) { if (o.t === 'num') take(o.x, o.y, 'end', o); for (const g of segsOf(o)) { take(g[0], g[1], 'end', o); take(g[2], g[3], 'end', o); } }
+  if (best) return best;
+  for (const o of objs) for (const g of segsOf(o)) take((g[0] + g[2]) / 2, (g[1] + g[3]) / 2, 'mid', o);
+  if (best) return best;
+  for (const o of objs) for (const g of segsOf(o)) {
+    const vx = g[2] - g[0], vy = g[3] - g[1], L2 = vx * vx + vy * vy || 1, t = clamp(((p.x - g[0]) * vx + (p.y - g[1]) * vy) / L2, 0, 1);
+    take(g[0] + vx * t, g[1] + vy * t, 'on', o);
+  }
+  return best;
+}
+function paintSnap() {
+  if (!snapMark) return;
+  const q = toScr(snapMark.x, snapMark.y), r = 6;
+  ctx.save(); ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(22,163,74,.12)'; ctx.beginPath();
+  if (snapMark.k === 'end') ctx.rect(q.x - r, q.y - r, r * 2, r * 2);
+  else if (snapMark.k === 'mid') { ctx.moveTo(q.x, q.y - r * 1.2); ctx.lineTo(q.x + r * 1.1, q.y + r * 0.8); ctx.lineTo(q.x - r * 1.1, q.y + r * 0.8); ctx.closePath(); }
+  else { ctx.moveTo(q.x - r, q.y - r); ctx.lineTo(q.x + r, q.y - r); ctx.lineTo(q.x - r, q.y + r); ctx.lineTo(q.x + r, q.y + r); ctx.closePath(); }
+  ctx.fill(); ctx.stroke(); ctx.restore();
 }
 function joinGrp(a, b) {                       // gộp nhóm của 2 nét
   const ga = a.grp || (a.grp = a.id), gb = b.grp || b.id;
@@ -637,6 +671,10 @@ cv.addEventListener('pointerdown', (e) => {
   if (wasEditing) G.afterEdit = true;
 });
 cv.addEventListener('pointermove', (e) => {
+  if (!ptrs.size && e.pointerType === 'mouse' && (S.tool === 'line' || S.tool === 'dim') && !editing) {   // rê chuột: báo trước điểm sẽ bắt
+    const q = sxy(e), sp = snapPt(toImg(q.x, q.y), null, e);
+    if (sp?.x !== snapMark?.x || sp?.y !== snapMark?.y) { snapMark = sp; draw(); }
+  } else if (!ptrs.size && snapMark) { snapMark = null; draw(); }
   if (!ptrs.has(e.pointerId)) return;
   const q = sxy(e); ptrs.set(e.pointerId, q);
   if (pinch) return movePinch();
@@ -665,7 +703,11 @@ function beginGesture(q, e) {
     return { ...g, kind: 'pan', v0: { ...S.view } };
   }
   const sel = getObj(S.sel);
-  if (S.tool === 'line') { const sn = snapEnd(p); if (sn) return { ...g, kind: 'draw', snap: sn }; }   // chấm vào đầu nét có sẵn = vẽ tiếp nối liền
+  if (S.tool === 'line' || S.tool === 'dim') {            // bắt điểm: chấm vào điểm / nét có sẵn = vẽ từ đúng điểm đó
+    const sp = snapPt(p, null, e);
+    if (sp) { snapMark = sp; const join = S.tool === 'line' && sp.k === 'end' && sp.o.t === 'line' && !sp.o.dim;
+      return { ...g, kind: 'draw', p0: { x: sp.x, y: sp.y }, snap: join ? sp : null }; }
+  }
   if (sel) { const k = hitHandle(sel, q.x, q.y); if (k) return { ...g, kind: 'handle', k, orig: structuredClone(sel) }; }
   if (S.tool === 'pen' && S.eraser) return { ...g, kind: 'erase' };
   const h = topHit(p);
@@ -740,7 +782,9 @@ function moveGesture(g, q, e) {
       else if (o.t === 'line') {                      // giữ Shift: thẳng ngang / dọc / chéo 45°
         let x = p.x, y = p.y;
         if (e.shiftKey) { const a = Math.round(Math.atan2(y - o.y1, x - o.x1) / (Math.PI / 4)) * (Math.PI / 4), l = Math.hypot(x - o.x1, y - o.y1); x = o.x1 + l * Math.cos(a); y = o.y1 + l * Math.sin(a); }
-        if (!o.dim && !e.shiftKey) { const sn = snapEnd({ x, y }, o); if (sn) { x = sn.x; y = sn.y; g.snapEnd = sn.o; } else g.snapEnd = null; }
+        g.snapEnd = null; snapMark = null;
+        if (!e.shiftKey) { const sn = snapPt({ x, y }, o, e); if (sn) { x = sn.x; y = sn.y; snapMark = sn;
+          if (!o.dim && sn.k === 'end' && sn.o.t === 'line' && !sn.o.dim) g.snapEnd = sn.o; } }
         o.x2 = x; o.y2 = y;
       }
       else if (o.t === 'rect') { o.w = p.x - o.x; o.h = p.y - o.y; }
@@ -790,6 +834,7 @@ function endGesture(g, cancelled) {
     return;
   }
   // ---- kéo xong
+  snapMark = null;
   if (g.kind === 'draw') {
     const o = g.obj;
     const tiny = ((o.t === 'arrow' || o.t === 'line') && Math.hypot(o.x2 - o.x1, o.y2 - o.y1) < 6 / S.view.s) ||
@@ -1097,6 +1142,7 @@ function renderOpts() {
     r1 += '<span class="vsep"></span>' + [0, 1, 2].map((i) => `<button class="wbtn${i === wl ? ' on' : ''}" data-wl="${i}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join('');
   }
   if (type === 'pen' && !o) r1 += `<button class="ic sm${S.eraser ? ' on' : ''}" data-o="eraser" title="Tẩy nét bút">${IC.eraser}</button>`;
+  if (type === 'line') r1 += `<button class="dashbtn snapbtn${snapOn ? ' on' : ''}" data-o="snap" title="${snapOn ? 'Đang bật bắt điểm – chạm để tắt' : 'Đang tắt bắt điểm – chạm để bật'}"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>`;
   if (type === 'line' && !(S.tool === 'dim' && !o)) { const dsh = curVal(o, 'line', 'dash');       // nút hình nét: đứt ⇄ liền
     r1 += `<button class="dashbtn" data-o="dash" title="${dsh ? 'Đang nét đứt – chạm để đổi sang nét liền' : 'Đang nét liền – chạm để đổi sang nét đứt'}"><svg viewBox="0 0 24 24"><path d="M3 12h18"${dsh ? ' stroke-dasharray="4 3"' : ''}/></svg></button>`; }
   if (type === 'text' || type === 'rect') r1 += `<button class="more${S.more ? ' on' : ''}" data-o="more" title="Tuỳ chỉnh thêm">${S.more ? '▾' : '•••'}</button>`;
@@ -1184,6 +1230,8 @@ opts.addEventListener('click', (e) => {
     case 'eraser': S.eraser = !S.eraser; renderOpts(); break;
     case 'more': S.more = !S.more; renderOpts(); break;
     case 'filled': applyProp((p, ob) => { const t = p || ob; t.filled = !t.filled; }); if (!curVal(getObj(S.sel), 'rect', 'filled')) S.target = 'main'; renderOpts(); break;
+    case 'snap': snapOn = !snapOn; try { localStorage.setItem('qnote.snap', snapOn ? '1' : '0'); } catch {} snapMark = null;
+      toast(snapOn ? 'Bật bắt điểm: đầu mút, góc, trung điểm, điểm trên nét' : 'Đã tắt bắt điểm'); renderOpts(); draw(); break;
     case 'dash': applyProp((p, ob) => { const t = p || ob; t.dash = !t.dash; }); break;
     case 'rounded': applyProp((p, ob) => { const t = p || ob; t.rounded = !t.rounded; }); break;
     case 'align': {

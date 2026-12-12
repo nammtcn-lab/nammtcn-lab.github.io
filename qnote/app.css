@@ -596,3 +596,6 @@ body.is-touch #opts .grip { height: 26px; }
 .dn-copy { padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; }
 .dn-thanks { margin: 18px 0 0; font-size: 13px; color: #475569; line-height: 1.5; }
 #donate:not([hidden]) ~ #toast { z-index: 61; }
+/* nút bắt điểm (12/12/2026) */
+#opts .snapbtn svg { stroke-width: 2; stroke-linecap: round; }
+#opts .snapbtn.on { color: #16a34a; background: #e9f8ee; }
