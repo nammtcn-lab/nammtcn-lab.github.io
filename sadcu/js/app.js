@@ -2051,7 +2051,7 @@ function measureTool() {
       const ar = r.k === 'r' ? { k: 'r', w: AREA_WALL, n, a: r.area, bb: r.bb } : r.k === 'e' ? { k: 'e', id: r.id, n, a: r.area } : null;
       const t = { t: 'text', p: [at[0], at[1]], s: ar ? arText(ar) : (n ? n + '\n' : '') + fmtM2(r.area) + ' m²', h: SET.txt * SET.sc, a: 0, at: 'mc' };
       if (ar) t.ar = ar;
-      snapshot(); addEnt(t, 'text'); afterChange();
+      snapshot(); addEnt(t, 'text'); afterChange(); res = null; refreshPrompt(); redraw();
       toast(ar ? 'Đã ghi nhãn. Tường, hình đổi thì số m² tự đổi theo' : 'Đã ghi nhãn diện tích');
     });
   };
@@ -3545,5 +3545,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, setTool, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
+window.__sadcu = { doc: () => doc, afterChange, snapshot, setTool, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
