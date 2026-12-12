@@ -1,6 +1,7 @@
 // Bộ ký hiệu bản vẽ (theo mẫu ký hiệu Nam gửi): cao độ, trục, mũi tên, tag, ký hiệu mặt cắt / chi tiết, khung tên…
 // u = 1 mm giấy theo tỷ lệ bản vẽ (block tự to nhỏ theo 1/50, 1/100…). Chữ sửa được: e.s, nhiều chữ cách nhau bằng "|".
 // Kid có sf = tô đặc bằng màu nét (xuất DXF là HATCH SOLID); text có b = chữ đậm.
+import { cloudVerts } from './hinh.js';
 const TAU = Math.PI * 2;
 const L = (x0, y0, x1, y1, lt) => ({ t: 'line', a: [x0, y0], b: [x1, y1], ...(lt ? { lt } : {}) });
 const C = (x, y, r) => ({ t: 'circle', c: [x, y], r });
@@ -24,7 +25,7 @@ const goc = (r) => { const q = Math.SQRT2 * r; return [P([[-q, 0], tp(r, 3 * Q4)
 export const DEF = {
   'cao-do-tang': 'LEVEL 1|±0.000', 'cote-ffl': 'FFL|±0.000', 'cote-fcl': 'FCL', 'cao-do-tran': '300', 'cao-do-moc': '±0.000',
   'truc-doc': '1', 'truc-ngang': 'A', 'bong-truc': '1', 'cl': '', 'ghi-chu-vung': 'Notes',
-  'tag-tron': '01', 'tag-luc-giac': '01', 'tag-ghim': '01', 'tag-thoi': '01', 'tag-vuong': '01', 'tag-tam-giac': '01', 'tag-vien': '01', 'tag-luc-dai': '01', 'tag-bo-goc': '01',
+  'tag-tron': '01', 'tag-luc-giac': '01', 'tag-ghim': '01', 'tag-thoi': '01', 'tag-vuong': '01', 'tag-tam-giac': '01', 'tag-vien': '01', 'tag-luc-dai': '01', 'tag-bo-goc': '01', 'tag-rev': '1',
   'mc-mui': 'A|A.XX', 'mc-bon-huong': 'A.XX|1|2|3|4', 'mc-tron': 'A|A.XX', 'mc-co': '1', 'mc-tam-giac': '1|A.XX', 'mc-goc-trai': 'A|A.XX', 'mc-goc-phai': 'A|A.XX', 'mc-typ': '1|A.XX', 'mc-co-2': '1',
   'ten-trang': 'A|PAGE NAME 1|SCALE: 1/100', 'ten-chi-tiet': '1|A.69|DETAIL 1|NAME OF DETAIL', 'ten-ban-ve': 'DRAWING TITLE|MAIN TITLE', 'o-phong': 'ROOM|101|69.96',
   'ct-khung': '1|-',
@@ -65,6 +66,8 @@ export const KY_HIEU = {
   'tag-vien': (w, d, e) => { const u = e.u; return [Rc(-4.6 * u, -2.6 * u, 4.6 * u, 2.6 * u, false, 2.6 * u), T(0, 0, 2.2 * u, S(e, 'tag-vien')[0], 'mc')]; },
   'tag-luc-dai': (w, d, e) => { const u = e.u, a = 4.8 * u, b = 2.4 * u, c = 2.6 * u; return [P([[-a, 0], [-a + b, c], [a - b, c], [a, 0], [a - b, -c], [-a + b, -c]]), T(0, 0, 2.2 * u, S(e, 'tag-luc-dai')[0], 'mc')]; },
   'tag-bo-goc': (w, d, e) => { const u = e.u; return [Rc(-3.4 * u, -3 * u, 3.4 * u, 3 * u, false, 1.4 * u), T(0, 0, 2.2 * u, S(e, 'tag-bo-goc')[0], 'mc')]; },
+  'tag-rev': (w, d, e) => { const u = e.u, r = 3.6 * u; return [P(poly(3, r, Math.PI / 2)), T(0, -r * 0.12, 2.2 * u, S(e, 'tag-rev')[0], 'mc')]; }, // tam giác revision Δ1 (kèm đám mây ghi chú)
+  'dam-may': (w, d, e) => { const u = e.u; return [{ t: 'pl', cl: true, v: cloudVerts({ b: [[-12 * u, -7 * u], [12 * u, -7 * u], [12 * u, 7 * u], [-12 * u, 7 * u]], cl: 1, L: 5 * u }) }]; }, // hình mẫu trong thư viện: chạm là vào lệnh Đám mây
   // ký hiệu mặt cắt / mặt đứng / chi tiết
   'mc-mui': (w, d, e) => { const u = e.u, r = 5 * u, [a, b] = S(e, 'mc-mui'), q = Math.SQRT2 * r; return [...bub2(0, 0, r, a, b, u), giot(r, true), ...goc(r), L(-q, 0, -r, 0), L(r, 0, q + 16 * u, 0)]; },
   'mc-bon-huong': (w, d, e) => { const u = e.u, r = 5 * u, R = 5.6 * u, [m, n1, n2, n3, n4] = S(e, 'mc-bon-huong'), o = [C(0, 0, r), T(0, 0, 2.2 * u, m, 'mc')];
@@ -105,7 +108,7 @@ export const KY_HIEU_LIST = [
   ['cao-do-tran', 'Cao độ trần'], ['cao-do-moc', 'Cao độ có mốc'], ['truc-doc', 'Trục đứng'], ['truc-ngang', 'Trục ngang'], ['chi-huong', 'Tam giác chỉ'], ['cl', 'Đường tâm CL'],
   ['net-gay', 'Nét gãy'], ['mat-dat', 'Mặt đất'], ['mui-ten', 'Mũi tên'], ['mui-ten-cham', 'Mũi tên chấm'], ['mui-ten-2', 'Mũi tên 2 đầu'], ['cham-cham', 'Hai đầu chấm'],
   ['ucs', 'Trục toạ độ'], ['ghi-chu-vung', 'Ghi chú vùng'],
-  ['tag-tron', 'Tag tròn'], ['tag-luc-giac', 'Tag lục giác'], ['tag-ghim', 'Tag ghim'], ['tag-thoi', 'Tag thoi'], ['tag-vuong', 'Tag vuông'], ['tag-tam-giac', 'Tag tam giác'], ['tag-vien', 'Tag viên'], ['tag-luc-dai', 'Tag lục giác dài'], ['tag-bo-goc', 'Tag bo góc'],
+  ['tag-tron', 'Tag tròn'], ['tag-luc-giac', 'Tag lục giác'], ['tag-ghim', 'Tag ghim'], ['tag-thoi', 'Tag thoi'], ['tag-vuong', 'Tag vuông'], ['tag-tam-giac', 'Tag tam giác'], ['tag-vien', 'Tag viên'], ['tag-luc-dai', 'Tag lục giác dài'], ['tag-bo-goc', 'Tag bo góc'], ['dam-may', 'Đám mây ghi chú'], ['tag-rev', 'Tam giác revision'],
   ['mc-mui', 'Mặt cắt mũi'], ['mc-bon-huong', 'Mặt đứng 4 hướng'], ['mc-tron', 'Ký hiệu chi tiết'], ['mc-co', 'Cờ mặt cắt'], ['mc-tam-giac', 'Mặt cắt tam giác'], ['mc-goc-trai', 'Hướng nhìn tô đặc'], ['mc-goc-phai', 'Hướng nhìn nét'], ['mc-typ', 'Chi tiết TYP.'], ['mc-co-2', 'Cờ mặt cắt 2'],
   ['ten-trang', 'Tên trang'], ['ten-chi-tiet', 'Tên chi tiết'], ['ct-khung', 'Callout chi tiết'], ['ten-ban-ve', 'Khung tên bản vẽ'], ['o-phong', 'Ô tên phòng'],
 ];

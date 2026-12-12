@@ -1,7 +1,7 @@
 // SADCU · đọc và ghi DXF.
 // Ghi ra DXF AutoCAD 2000 (AC1015) có handle đầy đủ để AutoCAD, SketchUp, coicad đều mở được.
 import { ACI } from './bang-ma.js';
-import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf, twinIdx, splitRings } from './hinh.js';
+import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf, twinIdx, splitRings, isCloud, cloudXf } from './hinh.js';
 import { PAT, hatchName, hatchScale } from './hatch.js';
 import { stUnpack } from './thang.js';
 
@@ -122,7 +122,13 @@ export function readDxf(txt) {
           else if (c === 20 && cur) cur[1] = +val; else if (c === 42 && cur) cur[2] = +val;
         }
         const cl = (num(70) & 1) === 1;
-        out.push({ t: 'pl', ...base, cl, v: v.map((p) => { const q = P2(p[0], p[1]); return [q[0], q[1], fl ? -p[2] : p[2], 0]; }) });
+        const pe = { t: 'pl', ...base, cl, v: v.map((p) => { const q = P2(p[0], p[1]); return [q[0], q[1], fl ? -p[2] : p[2], 0]; }) };
+        const xi = depth ? -1 : g.findIndex((x) => x[0] === 1001 && String(x[1]).trim() === 'SADCU');
+        if (xi >= 0) { // đám mây SADCU lưu ra: lấy lại đường gốc
+          let js = ''; for (const x of g.slice(xi + 1)) { if (x[0] === 1001) break; if (x[0] === 1000) js += String(x[1]).trim(); }
+          if (js.startsWith('MAY:')) { try { const rv = JSON.parse(js.slice(4)); pe.rv = cloudXf(rv, (p) => P2(p[0], p[1]), fl ? 'mir' : 'x', k * s); } catch { /* hỏng thì là polyline thường */ } }
+        }
+        out.push(pe);
         break;
       }
       case 'CIRCLE': out.push({ t: 'circle', ...base, c: P2(num(10), num(20)), r: num(40) * k * s }); break;
@@ -519,6 +525,10 @@ export function writeDxf(doc, opts = {}) {
         for (const R of rings) {
           ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, R.length); w(70, s.closed ? 1 : 0); w(43, 0);
           for (const p of R) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+          if (rings.length === 1 && isCloud(e)) { // đám mây SADCU: giữ đường gốc trong XDATA, mở lại vẫn kéo nút được; AutoCAD thấy polyline cung bình thường
+            const r4 = (v) => Array.isArray(v) ? v.map(r4) : typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, r4(x)])) : v;
+            const js = 'MAY:' + JSON.stringify(r4(e.rv)); w(1001, 'SADCU'); for (let i = 0; i < js.length; i += 240) w(1000, js.slice(i, i + 240));
+          }
         }
         const hk = e.hatch || (e.fill === 'wall' ? 'ANSI31' : null);
         if (hk && s.closed) hatchOut(hk, e, s.pts, MS);

@@ -276,6 +276,8 @@ export function transform(e, kind, o) {
   switch (n.t) {
     case 'line': n.a = P(n.a); n.b = P(n.b); break;
     case 'pl':
+      if (n.rv && isCloud(e)) { n.rv = cloudXf(n.rv, P, kind, kind === 'scale' ? o.k : 1); n.v = cloudVerts(n.rv); break; } // đám mây: biến đổi đường gốc rồi chia cung lại
+      if (n.rv) delete n.rv;
       n.v = n.v.map((v) => { const p = P(v); return [p[0], p[1], kind === 'mir' ? -(v[2] || 0) : (v[2] || 0), (v[3] || 0) * (kind === 'scale' ? o.k : 1)]; });
       break;
     case 'rect':
@@ -420,4 +422,60 @@ export function distEntity(p, e) {
   const s = segsOf(e); let d = Infinity;
   for (const g of s) d = Math.min(d, distSeg(p, g));
   return d;
+}
+
+// ---------- đám mây ghi chú (REVCLOUD của AutoCAD) ----------
+// Đám mây là polyline có cung (bulge) nên lưu DXF ra LWPOLYLINE, mở AutoCAD thấy y vậy.
+// e.rv = { b: [[x,y,bulge]…] đường gốc, cl: kín, L: dài cung (mm bản vẽ), iv: đảo cung, rc: gốc là chữ nhật, ci: {c, r} gốc là đường tròn, f: vẽ tay }
+// Vẽ tay thì rải cung đều theo cả đường; còn lại rải theo từng cạnh cho đỉnh rơi đúng góc.
+export const CLOUD_BU = 0.55; // độ phồng mỗi cung (góc ở tâm khoảng 115°)
+export function cloudBase(rv) {
+  if (rv.ci) { const { c, r } = rv.ci; return { pts: [[c[0] + r, c[1], 1], [c[0] - r, c[1], 1]], closed: true }; }
+  return { pts: rv.b.map((p) => [p[0], p[1], p[2] || 0]), closed: !!rv.cl };
+}
+const segLen = (s) => s.k === 'L' ? dist(s.a, s.b) : s.r * (s.ccw ? normAng(s.a1 - s.a0) : normAng(s.a0 - s.a1));
+const segAt = (s, t) => { // điểm cách đầu đoạn một khoảng t
+  if (s.k === 'L') { const l = dist(s.a, s.b) || 1; return lerp(s.a, s.b, t / l); }
+  return add(s.c, mul(dir(s.a0 + (s.ccw ? 1 : -1) * t / s.r), s.r));
+};
+export function cloudVerts(rv) {
+  const { pts, closed } = cloudBase(rv);
+  const segs = segsOfVerts(pts, closed).filter((s) => segLen(s) > 1e-6);
+  const L = Math.max(rv.L || 100, 1e-3), out = [];
+  if (!segs.length) return [];
+  const tot = segs.reduce((a, s) => a + segLen(s), 0);
+  const cap = Math.max(1, Math.round(tot / L)) > 3000 ? tot / 3000 : L; // tối đa 3000 cung cho khỏi treo máy
+  if (rv.f) { // vẽ tay: rải đều theo cả đường
+    const n = Math.max(closed ? 3 : 1, Math.round(tot / cap)), st = tot / n; let i = 0, acc = 0;
+    for (let k = 0; k < (closed ? n : n + 1); k++) {
+      const t = k * st; while (i < segs.length - 1 && acc + segLen(segs[i]) < t - 1e-9) { acc += segLen(segs[i]); i++; }
+      out.push(segAt(segs[i], Math.min(t - acc, segLen(segs[i]))));
+    }
+  } else {
+    for (const s of segs) { const l = segLen(s), n = Math.max(1, Math.round(l / cap)); for (let k = 0; k < n; k++) out.push(segAt(s, l * k / n)); }
+    if (!closed) { const s = segs[segs.length - 1]; out.push(segAt(s, segLen(s))); }
+  }
+  let sg = 1;
+  if (closed) { let a = 0; for (let i = 0; i < out.length; i++) { const p = out[i], q = out[(i + 1) % out.length]; a += p[0] * q[1] - q[0] * p[1]; } sg = a >= 0 ? 1 : -1; } // cung luôn lồi ra ngoài
+  if (rv.iv) sg = -sg;
+  return out.map((p, i) => [p[0], p[1], !closed && i === out.length - 1 ? 0 : sg * CLOUD_BU, 0]);
+}
+// đám mây còn sống: nét polyline vẫn đúng như sinh ra từ đường gốc (Trim, bo góc… sửa nét thì thành polyline thường)
+const CLOUD_OK = new WeakMap();
+export function isCloud(e) {
+  if (!e || e.t !== 'pl' || !e.rv) return false;
+  if (CLOUD_OK.has(e) && CLOUD_OK.get(e).v === e.v) return CLOUD_OK.get(e).ok;
+  const g = cloudVerts(e.rv), v = e.v, tol = 1e-3 * Math.max(1, e.rv.L || 1);
+  let ok = g.length === v.length && !!e.cl === !!cloudBase(e.rv).closed;
+  if (ok) for (let i = 0; i < v.length && ok; i += Math.max(1, Math.floor(v.length / 7))) ok = dist(g[i], v[i]) < tol && Math.abs((g[i][2] || 0) - (v[i][2] || 0)) < 1e-6;
+  CLOUD_OK.set(e, { v: e.v, ok }); return ok;
+}
+// biến đổi đường gốc của đám mây (move, xoay, lật, scale, stretch) rồi sinh lại nét
+export function cloudXf(rv, P, kind, k = 1) {
+  const n = { ...rv };
+  if (rv.ci) n.ci = { c: P(rv.ci.c), r: rv.ci.r * k };
+  else n.b = rv.b.map((p) => { const q = P(p); return [q[0], q[1], kind === 'mir' ? -(p[2] || 0) : (p[2] || 0)]; });
+  if (kind === 'mir' && !rv.cl && !rv.ci) n.iv = !rv.iv; // đám mây hở: lật thì giữ cung về phía cũ
+  n.L = (rv.L || 100) * k;
+  return n;
 }
