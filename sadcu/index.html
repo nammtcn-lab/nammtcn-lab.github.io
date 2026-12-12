@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=64">
+<link rel="stylesheet" href="sadcu.css?v=65">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -70,6 +70,7 @@
   <button hidden data-cmd="mirror" title="Mirror (Mi)"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg><i>Mirror</i></button>
   <button data-cmd="offset" title="Offset (O)"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><i>Offset</i></button>
   <button data-cmd="scale" title="Scale (Sc)"><svg viewBox="0 0 24 24"><rect x="3.5" y="11" width="9.5" height="9.5"/><path d="M11 3.5h9.5V13M20.5 3.5 13 11"/></svg><i>Scale</i></button>
+  <button hidden data-cmd="array" title="Array (N): mảng hàng cột, mảng tròn, rải theo đường"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="5" height="5" rx="1"/><rect x="9.5" y="3.5" width="5" height="5" rx="1" stroke-dasharray="1.6 1.4"/><rect x="15.5" y="3.5" width="5" height="5" rx="1" stroke-dasharray="1.6 1.4"/><rect x="3.5" y="15.5" width="5" height="5" rx="1" stroke-dasharray="1.6 1.4"/><rect x="9.5" y="15.5" width="5" height="5" rx="1" stroke-dasharray="1.6 1.4"/><rect x="15.5" y="15.5" width="5" height="5" rx="1" stroke-dasharray="1.6 1.4"/></svg><i>Mảng</i></button>
   <button hidden data-cmd="explode" title="Explode (E): rã block, polyline, rectang thành nét đơn"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path d="M12 12l-2.5-2.5M12 12l2.5-2.5M12 12l2.5 2.5M12 12l-2.5 2.5" stroke-dasharray="1.5 1.5"/></svg><i>Rã</i></button>
   <button hidden data-cmd="join" title="Join (J): nối các nét chạm đầu mút thành một polyline"><svg viewBox="0 0 24 24"><path d="M3.5 18 9 7.5l6 9 5.5-10"/><circle cx="9" cy="7.5" r="1.8" fill="currentColor"/><circle cx="15" cy="16.5" r="1.8" fill="currentColor"/></svg><i>Nối</i></button>
   <span class="sep bool" hidden></span>
@@ -234,6 +235,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=64"></script>
+<script type="module" src="js/app.js?v=65"></script>
 </body>
 </html>

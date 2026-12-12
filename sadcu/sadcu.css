@@ -307,6 +307,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .tools { gap: 1px; }
   .tools button { width: 28px; min-width: 28px; height: 38px; }
   .tools .sep { margin: 0 1px; }
+  .ctx button { min-width: 37px; padding: 0 1px; } /* thêm nút Mảng: vẫn vừa một hàng */
+  .ctx .sep { margin: 0 1px; }
 }
 @media (max-width: 380px) { .tools button { width: 27px; min-width: 27px; } .tools .sep { margin: 0; } }
 

@@ -619,7 +619,7 @@ const prompt = (text, chips) => {
 };
 // ---------- From: lấy điểm lệch từ một điểm mốc (như lệnh from của CAD) ----------
 let fromSt = null, forcePt = null, lastSp = null;
-const fromOK = () => !!(tool && tool.num && (tool.btn !== 'sel' || 'base' in tool));
+const fromOK = () => !!(tool && tool.num && tool.btn !== 'array' && (tool.btn !== 'sel' || 'base' in tool));
 function startFrom() { if (!fromOK()) { toast('From dùng khi đang vẽ hoặc Move, Copy'); return; } fromSt = { ref: null }; refreshPrompt(); redraw(); }
 function cancelFrom() { fromSt = null; refreshPrompt(); redraw(); }
 function feedPoint(pt) {
@@ -1977,6 +1977,236 @@ function xformTool({ kind }) {
   return T;
 }
 
+// ---------- Array: mảng hàng cột, tròn, theo đường ----------
+// đường để rải theo: tổng dài + hàm lấy điểm và hướng tiếp tuyến tại khoảng s tính từ đầu đường
+function arrPathOf(e) {
+  const P = trimPath(e); if (!P) return null;
+  const n = P.pts.length, N = P.closed ? n : n - 1, segs = []; let L = 0;
+  for (let i = 0; i < N; i++) {
+    const p = P.pts[i], q = P.pts[(i + 1) % n], b = p[2] || 0;
+    const l = b ? G.bulgeArc(p, q, b).r * Math.abs(4 * Math.atan(b)) : dist(p, q); if (!(l > 1e-9)) continue;
+    segs.push({ p, q, b, l, s0: L }); L += l;
+  }
+  if (!segs.length) return null;
+  const at = (s) => {
+    s = Math.max(0, Math.min(L, s)); let g = segs[segs.length - 1]; for (const x of segs) if (s <= x.s0 + x.l + 1e-9) { g = x; break; }
+    const f = Math.max(0, Math.min(1, (s - g.s0) / g.l));
+    if (!g.b) return { p: G.lerp(g.p, g.q, f), t: ang(sub(g.q, g.p)) };
+    const A = G.bulgeArc(g.p, g.q, g.b), th = A.a0 + f * 4 * Math.atan(g.b);
+    return { p: add(A.c, mul(dir(th), A.r)), t: th + Math.sign(g.b) * Math.PI / 2 };
+  };
+  return { L, at, closed: P.closed };
+}
+const ARR_MAX = 1000, ARR_ENTS = 20000; // giới hạn số bản cho khỏi treo máy
+function arrayTool() {
+  const ents = selEnts().filter((e) => !e.lk); if (!ents.length) return null;
+  const bb = selBB(ents), w = bb[2] - bb[0], h = bb[3] - bb[1], ctr = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  const r10 = (v) => Math.max(10, Math.ceil(v / 10) * 10);
+  let mem = {}; try { mem = JSON.parse(LS.getItem('sadcu-arr') || '{}') || {}; } catch { mem = {}; }
+  const A = Object.assign({ mode: 'rect', even: false, pn: 6, pa: 360, prot: true, qn: 5, qeven: true, qrot: true }, mem);
+  A.nc = 4; A.nr = 1; A.dx = r10(w); A.dy = r10(h); A.qd = r10(Math.max(w, h)); A.pc = null; A.P = null; A.pathId = null; A.qbase = null;
+  const FIELD0 = { rect: 'nc', polar: 'pn', path: 'qn' };
+  let field = FIELD0[A.mode], st = null, hot = null, done = false, aborted = false, pickBase = false;
+  const remember = () => { const o = {}; for (const k of ['mode', 'even', 'pn', 'pa', 'prot', 'qn', 'qeven', 'qrot']) o[k] = A[k]; LS.setItem('sadcu-arr', JSON.stringify(o)); };
+  const maxN = () => Math.max(1, Math.min(ARR_MAX, Math.floor(ARR_ENTS / ents.length)));
+  const capN = (n, k) => { const m = k ? Math.floor(maxN() / k) : maxN(); if (n > m) { toast(`Nhiều quá, tối đa ${m} bản`); return Math.max(1, m); } return n; };
+  const fullCircle = () => Math.abs(A.pa) >= 359.999;
+  const pStep = () => (fullCircle() ? Math.sign(A.pa) * 360 / A.pn : A.pn > 1 ? A.pa / (A.pn - 1) : 0) * Math.PI / 180;
+  const pathS = () => {
+    if (!A.P) return []; const L = A.P.L, out = [];
+    if (A.qeven) { const n = A.qn; for (let k = 0; k < n; k++) out.push(n < 2 ? 0 : A.P.closed ? k * L / n : k * L / (n - 1)); }
+    else { const n = Math.min(maxN(), Math.floor(L / A.qd + 1e-9) + 1); for (let k = 0; k < n; k++) out.push(k * A.qd); }
+    return out;
+  };
+  // mỗi bản là một chuỗi phép biến đổi; bản 0 của lưới, tròn là hình gốc (không đổi)
+  const places = () => {
+    const out = [];
+    if (A.mode === 'rect') { for (let j = 0; j < A.nr; j++) for (let i = 0; i < A.nc; i++) out.push(i || j ? [['move', { d: [i * A.dx, j * A.dy] }]] : []); }
+    else if (A.mode === 'polar') { if (!A.pc) return out; const s = pStep(); for (let k = 0; k < A.pn; k++) { const t = k * s; out.push(!k ? [] : A.prot ? [['rot', { c: A.pc, t }]] : [['move', { d: sub(rotP(ctr, A.pc, t), ctr) }]]); } }
+    else if (A.P) { const b = A.qbase || ctr, a0 = A.P.at(0).t; for (const s of pathS()) { const q = A.P.at(s), ops = []; if (A.qrot && Math.abs(q.t - a0) > 1e-9) ops.push(['rot', { c: b, t: q.t - a0 }]); ops.push(['move', { d: sub(q.p, b) }]); out.push(ops); } }
+    return out;
+  };
+  const xf = (e, ops) => ops.reduce((x, [k, o]) => G.transform(x, k, o), e);
+  const setHide = () => { hide.clear(); if (A.mode === 'path' && A.P) for (const e of ents) hide.add(e.id); };
+  const setMode = (m) => { A.mode = m; field = FIELD0[m]; pickBase = false; setHide(); remember(); refreshPrompt(); redraw(); };
+  const commit = () => {
+    if (done) return; done = true; hide.clear();
+    const pl = places(); if (pl.length < 2 && !(A.mode === 'path' && pl.length)) { toast('Chưa có bản nào, lệnh Mảng không tạo gì'); return; }
+    snapshot(); const gid = (Date.now() % 1e9) + Math.floor(Math.random() * 1e3), ids = [];
+    pl.forEach((ops, k) => {
+      for (const e of ents) {
+        const n = ops.length ? xf(e, ops) : { ...e }; n.gid = gid;
+        if (k === 0) { replaceEnt(e, n); ids.push(e.id); } else { delete n.id; delete n.lk; addEnt(n); ids.push(n.id); }
+      }
+    });
+    remember(); sel = new Set(ids); afterChange();
+    toast(`Mảng ${pl.length} bản, đã nhóm lại: chạm 1 bản là chọn cả mảng`);
+  };
+  const finish = () => { commit(); setTool('sel'); };
+  // nút kéo trên hình: vuông = khoảng cách, tam giác = thêm bớt bản, tâm mảng tròn
+  const grips = () => {
+    const out = [];
+    if (A.mode === 'rect') {
+      if (A.nc > 1 && !A.even) out.push({ k: 'cs', p: [ctr[0] + A.dx, ctr[1]] });
+      if (A.nr > 1 && !A.even) out.push({ k: 'rs', p: [ctr[0], ctr[1] + A.dy] });
+      const sx = A.dx >= 0 ? 1 : -1, sy = A.dy >= 0 ? 1 : -1;
+      out.push({ k: 'cn', p: [(sx > 0 ? bb[2] : bb[0]) + (A.nc - 1) * A.dx, ctr[1]], u: [sx, 0] });
+      out.push({ k: 'rn', p: [ctr[0], (sy > 0 ? bb[3] : bb[1]) + (A.nr - 1) * A.dy], u: [0, sy] });
+    } else if (A.mode === 'polar' && A.pc) {
+      out.push({ k: 'pc', p: A.pc });
+      if (A.pn > 1 && dist(ctr, A.pc) > 1e-6) { const t = (A.pn - 1) * pStep(), p = rotP(ctr, A.pc, t), r = sub(p, A.pc); out.push({ k: 'pa', p, u: norm(perp(r)), ccw: pStep() >= 0 }); }
+    }
+    return out;
+  };
+  const gripS = (g) => { const s = toS(g.p); if (!g.u) return s; const u = g.ccw === false ? mul(g.u, -1) : g.u; return [s[0] + u[0] * 14, s[1] - u[1] * 14]; };
+  const hitG = (sp) => { const tol = tolPx() + 4; let best = null, bd = tol; for (const g of grips()) { const s = gripS(g), d = Math.hypot(s[0] - sp[0], s[1] - sp[1]); if (d < bd) { bd = d; best = g; } } return best; };
+  const exact = (r) => !!(r.k && r.k !== 'trk' && r.k !== 'nea');
+  const rnd = (v, r) => (exact(r) ? Math.round(v * 10) / 10 : Math.round(v / 5) * 5);
+  const dragTo = (g, sp) => {
+    const base = g.k === 'pc' ? null : g.k === 'pa' ? A.pc : ctr;
+    const r = snapAt(sp, base); snapRes = r; const p = r.p;
+    if (g.k === 'cs') { const v = rnd(p[0] - ctr[0], r); if (Math.abs(v) >= 1) A.dx = v; }
+    else if (g.k === 'rs') { const v = rnd(p[1] - ctr[1], r); if (Math.abs(v) >= 1) A.dy = v; }
+    else if (g.k === 'cn' || g.k === 'rn') {
+      const i = g.k === 'cn' ? 0 : 1, nk = g.k === 'cn' ? 'nc' : 'nr', dk = i ? 'dy' : 'dx', lo = bb[i], hi = bb[i + 2], x = p[i];
+      if (A.even) { // chia đều: giữ số bản, kéo đổi tổng dài
+        const n = Math.max(2, A[nk]); A[nk] = n;
+        let d = (x - hi) / (n - 1); if (d < 0) d = Math.min(-1, (x - lo) / (n - 1));
+        A[dk] = rnd(d * (n - 1), r) / (n - 1) || A[dk];
+      } else {
+        const sp0 = Math.abs(A[dk]) || 1; let sgn = Math.sign(A[dk]) || 1;
+        if (x > hi + sp0 / 2) sgn = 1; else if (x < lo - sp0 / 2) sgn = -1;
+        const edge = sgn > 0 ? hi : lo, n = Math.max(1, Math.round((x - edge) / (sgn * sp0)) + 1);
+        A[dk] = sgn * sp0; A[nk] = capN(n, i ? A.nc : A.nr);
+      }
+    } else if (g.k === 'pc') A.pc = p;
+    else if (g.k === 'pa') {
+      let a = G.normAng(ang(sub(p, A.pc)) - ang(sub(ctr, A.pc))) * 180 / Math.PI;
+      if (!exact(r) && SET.rstep > 0) a = Math.round(a / SET.rstep) * SET.rstep;
+      if (A.pa < 0 && a > 0) a -= 360; // đang rải ngược chiều kim đồng hồ thì giữ chiều đó
+      A.pa = Math.abs(a) < 1 || Math.abs(a) > 359 ? (A.pa < 0 ? -360 : 360) : Math.round(a * 10) / 10;
+    }
+    refreshPrompt(); redraw();
+  };
+  const chip = (t, k) => ({ t, on: field === k, f: () => { field = k; refreshPrompt(); } });
+  const T = {
+    btn: 'array', num: true, endKeys: true, ownDbl: true, grips: false,
+    get base() { return A.mode === 'polar' ? A.pc : null; },
+    kpLab: () => ({ nc: 'Số cột', nr: 'Số hàng', dx: A.even ? 'Dài tổng (mm)' : 'Cách cột (mm)', dy: A.even ? 'Cao tổng (mm)' : 'Cách hàng (mm)', pn: 'Số bản', pa: 'Góc rải (độ)', qn: 'Số bản', qd: 'Khoảng cách (mm)' })[field] || 'Nhập số',
+    prompt: () => {
+      const modes = [{ t: 'Lưới', on: A.mode === 'rect', f: () => setMode('rect') }, { t: 'Tròn', on: A.mode === 'polar', f: () => setMode('polar') }, { t: 'Theo đường', on: A.mode === 'path', f: () => setMode('path') }];
+      const end = [{ t: 'Huỷ', f: () => { aborted = true; setTool('sel'); } }, finishBtn(finish)];
+      if (A.mode === 'rect') {
+        const L = (n, d, s) => fmtNum(Math.abs(d) * Math.max(0, n - 1) + s); // chia đều: tính từ mép bản đầu tới mép bản cuối
+        return [`Mảng ${A.nc} cột × ${A.nr} hàng. Kéo nút vuông đổi khoảng cách, nút tam giác thêm bớt bản, hoặc chọn ô rồi gõ số`,
+          [...modes, chip(`${A.nc} cột`, 'nc'), chip(`${A.nr} hàng`, 'nr'), chip(A.even ? `↔ dài ${L(A.nc, A.dx, w)}` : `↔ ${fmtNum(A.dx)}`, 'dx'), chip(A.even ? `↕ cao ${L(A.nr, A.dy, h)}` : `↕ ${fmtNum(A.dy)}`, 'dy'),
+            { t: 'Chia đều', on: A.even, f: () => { A.even = !A.even; if (A.even && field === 'nc' && A.nc < 2) A.nc = 2; remember(); refreshPrompt(); redraw(); } }, ...end]];
+      }
+      if (A.mode === 'polar') {
+        if (!A.pc) return ['Mảng tròn: chạm tâm (bắt tâm bàn tròn, cột…)', [...modes, ...end]];
+        return [`Mảng tròn ${A.pn} bản trong ${fmtNum(Math.abs(A.pa))}°. Kéo tam giác đổi góc rải, hoặc gõ số`,
+          [...modes, chip(`${A.pn} bản`, 'pn'), chip(`Góc ${fmtNum(A.pa)}°`, 'pa'), { t: 'Xoay theo', on: A.prot, f: () => { A.prot = !A.prot; remember(); refreshPrompt(); redraw(); } },
+            { t: 'Đảo chiều', f: () => { A.pa = -A.pa; refreshPrompt(); redraw(); } }, { t: 'Đổi tâm', f: () => { A.pc = null; refreshPrompt(); redraw(); } }, ...end]];
+      }
+      if (pickBase) return ['Chạm điểm gốc của hình (điểm này sẽ nằm trên đường)', [...modes, { t: 'Thôi', f: () => { pickBase = false; refreshPrompt(); } }, ...end]];
+      if (!A.P) return ['Mảng theo đường: chạm line, polyline, arc hoặc circle làm đường rải', [...modes, ...end]];
+      const n = pathS().length;
+      return [`Rải ${n} bản dọc đường dài ${fmtNum(A.P.L)}. Gõ số bản, hoặc tắt Chia đều để gõ khoảng cách`,
+        [...modes, { t: 'Chia đều', on: A.qeven, f: () => { A.qeven = !A.qeven; field = A.qeven ? 'qn' : 'qd'; remember(); refreshPrompt(); redraw(); } },
+          A.qeven ? chip(`${A.qn} bản`, 'qn') : chip(`Cách ${fmtNum(A.qd)}`, 'qd'), { t: 'Xoay theo', on: A.qrot, f: () => { A.qrot = !A.qrot; remember(); refreshPrompt(); redraw(); } },
+          { t: 'Điểm gốc', f: () => { pickBase = true; refreshPrompt(); } }, { t: 'Đổi đường', f: () => { A.P = null; A.pathId = null; setHide(); refreshPrompt(); redraw(); } }, ...end]];
+    },
+    down(sp) { const g = hitG(sp); st = g ? { k: 'grip', g, sp } : { k: 'tap', sp }; hot = g; redraw(); },
+    move(sp, ev) {
+      if (st && st.k === 'grip') { dragTo(st.g, sp); return; }
+      if (st) { if (Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) > (ev && ev.pointerType === 'touch' ? 9 : 5)) st.moved = true; return; }
+      if (ev && ev.pointerType === 'touch') return;
+      const g = hitG(sp); if (g !== hot && (!g || !hot || g.k !== hot.k)) { hot = g; redraw(); }
+      if ((A.mode === 'polar' && !A.pc) || pickBase) { snapRes = snapAt(sp); redraw(); }
+      else if (A.mode === 'path' && !A.P) { const e = hitEnt(sp); hover = e && TRIM_T.includes(e.t) && !sel.has(e.id) ? e : null; redraw(); }
+      else if (snapRes) { snapRes = null; redraw(); }
+    },
+    up(sp) {
+      const s = st; st = null; hot = null; snapRes = null; if (!s) return;
+      if (s.k === 'grip') { redraw(); return; }
+      if (s.moved) return;
+      if (A.mode === 'polar' && !A.pc) { A.pc = snapAt(sp).p; field = 'pn'; }
+      else if (pickBase) { A.qbase = snapAt(sp).p; pickBase = false; }
+      else if (A.mode === 'path' && !A.P) {
+        const e = hitEnt(sp);
+        if (!e) { toast('Chạm vào một nét làm đường rải'); return; }
+        if (sel.has(e.id) || !TRIM_T.includes(e.t)) { toast('Đường rải phải là line, polyline, arc hoặc circle, không nằm trong hình đang chọn'); return; }
+        A.P = arrPathOf(e); A.pathId = e.id; hover = null; if (!A.P) { toast('Nét này ngắn quá'); return; } setHide(); field = A.qeven ? 'qn' : 'qd';
+      } else { finish(); return; } // chạm chỗ trống: chốt mảng, về lệnh chọn
+      refreshPrompt(); redraw();
+    },
+    number(str) {
+      const parts = String(str).split(',').map((s) => Number(s.trim()));
+      if (!parts.length || parts.some((v) => !isFinite(v))) return false;
+      const int = (v) => Math.round(v);
+      if (A.mode === 'rect') {
+        if (parts.length === 2) {
+          if (field === 'nc' || field === 'nr') { if (!(parts[0] >= 1 && parts[1] >= 1)) return false; A.nc = capN(int(parts[0])); A.nr = capN(int(parts[1]), A.nc); }
+          else { if (!parts[0] || !parts[1]) return false; A.even = false; A.dx = parts[0]; A.dy = parts[1]; }
+        } else {
+          const v = parts[0];
+          if (field === 'nc' || field === 'nr') {
+            if (!(v >= 1)) return false; const k = field, dk = k === 'nc' ? 'dx' : 'dy', Lold = A[dk] * (A[k] - 1);
+            A[k] = capN(int(v), k === 'nc' ? A.nr : A.nc); if (A.even && A[k] > 1 && Lold) A[dk] = Lold / (A[k] - 1); // chia đều: giữ tổng dài
+          } else {
+            if (!v) return false;
+            let k = field; if (kpDir) k = kpDir[0] ? 'dx' : 'dy';
+            const sg = kpDir ? (kpDir[0] || kpDir[1]) * Math.sign(v) : Math.sign(v) * (Math.sign(A[k]) || 1), a = Math.abs(v);
+            const n = k === 'dx' ? A.nc : A.nr;
+            const sz = k === 'dx' ? w : h;
+            if (A.even && n > 1 && !kpDir) { if (a <= sz) return false; A[k] = sg * (a - sz) / (n - 1); } else A[k] = sg * a; // chia đều: gõ tổng dài từ mép đầu tới mép cuối
+            if (kpDir && n < 2) { if (k === 'dx') A.nc = 2; else A.nr = 2; }
+          }
+        }
+      } else if (A.mode === 'polar') {
+        if (!A.pc) { const v = parseVec(str); if (!v || !v.abs) return false; A.pc = v.abs; field = 'pn'; refreshPrompt(); redraw(); return true; }
+        if (parts.length === 2) { if (!(parts[0] >= 2) || !parts[1]) return false; A.pn = capN(int(parts[0])); A.pa = Math.max(-360, Math.min(360, parts[1])); }
+        else if (field === 'pn') { if (!(parts[0] >= 2)) return false; A.pn = capN(int(parts[0])); }
+        else { if (!parts[0]) return false; A.pa = Math.max(-360, Math.min(360, parts[0])); }
+      } else {
+        if (!A.P || parts.length !== 1) return false; const v = parts[0];
+        if (field === 'qd') { if (!(v > 0)) return false; A.qd = v; A.qeven = false; }
+        else { if (!(v >= 1)) return false; A.qn = capN(int(v)); A.qeven = true; }
+      }
+      remember(); refreshPrompt(); redraw(); return true;
+    },
+    finish,
+    undoStep() {
+      if (pickBase) pickBase = false;
+      else if (A.mode === 'path' && A.P) { A.P = null; A.pathId = null; setHide(); }
+      else if (A.mode === 'polar' && A.pc) A.pc = null;
+      else { aborted = true; setTool('sel'); return true; }
+      refreshPrompt(); return true;
+    },
+    cancelPress() { st = null; redraw(); },
+    cancel() { st = null; }, // Esc, Space, chuột phải: về lệnh chọn, end() sẽ chốt mảng
+    end() { if (!done && !aborted) commit(); hide.clear(); hover = null; },
+    draw(c, V) {
+      if (A.mode === 'path' && A.pathId) { const pe = byId(A.pathId); if (pe) drawEnt(c, V, pe, { color: C_GUIDE(), extra: 1.5 }); }
+      if (A.mode === 'polar' && A.pc) { const s = toS(A.pc); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1.2; c.beginPath(); c.moveTo(s[0] - 9, s[1]); c.lineTo(s[0] + 9, s[1]); c.moveTo(s[0], s[1] - 9); c.lineTo(s[0], s[1] + 9); c.stroke(); c.setLineDash([4, 4]); const r = dist(ctr, A.pc) * view.z; if (r > 2) { c.beginPath(); c.arc(s[0], s[1], r, 0, G.TAU); c.stroke(); } c.restore(); }
+      const pl = places();
+      pl.forEach((ops, k) => { if (!ops.length) return; for (const e of ents) drawEnt(c, V, xf(e, ops), { color: k === 0 ? C_SEL() : C_PRE() }); });
+      if (A.mode === 'path' && A.qbase) { const s = toS(A.qbase); c.save(); c.fillStyle = C_GUIDE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); c.restore(); }
+      const big = lastPT === 'touch' ? 7 : 5.5;
+      for (const g of grips()) {
+        const s = gripS(g); const on = (hot && hot.k === g.k) || (st && st.g && st.g.k === g.k);
+        c.save(); c.lineWidth = 1.5; c.strokeStyle = '#fff'; c.fillStyle = on ? '#ef4444' : g.u ? '#F44BCC' : '#3b82f6'; c.beginPath();
+        if (g.u) { const u0 = g.ccw === false ? mul(g.u, -1) : g.u, u = [u0[0], -u0[1]], n = [-u[1], u[0]], r = big + 3; c.moveTo(s[0] + u[0] * r, s[1] + u[1] * r); c.lineTo(s[0] - u[0] * r * 0.6 + n[0] * r, s[1] - u[1] * r * 0.6 + n[1] * r); c.lineTo(s[0] - u[0] * r * 0.6 - n[0] * r, s[1] - u[1] * r * 0.6 - n[1] * r); c.closePath(); }
+        else c.rect(s[0] - big, s[1] - big, big * 2, big * 2);
+        c.fill(); c.stroke(); c.restore();
+      }
+      if (st && st.g) { const s = toS(st.g.p); label(c, s[0] + 46, s[1] - 30, A.mode === 'polar' ? `${A.pn} bản · ${fmtNum(A.pa)}°` : `${A.nc} × ${A.nr} · ↔ ${fmtNum(A.dx)} · ↕ ${fmtNum(A.dy)}`); }
+    },
+  };
+  setHide();
+  return T;
+}
+
 // ---------- offset ----------
 function offsetTool() {
   const ents = selEnts().filter((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
@@ -2288,7 +2518,7 @@ function drawRingDrag(c, V) {
 
 const TOOLS = {
   mprop: mpropTool, dimcut: dimCutTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool,
-  xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool,
+  xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
@@ -2349,6 +2579,7 @@ function updCtx() {
     for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !bOk;
     $('ctx').querySelector('[data-cmd="offset"]').hidden = es.length !== 1; // nhiều vật: bỏ offset
     $('ctx').querySelector('[data-cmd="explode"]').hidden = lk || !es.some(canExplode);
+    $('ctx').querySelector('[data-cmd="array"]').hidden = lk;
     $('ctx').querySelector('[data-cmd="join"]').hidden = lk || es.length < 2 || !canJoin(es);
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
     $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
@@ -2545,6 +2776,7 @@ $('ctx').addEventListener('click', (ev) => {
   if (c === 'ltype') { ltPick(b); return; }
   if (c === 'layer') { openPop('pLop', $('bLop'), true); return; }
   if (c === 'offset') { setTool('offset'); return; }
+  if (c === 'array') { setTool('array'); return; }
   setTool('xf', { kind: c });
 });
 
@@ -2554,7 +2786,7 @@ function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'aut
 function updKeypad() {
   const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
   $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on);
-  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : 'mm') : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao/.test(lab) ? '' : 'mm'; }
+  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : 'mm') : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) ? '' : 'mm'; }
 }
 function kpKey(k) {
   if (k === 'bs') kpBuf = kpBuf.slice(0, -1);
@@ -2723,7 +2955,7 @@ document.addEventListener('keydown', (ev) => {
   if (k === 'F8') { ev.preventDefault(); $('bOrtho').click(); return; }
   const lk = k.toLowerCase();
   if (lk === 'f') { fit(); return; }
-  if (sel.size && tool && tool.btn === 'sel') { const m = { m: 'move', o: 'offset', e: 'explode', j: 'join' }[lk]; if (m) { $('ctx').querySelector(`[data-cmd="${m}"]`).click(); return; } }
+  if (sel.size && tool && tool.btn === 'sel') { const m = { m: 'move', o: 'offset', e: 'explode', j: 'join', n: 'array' }[lk]; if (m) { $('ctx').querySelector(`[data-cmd="${m}"]`).click(); return; } }
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
 });
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh

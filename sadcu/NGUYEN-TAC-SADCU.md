@@ -28,6 +28,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 
 - Ba thiết bị (điện thoại, iPad, máy tính) phải dùng được như nhau, không làm riêng cho một máy.
 - Thanh công cụ vẽ trên điện thoại phải vừa một hàng (máy rộng 375 và 390). Hiện có 11 nút, nút rộng 28 (27 ở máy 375). Thêm nút thì thu nút lại trong `@media (max-width: 430px)` của `sadcu.css`, đo bằng Playwright.
+- Thanh lệnh khi chọn (Offset, Scale, Mảng, Rã…) cũng phải vừa một hàng trên máy 375 khi chọn một hình: nút rộng 37 trong `@media (max-width: 430px)`.
 - Chạm chỗ trống khi đang trong lệnh (dim…) thì thoát về lệnh chọn.
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
@@ -87,6 +88,18 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Cung vẽ ra là hình `arc` giống cung đọc từ DXF, nên dùng được ngay với Trim, Nối, Offset, Stretch, Rã, dim liên kết (dim gắn ở đầu, giữa, tâm cung chạy theo khi kéo grip), lưu DXF ra ARC.
   - Layer mặc định như line (NOI-THAT).
   - Code ở `arcTool()`, `arc3()`, `arcSER()` trong `app.js`; grip `ar-a`, `ar-b`, `ar-m` trong `gripApply()`.
+- **Array (nút Mảng trên thanh lệnh khi đang chọn, phím N):**
+  - Chọn hình (ghế, nan lam, bậc thang, ô gạch…) rồi bấm Mảng. Ba kiểu chọn bằng nút trên thanh nhắc, nhớ kiểu dùng lần trước:
+    - **Lưới** (hàng cột): mặc định 4 cột × 1 hàng, cách nhau đúng bằng rộng, cao của hình (khít, hợp ô gạch, bậc thang).
+    - **Tròn**: chạm tâm (bắt tâm bàn tròn, cột…), mặc định 6 bản quanh 360°. Gõ số bản, góc rải; "Xoay theo" thì bản quay mặt theo tâm (ghế quanh bàn), tắt thì chỉ dời. Có "Đảo chiều", "Đổi tâm".
+    - **Theo đường**: chạm line, polyline, arc hoặc circle làm đường rải (bàn cong, ghế theo cung). "Chia đều" thì gõ số bản rải hết đường; tắt đi thì gõ khoảng cách. "Xoay theo" cho bản quay theo hướng đường. "Điểm gốc" để chọn điểm của hình nằm trên đường (mặc định là tâm khung bao hình).
+  - Hiện xem trước ngay, đổi số là thấy liền. Chạm nút trên thanh nhắc (số cột, số hàng, khoảng cách…) để chọn ô cần gõ, rồi gõ số. Gõ `6,3` khi đang ở ô số cột là 6 cột 3 hàng; ở ô khoảng cách là cách cột 6, cách hàng 3. Gõ khoảng cách rồi bấm mũi tên hướng để rải sang trái, lên, xuống.
+  - Kéo trên hình: nút vuông xanh là khoảng cách (tính từ tâm bản đầu, bắt điểm được nên ra đúng khoảng tâm tới tâm), tam giác hồng là thêm bớt bản (kéo qua bên kia hình là rải ngược lại). Mảng tròn: nút vuông là tâm, tam giác ở bản cuối là góc rải (hít theo bước góc xoay trong cài đặt). Kéo tay thì làm tròn 5 ly, bắt điểm thì lấy đúng.
+  - **Chia đều** (Lưới): giữ số bản, gõ hoặc kéo tổng dài tính từ mép bản đầu tới mép bản cuối. Ví dụ 10 nan lam rộng 40 trong ô 3000: chọn nan, Mảng, Chia đều, gõ 10, chọn ô dài, gõ 3000.
+  - Kết thúc là chốt mảng: chạm chỗ trống, nút Xong, Enter khi chưa gõ số, chuột phải, Space hoặc Esc. Nút "Huỷ" là bỏ. Ctrl+Z khi đang dở là lùi một bước (bỏ tâm, bỏ đường), lùi hết là huỷ lệnh.
+  - Bản gốc là bản đầu tiên (kiểu Theo đường thì bản gốc được dời lên đường). Cả mảng được nhóm lại (chạm 1 bản là chọn cả mảng, dời cả dãy), cần sửa lẻ thì Bỏ nhóm. Không làm mảng liên kết như AutoCAD, sửa số thì Ctrl+Z rồi làm lại. Cả mảng là một bước hoàn tác.
+  - Tối đa 1000 bản và 20.000 hình mỗi lần cho khỏi treo máy.
+  - Code ở `arrayTool()`, `arrPathOf()` trong `app.js`.
 - **Sửa block (kiểu BEDIT/REFEDIT):**
   - Kích đúp chuột hoặc chạm đúp tay/bút vào block là vào sửa block. Trên thanh dưới cũng có nút "Sửa block". Cote và ký hiệu có chữ thì kích đúp vẫn là sửa chữ.
   - Nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi, không chạm được. Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường, hoàn tác được từng bước.
@@ -132,14 +145,13 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 
 **Có nhưng còn yếu:**
 - Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.
-- Array: mới copy tay nhiều lần, chưa gõ số bản.
 - Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc (12/12/2026). Nam chốt Extend và Fillet coi như đã có.
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường (12/12/2026). Nam chốt Extend và Fillet coi như đã có.
 
-**Chưa có:** Array theo số, Chamfer, đo diện tích, mở file DWG.
+**Chưa có:** Chamfer, đo diện tích, mở file DWG.
 
 **Thứ tự làm tiếp:**
 1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
@@ -148,7 +160,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 4. ~~**Stretch bằng khung.**~~ Đã xong. Kéo khung cắt qua cụm rồi kéo dài: tủ bếp, tủ áo đổi kích thước mà giữ nguyên cánh, tay nắm. Đây là việc ae nội thất làm nhiều nhất.
 5. ~~**Explode và Join nhiều nét.**~~ Đã xong. Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
 6. ~~**Vẽ Arc.**~~ Đã xong. Ba điểm, tâm, hoặc hai đầu + R. Cho cung bàn, quầy bar, tường cong.
-7. **Array theo số.** Gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
+7. ~~**Array theo số.**~~ Đã xong. Lưới hàng cột, tròn, theo đường; gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
 8. **Đo nhanh và diện tích.** Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m². Hợp lúc đi công trường, báo giá.
 9. **Mở DWG.** Dùng lại `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG, khỏi đổi sang DXF.
 10. Để sau: Mirror trục xiên, dim góc, dim bán kính.
