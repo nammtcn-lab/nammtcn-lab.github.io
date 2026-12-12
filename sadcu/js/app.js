@@ -159,9 +159,9 @@ const visible = (e) => (doc.layers[e.L] || { on: true }).on !== false;
 
 // ================= DIM & CHỮ =================
 const fmtNum = (v) => { const r = Math.round(v * 10) / 10; return Math.abs(r - Math.round(r)) < 1e-9 ? String(Math.round(r)) : r.toFixed(1); };
-function measureW(s, h) { cx.save(); cx.font = `100px "Be Vietnam Pro", Arial`; const w = Math.max(...String(s).split('\n').map((l) => cx.measureText(l).width)) / 100 * h; cx.restore(); return w; }
-function textBoxRaw(p, h, a, s, at) {
-  const lines = String(s).split('\n'), w = measureW(s, h), th = h * (1 + (lines.length - 1) * 1.45);
+function measureW(s, h, bold) { cx.save(); cx.font = `${bold ? '700 ' : ''}100px "Be Vietnam Pro", Arial`; const w = Math.max(...String(s).split('\n').map((l) => cx.measureText(l).width)) / 100 * h; cx.restore(); return w; }
+function textBoxRaw(p, h, a, s, at, wf) {
+  const lines = String(s).split('\n'), w = wf || measureW(s, h), th = h * (1 + (lines.length - 1) * 1.45);
   const hz = (at || 'bl')[1], vt = (at || 'bl')[0];
   const ox = hz === 'c' ? -w / 2 : hz === 'r' ? -w : 0;
   const oy = vt === 't' ? -th : vt === 'm' ? -th / 2 : 0;
@@ -169,7 +169,15 @@ function textBoxRaw(p, h, a, s, at) {
   const P = (x, y) => add(p, add(mul(u, x), mul(v, y)));
   return [P(ox, oy), P(ox + w, oy), P(ox + w, oy + th), P(ox, oy + th)];
 }
-const textBox = (e) => textBoxRaw(e.p, e.h, e.a, e.s, e.at || 'bl');
+/* chữ có khung rộng (e.tw, như MTEXT của AutoCAD): chữ dài tự ngắt dòng theo khung; e.s chỉ giữ chỗ ấn Enter */
+const WRAP_C = new Map();
+function shown(e) {
+  if (!e.tw) return e.s;
+  const key = `${e.h}|${e.tw}|${e.b ? 1 : 0}|${e.s}`; let v = WRAP_C.get(key);
+  if (v === undefined) { if (WRAP_C.size > 3000) WRAP_C.clear(); v = wrapText(e.s, e.h, e.tw, 1, e.b); WRAP_C.set(key, v); }
+  return v;
+}
+const textBox = (e) => textBoxRaw(e.p, e.h, e.a, shown(e), e.at || 'bl', e.tw);
 // ---------- dim góc, dim bán kính / đường kính ----------
 // dim góc: k 'ang', nét 1 là p1→p2, nét 2 là p3→p4 (3 điểm: p1 = p3 = đỉnh), q là chỗ đặt cung (chọn luôn góc nào trong 4 góc)
 // dim bán kính / đường kính: k 'rad' | 'dia', tâm c, bán kính r, q là chỗ đặt chữ
@@ -370,7 +378,7 @@ function drawEnt(c, V, e, o = {}) {
     }
     return;
   }
-  if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, e.s, e.at, color, e.b, e.u); return; }
+  if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, shown(e), e.at, color, e.b, e.u); return; }
   if (e.t === 'dim') {
     const g = info(e).g || dimGeo(e);
     c.setLineDash([]); c.beginPath();
@@ -694,7 +702,10 @@ function gripsOf(e) {
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
   else if (e.t === 'arc') { g(e.c, 'ci-c'); g(add(e.c, mul(dir(e.a0), e.r)), 'ar-a'); g(add(e.c, mul(dir(e.a1), e.r)), 'ar-b'); g(arcMidOf(e), 'ar-m'); }
   else if (e.t === 'blk') { g(e.p, 'bk-p'); if (e.w && e.d) { const ux = dir(e.a || 0), uy = perp(ux); for (const sg of [1, -1]) { g(add(e.p, mul(ux, sg * e.w / 2)), 'bk-w', { sg }); g(add(e.p, mul(uy, sg * e.d / 2)), 'bk-d', { sg }); } } }
-  else if (e.t === 'text') { g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); } }
+  else if (e.t === 'text') {
+    g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); }
+    if (!e.ar) { const B = textBox(e), L = (e.at || 'bl')[1] === 'r'; g(L ? mid(B[0], B[3]) : mid(B[1], B[2]), 'tx-w', { diamond: true }); } // kéo bề rộng khung, chữ tự xuống dòng
+  }
   else if (e.t === 'dim' && e.k) { const G2 = info(e).g; g(e.k === 'ang' && G2.c ? add(G2.c, mul(dir(ang(sub(G2.d1, G2.c)) + G2.val / 2), dist(G2.d1, G2.c))) : e.q, 'dm-q'); } // dim góc, bán kính: một nút kéo cung / chữ
   else if (e.t === 'dim') { const G2 = info(e).g; g(e.p1, 'dm-1'); g(e.p2, 'dm-2'); g(mid(G2.d1, G2.d2), 'dm-q'); }
   return out;
@@ -938,6 +949,14 @@ function gripApply(st, final) {
     lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `R ${fmtNum(n.r)} · ${fmtNum(Math.round(arcSweep(n) * 1800 / Math.PI) / 10)}°`); };
   }
   else if (k === 'ci-r') { n.r = Math.max(0.1, dist(p, o.c)); lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, `R ${fmtNum(n.r)} · Ø ${fmtNum(n.r * 2)}`); }; }
+  else if (k === 'tx-w') {
+    const u = dir(o.a || 0), x = dot(sub(p, o.p), u), hz = (o.at || 'bl')[1];
+    let w = Math.max(o.h * 1.5, hz === 'r' ? -x : hz === 'c' ? 2 * Math.abs(x) : x);
+    const full = Math.max(...String(o.s).split('\n').map((l) => measureW(l, o.h, o.b)));
+    const t = { ...o }; if (w >= full) delete t.tw; else t.tw = w; // kéo rộng hơn dòng dài nhất là bỏ khung, chữ về như cũ
+    n = keepTop(o, t);
+    lab = (cc) => { const s2 = toS(p); label(cc, s2[0], s2[1] - 30, n.tw ? `Rộng khung ${fmtNum(n.tw)} · ${shown(n).split('\n').length} dòng` : 'Bỏ khung, chữ không tự xuống dòng'); };
+  }
   else if (k === 'tx-p') { const d = sub(p, o.p); n.p = p; if (o.ld) n.ld = [o.ld[0], add(o.ld[1], d), add(o.ld[2], d)]; }
   else if (k === 'ld-t') { n.ld = [p, o.ld[1], o.ld[2]]; }
   else if (k === 'bk-p') n.p = p;
@@ -1289,11 +1308,11 @@ const newText = (p, s, h, st) => fmtSet({ t: 'text', p: [p[0], p[1] + h], s, h, 
 let TXT_ST = { b: false, u: false };
 const fmtSet = (e, st) => { const n = { ...e }; for (const k of ['b', 'u']) { if (st && st[k]) n[k] = true; else delete n[k]; } return n; };
 /* sửa chữ mà đổi số dòng: giữ dòng đầu đứng yên, các dòng chảy xuống (đổi neo đáy, giữa sang neo trên) */
-function keepTop(e, v) {
-  const n0 = String(e.s).split('\n').length, n1 = String(v).split('\n').length, at = e.at || 'bl';
-  if (n0 === n1 || e.ld || at[0] === 't') return { ...e, s: v };
+function keepTop(e, n) {
+  const n0 = shown(e).split('\n').length, n1 = shown(n).split('\n').length, at = e.at || 'bl';
+  if (n0 === n1 || e.ld || at[0] === 't') return n;
   const th = e.h * (1 + (n0 - 1) * 1.45), up = at[0] === 'm' ? th / 2 : th;
-  return { ...e, s: v, at: 't' + at[1], p: add(e.p, mul(perp(dir(e.a || 0)), up)) };
+  return { ...n, at: 't' + at[1], p: add(e.p, mul(perp(dir(e.a || 0)), up)) };
 }
 function textTool() {
   return {
@@ -1322,7 +1341,7 @@ function mpropTool() {
     const m = { ...e };
     for (const k of MP_KEYS) { if (src[k] === undefined) delete m[k]; else m[k] = src[k]; }
     if (isClosedEnt(e) && isClosedEnt(src)) for (const k of MP_HATCH) { if (src[k] === undefined) delete m[k]; else m[k] = src[k]; }
-    if (e.t === 'text' && src.t === 'text') { m.h = src.h; for (const k of ['b', 'u']) { if (src[k]) m[k] = true; else delete m[k]; } }
+    if (e.t === 'text' && src.t === 'text') { m.h = src.h; if (e.tw && src.h !== e.h) m.tw = e.tw * src.h / e.h; for (const k of ['b', 'u']) { if (src[k]) m[k] = true; else delete m[k]; } }
     return m;
   };
   return {
@@ -1991,7 +2010,7 @@ function editText(e, wp) {
     if (!v.trim()) return;
     if (e.t !== 'text') { if (v !== e.s) { snapshot(); replaceEnt(e, { ...e, s: v.replace(/\n+/g, ' ') }); afterChange(); } return; }
     if (v === e.s && !!st.b === !!e.b && !!st.u === !!e.u) return;
-    snapshot(); replaceEnt(e, fmtSet(keepTop(e, v), st)); afterChange(); }, e.t === 'text' ? { b: !!e.b, u: !!e.u } : null); }
+    snapshot(); replaceEnt(e, fmtSet(keepTop(e, { ...e, s: v }), st)); afterChange(); }, e.t === 'text' ? { b: !!e.b, u: !!e.u } : null); }
 
 // ---------- dim ----------
 /* đường gióng dọc theo đường dim, hồng tím, đứt */
@@ -3878,12 +3897,12 @@ function openDwg(f, buf) {
   w.postMessage({ buf }, [buf]);
 }
 /* MTEXT của file người khác có khung rộng (mã 41) mà không có \\P: tự ngắt dòng theo khung như AutoCAD */
-function wrapText(s, h, wd) {
-  const lim = wd * 1.04, out = [];
+function wrapText(s, h, wd, slack = 1.04, bold) {
+  const lim = wd * slack, out = [];
   for (const line of String(s).split('\n')) {
-    if (measureW(line, h) <= lim) { out.push(line); continue; }
+    if (measureW(line, h, bold) <= lim) { out.push(line); continue; }
     let cur = '';
-    for (const w of (line.match(/\s*\S+\s*/g) || [])) { const t = cur + w; if (cur && measureW(t.trimEnd(), h) > lim) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur = t; }
+    for (const w of (line.match(/\s*\S+\s*/g) || [])) { const t = cur + w; if (cur && measureW(t.trimEnd(), h, bold) > lim) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur = t; }
     out.push(cur.trimEnd());
   }
   return out.join('\n');
@@ -3894,7 +3913,6 @@ function loadRead(f, r, sec) {
   for (const e of r.ents) {
     e.id = nid++;
     if (e.t === 'dim' && !e.sc) e.sc = SET.sc;
-    if (e.t === 'text' && e.wd) { e.s = wrapText(e.s, e.h, e.wd); delete e.wd; }
     if (e.hsA != null) { if (e.hatch !== 'SOLID') { const h = e.hsA / hatchScale(e.hatch, SET.sc, 1); if (h > 0 && isFinite(h) && Math.abs(h - 1) > 1e-3) e.hs = Math.round(h * 1000) / 1000; } delete e.hsA; }
   }
   doc = { ents: r.ents, layers }; sel.clear(); cache = new WeakMap(); afterChange(); fit(fitCore(doc.ents.filter(visible)));
@@ -4050,5 +4068,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, afterChange, snapshot, setTool, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
+window.__sadcu = { doc: () => doc, gripsOf, afterChange, snapshot, setTool, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);

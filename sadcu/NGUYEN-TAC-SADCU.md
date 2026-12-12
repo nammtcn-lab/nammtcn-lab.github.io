@@ -75,6 +75,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Vuốt ngón tay, bút hoặc kéo chuột qua đoạn thừa: nét nào bị đường vuốt cắt qua thì cắt luôn tới chỗ giao gần nhất hai bên. Vuốt một đường cắt được nhiều nét.
   - Bấm hay chạm vào đoạn thừa cũng cắt. Trên máy tính, rê chuột tới đâu đoạn sắp cắt hiện nét đứt đỏ tới đó.
   - Nét không có gì cắt qua thì bị xoá cả nét.
+  - Đầu cung nằm đúng trên một nét khác (cung đã cắt trước đó) vẫn tính là chỗ giao. Hàm `inSweep` trong `hinh.js` cho lệch số lẻ ở cả hai đầu cung, đừng bỏ.
   - Cắt được line, polyline (cả cung, cả góc bo), rectang, circle, arc. Rectang bị cắt thành polyline hở, circle thành arc. Hình có hatch, hình đang khoá thì không cắt, có báo.
   - Cả một lượt vuốt là một bước hoàn tác.
   - Kết thúc lệnh: chạm chỗ trống, nút Xong, chuột phải, Space hoặc Esc.
@@ -191,7 +192,10 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - DXF: lưu ra MTEXT, xuống dòng là `\P`, cách dòng kiểu Exactly hệ số 0,87 (= 1,45 / 1,667 của AutoCAD) để mở bằng CAD vẫn đúng khoảng cách. Mở file DXF, DWG người khác: MTEXT có `\P` ra nhiều dòng; MTEXT có khung rộng (mã 41) mà không có `\P` thì tự ngắt dòng theo khung như AutoCAD.
   - Đậm, gạch chân: nút **B**, **U** trong ô gõ (Ctrl+B, Ctrl+U trên máy tính), áp cho cả chữ (`e.b`, `e.u`), dùng cho tên bản vẽ, tên mặt bằng, mặt đứng, chi tiết. Chữ mới nhớ kiểu lần trước. Kích đúp sửa chữ thì bật tắt đậm, gạch chân được. Cọ lăn sơn chép cả đậm, gạch chân. Ô tên phòng, nhãn m², ký hiệu không có hai nút này.
   - Lưu DXF: chữ **1 dòng ra TEXT** (nhẹ, CAD nào cũng đọc, gạch chân bằng `%%u`), chữ **nhiều dòng ra MTEXT** (gạch chân bằng `\L`). Chữ đậm dùng kiểu chữ `SAD_DAM` (font arialbd.ttf), chữ thường kiểu `Standard`. Mở file: kiểu chữ tên có BOLD hoặc `SAD_DAM`, MTEXT có `\f...|b1` thì là đậm; `%%u`, `\L` là gạch chân.
-  - Code ở `askText()`, `taFit()`, `newText()`, `keepTop()`, `wrapText()` trong `app.js`; ghi đọc MTEXT ở `dxf.js`.
+  - **Kéo khung chữ** (như bề rộng MTEXT của AutoCAD): chọn chữ (cả chữ thường, chữ mũi tên) có nút thoi hồng ở cạnh chữ (cạnh phải; chữ neo phải thì cạnh trái). Kéo vào là thu hẹp khung, chữ dài tự xuống dòng theo khung, có số rộng khung và số dòng khi kéo. Kéo ra rộng hơn dòng dài nhất là bỏ khung, chữ về một dòng như cũ. Dòng đầu đứng yên, các dòng chảy xuống.
+  - Bề rộng khung lưu ở `e.tw` (mm). `e.s` chỉ giữ chỗ ấn Enter, chỗ tự ngắt thì tính lại mỗi lần vẽ (`shown()`), nên sửa chữ, đổi cỡ, đậm thì tự ngắt lại. Scale thì khung giãn theo.
+  - DXF: chữ có khung luôn ra MTEXT, mã 41 là bề rộng khung. Mở file người khác: MTEXT có mã 41 thì giữ khung (`e.tw`), kéo lại được, không cắt cứng thành dòng.
+  - Code ở `askText()`, `taFit()`, `newText()`, `keepTop()`, `wrapText()`, `shown()`, grip `tx-w` trong `gripApply()` trong `app.js`; ghi đọc MTEXT ở `dxf.js`.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
