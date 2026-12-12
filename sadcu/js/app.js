@@ -4648,7 +4648,12 @@ const CTS = (() => { const d = { sh: 'b', sc: 0, to: '-' }; try { return Object.
 const saveCTS = () => LS.setItem('sadcu-ct', JSON.stringify(CTS));
 const CT_SC = [1, 2, 5, 10, 20, 25, 50];
 const ctScales = () => { const l = CT_SC.filter((s) => s < SET.sc); return l.length ? l : [SET.sc]; };
-const ctDefSc = () => { const l = ctScales(); if (l.includes(CTS.sc)) return CTS.sc; const want = SET.sc / 2; return l.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a)); };
+const ctDefSc = () => { const l = ctScales(); if (CTS.sc > 0) return CTS.sc; /* tỷ lệ gõ tay (TL khác) cũng nhớ */ const want = SET.sc / 2; return l.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a)); };
+// gõ tỷ lệ bản trích bất kỳ: "15", "1/15", "1:15" → 15 (to hơn hay nhỏ hơn tỷ lệ bản vẽ đều được)
+const ctParseSc = (t) => { const m = /^\s*(?:1\s*[/:]\s*)?(\d+(?:[.,]\d+)?)\s*$/.exec(String(t)); const v = m ? parseFloat(m[1].replace(',', '.')) : NaN; return v > 0 && v <= 10000 ? v : null; };
+function ctAskSc(wp, cur, done) {
+  askText(toS(wp), `1/${fmtNum(cur)}`, (v) => { const x = ctParseSc(v.replace(/\s*\n\s*/g, '')); if (x == null) { if (v.trim()) toast('Gõ tỷ lệ kiểu 1/15 hoặc 15'); return; } done(x); });
+}
 const ctTL = (f) => fmtNum(SET.sc / (f || 1));
 // vùng R = { c, w, h, sh }
 function ctIn(R, p) {
@@ -4784,7 +4789,10 @@ function ctSelChips() {
   }
   if (isCtV(e)) {
     const l = ctScales(), cur = SET.sc / e.ct.f;
-    const chips = l.map((s) => ({ t: `TL 1/${s}`, on: Math.abs(s - cur) < 1e-6, f: () => { CTS.sc = s; saveCTS(); ctRescale(e, SET.sc / s); refreshPrompt(); } }));
+    const pick = (s) => { CTS.sc = s; saveCTS(); ctRescale(e, SET.sc / s); refreshPrompt(); };
+    const ls = l.some((s) => Math.abs(s - cur) < 1e-6) ? l : [...l, Math.round(cur * 100) / 100].sort((a, b) => a - b);
+    const chips = ls.map((s) => ({ t: `TL 1/${fmtNum(s)}`, on: Math.abs(s - cur) < 1e-6, f: () => pick(s) }));
+    chips.push({ t: 'TL khác…', f: () => ctAskSc(e.p, cur, pick) });
     return [`Bản trích chi tiết TL 1/${ctTL(e.ct.f)} (phóng ×${fmtNum(e.ct.f)}), sống theo bản gốc. Dim trên bản trích ghi số thật`, chips];
   }
   return null;
@@ -4835,22 +4843,23 @@ function calloutTool() {
   const frame = (b) => ({ t: 'blk', k: 'ct-khung', p: [R.c[0], R.c[1]], a: 0, u: SET.sc, th: SET.txt * SET.sc, s: `${no()}|${CTS.to}`, ct: { w: R.w, h: R.h, sh: R.sh, b: sub(b, R.c) } });
   const ghostV = () => { if (!gv || gv.ct.f !== f() || gv.ct.c !== R.c) gv = { t: 'blk', k: 'ct-xem', p: [0, 0], a: 0, L: 'CHI-TIET', ct: { c: R.c, w: R.w, h: R.h, sh: R.sh, f: f() } }; return gv; };
   const titleAt = (p) => { const u = SET.sc, hw = R.w * f() / 2, hh = R.h * f() / 2; return [Math.max(p[0] - hw + 5 * u, p[0] + hw - 46 * u), p[1] - hh - 9 * u]; };
-  const title = (p, vid, name) => ({ t: 'blk', k: 'ten-chi-tiet', p: titleAt(p), a: 0, u: SET.sc, th: SET.txt * SET.sc, s: `${no()}|${CTS.to}|${name || 'CHI TIẾT ' + no()}|TL 1/${sc()}`, ...(vid ? { ctl: vid } : {}) });
+  const title = (p, vid, name) => ({ t: 'blk', k: 'ten-chi-tiet', p: titleAt(p), a: 0, u: SET.sc, th: SET.txt * SET.sc, s: `${no()}|${CTS.to}|${name || 'CHI TIẾT ' + no()}|TL 1/${fmtNum(sc())}`, ...(vid ? { ctl: vid } : {}) });
   const reset = () => { st = null; c0 = null; R = null; bub = null; gv = null; snapRes = null; };
-  const cycleSc = () => { const l = ctScales(), i = l.indexOf(sc()); CTS.sc = l[(i + 1) % l.length]; saveCTS(); gv = null; refreshPrompt(); redraw(); };
-  const scChip = () => ({ t: `TL 1/${sc()}`, f: cycleSc });
+  const cycleSc = () => { const l = ctScales(), i = l.indexOf(sc()); CTS.sc = l[i < 0 ? 0 : (i + 1) % l.length]; saveCTS(); gv = null; refreshPrompt(); redraw(); };
+  const scChip = () => ({ t: `TL 1/${fmtNum(sc())}`, f: cycleSc });
+  const scGo = () => ({ t: 'TL khác…', f: () => ctAskSc(lastSp ? toW(lastSp) : [view.cx, view.cy], sc(), (x) => { CTS.sc = x; saveCTS(); gv = null; refreshPrompt(); redraw(); }) });
   const T = {
     btn: 'dim', endKeys: true, grips: false, ownDbl: true, idle: () => !R && !c0,
     prompt: () => {
       const fin = finishBtn(() => setTool('sel')), again = { t: 'Kéo khung lại', f: () => { reset(); refreshPrompt(); redraw(); } };
       if (!R) {
         const chips = CT_SH.map(([k, t]) => ({ t, on: CTS.sh === k, f: () => { CTS.sh = k; saveCTS(); c0 = null; refreshPrompt(); redraw(); } }));
-        chips.push(scChip(), { t: `Số ${no()}/${CTS.to}`, f: () => ctAskNo(lastSp ? toW(lastSp) : [view.cx, view.cy], [no(), CTS.to], (a, b) => { so = a; CTS.to = b; saveCTS(); refreshPrompt(); }) }, { t: 'Dim', f: () => setTool('dim') }, fin);
+        chips.push(scChip(), scGo(), { t: `Số ${no()}/${CTS.to}`, f: () => ctAskNo(lastSp ? toW(lastSp) : [view.cx, view.cy], [no(), CTS.to], (a, b) => { so = a; CTS.to = b; saveCTS(); refreshPrompt(); }) }, { t: 'Dim', f: () => setTool('dim') }, fin);
         const done = n ? `Đã trích ${n} chi tiết. ` : '';
         return [c0 ? (CTS.sh === 'c' ? 'Chạm điểm định bán kính vùng trích' : 'Chạm góc đối diện của khung') : `${done}Callout: kéo khung quanh vùng cần trích chi tiết${CTS.sh === 'c' ? ' (từ tâm ra)' : ''}, hoặc chạm 2 góc`, chips];
       }
       if (!bub) return [`Chạm chỗ đặt bóng số chi tiết ${no()}/${CTS.to}`, [scChip(), again, fin]];
-      return [`Chạm chỗ đặt bản chi tiết TL 1/${sc()} (phóng ×${fmtNum(f())})`, [scChip(), again, fin]];
+      return [`Chạm chỗ đặt bản chi tiết TL 1/${fmtNum(sc())} (phóng ×${fmtNum(f())})`, [scChip(), scGo(), again, fin]];
     },
     down(sp) { st = { sp, cur: sp, moved: false }; },
     move(sp, ev) {
