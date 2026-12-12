@@ -67,3 +67,34 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Chỉ lấy mặt bằng, xoay cho lưng ghế, đầu giường quay lên trên.
   - Giữ nguyên nét gốc.
   - Đặt tên ngắn, không trùng khoá (`k`) với món đã có.
+
+## Lộ trình lệnh (rà ngày 12/12/2026)
+
+Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, nội thất. Làm ít lệnh mà mượt, chạm bằng ngón tay được, hơn là nhiều lệnh. Làm xong lệnh nào thì sửa bảng này.
+
+**Đã có, dùng tốt:** Line và Polyline (kéo một phát, chạm từng điểm, gõ số, tự nối), Rectang (bo góc, bóp méo, gõ rộng,cao), Circle (R hoặc Ø), Hatch, Chữ và Leader (có nói thay gõ), chèn Block từ thư viện và Tạo block, Move, Copy (copy nhiều lần), Xoay (có copy), Scale (hệ số hoặc gõ rộng mới), Offset, Xoá, Cọ lăn sơn, Layer, Kiểu nét, Dim thẳng và nối tiếp. Thêm ngoài danh sách: Gộp, Trừ, Cắt, Giao, Tách hình, Nhóm, Khoá, Tường.
+
+**Có nhưng còn yếu:**
+- Arc: chỉ đọc được cung từ DXF, chưa có lệnh vẽ cung.
+- Fillet: mới bo góc polyline, rectang và "Nối 2 line" (bán kính 0). Chưa bo hai nét bất kỳ theo bán kính, chưa có vát (chamfer).
+- Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.
+- Stretch: mới kéo điểm, kéo cạnh của một hình. Chưa kéo khung để giãn cả cụm (tủ kèm cánh, dim).
+- Join: mới tự nối khi vẽ và nối 2 line. Chưa chọn nhiều nét rồi nối thành một polyline.
+- Array: mới copy tay nhiều lần, chưa gõ số bản.
+- Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.
+- Dim: mới có dim thẳng, chưa có dim góc, bán kính.
+- Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đang làm ở luồng khác.**
+
+**Chưa có:** Trim, Extend, Explode, Array theo số, vẽ Arc, Chamfer, đo diện tích, mở file DWG.
+
+**Thứ tự làm tiếp:**
+1. **Trim.** Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
+2. **Extend.** Đi cặp với Trim, dùng chung hàm tìm giao trong `hinh.js`. Chạm gần đầu nét là kéo tới nét gần nhất.
+3. **Fillet, Chamfer hai nét.** Mở rộng nút "Nối 2 line": thêm bán kính, thêm vát. Góc tường, góc bàn đá dùng suốt.
+4. **Stretch bằng khung.** Kéo khung cắt qua cụm rồi kéo dài: tủ bếp, tủ áo đổi kích thước mà giữ nguyên cánh, tay nắm. Đây là việc ae nội thất làm nhiều nhất.
+5. **Explode và Join nhiều nét.** Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
+6. **Vẽ Arc.** Ba điểm, hoặc tâm rồi hai đầu. Cho cung bàn, quầy bar, tường cong.
+7. **Array theo số.** Gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
+8. **Đo nhanh và diện tích.** Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m². Hợp lúc đi công trường, báo giá.
+9. **Mở DWG.** Dùng lại `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG, khỏi đổi sang DXF.
+10. Để sau: Mirror trục xiên, dim góc, dim bán kính.
