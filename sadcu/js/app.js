@@ -1173,13 +1173,23 @@ function arcTool() {
   return T;
 }
 // ---------- chữ ----------
+/* chữ mới: dòng đầu nằm trên điểm chạm, gõ thêm dòng thì chữ chảy xuống dưới (như DTEXT/MTEXT của AutoCAD).
+   Neo góc trên-trái, điểm neo cao hơn điểm chạm đúng 1 chiều cao chữ, nên chữ 1 dòng vẫn nằm y chỗ cũ. */
+const newText = (p, s, h) => ({ t: 'text', p: [p[0], p[1] + h], s, h, a: 0, at: 'tl' });
+/* sửa chữ mà đổi số dòng: giữ dòng đầu đứng yên, các dòng chảy xuống (đổi neo đáy, giữa sang neo trên) */
+function keepTop(e, v) {
+  const n0 = String(e.s).split('\n').length, n1 = String(v).split('\n').length, at = e.at || 'bl';
+  if (n0 === n1 || e.ld || at[0] === 't') return { ...e, s: v };
+  const th = e.h * (1 + (n0 - 1) * 1.45), up = at[0] === 'm' ? th / 2 : th;
+  return { ...e, s: v, at: 't' + at[1], p: add(e.p, mul(perp(dir(e.a || 0)), up)) };
+}
 function textTool() {
   return {
     btn: 'text', idle: () => true,
     prompt: () => ['Chạm chỗ cần ghi chữ', []],
     down() {},
     move(sp) { snapRes = snapAt(sp); redraw(); },
-    up(sp) { const p = snapAt(sp).p; askText(sp, '', (s) => { if (!s.trim()) return; snapshot(); addEnt({ t: 'text', p, s, h: SET.txt * SET.sc, a: 0, at: 'bl' }, 'text'); afterChange(); }); },
+    up(sp) { const p = snapAt(sp).p; askText(sp, '', (s) => { if (!s.trim()) return; snapshot(); addEnt(newText(p, s, SET.txt * SET.sc), 'text'); afterChange(); }); },
   };
 }
 // ---------- kéo cắt chân dim: chạm 1 chỗ, chân các dim đang chọn cắt đều tới đó ----------
@@ -1785,7 +1795,7 @@ function leaderTool() {
       const now = performance.now();
       if (tip && !elb && T.t0 && now - T.t0 < 400 && Math.hypot(sp[0] - T.sp0[0], sp[1] - T.sp0[1]) < 18) { // chạm đúp = ghi chữ thường tại đó
         const p = tip; tip = null; T.t0 = 0; refreshPrompt(); redraw();
-        askText(toS(p), '', (s) => { if (s.trim()) { snapshot(); const e = addEnt({ t: 'text', p, s, h: H(), a: 0, at: 'bl' }, 'text'); afterChange(); sel = new Set([e.id]); } setTool('sel'); });
+        askText(toS(p), '', (s) => { if (s.trim()) { snapshot(); const e = addEnt(newText(p, s, H()), 'text'); afterChange(); sel = new Set([e.id]); } setTool('sel'); });
         return;
       }
       if (!tip) { tip = snapAt(sp).p; T.t0 = now; T.sp0 = sp; refreshPrompt(); redraw(); return; }
@@ -1810,28 +1820,38 @@ let micRec = null;
 function micStop() { if (micRec) { try { micRec.stop(); } catch { /* */ } micRec = null; } $('tMic').classList.remove('on'); }
 function micToggle() {
   if (micRec) { micStop(); return; }
-  const ta = $('tArea'), base = ta.value ? ta.value.replace(/\s*$/, ' ') : ''; let fin = '';
+  const ta = $('tArea'), base = !ta.value ? '' : /\n$/.test(ta.value) ? ta.value : ta.value.replace(/[ \t]*$/, ' '); let fin = '';
   const r = new SR(); r.lang = 'vi-VN'; r.interimResults = true; r.continuous = true;
-  r.onresult = (ev) => { let tmp = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else tmp += t; } ta.value = (base + fin + tmp).replace(/\s+/g, ' ').trimStart(); };
+  r.onresult = (ev) => { let tmp = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else tmp += t; } ta.value = base + (fin + tmp).replace(/\s+/g, ' ').trimStart(); taFit(); }; // giữ nguyên các dòng đã gõ
   r.onerror = (ev) => { toast(ev.error === 'not-allowed' ? 'Chưa cho phép dùng micro' : 'Micro lỗi: ' + ev.error); micStop(); };
   r.onend = () => { if (micRec === r) micStop(); };
   try { r.start(); micRec = r; $('tMic').classList.add('on'); } catch { toast('Không bật được micro'); }
 }
 if (SR) { $('tMic').hidden = false; $('tMic').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); micToggle(); }); }
+/* ô gõ chữ nhiều dòng: Enter (cả phím Return của bàn phím ảo) là xuống dòng.
+   Chốt chữ: nút Xong, bấm ra ngoài ô, Ctrl/Cmd+Enter, Esc hoặc Tab. Ctrl+Z sau khi chốt là bỏ. */
+function taFit() { const ta = $('tArea'); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.4) + 'px'; ta.style.width = Math.min(Math.max(220, measureTa(ta.value) + 28), W - 150) + 'px';
+  const box = $('tinput'); if (!box.hidden) { const l = parseFloat(box.style.left) || 8; box.style.left = Math.max(8, Math.min(l, innerWidth - box.offsetWidth - 8)) + 'px'; } }
+function measureTa(v) { cx.save(); cx.font = '16px "Be Vietnam Pro", Arial'; const w = Math.max(0, ...v.split('\n').map((l) => cx.measureText(l).width)); cx.restore(); return w; }
 function askText(sp, init, done) {
   const box = $('tinput'), ta = $('tArea');
-  box.hidden = false; ta.value = init;
+  box.hidden = false; ta.value = init; taFit(); ta.oninput = taFit;
   box.style.left = Math.min(Math.max(8, sp[0] - 20), W - 300) + 'px'; box.style.top = Math.min(Math.max(70, sp[1] - 60), H - 120) + 'px';
-  setTimeout(() => ta.focus(), 30);
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 30);
   // bấm ra ngoài ô chữ = Xong (cú bấm đó chỉ để chốt chữ, không vẽ thêm)
   const out = (ev) => { if (box.contains(ev.target)) return; ev.stopPropagation(); ev.preventDefault();
     const eat = (e2) => { e2.stopPropagation(); e2.preventDefault(); document.removeEventListener('pointerup', eat, true); };
     if (ev.target.tagName === 'CANVAS') document.addEventListener('pointerup', eat, true); ok(); };
-  const off = () => { document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; };
-  const ok = () => { if (box.hidden) return; micStop(); box.hidden = true; ta.blur(); off(); done(ta.value); };
+  const off = () => { document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; ta.oninput = null; };
+  // bỏ dòng trống và dấu cách thừa ở cuối, giữ các dòng ở giữa
+  const ok = () => { if (box.hidden) return; micStop(); box.hidden = true; ta.blur(); off(); done(ta.value.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\s+$/, '')); };
   $('tOk').onclick = ok;
   setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
-  ta.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); ok(); } if (ev.key === 'Escape') { micStop(); box.hidden = true; ta.blur(); off(); } ev.stopPropagation(); };
+  ta.onkeydown = (ev) => {
+    if (ev.isComposing || ev.keyCode === 229) { ev.stopPropagation(); return; } // đang gõ dấu tiếng Việt
+    if ((ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) || ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); ok(); }
+    ev.stopPropagation(); // Enter thường để trình duyệt tự xuống dòng
+  };
 }
 // ký hiệu nhiều chữ (e.s = "A|A.XX"): chạm đúp gần chữ nào thì chỉ sửa chữ đó
 function editText(e, wp) {
@@ -1839,11 +1859,11 @@ function editText(e, wp) {
     const parts = String(e.s != null ? e.s : KH_DEF[e.k]).split('|'), dp = KH_DEF[e.k].split('|'); while (parts.length < dp.length) parts.push(dp[parts.length]);
     if (parts.length > 1) {
       let best = null, bd = Infinity; for (const k of info(e).kids) if (k.t === 'text') { const d = Math.hypot(k.p[0] - wp[0], k.p[1] - wp[1]); if (d < bd && parts.includes(k.s)) { bd = d; best = k; } }
-      if (best) { const i = parts.indexOf(best.s); askText(toS(best.p), parts[i], (v) => { if (!v.trim() || v === parts[i]) return; parts[i] = v.replace(/\|/g, '/'); snapshot(); replaceEnt(e, { ...e, s: parts.join('|') }); afterChange(); }); return; }
+      if (best) { const i = parts.indexOf(best.s); askText(toS(best.p), parts[i], (v) => { if (!v.trim() || v === parts[i]) return; parts[i] = v.replace(/\|/g, '/').replace(/\s*\n\s*/g, ' '); snapshot(); replaceEnt(e, { ...e, s: parts.join('|') }); afterChange(); }); return; }
     }
   }
-  if (e.t === 'text' && e.ar) { askText(toS(e.p), e.ar.n || '', (v) => { const n = v.trim(); if (n === (e.ar.n || '')) return; snapshot(); const ar = { ...e.ar, n }; replaceEnt(e, { ...e, ar, s: arText(ar) }); afterChange(); }); return; }
-  const s = toS(e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, { ...e, s: v }); afterChange(); }); }
+  if (e.t === 'text' && e.ar) { askText(toS(e.p), e.ar.n || '', (v) => { const n = v.replace(/\s*\n\s*/g, ' ').trim(); if (n === (e.ar.n || '')) return; snapshot(); const ar = { ...e.ar, n }; replaceEnt(e, { ...e, ar, s: arText(ar) }); afterChange(); }); return; }
+  const s = toS(e.t === 'text' ? textBox(e)[3] : e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v) => { if (!v.trim() || v === e.s) return; snapshot(); replaceEnt(e, e.t === 'text' ? keepTop(e, v) : { ...e, s: v.replace(/\n+/g, ' ') }); afterChange(); }); }
 
 // ---------- dim ----------
 /* đường gióng dọc theo đường dim, hồng tím, đứt */
@@ -3462,12 +3482,24 @@ function openDwg(f, buf) {
   w.onerror = (ev) => { end(); console.error(ev); toast('Không mở được DWG: ' + (ev.message || 'máy hết bộ nhớ hoặc trình duyệt không hỗ trợ')); };
   w.postMessage({ buf }, [buf]);
 }
+/* MTEXT của file người khác có khung rộng (mã 41) mà không có \\P: tự ngắt dòng theo khung như AutoCAD */
+function wrapText(s, h, wd) {
+  const lim = wd * 1.04, out = [];
+  for (const line of String(s).split('\n')) {
+    if (measureW(line, h) <= lim) { out.push(line); continue; }
+    let cur = '';
+    for (const w of (line.match(/\s*\S+\s*/g) || [])) { const t = cur + w; if (cur && measureW(t.trimEnd(), h) > lim) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur = t; }
+    out.push(cur.trimEnd());
+  }
+  return out.join('\n');
+}
 function loadRead(f, r, sec) {
   snapshot();
   const layers = DEF_LAYERS(); Object.assign(layers, r.layers);
   for (const e of r.ents) {
     e.id = nid++;
     if (e.t === 'dim' && !e.sc) e.sc = SET.sc;
+    if (e.t === 'text' && e.wd) { e.s = wrapText(e.s, e.h, e.wd); delete e.wd; }
     if (e.hsA != null) { if (e.hatch !== 'SOLID') { const h = e.hsA / hatchScale(e.hatch, SET.sc, 1); if (h > 0 && isFinite(h) && Math.abs(h - 1) > 1e-3) e.hs = Math.round(h * 1000) / 1000; } delete e.hsA; }
   }
   doc = { ents: r.ents, layers }; sel.clear(); cache = new WeakMap(); afterChange(); fit(fitCore(doc.ents.filter(visible)));

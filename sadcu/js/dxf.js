@@ -166,7 +166,9 @@ export function readDxf(txt) {
         let at = 'bl';
         if (e.type === 'MTEXT') { const am = num(71, 1); at = ['tl', 'tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'][am] || 'tl'; }
         else { const hz = num(72, 0), vt = num(73, 0); at = (['b', 'b', 'm', 't'][vt] || 'b') + (['l', 'c', 'r', 'l', 'c', 'l'][hz] || 'l'); if (hz === 4) at = 'mc'; }
-        out.push({ t: 'text', ...base, p: P2(ip[0], ip[1]), s: str, h, a: a + rotOf(m), at });
+        const tx = { t: 'text', ...base, p: P2(ip[0], ip[1]), s: str, h, a: a + rotOf(m), at };
+        if (e.type === 'MTEXT' && num(41, 0) > 0) tx.wd = num(41, 0) * k * s; // khung rộng: app tự ngắt dòng khi mở
+        out.push(tx);
         break;
       }
       case 'POLYLINE': break; // xử lý riêng
@@ -494,6 +496,7 @@ export function writeDxf(doc, opts = {}) {
         ent('MTEXT', MS, L, 'AcDbMText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(41, 0);
         const am = { tl: 1, tc: 2, tr: 3, ml: 4, mc: 5, mr: 6, bl: 7, bc: 8, br: 9 }[e.at || 'bl'] || 7;
         w(71, am); w(72, 1); w(1, encode(lines.join('\\P'))); w(7, 'Standard'); w(11, Math.cos(e.a || 0)); w(21, Math.sin(e.a || 0)); w(31, 0);
+        w(73, 2); w(44, 0.87); // xuống dòng \P, cách dòng 1,45 chiều cao chữ như SADCU (AutoCAD mặc định 1,667 × hệ số)
         if (e.ld) { // leader: 2 nét + mũi tên đặc
           const [t, k, en] = e.ld, ux = t[0] - k[0], uy = t[1] - k[1], ul = Math.hypot(ux, uy) || 1, AL = e.h * 0.6, W = AL * 0.36;
           const dx = ux / ul, dy = uy / ul, bx = t[0] - dx * AL, by = t[1] - dy * AL;
