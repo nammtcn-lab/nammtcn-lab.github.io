@@ -1023,6 +1023,8 @@ function arcTool() {
     return arc3(pts[0], pts[1], p);
   };
   const base = () => (M() === 'ce' ? pts[0] : pts[pts.length - 1]) || null;
+  // khoá phương X, Y và hít góc chỉ áp cho bán kính (tâm) và dây cung (2 đầu); cung 3 điểm, điểm phồng thì tự do
+  const sb = () => (M() === 'ce' ? pts[0] : M() === 'se' && pts.length === 1 ? pts[0] : null) || null;
   const T = {
     btn: 'arc', num: true, endKeys: true, idle: () => !pts.length,
     get base() { return base(); },
@@ -1037,14 +1039,14 @@ function arcTool() {
       chips.push(finishBtn(() => setTool('sel')));
       return [txt, chips];
     },
-    down(sp) { down = { sp, p: snapAt(sp, base()).p, first: !pts.length }; if (!pts.length) { pts = [down.p]; cur = down.p; acc = 0; prevT = null; refreshPrompt(); redraw(); } },
+    down(sp) { down = { sp, p: snapAt(sp, sb()).p, first: !pts.length }; if (!pts.length) { pts = [down.p]; cur = down.p; acc = 0; prevT = null; refreshPrompt(); redraw(); } },
     move(sp) {
-      snapRes = snapAt(sp, base()); cur = snapRes.p;
+      snapRes = snapAt(sp, sb()); cur = snapRes.p;
       if (M() === 'ce' && pts.length === 2) { const t = ang(sub(cur, pts[0])); if (prevT != null) { let d = t - prevT; d -= Math.round(d / G.TAU) * G.TAU; acc += d; } prevT = t; }
       redraw();
     },
     up(sp) {
-      const p = snapAt(sp, base()).p, d = down; down = null;
+      const p = snapAt(sp, sb()).p, d = down; down = null;
       if (d && d.first) { // vừa đặt điểm đầu: kéo một phát thì có luôn điểm thứ hai
         if (Math.hypot(sp[0] - d.sp[0], sp[1] - d.sp[1]) > 12 && dist(p, pts[0]) > 1e-6) T.add(p);
         refreshPrompt(); redraw(); return;

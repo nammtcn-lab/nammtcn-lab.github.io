@@ -302,13 +302,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   html:not([data-barb="ngang"]) .bot-r .hdl { width: 26px; height: 12px; margin: 2px auto 0; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) left center/8.6px 12px repeat-x; }
   html:not([data-barb="ngang"]) .bot-r .sc-b { padding: 0 2px !important; font-size: 12.5px; min-width: var(--b); }
 }
-/* điện thoại hẹp: thêm nút Trim, Stretch mà thanh công cụ vẫn vừa một hàng */
+/* điện thoại hẹp: thêm nút Trim, Stretch, Arc mà thanh công cụ vẫn vừa một hàng */
 @media (max-width: 430px) {
   .tools { gap: 1px; }
-  .tools button { width: 31px; min-width: 31px; height: 38px; }
+  .tools button { width: 28px; min-width: 28px; height: 38px; }
   .tools .sep { margin: 0 1px; }
 }
-@media (max-width: 380px) { .tools button { width: 30px; min-width: 30px; } }
+@media (max-width: 380px) { .tools button { width: 27px; min-width: 27px; } .tools .sep { margin: 0; } }
 
 /* ---------- thanh sửa block ---------- */
 .bebar { top: calc(var(--safe-t) + 12px); left: 50%; transform: translateX(-50%); gap: 6px; padding: 4px 4px 4px 16px; z-index: 21; max-width: calc(100vw - 16px); }
