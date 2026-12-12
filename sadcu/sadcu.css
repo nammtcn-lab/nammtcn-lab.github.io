@@ -106,8 +106,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- ô chữ ---------- */
 .tinput { position: fixed; z-index: 31; display: flex; align-items: flex-end; gap: 6px; padding: 5px; border-radius: 20px; background: var(--glass); box-shadow: var(--shadow); border: 1px solid var(--line); }
-.tinput textarea { width: 220px; max-width: calc(100vw - 150px); min-height: 36px; line-height: 1.4; overflow-y: auto; border: 0; outline: 0; resize: none; font: inherit; font-size: 16px; padding: 7px 10px; border-radius: 14px; background: #f6f7f9; }
+.tinput textarea { width: 220px; max-width: calc(100vw - 150px); min-width: 0; min-height: 36px; line-height: 1.4; overflow-y: auto; border: 0; outline: 0; resize: none; font: inherit; font-size: 16px; padding: 7px 10px; border-radius: 14px; background: #f6f7f9; }
 .tinput button { height: 36px; flex: none; border: 0; border-radius: 999px; padding: 0 14px; background: var(--pri); color: #fff; font-weight: 600; font-size: 13.5px; }
+.tinput button.fmt { width: 32px; padding: 0; background: #f2f3f6; color: #333; font-size: 15px; }
+.tinput button.fmt.on { background: #7632F7; color: #fff; }
+.tinput button[hidden] { display: none; }
 .tinput button.mic { width: 38px; padding: 0; display: grid; place-items: center; background: #f2eefe; color: #7632F7; }
 .tinput button.mic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
 .tinput button.mic.on { background: #ef4444; color: #fff; animation: micp 1.2s ease-in-out infinite; }
@@ -207,7 +210,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stp output { min-width: 46px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* màn hẹp (iPad dọc): dòng nhắc xuống dưới thanh trên để không đè nút */
-@media (max-width: 1180px) and (min-width: 768px) { .prompt { top: calc(var(--safe-t) + 70px); max-width: calc(100vw - 150px); } }
+@media (max-width: 1180px) and (min-width: 768px) { .prompt { top: calc(var(--safe-t) + 70px); max-width: calc(100vw - 150px); min-width: 0; } }
 .prompt .chips { flex-wrap: wrap; }
 /* chấm kéo: 3 chấm nhỏ một hàng */
 .hdl { flex: none; align-self: center; width: 10px; height: 22px; margin: 0 0 0 2px; border-radius: 6px; cursor: grab; touch-action: none; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) center top/10px 7.33px repeat-y; opacity: .75; }

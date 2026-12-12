@@ -155,8 +155,9 @@ export function readDxf(txt) {
       }
       case 'TEXT': case 'MTEXT': case 'ATTRIB': {
         let str = '';
-        if (e.type === 'MTEXT') { for (const [c, val] of g) if (c === 3) str += val; str += get(1, ''); str = cleanMtext(str); }
-        else str = cleanText(get(1, ''));
+        let bold = /BOLD|^SAD_DAM$/i.test(get(7, '')), und = false; // đậm theo kiểu chữ (SAD_DAM, ...BOLD), gạch chân %%u hoặc \L
+        if (e.type === 'MTEXT') { for (const [c, val] of g) if (c === 3) str += val; str += get(1, ''); und = /\\L/.test(str); if (/\\f[^;]*\|b1/.test(str)) bold = true; str = cleanMtext(str); }
+        else { const raw = get(1, ''); und = /%%u/i.test(raw); str = cleanText(raw); }
         if (!str.trim()) break;
         const al = num(72, 0) || num(73, 0);
         const ip = e.type !== 'MTEXT' && al ? [num(11), num(21)] : [num(10), num(20)];
@@ -167,6 +168,7 @@ export function readDxf(txt) {
         if (e.type === 'MTEXT') { const am = num(71, 1); at = ['tl', 'tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'][am] || 'tl'; }
         else { const hz = num(72, 0), vt = num(73, 0); at = (['b', 'b', 'm', 't'][vt] || 'b') + (['l', 'c', 'r', 'l', 'c', 'l'][hz] || 'l'); if (hz === 4) at = 'mc'; }
         const tx = { t: 'text', ...base, p: P2(ip[0], ip[1]), s: str, h, a: a + rotOf(m), at };
+        if (bold) tx.b = true; if (und) tx.u = true;
         if (e.type === 'MTEXT' && num(41, 0) > 0) tx.wd = num(41, 0) * k * s; // khung rộng: app tự ngắt dòng khi mở
         out.push(tx);
         break;
@@ -381,8 +383,9 @@ export function writeDxf(doc, opts = {}) {
   }
   w(0, 'ENDTAB');
   // STYLE
-  table('STYLE', '5', 1);
+  table('STYLE', '5', 2);
   rec('STYLE', '29', '5', 'AcDbTextStyleTableRecord'); w(2, 'Standard'); w(70, 0); w(40, 0); w(41, 1); w(50, 0); w(71, 0); w(42, 2.5); w(3, 'arial.ttf'); w(4, '');
+  rec('STYLE', 'F0', '5', 'AcDbTextStyleTableRecord'); w(2, 'SAD_DAM'); w(70, 0); w(40, 0); w(41, 1); w(50, 0); w(71, 0); w(42, 2.5); w(3, 'arialbd.ttf'); w(4, ''); // chữ đậm
   w(0, 'ENDTAB');
   table('VIEW', '7', 0); w(0, 'ENDTAB');
   table('UCS', '6', 0); w(0, 'ENDTAB');
@@ -492,11 +495,17 @@ export function writeDxf(doc, opts = {}) {
       case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); if (e.hatch) hatchOut(e.hatch, e, [[e.c[0] - e.r, e.c[1], 1], [e.c[0] + e.r, e.c[1], 1]]); break;
       case 'arc': ent('ARC', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); w(100, 'AcDbArc'); w(50, ((e.a0 * 180 / Math.PI) % 360 + 360) % 360); w(51, ((e.a1 * 180 / Math.PI) % 360 + 360) % 360); break;
       case 'text': {
-        const lines = String(e.s).split('\n');
+        const lines = String(e.s).split('\n'), at = e.at || 'bl', sty = e.b ? 'SAD_DAM' : 'Standard';
+        if (lines.length === 1) { // chữ 1 dòng: TEXT đơn giản, nhẹ file, CAD nào cũng đọc; gạch chân bằng %%u
+          ent('TEXT', MS, L, 'AcDbText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(1, (e.u ? '%%u' : '') + encode(e.s)); w(50, ((e.a || 0) * 180 / Math.PI % 360 + 360) % 360); w(7, sty);
+          const hz = { l: 0, c: 1, r: 2 }[at[1]] || 0, vt = { b: 0, m: 2, t: 3 }[at[0]] || 0;
+          if (hz || vt) { w(72, hz); w(11, e.p[0]); w(21, e.p[1]); w(31, 0); }
+          w(100, 'AcDbText'); if (vt) w(73, vt);
+        } else {
         ent('MTEXT', MS, L, 'AcDbMText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(41, 0);
-        const am = { tl: 1, tc: 2, tr: 3, ml: 4, mc: 5, mr: 6, bl: 7, bc: 8, br: 9 }[e.at || 'bl'] || 7;
-        w(71, am); w(72, 1); w(1, encode(lines.join('\\P'))); w(7, 'Standard'); w(11, Math.cos(e.a || 0)); w(21, Math.sin(e.a || 0)); w(31, 0);
-        w(73, 2); w(44, 0.87); // xuống dòng \P, cách dòng 1,45 chiều cao chữ như SADCU (AutoCAD mặc định 1,667 × hệ số)
+        const am = { tl: 1, tc: 2, tr: 3, ml: 4, mc: 5, mr: 6, bl: 7, bc: 8, br: 9 }[at] || 7;
+        w(71, am); w(72, 1); w(1, (e.u ? '\\L' : '') + encode(lines.join('\\P'))); w(7, sty); w(11, Math.cos(e.a || 0)); w(21, Math.sin(e.a || 0)); w(31, 0);
+        w(73, 2); w(44, 0.87); } // xuống dòng \P, cách dòng 1,45 chiều cao chữ như SADCU (AutoCAD mặc định 1,667 × hệ số)
         if (e.ld) { // leader: 2 nét + mũi tên đặc
           const [t, k, en] = e.ld, ux = t[0] - k[0], uy = t[1] - k[1], ul = Math.hypot(ux, uy) || 1, AL = e.h * 0.6, W = AL * 0.36;
           const dx = ux / ul, dy = uy / ul, bx = t[0] - dx * AL, by = t[1] - dy * AL;

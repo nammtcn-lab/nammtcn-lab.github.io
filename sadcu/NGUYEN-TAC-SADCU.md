@@ -161,6 +161,8 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Sửa chữ (kích đúp) giữ nguyên các dòng. Chữ cũ neo đáy hay neo giữa mà đổi số dòng thì đổi sang neo trên, dòng đầu đứng yên. Ô tên phòng, nhãn m², chữ trong ký hiệu thì vẫn một dòng (Enter đổi thành dấu cách).
   - Nói thay gõ: chữ nói nối tiếp vào dòng đang gõ, không làm mất các dòng trước.
   - DXF: lưu ra MTEXT, xuống dòng là `\P`, cách dòng kiểu Exactly hệ số 0,87 (= 1,45 / 1,667 của AutoCAD) để mở bằng CAD vẫn đúng khoảng cách. Mở file DXF, DWG người khác: MTEXT có `\P` ra nhiều dòng; MTEXT có khung rộng (mã 41) mà không có `\P` thì tự ngắt dòng theo khung như AutoCAD.
+  - Đậm, gạch chân: nút **B**, **U** trong ô gõ (Ctrl+B, Ctrl+U trên máy tính), áp cho cả chữ (`e.b`, `e.u`), dùng cho tên bản vẽ, tên mặt bằng, mặt đứng, chi tiết. Chữ mới nhớ kiểu lần trước. Kích đúp sửa chữ thì bật tắt đậm, gạch chân được. Cọ lăn sơn chép cả đậm, gạch chân. Ô tên phòng, nhãn m², ký hiệu không có hai nút này.
+  - Lưu DXF: chữ **1 dòng ra TEXT** (nhẹ, CAD nào cũng đọc, gạch chân bằng `%%u`), chữ **nhiều dòng ra MTEXT** (gạch chân bằng `\L`). Chữ đậm dùng kiểu chữ `SAD_DAM` (font arialbd.ttf), chữ thường kiểu `Standard`. Mở file: kiểu chữ tên có BOLD hoặc `SAD_DAM`, MTEXT có `\f...|b1` thì là đậm; `%%u`, `\L` là gạch chân.
   - Code ở `askText()`, `taFit()`, `newText()`, `keepTop()`, `wrapText()` trong `app.js`; ghi đọc MTEXT ở `dxf.js`.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
