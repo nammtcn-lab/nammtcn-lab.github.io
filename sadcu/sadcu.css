@@ -325,3 +325,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
 body.be .prompt { top: calc(var(--safe-t) + 66px); }
 @media (max-width: 1180px) and (min-width: 768px) { .bebar { top: calc(var(--safe-t) + 70px); } body.be .prompt { top: calc(var(--safe-t) + 124px); } }
 @media (max-width: 767px) { .bebar { top: calc(var(--safe-t) + 62px); left: 10px; transform: none; max-width: calc(100vw - 80px); padding-left: 12px; } .bebar .be-t { font-size: 12.5px; min-width: 0; flex: 1; } .bebar button { padding: 0 12px; } body.be .prompt { top: calc(var(--safe-t) + 114px); } }
+
+/* ---------- thanh công cụ xoay ngang / dọc (Cài đặt, hoặc giữ tay trên chấm kéo) ----------
+   máy tính, iPad: Ngang = nằm ngang giữa trên cùng (tiện bấm lệnh bằng chuột), dòng nhắc lùi xuống dưới
+   điện thoại: Dọc = đứng dọc mép trái */
+@media (min-width: 768px) {
+  [data-tbo="ngang"] .tools { top: calc(var(--safe-t) + 10px); left: 50%; transform: translateX(-50%); flex-direction: row; max-width: calc(100vw - 16px); }
+  [data-tbo="ngang"] .tools .sep { width: 1px; height: 24px; margin: 0 2px; }
+  [data-tbo="ngang"] .tools .hdl { width: 12px; height: 26px; margin: 0 0 0 2px; background: radial-gradient(circle, #aeb5c0 1.5px, transparent 2px) center top/12px 8.6px repeat-y; }
+  [data-tbo="ngang"] .tools .hdl::before { inset: -6px -7px; }
+  [data-tbo="ngang"]:has(#tools:not(.moved)) .prompt { top: calc(var(--safe-t) + 62px); }
+  [data-tbo="ngang"]:has(#tools:not(.moved)) .bebar { top: calc(var(--safe-t) + 62px); }
+  [data-tbo="ngang"]:has(#tools:not(.moved)) body.be .prompt { top: calc(var(--safe-t) + 114px); }
+}
+/* iPad dọc, màn hẹp: thanh ngang xuống hàng thứ hai cho khỏi đè logo và thanh lệnh chung */
+@media (max-width: 1180px) and (min-width: 768px) {
+  [data-tbo="ngang"] .tools { top: calc(var(--safe-t) + 70px); }
+  [data-tbo="ngang"]:has(#tools:not(.moved)) .prompt { top: calc(var(--safe-t) + 136px); }
+  [data-tbo="ngang"]:has(#tools:not(.moved)) .bebar { top: calc(var(--safe-t) + 136px); }
+  [data-tbo="ngang"]:has(#tools:not(.moved)) body.be .prompt { top: calc(var(--safe-t) + 190px); }
+}
+@media (max-width: 767px) {
+  [data-tbo="doc"] .tools { top: 50%; bottom: auto; left: 8px; transform: translateY(-50%); flex-direction: column; max-width: none; max-height: calc(100vh - 150px); overflow-x: hidden; overflow-y: auto; gap: 0; }
+  [data-tbo="doc"] .tools .sep { width: 24px; height: 1px; margin: 2px 0; }
+  [data-tbo="doc"] .tools button { width: 38px; min-width: 38px; height: 34px; }
+  [data-tbo="doc"] .ctx { bottom: calc(var(--safe-b) + 14px); }
+  [data-tbo="doc"] .coord { bottom: calc(var(--safe-b) + 12px); left: 56px; }
+}

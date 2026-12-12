@@ -29,6 +29,11 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 
 - Ba thiết bị (điện thoại, iPad, máy tính) phải dùng được như nhau, không làm riêng cho một máy.
 - Thanh công cụ vẽ trên điện thoại phải vừa một hàng (máy rộng 375 và 390). Hiện có 11 nút, nút rộng 28 (27 ở máy 375). Thêm nút thì thu nút lại trong `@media (max-width: 430px)` của `sadcu.css`, đo bằng Playwright.
+- **Thanh công cụ xoay ngang, dọc** (Nam chốt 12/12/2026): giữ tay (giữ chuột) trên 3 chấm kéo của thanh công cụ là xoay ngang hoặc dọc, hoặc Cài đặt, mục "Thanh công cụ": Tự động, Dọc, Ngang (lưu ở `SET.tbo`).
+  - Máy tính, iPad: Tự động là dọc mép trái như cũ. Ngang là nằm ngang giữa trên cùng (chỗ tiện bấm lệnh bằng chuột), dòng nhắc và thanh Sửa block tự lùi xuống dưới thanh. iPad dọc, màn hẹp hơn 1180 thì thanh ngang nằm hàng thứ hai cho khỏi đè logo và thanh lệnh chung.
+  - Điện thoại: Tự động là ngang ở đáy như cũ (vừa một hàng). Dọc là đứng dọc mép trái.
+  - Chỗ kéo đặt nhớ riêng cho mỗi chiều: kéo thanh dọc sang mép phải, xoay ngang thì lên giữa trên cùng, xoay dọc lại thì về đúng mép phải. Chạm 2 lần vào chấm kéo là về chỗ mặc định của chiều đang dùng.
+  - Code ở `posKey()`, `placeTools()`, `applyBg()` trong `app.js`; CSS `[data-tbo]` cuối `sadcu.css`; chỗ kéo lưu trong `sadcu-pos` với khoá `tools` (chiều mặc định của máy) và `toolsX` (chiều đã xoay).
 - Thanh lệnh khi chọn (Offset, Scale, Mảng, Rã…) cũng phải vừa một hàng trên máy 375 khi chọn một hình: nút rộng 37 trong `@media (max-width: 430px)`.
 - Chạm chỗ trống khi đang trong lệnh (dim…) thì thoát về lệnh chọn.
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).

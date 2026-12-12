@@ -17,7 +17,7 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', barb: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', barb: 'auto', tbo: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
@@ -4601,23 +4601,32 @@ function placeBar(el, x, y) {
   const r = el.getBoundingClientRect(); x = Math.max(4, Math.min(innerWidth - r.width - 4, x)); y = Math.max(4, Math.min(innerHeight - r.height - 4, y));
   el.classList.add('moved'); el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
+// thanh công cụ: chỗ kéo đặt nhớ riêng cho mỗi chiều. 'tools' là chiều mặc định của máy (máy tính, iPad dọc; điện thoại ngang), 'toolsX' là chiều đã xoay
+const tbVert = () => getComputedStyle($('tools')).flexDirection === 'column';
+const posKey = (id) => id !== 'tools' ? id : (tbVert() === innerWidth >= 768 ? 'tools' : 'toolsX');
+function placeTools() {
+  const el = $('tools'), P = POS[posKey('tools')];
+  el.classList.remove('moved'); el.style.left = el.style.top = '';
+  if (P) requestAnimationFrame(() => placeBar(el, P[0], P[1]));
+}
 for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
   const el = $(id); if (!el) continue;
-  const h = document.createElement('span'); h.className = 'hdl'; h.title = 'Kéo để đặt thanh này chỗ thuận tay (chạm 2 lần để về chỗ cũ)';
+  const h = document.createElement('span'); h.className = 'hdl'; h.title = id === 'tools' ? 'Kéo để đặt thanh này chỗ thuận tay · giữ tay để xoay ngang, dọc (chạm 2 lần để về chỗ cũ)' : 'Kéo để đặt thanh này chỗ thuận tay (chạm 2 lần để về chỗ cũ)';
   el.insertBefore(h, el.firstChild);
-  if (POS[id]) requestAnimationFrame(() => { if (!el.hidden) placeBar(el, POS[id][0], POS[id][1]); else { el.classList.add('moved'); el.style.left = POS[id][0] + 'px'; el.style.top = POS[id][1] + 'px'; } });
+  if (id !== 'tools' && POS[id]) requestAnimationFrame(() => { if (!el.hidden) placeBar(el, POS[id][0], POS[id][1]); else { el.classList.add('moved'); el.style.left = POS[id][0] + 'px'; el.style.top = POS[id][1] + 'px'; } });
   let lastT = 0;
   h.addEventListener('pointerdown', (ev) => {
     ev.preventDefault(); ev.stopPropagation();
     const now = performance.now();
-    if (now - lastT < 350) { delete POS[id]; LS.setItem('sadcu-pos', JSON.stringify(POS)); el.classList.remove('moved'); el.style.left = el.style.top = ''; lastT = 0; return; }
+    if (now - lastT < 350) { delete POS[posKey(id)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); el.classList.remove('moved'); el.style.left = el.style.top = ''; lastT = 0; return; }
     lastT = now;
     const r = el.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
-    let lp = id === 'barB' ? setTimeout(() => { lp = 0; const vert = getComputedStyle(el).flexDirection === 'column'; SET.barb = vert ? 'ngang' : 'doc'; saveSet(); applyBg(); renderSet(); toast(vert ? 'Nhộng tỷ lệ: nằm ngang' : 'Nhộng tỷ lệ: đứng dọc'); }, 550) : 0; // giữ tay trên chấm kéo: xoay nhộng ngang / dọc
+    let lp = id === 'barB' ? setTimeout(() => { lp = 0; const vert = getComputedStyle(el).flexDirection === 'column'; SET.barb = vert ? 'ngang' : 'doc'; saveSet(); applyBg(); renderSet(); toast(vert ? 'Nhộng tỷ lệ: nằm ngang' : 'Nhộng tỷ lệ: đứng dọc'); }, 550) // giữ tay trên chấm kéo: xoay nhộng ngang / dọc
+      : id === 'tools' ? setTimeout(() => { lp = -1; lastT = 0; const vert = tbVert(); SET.tbo = vert ? 'ngang' : 'doc'; saveSet(); applyBg(); renderSet(); toast(vert ? 'Thanh công cụ: nằm ngang' : 'Thanh công cụ: đứng dọc'); }, 550) : 0; // thanh công cụ cũng xoay được: máy tính nằm ngang trên cùng cho tiện bấm lệnh
     const x0 = ev.clientX, y0 = ev.clientY;
     try { h.setPointerCapture(ev.pointerId); } catch { /* */ }
-    const mv = (e) => { if (lp && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { clearTimeout(lp); lp = 0; } placeBar(el, e.clientX - dx, e.clientY - dy); };
-    const up = () => { if (lp) { clearTimeout(lp); lp = 0; } h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (el.classList.contains('moved')) { POS[id] = [parseFloat(el.style.left), parseFloat(el.style.top)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); } };
+    const mv = (e) => { if (lp === -1) return; if (lp && Math.hypot(e.clientX - x0, e.clientY - y0) > 6) { clearTimeout(lp); lp = 0; } placeBar(el, e.clientX - dx, e.clientY - dy); };
+    const up = () => { const flip = lp === -1; if (lp > 0) { clearTimeout(lp); lp = 0; } h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); if (!flip && el.classList.contains('moved')) { POS[posKey(id)] = [parseFloat(el.style.left), parseFloat(el.style.top)]; LS.setItem('sadcu-pos', JSON.stringify(POS)); } };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
   });
 }
@@ -4811,7 +4820,7 @@ function renderSet() {
     for (const b of s.querySelectorAll('button')) b.onclick = () => { SET[k] = Math.max(mn, Math.min(mx, Math.round((SET[k] + st * +b.dataset.d) * 100) / 100)); saveSet(); cache = new WeakMap(); renderSet(); redraw(); };
   }
 }
-function applyBg() { document.documentElement.dataset.barb = SET.barb || 'auto'; if (POS.barB && !$('barB').hidden) requestAnimationFrame(() => placeBar($('barB'), POS.barB[0], POS.barB[1])); document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
+function applyBg() { document.documentElement.dataset.barb = SET.barb || 'auto'; if (document.documentElement.dataset.tbo !== (SET.tbo || 'auto')) { document.documentElement.dataset.tbo = SET.tbo || 'auto'; placeTools(); } if (POS.barB && !$('barB').hidden) requestAnimationFrame(() => placeBar($('barB'), POS.barB[0], POS.barB[1])); document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
 
 // menu tệp
 $('pMenu').addEventListener('click', (ev) => {
