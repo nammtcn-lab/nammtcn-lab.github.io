@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=62">
+<link rel="stylesheet" href="sadcu.css?v=63">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -69,6 +69,8 @@
   <button hidden data-cmd="mirror" title="Mirror (Mi)"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg><i>Mirror</i></button>
   <button data-cmd="offset" title="Offset (O)"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><i>Offset</i></button>
   <button data-cmd="scale" title="Scale (Sc)"><svg viewBox="0 0 24 24"><rect x="3.5" y="11" width="9.5" height="9.5"/><path d="M11 3.5h9.5V13M20.5 3.5 13 11"/></svg><i>Scale</i></button>
+  <button hidden data-cmd="explode" title="Explode (E): rã block, polyline, rectang thành nét đơn"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path d="M12 12l-2.5-2.5M12 12l2.5-2.5M12 12l2.5 2.5M12 12l-2.5 2.5" stroke-dasharray="1.5 1.5"/></svg><i>Rã</i></button>
+  <button hidden data-cmd="join" title="Join (J): nối các nét chạm đầu mút thành một polyline"><svg viewBox="0 0 24 24"><path d="M3.5 18 9 7.5l6 9 5.5-10"/><circle cx="9" cy="7.5" r="1.8" fill="currentColor"/><circle cx="15" cy="16.5" r="1.8" fill="currentColor"/></svg><i>Nối</i></button>
   <span class="sep bool" hidden></span>
   <button hidden class="bool" data-cmd="b-union" title="Gộp 2 hình thành 1 (Union)"><svg viewBox="0 0 24 24"><path d="M4 4h10v6h6v10H10v-6H4z"/></svg><i>Gộp</i></button>
   <button hidden class="bool" data-cmd="b-subtract" title="Trừ: hình chọn trước khoét hình chọn sau, rồi bỏ hình chọn trước (Subtract)"><svg viewBox="0 0 24 24"><path d="M4 4h10v10H4z" stroke-dasharray="2 2"/><path d="M14 10h6v10H10v-6h4z"/></svg><i>Trừ</i></button>
@@ -231,6 +233,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf" hidden>
-<script type="module" src="js/app.js?v=62"></script>
+<script type="module" src="js/app.js?v=63"></script>
 </body>
 </html>

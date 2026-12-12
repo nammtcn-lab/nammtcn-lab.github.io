@@ -1353,6 +1353,88 @@ function doMeet(es) {
   const fix = (e) => { const n = { ...e }; if (dist(e.a, X) < dist(e.b, X)) n.a = X; else n.b = X; return replaceEnt(e, n); };
   const A = fix(es[0]); fix(es[1]); const id = autoJoin(A.id); sel = new Set([id]); afterChange(); refreshPrompt(); toast('Đã nối 2 line thành polyline');
 }
+// ---------- Explode (rã) và Join (nối nhiều nét) ----------
+const STYLE_KEYS = ['L', 'lt', 'ltsc', 'lts', 'ci', 'tc', 'lw'];
+const styleOf = (e) => { const o = {}; for (const k of STYLE_KEYS) if (e[k] != null) o[k] = e[k]; return o; };
+// đoạn {k:'L'|'A'} → line / arc rời, giữ màu, layer, kiểu nét của hình gốc
+function segEnts(segs, st) {
+  return segs.map((s) => s.k === 'L' ? { t: 'line', ...st, a: [s.a[0], s.a[1]], b: [s.b[0], s.b[1]] }
+    : { t: 'arc', ...st, c: [s.c[0], s.c[1]], r: s.r, a0: s.ccw ? s.a0 : s.a1, a1: s.ccw ? s.a1 : s.a0 });
+}
+const canExplode = (e) => !e.lk && (e.t === 'blk' || e.t === 'pl' || e.t === 'rect' || e.t === 'dim');
+// hình e rã ra thành các hình con (chưa có id). null: không rã được
+function explodeEnt(e) {
+  if (e.t === 'blk') return blkKids(e).map((k) => { const { m, id, gid, lk, ...q } = k; void id; void gid; void lk; return { ...q, L: m ? 'NET-MANH' : e.L }; });
+  if (e.t === 'pl' || e.t === 'rect') { const segs = G.segsOf(e).filter((s) => s.k !== 'L' || dist(s.a, s.b) > 1e-9); return segs.length ? segEnts(segs, styleOf(e)) : null; }
+  if (e.t === 'dim') { // dim → nét, gạch chéo / mũi tên, chữ số
+    const g = info(e).g, st = styleOf(e), out = [];
+    for (const [a, b] of [...g.lines, ...g.ticks]) out.push({ t: 'line', ...st, a, b });
+    for (const tri of g.solids) out.push({ t: 'pl', ...st, v: tri.map((p) => [p[0], p[1], 0, 0]), cl: true, hatch: 'SOLID' });
+    for (const [c, r] of g.dots) out.push({ t: 'circle', ...st, c, r, hatch: 'SOLID' });
+    out.push({ t: 'text', ...st, p: g.text.p, h: g.text.h, a: g.text.a, s: g.text.s, at: 'mc' });
+    return out;
+  }
+  return null;
+}
+function doExplode() {
+  const all = selEnts();
+  let es = all.filter(canExplode);
+  // chọn lẫn lộn thì giữ nguyên dim (dim rã ra là mất số tự đo); chỉ chọn toàn dim mới rã dim
+  const keepDim = es.some((e) => e.t !== 'dim'); if (keepDim) es = es.filter((e) => e.t !== 'dim');
+  if (!es.length) { toast(all.every((e) => e.lk) ? 'Đang khoá, bấm Mở khoá trước' : 'Chỉ rã được block, polyline, rectang, dim'); return; }
+  snapshot(); const nids = []; let nh = 0;
+  for (const e of es) {
+    const kids = explodeEnt(e); if (!kids || !kids.length) continue;
+    if (e.hatch || e.fill) nh++;
+    const made = kids.map((k) => addEnt(k)); doc.ents.length -= made.length; // nét con nằm đúng chỗ của hình cũ (giữ thứ tự vẽ)
+    doc.ents.splice(doc.ents.indexOf(e), 1, ...made); nids.push(...made.map((n) => n.id));
+  }
+  sel = new Set(nids); afterChange(); refreshPrompt();
+  const skip = all.length - es.length;
+  toast(`Đã rã ${es.length} hình thành ${nids.length} nét` + (nh ? `, bỏ hatch của ${nh} hình` : '') + (skip ? `, giữ nguyên ${skip} món (chữ, circle, line, dim…)` : ''));
+}
+// nối các line, arc, polyline hở chạm đầu mút nhau (lệch dưới 0.5 ly) thành polyline; nhiều chuỗi thì ra nhiều polyline
+const JOIN_TOL = 0.5;
+const joinVerts = (e) => {
+  if (e.t === 'arc') { const p = add(e.c, mul(dir(e.a0), e.r)), q = add(e.c, mul(dir(e.a1), e.r)), sw = G.normAng(e.a1 - e.a0) || 2 * Math.PI; return [[p[0], p[1], Math.tan(sw / 4), 0], [q[0], q[1], 0, 0]]; }
+  return plVerts(e);
+};
+const canJoinEnt = (e) => !e.lk && !e.hatch && !e.fill && (e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl));
+function joinPlan(es) {
+  const left = es.filter(canJoinEnt).map((e) => ({ e, v: joinVerts(e) })).filter((x) => x.v && x.v.length > 1);
+  const chains = [];
+  while (left.length) {
+    const first = left.shift(); let v = first.v.map((p) => [...p]); const parts = [first.e];
+    for (let grew = true; grew;) {
+      grew = false; const S = v[0], T = v[v.length - 1]; if (v.length > 2 && dist(S, T) < JOIN_TOL) break;
+      for (let i = 0; i < left.length; i++) {
+        const w = left[i].v, s0 = w[0], t0 = w[w.length - 1]; let nv = null;
+        if (dist(T, s0) < JOIN_TOL) nv = catV(v, w); else if (dist(T, t0) < JOIN_TOL) nv = catV(v, revV(w));
+        else if (dist(S, t0) < JOIN_TOL) nv = catV(w, v); else if (dist(S, s0) < JOIN_TOL) nv = catV(revV(w), v);
+        if (!nv) continue;
+        v = nv.map((p) => [...p]); parts.push(left[i].e); left.splice(i, 1); grew = true; break;
+      }
+    }
+    chains.push({ v, parts });
+  }
+  return chains;
+}
+function canJoin(es) { return joinPlan(es).some((c) => c.parts.length > 1); }
+function doJoin() {
+  const es = selEnts(), plan = joinPlan(es).filter((c) => c.parts.length > 1);
+  if (!plan.length) { toast(es.some(canJoinEnt) ? 'Các nét chưa chạm đầu mút vào nhau nên chưa nối được' : 'Chỉ nối được line, arc, polyline hở'); return; }
+  snapshot(); const nids = []; let nParts = 0, nClosed = 0;
+  for (const { v, parts } of plan) {
+    const e0 = parts[0], n = { t: 'pl', ...styleOf(e0), v, cl: false };
+    if (e0.gid) n.gid = e0.gid;
+    if (v.length > 2 && dist(v[0], v[v.length - 1]) < JOIN_TOL) { v.pop(); n.cl = true; nClosed++; if (n.L === 'TUONG' && wallFillOf(v)) n.hatch = 'ANSI31'; }
+    const drop = new Set(parts.slice(1)); doc.ents = doc.ents.filter((x) => !drop.has(x));
+    replaceEnt(e0, n); nids.push(n.id); nParts += parts.length;
+  }
+  const keep = es.filter((e) => !plan.some((c) => c.parts.includes(e)) && byId(e.id)).map((e) => e.id);
+  sel = new Set([...nids, ...keep]); afterChange(); refreshPrompt();
+  toast(`Đã nối ${nParts} nét thành ${plan.length} polyline` + (nClosed ? ` (${nClosed} hình kín)` : ''));
+}
 // ---------- đặt block thư viện ----------
 // tìm đoạn tường (layer TUONG, hình kín) dưới điểm p: 2 cạnh song song đối diện, khoảng cách = độ dày tường
 function wallAt(p) {
@@ -2141,6 +2223,8 @@ function updCtx() {
     const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]);
     for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !bOk;
     $('ctx').querySelector('[data-cmd="offset"]').hidden = es.length !== 1; // nhiều vật: bỏ offset
+    $('ctx').querySelector('[data-cmd="explode"]').hidden = lk || !es.some(canExplode);
+    $('ctx').querySelector('[data-cmd="join"]').hidden = lk || es.length < 2 || !canJoin(es);
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
     $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
     $('ctx').querySelector('[data-cmd="mkblk"]').hidden = !!BE || lk || !es.length || (es.length === 1 && es[0].t === 'blk');
@@ -2330,6 +2414,8 @@ $('ctx').addEventListener('click', (ev) => {
   if (c === 'lock') { const es = selEnts(), lk = !es.every((e) => e.lk); snapshot(); for (const e of es) { const n = { ...e }; if (lk) n.lk = 1; else delete n.lk; replaceEnt(e, n); } afterChange(); redraw(); toast(lk ? 'Đã khoá, không kéo hay sửa nhầm được nữa' : 'Đã mở khoá'); return; }
   if (selEnts().every((e) => e.lk)) { toast('Đang khoá, bấm Mở khoá trước'); return; }
   if (c === 'dup') { dupSel(); return; }
+  if (c === 'explode') { doExplode(); return; }
+  if (c === 'join') { doJoin(); return; }
   if (c === 'del') { snapshot(); for (const e of selEnts()) if (!e.lk) healWall(e); doc.ents = doc.ents.filter((e) => !sel.has(e.id) || e.lk); sel.clear(); afterChange(); refreshPrompt(); return; }
   if (c === 'ltype') { ltPick(b); return; }
   if (c === 'layer') { openPop('pLop', $('bLop'), true); return; }
@@ -2512,7 +2598,7 @@ document.addEventListener('keydown', (ev) => {
   if (k === 'F8') { ev.preventDefault(); $('bOrtho').click(); return; }
   const lk = k.toLowerCase();
   if (lk === 'f') { fit(); return; }
-  if (sel.size && tool && tool.btn === 'sel') { const m = { m: 'move', o: 'offset' }[lk]; if (m) { $('ctx').querySelector(`[data-cmd="${m}"]`).click(); return; } }
+  if (sel.size && tool && tool.btn === 'sel') { const m = { m: 'move', o: 'offset', e: 'explode', j: 'join' }[lk]; if (m) { $('ctx').querySelector(`[data-cmd="${m}"]`).click(); return; } }
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
 });
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh
