@@ -167,6 +167,18 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Lật nhanh, Mirror 2 điểm đều dùng được cho nhiều hình một lúc. Nút lật nhanh vẫn ẩn với line, chữ, tường, hình tròn, rectang nguyên; nút Mirror 2 điểm chỉ ẩn khi chọn toàn dim hoặc toàn tường. Cửa đang nằm trong tường thì nút lật nhanh là đổi bản lề tại chỗ như cũ.
   - Kết thúc: chuột phải, Space hoặc Esc. Lật xong là về lệnh chọn.
   - Code ở `xformTool({ kind: 'mirror' })` và `mirEnt()` trong `app.js`, cửa dùng `doorsIntoWall()`; chữ đọc xuôi ở `transform()` trong `hinh.js`.
+- **Chữ và Leader nhiều dòng:**
+  - Ô gõ chữ: Enter (cả phím Return của bàn phím ảo iPad, điện thoại) là xuống dòng, không chốt chữ. Ô tự cao, tự rộng theo chữ.
+  - Chốt chữ: nút Xong, bấm hay chạm ra ngoài ô, Ctrl+Enter (Cmd+Enter trên Mac), Esc hoặc Tab. Esc giờ là chốt chứ không bỏ chữ; muốn bỏ thì Ctrl+Z.
+  - Dòng trống, dấu cách thừa ở cuối tự bỏ. Đang gõ dấu tiếng Việt (bộ gõ còn gạch chân) thì phím không bị bắt.
+  - Chữ mới neo góc trên trái (`at: 'tl'`), điểm neo cao hơn chỗ chạm 1 chiều cao chữ: dòng đầu nằm đúng chỗ chạm như trước, dòng sau chảy xuống. Cách dòng 1,45 chiều cao chữ.
+  - Leader: vai ngang nằm giữa dòng đầu, các dòng sau chảy xuống.
+  - Sửa chữ (kích đúp) giữ nguyên các dòng. Chữ cũ neo đáy hay neo giữa mà đổi số dòng thì đổi sang neo trên, dòng đầu đứng yên. Ô tên phòng, nhãn m², chữ trong ký hiệu thì vẫn một dòng (Enter đổi thành dấu cách).
+  - Nói thay gõ: chữ nói nối tiếp vào dòng đang gõ, không làm mất các dòng trước.
+  - DXF: lưu ra MTEXT, xuống dòng là `\P`, cách dòng kiểu Exactly hệ số 0,87 (= 1,45 / 1,667 của AutoCAD) để mở bằng CAD vẫn đúng khoảng cách. Mở file DXF, DWG người khác: MTEXT có `\P` ra nhiều dòng; MTEXT có khung rộng (mã 41) mà không có `\P` thì tự ngắt dòng theo khung như AutoCAD.
+  - Đậm, gạch chân: nút **B**, **U** trong ô gõ (Ctrl+B, Ctrl+U trên máy tính), áp cho cả chữ (`e.b`, `e.u`), dùng cho tên bản vẽ, tên mặt bằng, mặt đứng, chi tiết. Chữ mới nhớ kiểu lần trước. Kích đúp sửa chữ thì bật tắt đậm, gạch chân được. Cọ lăn sơn chép cả đậm, gạch chân. Ô tên phòng, nhãn m², ký hiệu không có hai nút này.
+  - Lưu DXF: chữ **1 dòng ra TEXT** (nhẹ, CAD nào cũng đọc, gạch chân bằng `%%u`), chữ **nhiều dòng ra MTEXT** (gạch chân bằng `\L`). Chữ đậm dùng kiểu chữ `SAD_DAM` (font arialbd.ttf), chữ thường kiểu `Standard`. Mở file: kiểu chữ tên có BOLD hoặc `SAD_DAM`, MTEXT có `\f...|b1` thì là đậm; `%%u`, `\L` là gạch chân.
+  - Code ở `askText()`, `taFit()`, `newText()`, `keepTop()`, `wrapText()` trong `app.js`; ghi đọc MTEXT ở `dxf.js`.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
