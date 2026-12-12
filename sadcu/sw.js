@@ -1,6 +1,6 @@
 // Lưu sẵn app để mở nhanh và vẽ được khi mất mạng.
-const CACHE = 'sadcu-v75';
-const FILES = ['./', 'index.html', 'sadcu.css?v=75', 'js/app.js?v=75', 'js/hinh.js', 'js/dien-tich.js', 'js/thu-vien.js', 'js/ky-hieu.js', 'js/thu-vien-cad.js', 'js/thu-vien-tbt.js', 'js/khoi.js', 'js/hatch.js', 'js/hatch-pat.js', 'js/tbt-ve.js', 'js/tbt-dong.js', 'js/polygon-clipping.min.js', 'js/dxf.js', 'js/doc-dwg.js', 'js/bang-ma.js', 'js/qrcode.mjs', 'manifest.webmanifest', 'anh/icon-192.png', 'anh/logo.svg', 'anh/logo-trong.svg', 'anh/favicon.svg'];
+const CACHE = 'sadcu-v76';
+const FILES = ['./', 'index.html', 'sadcu.css?v=76', 'js/app.js?v=76', 'js/hinh.js', 'js/dien-tich.js', 'js/thu-vien.js', 'js/ky-hieu.js', 'js/thu-vien-cad.js', 'js/thu-vien-tbt.js', 'js/khoi.js', 'js/hatch.js', 'js/hatch-pat.js', 'js/tbt-ve.js', 'js/tbt-dong.js', 'js/polygon-clipping.min.js', 'js/dxf.js', 'js/doc-dwg.js', 'js/bang-ma.js', 'js/qrcode.mjs', 'manifest.webmanifest', 'anh/icon-192.png', 'anh/logo.svg', 'anh/logo-trong.svg', 'anh/favicon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith('sadcu')).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

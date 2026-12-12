@@ -129,7 +129,7 @@ function dimFeet(d, p1, p2) {
   }
   return n;
 }
-function afterChange() { const pre = dimPre; dimFollow(); areaFollow(pre); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+function afterChange() { const pre = dimPre; dimFollow(); areaFollow(pre); levelFollow(pre); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
 function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
@@ -1908,7 +1908,7 @@ function renderLib() {
     const it = ITEM[k], b = document.createElement('button'); b.type = 'button'; b.className = 'lib-it'; b.title = it.name;
     b.append(thumb(it)); const n = document.createElement('span'); n.textContent = it.name; b.append(n);
     if (!it.ann) { const z = document.createElement('i'); z.textContent = `${it.w}×${it.d}`; b.append(z); }
-    b.onclick = () => { closePops(); setTool('place', { k }); };
+    b.onclick = () => { closePops(); setTool(k === 'cote' ? 'level' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
     if (it.user) { const x = document.createElement('b'); x.className = 'lib-x'; x.textContent = '×'; x.title = 'Xoá khỏi thư viện'; x.onclick = (ev) => { ev.stopPropagation(); delete USERLIB[k]; saveUserLib(); renderLib(); toast('Đã xoá khỏi thư viện (bản vẽ vẫn giữ)'); }; b.append(x); }
     grid.appendChild(b);
   }
@@ -2005,6 +2005,13 @@ function editText(e, wp) {
       if (best) { const i = parts.indexOf(best.s); askText(toS(best.p), parts[i], (v) => { if (!v.trim() || v === parts[i]) return; parts[i] = v.replace(/\|/g, '/').replace(/\s*\n\s*/g, ' '); snapshot(); replaceEnt(e, { ...e, s: parts.join('|') }); afterChange(); }); return; }
     }
   }
+  if (isCote(e) && e.lv) { // cote tự đọc số: sửa mốc là đổi cao độ mốc (mọi cote theo mốc đổi theo); sửa cote thường là thôi tự đọc, ghi số gõ tay
+    askText(toS(e.p), e.s || '', (v) => {
+      const t = v.replace(/\n+/g, ' ').trim(); if (!t || t === e.s) return;
+      if (e.lv.m) { const x = parseLv(t); if (x == null) { toast('Mốc cao độ phải là số, ví dụ 0 hoặc 3.3'); return; } snapshot(); replaceEnt(e, { ...e, lv: { m: 1, v: x } }); afterChange(); toast(`Mốc đổi thành ${fmtLv(x)}, các cao độ theo mốc này tự tính lại`); return; }
+      const x = parseLv(t); const { lv, ...rest } = e; void lv; snapshot(); replaceEnt(e, { ...rest, s: x != null ? fmtLv(x) : t }); afterChange(); toast('Cao độ này thôi tự đọc số, giữ số vừa gõ');
+    }); return;
+  }
   if (e.t === 'text' && e.ar) { askText(toS(e.p), e.ar.n || '', (v) => { const n = v.replace(/\s*\n\s*/g, ' ').trim(); if (n === (e.ar.n || '')) return; snapshot(); const ar = { ...e.ar, n }; replaceEnt(e, { ...e, ar, s: arText(ar) }); afterChange(); }); return; }
   const s = toS(e.t === 'text' ? textBox(e)[3] : e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v, st) => {
     if (!v.trim()) return;
@@ -2060,6 +2067,7 @@ function dimTool() {
       chips.push(...dimKindChips('lin'));
       chips.push({ t: 'Dãy', f: () => setTool('dimq') });
       chips.push({ t: 'Đo, m²', f: () => setTool('measure') });
+      chips.push({ t: 'Cao độ', f: () => setTool('level') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
@@ -2579,6 +2587,88 @@ function measureTool() {
         else if (P.length >= 3) { const r = chainRes(P); areaLab(r.at, r.area, r.perim); }
       }
       c.restore();
+    },
+  };
+  return T;
+}
+// ---------- cao độ tự đọc số: mốc ±0.000 + ký hiệu cote đặt đâu số tự ra theo chênh Y (mét, 3 số lẻ) ----------
+// cote có e.lv: mốc { m: 1, v: cao độ mốc (m) }; cote tự đọc { id: id mốc }. Cote không có lv là gõ tay (mặt bằng, cốt sàn)
+const isCote = (e) => e && e.t === 'blk' && e.k === 'cote';
+const isDatum = (e) => isCote(e) && e.lv && e.lv.m;
+const fmtLv = (v) => { const r = Math.round(v * 1000) / 1000; return Math.abs(r) < 0.0005 ? '±0.000' : (r > 0 ? '+' : '-') + Math.abs(r).toFixed(3); };
+const parseLv = (str) => { const v = Number(String(str).replace('±', '').replace(',', '.').trim()); if (!isFinite(v)) return null; return Math.abs(v) >= 100 ? v / 1000 : v; }; // gõ 3520 hiểu là mm, gõ 3.52 là mét
+const lvOf = (D, p) => D.lv.v + (p[1] - D.p[1]) / 1000;
+const nearDatum = (ds, p) => { let b = null, bd = Infinity; for (const d of ds) { const k = Math.hypot(d.p[0] - p[0], d.p[1] - p[1]); if (k < bd) { bd = k; b = d; } } return b; };
+// mốc, cote đổi chỗ thì số tự đổi. Copy cả hình lẫn mốc thì cote bản copy theo mốc bản copy. Mốc bị xoá thì theo mốc gần nhất
+function levelFollow(pre) {
+  const ds = [], cs = [];
+  for (const e of doc.ents) if (isCote(e) && e.lv) (e.lv.m ? ds : cs).push(e);
+  if (!ds.length && !cs.length) return;
+  const put = (o, n) => { const ne = replaceEnt(o, n); if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne); };
+  for (const d of ds) { const s = fmtLv(d.lv.v); if (d.s !== s) put(d, { ...d, s }); }
+  const fresh = pre && pre.doc === doc ? (id) => !pre.m.has(id) : () => false;
+  const newDs = ds.filter((d) => fresh(d.id)), byD = new Map(ds.map((d) => [d.id, d]));
+  for (const c of cs) {
+    let D = byD.get(c.lv.id);
+    if (newDs.length && fresh(c.id) && !(D && fresh(D.id))) D = nearDatum(newDs, c.p);
+    if (!D) D = nearDatum(ds, c.p);
+    if (!D) continue; // chưa có mốc nào: giữ số cũ
+    const s = fmtLv(lvOf(D, c.p));
+    if (s !== c.s || c.lv.id !== D.id) put(c, { ...c, s, lv: { id: D.id } });
+  }
+}
+let LVMODE = LS.getItem('sadcu-cote') === 'tay' ? 'tay' : 'tu';
+function levelTool() {
+  let cur = null, newD = false, dv = 0, mv = 0, n = 0;
+  const datums = () => doc.ents.filter((e) => isDatum(e) && visible(e));
+  const wantD = () => LVMODE === 'tu' && (newD || !datums().length);
+  const mk = (p, s, lv) => ({ t: 'blk', k: 'cote', p: [p[0], p[1]], a: 0, u: SET.sc, th: SET.txt * SET.sc, s, ...(lv ? { lv } : {}) });
+  const ghost = (p) => {
+    if (wantD()) return { e: mk(p, fmtLv(dv), { m: 1, v: dv }) };
+    if (LVMODE === 'tay') return { e: mk(p, fmtLv(mv)) };
+    const D = nearDatum(datums(), p); return { e: mk(p, fmtLv(lvOf(D, p)), { id: D.id }), D };
+  };
+  const setMode = (m) => { LVMODE = m; LS.setItem('sadcu-cote', m); newD = false; kpBuf = ''; refreshPrompt(); redraw(); };
+  const T = {
+    btn: 'dim', endKeys: true, grips: false, ownDbl: true,
+    get num() { return LVMODE === 'tay' || wantD(); }, // tự đọc số thì khỏi bật bàn phím số cho đỡ che bản vẽ
+    kpLab: () => wantD() ? 'Cao độ mốc (m)' : 'Cao độ (m)',
+    kpQuiet: () => wantD(), // đặt mốc: thường là ±0.000, khỏi bật bàn phím che bản vẽ (chạm ô số để gõ mốc khác 0)
+    idle: () => !newD,
+    prompt: () => {
+      const chips = [{ t: 'Tự đọc', on: LVMODE === 'tu', f: () => setMode('tu') }, { t: 'Gõ tay', on: LVMODE === 'tay', f: () => setMode('tay') }];
+      if (LVMODE === 'tu' && datums().length) chips.push({ t: 'Mốc mới', on: newD, f: () => { newD = !newD; dv = 0; refreshPrompt(); redraw(); } });
+      chips.push({ t: 'Dim', f: () => setTool('dim') });
+      chips.push(finishBtn(() => setTool('sel')));
+      let t;
+      if (wantD()) t = `Chạm điểm làm mốc ${fmtLv(dv)} (nền, cốt sàn tầng 1)${dv ? '' : '. Mốc khác 0 thì gõ số trước, ví dụ 3.3'}`;
+      else if (LVMODE === 'tay') t = `Mặt bằng: gõ cao độ (m) rồi chạm chỗ đặt, đang ghi ${fmtLv(mv)}`;
+      else t = n ? `Đã ghi ${n} cao độ. Chạm tiếp lên sàn, mái, nền; chuột phải, Space, Esc là xong` : 'Chạm lên mặt nền, sàn, mái: số tự ra theo mốc. Dời ký hiệu là số tự đổi';
+      return [t, chips];
+    },
+    down() {},
+    move(sp) { snapRes = snapAt(sp); cur = snapRes.p; redraw(); },
+    up(sp) {
+      const p = snapAt(sp).p, g = ghost(p);
+      snapshot(); const e = addEnt(g.e, 'ann'); afterChange();
+      if (wantD()) { newD = false; dv = 0; toast(`Đã đặt mốc ${e.s}. Chạm tiếp lên sàn, mái, nền để ghi cao độ`); }
+      else n++;
+      cur = p; refreshPrompt(); redraw();
+    },
+    number(str) {
+      const v = parseLv(str); if (v == null) return false;
+      if (wantD()) dv = v; else mv = v;
+      refreshPrompt(); redraw(); return true;
+    },
+    endKey() { if (newD) { newD = false; refreshPrompt(); return true; } return false; },
+    undoStep() { if (newD) { newD = false; refreshPrompt(); return true; } return false; },
+    cancel() { newD = false; },
+    draw(c, V) {
+      const LB = { bg: 'rgba(192,38,211,.92)' };
+      if (LVMODE === 'tu') for (const d of datums()) { const s = toS(d.p); if (s[0] > -50 && s[0] < W + 50 && s[1] > -50 && s[1] < H + 50) label(c, s[0] - 24, s[1] + 14, 'Mốc', LB); }
+      if (!cur) return; const g = ghost(cur);
+      if (g.D) { const a = toS(g.D.p), b = toS(cur); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[0], b[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); }
+      for (const k of blkKids(g.e)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.4 });
     },
   };
   return T;
@@ -3265,7 +3355,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
+  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -3530,11 +3620,11 @@ $('ctx').addEventListener('click', (ev) => {
 
 // ================= BÀN PHÍM SỐ =================
 let kpBuf = '', kpForce = false, kpHide = false, kpDir = null;
-function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'auto' && lastPT !== 'mouse') || kpForce); }
+function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'auto' && lastPT !== 'mouse' && !(tool.kpQuiet && tool.kpQuiet())) || kpForce); } // kpQuiet: lệnh ít khi cần gõ số, không tự bật bàn phím
 function updKeypad() {
   const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
   $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on);
-  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : 'mm') : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) ? '' : 'mm'; }
+  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ|m)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : m[2]) : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) ? '' : 'mm'; }
 }
 function kpKey(k) {
   if (k === 'bs') kpBuf = kpBuf.slice(0, -1);
@@ -3684,7 +3774,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
