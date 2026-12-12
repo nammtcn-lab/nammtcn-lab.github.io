@@ -129,6 +129,17 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Block thư viện có sẵn: lưu thành block mới "<tên> (sửa)" vào Của tôi, chỉ các bản cùng cỡ với bản đang sửa đổi theo. Block gốc trong thư viện giữ nguyên.
   - Cửa sửa xong vẫn là cửa: vẫn tự bắt vào tường, khoét tường, lật cửa được như cửa thư viện.
   - Đang sửa block thì không mở file, bản mới, lưu DXF, xuất ảnh, tạo block. Phải Lưu hoặc Huỷ trước.
+- **Mở file DWG** (menu Tệp → Mở file DWG, DXF; nút "Mở DWG, DXF" ở màn đầu; kéo thả file vào cửa sổ):
+  - Mở thẳng DWG, khỏi đổi sang DXF. Nhận ra DWG bằng 6 byte đầu (`AC10xx`), không theo đuôi file.
+  - Dùng chung bộ đọc LibreDWG (WebAssembly) của coicad ở `coicad/lib`, không chép thêm bản nào. Nâng cấp thư viện bên coicad là SADCU được luôn.
+  - Đọc ở luồng nền (`js/doc-dwg.js`) cho khỏi đứng màn hình: DWG → DXF trong bộ nhớ → `readDxf()` như mở file DXF, nên layer, block, polyline, arc, chữ, dim, hatch đi chung một đường. Đọc xong đóng luồng để trả bộ nhớ.
+  - Thanh báo giữ nguyên trong lúc đọc (Đang đọc DWG…, Đang dựng hình…), xong báo số đối tượng và số giây.
+  - Mở xong phóng vào phần chính của bản vẽ, bỏ qua mấy nét lạc ở rất xa (hay gặp ở file người khác gửi). Nút phóng hết vẫn thấy đủ.
+  - Chữ đọc theo bảng mã của file (`$DWGCODEPAGE`): chữ Trung, Nhật, Hàn, Việt đều ra đúng.
+  - Hatch (cả khi mở DXF): mỗi vòng biên ngoài thành polyline kín có hatch, giữ mẫu và tỷ lệ; trùng biên với hình kín có sẵn thì gắn hatch vào hình đó (tường không bị nhân đôi). Đảo bên trong hatch và biên dạng spline thì bỏ.
+  - Lưu vẫn ra DXF, không ghi DWG.
+  - Sức máy: file DWG vài MB mở trong 1, 2 giây trên mọi máy. File thử DT (2).dwg 50 MB (763 nghìn nét) mở mất khoảng 10 giây trên máy tính, cần khoảng 1,5 GB bộ nhớ nên điện thoại gần như chắc chắn không mở nổi, iPad đời mới thì tuỳ máy. Bản vẽ trên 200 nghìn nét thì báo máy yếu sẽ giật, và máy không tự lưu được (nhắc Lưu DXF). iPhone, iPad, Android bỏ bộ lọc đuôi file để file .dwg không bị làm mờ.
+  - Code ở `openFile()`, `openDwg()`, `loadRead()`, `fitCore()` trong `app.js`; `decodeDxf()`, `hatchLoops()` trong `dxf.js`. `readDxf()` đọc lần lượt từng cặp mã, không tách cả file ra mảng.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
@@ -170,9 +181,9 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
-**Chưa có:** mở file DWG.
+**Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
 **Thứ tự làm tiếp:**
 1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
@@ -183,5 +194,5 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 6. ~~**Vẽ Arc.**~~ Đã xong. Ba điểm, tâm, hoặc hai đầu + R. Cho cung bàn, quầy bar, tường cong.
 7. ~~**Array theo số.**~~ Đã xong. Lưới hàng cột, tròn, theo đường; gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
 8. ~~**Đo nhanh và diện tích.**~~ Đã xong. Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m², cộng dồn nhiều phòng, ghi nhãn tên phòng + m² tự đổi theo tường. Hợp lúc đi công trường, báo giá.
-9. **Mở DWG.** Dùng lại `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG, khỏi đổi sang DXF.
+9. ~~**Mở DWG.**~~ Đã xong. Dùng chung `libredwg` của COICAD (`coicad/lib`) để mở thẳng DWG ở luồng nền, khỏi đổi sang DXF.
 10. Để sau: Mirror trục xiên, dim góc, dim bán kính.

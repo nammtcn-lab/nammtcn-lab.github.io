@@ -1,6 +1,6 @@
 // SADCU · app vẽ CAD 2D bằng ngón tay, bút, chuột.
 import * as G from './hinh.js';
-import { readDxf, writeDxf, LTYPES } from './dxf.js';
+import { readDxf, writeDxf, decodeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt } from './thu-vien.js';
 import { canBool, boolOp } from './khoi.js';
@@ -50,12 +50,12 @@ try {
 } catch { /* bản lưu hỏng: bắt đầu mới */ }
 
 const saveSet = () => LS.setItem('sadcu-set', JSON.stringify(SET));
-let saveT = 0;
+let saveT = 0, saveFail = false;
 function saveDoc() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
     try { LS.setItem('sadcu-doc', BE ? BE.before : JSON.stringify(doc)); LS.setItem('sadcu-view', JSON.stringify(view)); }
-    catch { toast('Bản vẽ lớn quá, máy không tự lưu được. Nhớ Lưu DXF nhé'); }
+    catch { saveFail = true; toast('Bản vẽ lớn quá, máy không tự lưu được. Nhớ Lưu DXF nhé'); }
   }, 400);
 }
 const redraw = () => { dirty = true; };
@@ -3263,6 +3263,17 @@ $('bOrtho').onclick = () => { SET.ortho = !SET.ortho; saveSet(); $('bOrtho').cla
 $('bUndo').onclick = undo; $('bRedo').onclick = redo;
 $('bFit').onclick = () => fit();
 
+// file người khác gửi hay có vài nét lạc ở rất xa (điểm, cung bán kính khổng lồ…): mở file thì phóng vào phần chính, bỏ nét lạc
+function fitCore(list) {
+  if (list.length < 20) return list;
+  const cs = list.map((e) => { const b = info(e).bb; return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]]; });
+  const q = (arr, t) => arr[Math.min(arr.length - 1, Math.floor(arr.length * t))];
+  const xs = cs.map((c) => c[0]).sort((a, b) => a - b), ys = cs.map((c) => c[1]).sort((a, b) => a - b);
+  // lấy 80% tâm hình ở giữa, nới thêm một khoảng bằng chính nó mỗi bên; nét dài quá 3 lần vùng đó cũng coi là lạc
+  const x0 = q(xs, 0.1), x1 = q(xs, 0.9), y0 = q(ys, 0.1), y1 = q(ys, 0.9), sx = Math.max(x1 - x0, y1 - y0, 1), sy = sx;
+  const core = list.filter((e, i) => { const c = cs[i]; return c[0] >= x0 - sx && c[0] <= x1 + sx && c[1] >= y0 - sy && c[1] <= y1 + sy && c[2] < sx * 3 && c[3] < sy * 3; });
+  return core.length ? core : list;
+}
 function fit(ents) {
   const list = (ents || doc.ents).filter(visible);
   if (!list.length) { view.cx = 1500; view.cy = 1000; view.z = Math.min(W / 4000, H / 3000); redraw(); return; }
@@ -3394,21 +3405,51 @@ $('pMenu').addEventListener('click', (ev) => {
   if (a === 'khung') openKhung();
   if (a === 'donate') openDonate();
 });
+// iPhone, iPad, Android làm mờ file .dwg nếu lọc theo đuôi → bỏ bộ lọc (như coicad)
+if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('file').removeAttribute('accept');
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) openFile(f); };
+// mở DXF ngay trên luồng chính; DWG thì đọc ở luồng nền (js/doc-dwg.js) cho khỏi đứng màn hình
+let dwgWorker = null;
 async function openFile(f) {
   if (beBusy()) return;
+  if (dwgWorker) { toast('Đang đọc file DWG, chờ chút nhé'); return; }
   try {
     const buf = await f.arrayBuffer();
-    let txt = new TextDecoder('utf-8').decode(buf);
-    if (txt.includes('�')) { const m = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/.exec(txt); try { txt = new TextDecoder('windows-' + (m ? m[1] : '1258')).decode(buf); } catch { /* giữ utf-8 */ } }
-    if (!/SECTION/.test(txt.slice(0, 2000))) { toast('File này không phải DXF dạng chữ. DWG thì mở bằng coicad rồi lưu DXF nhé'); return; }
-    const r = readDxf(txt);
-    snapshot();
-    const layers = DEF_LAYERS(); Object.assign(layers, r.layers);
-    for (const e of r.ents) { e.id = nid++; if (e.t === 'dim' && !e.sc) e.sc = SET.sc; }
-    doc = { ents: r.ents, layers }; sel.clear(); cache = new WeakMap(); afterChange(); fit();
-    toast(`Đã mở ${f.name}: ${r.ents.length} đối tượng`);
+    const head = String.fromCharCode(...new Uint8Array(buf, 0, Math.min(buf.byteLength, 6)));
+    if (/^AC1[.\d]/.test(head) || /^AC2\.\d/.test(head)) { openDwg(f, buf); return; }
+    const txt = decodeDxf(buf);
+    if (!/SECTION/.test(txt.slice(0, 2000))) { toast('File này không phải DWG hay DXF dạng chữ'); return; }
+    loadRead(f, readDxf(txt));
   } catch (e) { console.error(e); toast('Không đọc được file: ' + (e.message || e)); }
+}
+function openDwg(f, buf) {
+  const mb = buf.byteLength / 1048576;
+  const t0 = performance.now();
+  const phone = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600;
+  busyToast('Đang mở ' + f.name + (mb >= 5 ? ` (${mb.toFixed(0)} MB, file nặng nên hơi lâu` + (phone && mb >= 20 ? ', điện thoại có thể không đủ bộ nhớ' : '') + ')' : '') + '…');
+  const w = dwgWorker = new Worker(new URL('./doc-dwg.js', import.meta.url), { type: 'module' });
+  const end = () => { w.terminate(); dwgWorker = null; };
+  w.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.type === 'progress') busyToast(m.msg);
+    else if (m.type === 'error') { end(); toast('Không mở được DWG: ' + m.msg); }
+    else if (m.type === 'done') { end(); loadRead(f, m.r, (performance.now() - t0) / 1000); }
+  };
+  w.onerror = (ev) => { end(); console.error(ev); toast('Không mở được DWG: ' + (ev.message || 'máy hết bộ nhớ hoặc trình duyệt không hỗ trợ')); };
+  w.postMessage({ buf }, [buf]);
+}
+function loadRead(f, r, sec) {
+  snapshot();
+  const layers = DEF_LAYERS(); Object.assign(layers, r.layers);
+  for (const e of r.ents) {
+    e.id = nid++;
+    if (e.t === 'dim' && !e.sc) e.sc = SET.sc;
+    if (e.hsA != null) { if (e.hatch !== 'SOLID') { const h = e.hsA / hatchScale(e.hatch, SET.sc, 1); if (h > 0 && isFinite(h) && Math.abs(h - 1) > 1e-3) e.hs = Math.round(h * 1000) / 1000; } delete e.hsA; }
+  }
+  doc = { ents: r.ents, layers }; sel.clear(); cache = new WeakMap(); afterChange(); fit(fitCore(doc.ents.filter(visible)));
+  saveFail = false;
+  const msg = `Đã mở ${f.name}: ${r.ents.length.toLocaleString('vi-VN')} đối tượng` + (sec >= 2 ? ` trong ${sec.toFixed(0)} giây` : '') + (r.ents.length > 200000 ? '. Bản vẽ rất nặng, máy yếu sẽ giật' : '');
+  toast(msg); setTimeout(() => { if (saveFail) toast(msg + '. Máy không tự lưu được bản này, sửa xong nhớ Lưu DXF'); }, 600); // chờ lượt tự lưu (400ms) xong
 }
 // kéo thả file
 addEventListener('dragover', (ev) => ev.preventDefault());
@@ -3543,6 +3584,7 @@ $('hOpen').onclick = () => { $('hello').hidden = true; LS.setItem('sadcu-hello',
 // ---------- thông báo ----------
 let toastT = 0;
 function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+function busyToast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toastT); } // giữ nguyên tới khi xong
 
 // ================= KHỞI ĐỘNG =================
 function resize() {
