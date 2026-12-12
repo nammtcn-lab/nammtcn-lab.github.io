@@ -216,6 +216,16 @@ export function readDxf(txt) {
         const xi = depth ? -1 : g.findIndex((x) => x[0] === 1001 && String(x[1]).trim() === 'SADCU');
         if (xi >= 0) { // thang SADCU lưu ra: dựng lại đối tượng có tham số thay vì rã nét
           const xs = g.slice(xi + 1).find((x) => x[0] === 1000), S = xs && stUnpack(String(xs[1]).trim());
+          if (xs && /^COTE:/.test(String(xs[1]).trim())) { // cote cao độ SADCU lưu ra: dựng lại cote, mốc giữ cao độ, cote tự đọc giữ id mốc (app nối lại)
+            let o = null; try { o = JSON.parse(String(xs[1]).trim().slice(5)); } catch { o = null; }
+            if (o) {
+              const fl = (sx < 0) !== (sy < 0), mx = (o.mx ? -1 : 1) * (fl ? -1 : 1), a = ((r + (sy < 0 ? Math.PI : 0)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+              const ce = { t: 'blk', k: 'cote', ...base, p: P2(ip[0], ip[1]), a: Math.abs(a) < 1e-9 || Math.abs(a - 2 * Math.PI) < 1e-9 ? 0 : a, u: o.u, th: o.th, s: String(o.s || '') };
+              if (mx === -1) ce.mx = -1;
+              if (o.m) ce.lv = { m: 1, v: +o.v || 0, o: o.i }; else if (o.d != null) ce.lv = { id: o.d };
+              out.push(ce); break;
+            }
+          }
           if (S) { const fl = (sx < 0) !== (sy < 0); out.push({ t: 'blk', k: 'thang', ...base, p: P2(ip[0], ip[1]), a: ((r + (sy < 0 ? Math.PI : 0)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), mx: fl ? -S.mx : S.mx, u: S.u, th: S.th, st: S.st }); break; }
         }
         const c = Math.cos(r), sn = Math.sin(r);

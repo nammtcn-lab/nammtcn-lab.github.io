@@ -2827,6 +2827,15 @@ function levelFollow(pre) {
     if (s !== c.s || c.lv.id !== D.id) put(c, { ...c, s, lv: { id: D.id } });
   }
 }
+// lưu DXF: tham số cote vào XDATA (APPID SADCU). Mốc ghi id của nó (i), cote tự đọc ghi id mốc (d) để mở lại nối đúng mốc
+const cotePack = (e) => { const o = { u: e.u, th: e.th, s: e.s || '' }; if (e.mx === -1) o.mx = 1; if (e.lv && e.lv.m) { o.m = 1; o.v = e.lv.v; o.i = e.id; } else if (e.lv) o.d = e.lv.id; return 'COTE:' + JSON.stringify(o).replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')); }; // XDATA chỉ ghi ASCII: ± thành \u00b1
+// mở DXF: dxf.js trả cote có lv.o (id mốc lúc lưu) hoặc lv.id = id mốc lúc lưu → đổi sang id mới; mốc không còn thì theo mốc gần nhất
+function coteRelink() {
+  const map = new Map(); let n = 0;
+  for (const e of doc.ents) if (isCote(e) && e.lv) { n++; if (e.lv.m) { if (e.lv.o != null && !map.has(e.lv.o)) map.set(e.lv.o, e.id); delete e.lv.o; } }
+  for (const e of doc.ents) if (isCote(e) && e.lv && !e.lv.m) e.lv.id = map.has(e.lv.id) ? map.get(e.lv.id) : -1;
+  return n;
+}
 let LVMODE = LS.getItem('sadcu-cote') === 'tay' ? 'tay' : 'tu';
 function levelTool() {
   let cur = null, newD = false, dv = 0, mv = 0, n = 0;
@@ -5942,10 +5951,11 @@ function loadRead(f, r, sec) {
   }
   doc = { ents: r.ents, layers }; sel.clear(); cache = new WeakMap();
   const nTruc = layers['SO-TRUC'] ? gridAdopt(null) : 0; // file SADCU lưu ra có lưới trục: nhận lại thành lưới sống
+  const nCote = coteRelink(); // cote cao độ lưu kèm mốc (XDATA): nối lại mốc, số tự đọc tiếp
   stairRelink(); const nThang = doc.ents.filter(isStair).length; // thang lưu kèm tham số (XDATA): dim n×b nối lại
   afterChange(); fit(fitCore(doc.ents.filter(visible)));
   saveFail = false;
-  const msg = `Đã mở ${f.name}: ${r.ents.length.toLocaleString('vi-VN')} đối tượng` + (nTruc ? `, nhận lại ${nTruc} trục` : '') + (nThang ? `, ${nThang} thang` : '') + (sec >= 2 ? ` trong ${sec.toFixed(0)} giây` : '') + (r.ents.length > 200000 ? '. Bản vẽ rất nặng, máy yếu sẽ giật' : '');
+  const msg = `Đã mở ${f.name}: ${r.ents.length.toLocaleString('vi-VN')} đối tượng` + (nTruc ? `, nhận lại ${nTruc} trục` : '') + (nThang ? `, ${nThang} thang` : '') + (nCote ? `, ${nCote} cote cao độ tự đọc` : '') + (sec >= 2 ? ` trong ${sec.toFixed(0)} giây` : '') + (r.ents.length > 200000 ? '. Bản vẽ rất nặng, máy yếu sẽ giật' : '');
   toast(msg); setTimeout(() => { if (saveFail) toast(msg + '. Máy không tự lưu được bản này, sửa xong nhớ Lưu DXF'); }, 600); // chờ lượt tự lưu (400ms) xong
 }
 // kéo thả file
@@ -5991,11 +6001,16 @@ function saveDxf() {
       blocks[name] = { ents: ks.map(({ m, ...k }) => ({ ...k, L: m ? 'NET-MANH' : '0' })) };
       flat.push({ t: 'ins', name, p: e.p, a: e.a || 0, L: e.L, xd: stPack(e), ...(e.ci ? { ci: e.ci } : {}) }); continue;
     }
+    if (isCote(e)) { // cote cao độ: block riêng SAD_COTE_n (tam giác, nét, chữ số), mốc và cote tự đọc ghi vào XDATA nên mở lại DXF vẫn tự đọc số
+      const name = 'SAD_COTE_' + e.id; const ks = blkKids({ ...e, p: [0, 0], a: 0 });
+      blocks[name] = { ents: ks.map((k) => ({ ...k, L: '0' })) };
+      flat.push({ t: 'ins', name, p: e.p, a: e.a || 0, L: e.L, xd: cotePack(e), ...(e.ci ? { ci: e.ci } : {}) }); continue;
+    }
     if (isCtV(e)) { for (const k of info(e).kids) { const { ctb, ...q } = k; void ctb; flat.push({ ...q, L: q.L || e.L }); } continue; } // bản trích: nét theo layer gốc, hatch cắt theo khung
     if (e.t === 'dim' && e.ds && !e.tx) { flat.push({ ...e, tx: dimGeo(e).text.s }); continue; } // dim trên bản trích: ghi số thật
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
-  if (Object.keys(blocks).length > 1) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
+  if (Object.keys(blocks).some((n) => n.startsWith('SAD_THANG_'))) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
   const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(doc.ents) });
   download(new Blob([txt], { type: 'application/dxf' }), fileBase() + '.dxf');
   toast('Đã lưu DXF, mở bằng AutoCAD, SketchUp, coicad đều được');
@@ -6108,5 +6123,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, addEnt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
+window.__sadcu = { doc: () => doc, addEnt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
