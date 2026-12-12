@@ -40,6 +40,14 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Đo nối tiếp được. Chạm chỗ trống là kết thúc.
   - Trên máy tính: chuột phải, Space hoặc Esc là kết thúc lệnh (kể cả khi đang gõ số dở). Đang trong lệnh thì chuột phải không bật menu của trình duyệt.
   - Dim liên kết: chân dim nằm đúng điểm bắt của một hình (đầu mút, trung điểm, tâm, góc, điểm của block như cửa) thì hình đổi (kéo grip, gõ số, dời, xoay, đổi rộng cửa…) dim tự chạy theo và đổi số. Dim xiên theo cạnh thì vẫn xiên theo cạnh mới. Cả hình lẫn dim cùng được dời thì dim chỉ dời một lần. Code ở `dimFollow()` trong `app.js`, chạy trong `afterChange()`.
+- **Sửa block (kiểu BEDIT/REFEDIT):**
+  - Kích đúp chuột hoặc chạm đúp tay/bút vào block là vào sửa block. Trên thanh dưới cũng có nút "Sửa block". Cote và ký hiệu có chữ thì kích đúp vẫn là sửa chữ.
+  - Nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi, không chạm được. Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường, hoàn tác được từng bước.
+  - Thanh nổi trên cùng có "Huỷ" và "Lưu". Lưu xong cả lần sửa là một bước hoàn tác.
+  - Block của Nam (Của tôi): mọi bản trong bản vẽ cập nhật theo, thư viện cũng cập nhật.
+  - Block thư viện có sẵn: lưu thành block mới "<tên> (sửa)" vào Của tôi, chỉ các bản cùng cỡ với bản đang sửa đổi theo. Block gốc trong thư viện giữ nguyên.
+  - Cửa sửa xong vẫn là cửa: vẫn tự bắt vào tường, khoét tường, lật cửa được như cửa thư viện.
+  - Đang sửa block thì không mở file, bản mới, lưu DXF, xuất ảnh, tạo block. Phải Lưu hoặc Huỷ trước.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
