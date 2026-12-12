@@ -1455,8 +1455,10 @@ function xformTool({ kind }) {
 function offsetTool() {
   const ents = selEnts().filter((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
   if (!ents.length) { toast('Offset dùng cho line, polyline, rectang, circle'); return null; }
-  let fixed = null, cur = null, free = true, forceCur = null; // luôn bắt đầu kéo tự do
-  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...src().map((e) => G.distEntity(cur, e))); return Math.max(5, Math.round(d / 5) * 5); /* bước 5 ly */ };
+  let fixed = null, cur = null, free = true, forceCur = null, sk = null; // luôn bắt đầu kéo tự do
+  // bắt điểm (đầu mút, trung điểm, giao…) thì lấy đúng khoảng tới điểm đó, không làm tròn
+  const exact = () => !!(sk && sk !== 'trk' && sk !== 'grid');
+  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...src().map((e) => G.distEntity(cur, e))); if (exact() && d >= 0.5) return Math.round(d * 10) / 10; return Math.max(5, Math.round(d / 5) * 5); /* bước 5 ly */ };
   // hình kín (pl / rect): chạm vào cạnh để chỉ offset các cạnh đó (vd nét ốp gạch, chân tường)
   const E0 = ents.length === 1 && (ents[0].t === 'rect' || (ents[0].t === 'pl' && ents[0].cl)) ? ents[0] : null;
   const P0 = E0 ? G.shapeOf(E0).pts : null, S0 = E0 ? info(E0).segs : null, pick = new Set();
@@ -1475,14 +1477,14 @@ function offsetTool() {
   const side = (out) => { const bb = selBB(ents); forceCur = out ? [bb[2] + (bb[2] - bb[0]) + 1000, bb[3] + (bb[3] - bb[1]) + 1000] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]; T.up([0, 0]); };
   const T = {
     btn: 'sel', num: true, grips: false, kpLab: () => 'Khoảng offset',
-    prompt: () => [(E0 && !pick.size ? 'Chạm cạnh để chỉ offset cạnh đó. ' : pick.size ? `Đã chọn ${pick.size} cạnh. ` : '') + (free ? 'Kéo tay ra phía cần offset, hoặc gõ số vào ô dưới rồi ↵' : closed ? `Offset ${fmtNum(fixed)}: chạm phía cần offset, hoặc chọn` : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`),
+    prompt: () => [(E0 && !pick.size ? 'Chạm cạnh để chỉ offset cạnh đó. ' : pick.size ? `Đã chọn ${pick.size} cạnh. ` : '') + (free ? 'Kéo tay hoặc chạm bắt điểm (đầu mút, trung điểm…) ra phía cần offset, hoặc gõ số rồi ↵' : closed ? `Offset ${fmtNum(fixed)}: chạm phía cần offset, hoặc chọn` : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`),
       [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } },
         ...(closed && !free && fixed ? [{ t: 'Ra ngoài', go: true, f: () => side(true) }, { t: 'Vào trong', go: true, f: () => side(false) }] : [])]],
     down() {},
-    move(sp) { cur = toW(sp); snapRes = null; redraw(); },
+    move(sp) { if (free) { snapRes = snapAt(sp, null); cur = snapRes.p; sk = snapRes.k; } else { cur = toW(sp); snapRes = null; sk = null; } redraw(); },
     up(sp) {
       if (!forceCur && E0) { const i = edgeAt(toW(sp)); if (i >= 0) { if (pick.has(i)) pick.delete(i); else pick.add(i); refreshPrompt(); redraw(); return; } }
-      cur = forceCur || toW(sp); forceCur = null; const d = dNow(); if (!(d > 0)) return;
+      if (forceCur) { cur = forceCur; sk = null; } else if (free) { const r = snapAt(sp, null); cur = r.p; sk = r.k; } else { cur = toW(sp); sk = null; } forceCur = null; const d = dNow(); if (!(d > 0)) return;
       const out = make(d); if (!out.length) return toast('Offset quá lớn, hình bị triệt tiêu');
       snapshot(); const ids = out.map((n) => { delete n.id; return addEnt(n, null).id; }); afterChange();
       sel = new Set(ids); setTool('sel');
