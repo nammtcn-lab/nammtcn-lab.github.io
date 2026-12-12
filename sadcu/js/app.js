@@ -4668,10 +4668,38 @@ function ctSelChips() {
   }
   if (isCtV(e)) {
     const l = ctScales(), cur = SET.sc / e.ct.f;
-    const chips = l.map((s) => ({ t: `TL 1/${s}`, on: Math.abs(s - cur) < 1e-6, f: () => { CTS.sc = s; saveCTS(); set({ ...e, ct: { ...e.ct, f: SET.sc / s } }); } }));
+    const chips = l.map((s) => ({ t: `TL 1/${s}`, on: Math.abs(s - cur) < 1e-6, f: () => { CTS.sc = s; saveCTS(); ctRescale(e, SET.sc / s); refreshPrompt(); } }));
     return [`Bản trích chi tiết TL 1/${ctTL(e.ct.f)} (phóng ×${fmtNum(e.ct.f)}), sống theo bản gốc. Dim trên bản trích ghi số thật`, chips];
   }
   return null;
+}
+// đổi tỷ lệ bản trích: dim, chữ, leader, ký hiệu nằm trên bản trích giãn theo (dim vẫn bám đúng điểm, đường dim giữ khoảng cách tới vật như cũ, chữ giữ cỡ); tiêu đề giữ khoảng cách tới mép dưới
+function ctRescale(v, f2) {
+  const f = v.ct.f, k = f2 / f; if (!(k > 0) || Math.abs(k - 1) < 1e-9) return;
+  const hw0 = (v.ct.sh === 'c' ? v.ct.w : v.ct.w) / 2 * f, hh0 = (v.ct.sh === 'c' ? v.ct.w : v.ct.h) / 2 * f;
+  const bb = info(v).bb, c = blkL2W(v, [-hw0, hh0]), S = (p) => add(c, mul(sub(p, c), k)); // giãn từ góc trên trái: bản trích nở sang phải, xuống dưới, khỏi đè lên bản gốc
+  const inB = (p) => p && p[0] >= bb[0] - 1e-6 && p[0] <= bb[2] + 1e-6 && p[1] >= bb[1] - 1e-6 && p[1] <= bb[3] + 1e-6;
+  const ann = (e) => e.t === 'text' || (e.t === 'blk' && !isCtT(e) && !isCtK(e) && !isCtV(e) && (e.k === 'cote' || KH_DEF[e.k] != null || !!(ITEM[e.k] && ITEM[e.k].ann)));
+  snapshot();
+  replaceEnt(v, { ...v, p: S(v.p), ct: { ...v.ct, f: f2 } });
+  for (const e of [...doc.ents]) {
+    if (e.lk) continue;
+    if (e.t === 'dim') {
+      const keys = dimPtKeys(e); if (!keys.every((kk) => inB(e[kk]))) continue;
+      const n = { ...e }; for (const kk of keys) n[kk] = S(e[kk]);
+      if (!e.k) { const u = dir(e.an || 0), nn = perp(u), off = dot(sub(e.q, e.p1), nn); n.q = add(n.p1, add(mul(nn, off), mul(u, dot(sub(S(e.q), n.p1), u)))); }
+      else if (e.k === 'rad' || e.k === 'dia') { n.r = e.r * k; const w = sub(e.q, e.c), L = len(w), u = L > 1e-9 ? mul(w, 1 / L) : [1, 0]; n.q = add(n.c, mul(u, L > e.r ? n.r + (L - e.r) : L * k)); }
+      else n.q = S(e.q);
+      replaceEnt(e, n); continue;
+    }
+    if (!ann(e) || !inB(e.p)) continue;
+    const n = G.transform(e, 'move', { d: sub(S(e.p), e.p) });
+    if (e.t === 'text' && e.ld) n.ld = [S(e.ld[0]), n.ld[1], n.ld[2]]; // leader: mũi tên vẫn chỉ đúng chỗ trên vật
+    replaceEnt(e, n);
+  }
+  const dy = hh0 * 2 * (k - 1), ua = perp(dir(v.a || 0)), ux = dir(v.a || 0);
+  for (const t of doc.ents.filter((x) => isCtT(x) && x.ctl === v.id)) { const q = S(t.p); replaceEnt(t, { ...t, p: sub(add(t.p, mul(ux, dot(sub(q, t.p), ux))), mul(ua, dy)) }); } // tiêu đề: giữ khoảng cách tới mép dưới
+  afterChange();
 }
 // gõ "số/tờ" (2/KT-05)
 function ctAskNo(wp, parts, done) {
