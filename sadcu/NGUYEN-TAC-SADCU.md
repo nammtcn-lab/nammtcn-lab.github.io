@@ -218,6 +218,15 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Lưu vẫn ra DXF, không ghi DWG.
   - Sức máy: file DWG vài MB mở trong 1, 2 giây trên mọi máy. File thử DT (2).dwg 50 MB (763 nghìn nét) mở mất khoảng 10 giây trên máy tính, cần khoảng 1,5 GB bộ nhớ nên điện thoại gần như chắc chắn không mở nổi, iPad đời mới thì tuỳ máy. Bản vẽ trên 200 nghìn nét thì báo máy yếu sẽ giật, và máy không tự lưu được (nhắc Lưu DXF). iPhone, iPad, Android bỏ bộ lọc đuôi file để file .dwg không bị làm mờ.
   - Code ở `openFile()`, `openDwg()`, `loadRead()`, `fitCore()` trong `app.js`; `decodeDxf()`, `hatchLoops()` trong `dxf.js`. `readDxf()` đọc lần lượt từng cặp mã, không tách cả file ra mảng.
+- **Xoay 90° bằng phím ↑** (Nam chốt 12/12/2026):
+  - Máy tính: đang chọn một hay nhiều hình thì bấm ↑ là xoay 90° ngược kim đồng hồ, bấm nữa là thêm 90°. Mỗi lần bấm là một bước hoàn tác. Giữ phím không xoay liên tục.
+  - Tâm quay mặc định là tâm khung bao vùng chọn (bấm 4 lần về đúng chỗ cũ). Chip "Điểm quay" trên thanh nhắc: chạm một điểm (có bắt điểm) làm tâm quay, hiện dấu hồng; giữ tới khi đổi vùng chọn, chip "Điểm quay ✕" là về tâm. Esc khi đang chọn điểm là thôi.
+  - Đang cầm hình thì ↑ xoay quanh chỗ đang cầm, chưa ghi gì cho tới khi thả: kéo hình bằng chuột (xoay quanh điểm ấn), Move, Copy (sau khi chạm điểm gốc thì quay quanh điểm gốc, trước đó quanh tâm; Copy nhiều lần giữ góc), đặt đồ thư viện, block của tôi, cửa (thả xuống mới ghi), thang (như chip "Xoay 90°", đang sửa thang thì xoay luôn). Trong lệnh Xoay thì ↑ xoay luôn 90°, vẫn ở lệnh (bật Copy thì ra bản xoay). Ctrl+Z trong lệnh là lùi một lần bấm.
+  - Cửa trong tường không bật ra khỏi tường: ↑ đổi bản lề rồi đổi phía mở xen kẽ, 4 lần về như cũ (cánh đi vòng 4 góc). Đặt cửa vào tường mà bấm ↑ trước thì cũng vậy. Cửa sổ trong tường thì báo, kéo ra ngoài mới xoay.
+  - Dim liên kết chạy theo, đổi số như xoay tay. Chọn cả lưới trục, tường theo trục, cửa một lượt rồi ↑ thì cả cụm xoay, tường vẫn bám trục.
+  - Đang gõ số dở (bàn phím số có số) thì phím mũi tên ↑ ↓ ← → là hướng, như nút mũi tên trên bàn phím số. Ngoài ra ↓ ← → chưa dùng.
+  - iPad, điện thoại: chip "Xoay 90°" và "Điểm quay" trên thanh nhắc khi đang chọn; chip "Xoay 90°" trong Move, Copy, Xoay, khi đặt đồ thư viện (ghi số độ đang xoay). Không thêm nút trên thanh công cụ.
+  - Code ở `rot90Key()`, `rotSel90()`, `pivOf()`, `doorFlip()`, `doorQuarter()`, `dragRot()` và `rot90()` của từng lệnh (`selTool`, `xformTool`, `placeTool`, `stairTool`) trong `app.js`.
 - **Mirror** (nút gương có dấu + bên trái hình đang chọn, phím I khi đang chọn), như MIRROR của AutoCAD:
   - Không thêm nút trên thanh công cụ (điện thoại đã chật). Bên trái hình đang chọn có 2 nút: nút gương thường là **lật nhanh** tại cạnh trái như cũ, nút gương có dấu + là **Mirror 2 điểm**.
   - Mirror 2 điểm: chạm điểm 1 rồi điểm 2 của trục, hoặc ấn ở điểm 1 rồi kéo luôn tới điểm 2. Trục xiên bao nhiêu cũng được. Có bắt điểm (đầu mút, trung điểm, tâm…), chip "Giữa 2 điểm"; khoá phương X, Y (F8) thì trục chỉ ngang hoặc dọc, tắt thì hít góc 15°.
