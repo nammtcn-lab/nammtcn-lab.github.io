@@ -49,6 +49,14 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Cả một lượt vuốt là một bước hoàn tác.
   - Kết thúc lệnh: chạm chỗ trống, nút Xong, chuột phải, Space hoặc Esc.
   - Code ở `trimTool()` trong `app.js` (cùng `trimPlan`, `pathPiece`).
+- **Sửa block (kiểu BEDIT/REFEDIT):**
+  - Kích đúp chuột hoặc chạm đúp tay/bút vào block là vào sửa block. Trên thanh dưới cũng có nút "Sửa block". Cote và ký hiệu có chữ thì kích đúp vẫn là sửa chữ.
+  - Nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi, không chạm được. Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường, hoàn tác được từng bước.
+  - Thanh nổi trên cùng có "Huỷ" và "Lưu". Lưu xong cả lần sửa là một bước hoàn tác.
+  - Block của Nam (Của tôi): mọi bản trong bản vẽ cập nhật theo, thư viện cũng cập nhật.
+  - Block thư viện có sẵn: lưu thành block mới "<tên> (sửa)" vào Của tôi, chỉ các bản cùng cỡ với bản đang sửa đổi theo. Block gốc trong thư viện giữ nguyên.
+  - Cửa sửa xong vẫn là cửa: vẫn tự bắt vào tường, khoét tường, lật cửa được như cửa thư viện.
+  - Đang sửa block thì không mở file, bản mới, lưu DXF, xuất ảnh, tạo block. Phải Lưu hoặc Huỷ trước.
 - **Offset:**
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
@@ -93,7 +101,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - Array: mới copy tay nhiều lần, chưa gõ số bản.
 - Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
-- Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đang làm ở luồng khác.**
+- Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
 **Đã làm thêm:** Trim (12/12/2026). Nam chốt Extend và Fillet coi như đã có, làm tiếp Stretch bằng khung.
 

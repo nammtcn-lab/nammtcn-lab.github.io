@@ -307,3 +307,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .tools button { width: 34px; min-width: 34px; height: 38px; }
   .tools .sep { margin: 0 1px; }
 }
+
+/* ---------- thanh sửa block ---------- */
+.bebar { top: calc(var(--safe-t) + 12px); left: 50%; transform: translateX(-50%); gap: 6px; padding: 4px 4px 4px 16px; z-index: 21; max-width: calc(100vw - 16px); }
+.bebar .be-t { font-size: 13.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.bebar .be-t b { color: var(--pri); font-weight: 600; }
+.bebar button { min-width: 0; flex: none; white-space: nowrap; padding: 0 16px; font-size: 14px; font-weight: 600; }
+.bebar button.go { background: var(--grad); color: #fff; }
+.bebar button.go:hover { filter: brightness(1.05); background: var(--grad); }
+body.be .prompt { top: calc(var(--safe-t) + 66px); }
+@media (max-width: 1180px) and (min-width: 768px) { .bebar { top: calc(var(--safe-t) + 70px); } body.be .prompt { top: calc(var(--safe-t) + 124px); } }
+@media (max-width: 767px) { .bebar { top: calc(var(--safe-t) + 62px); left: 10px; transform: none; max-width: calc(100vw - 80px); padding-left: 12px; } .bebar .be-t { font-size: 12.5px; min-width: 0; flex: 1; } .bebar button { padding: 0 12px; } body.be .prompt { top: calc(var(--safe-t) + 114px); } }
