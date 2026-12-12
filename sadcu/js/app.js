@@ -61,14 +61,51 @@ const redraw = () => { dirty = true; };
 
 // ---------- lịch sử ----------
 const hist = [], fut = [];
-function snapshot() { hist.push(JSON.stringify(doc)); if (hist.length > 80) hist.shift(); fut.length = 0; }
+function snapshot() { dimPre = { doc, m: new Map(doc.ents.map((e) => [e.id, e])) }; hist.push(JSON.stringify(doc)); if (hist.length > 80) hist.shift(); fut.length = 0; }
 function undo() {
   if (tool && tool.undoStep && tool.undoStep()) { redraw(); return; }
   if (!hist.length) return toast('Hết bước hoàn tác');
   fut.push(JSON.stringify(doc)); doc = JSON.parse(hist.pop()); sel.clear(); cache = new WeakMap(); afterChange();
 }
 function redo() { if (!fut.length) return; hist.push(JSON.stringify(doc)); doc = JSON.parse(fut.pop()); sel.clear(); cache = new WeakMap(); afterChange(); }
-function afterChange() { hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+// ---------- dim liên kết: chân dim nằm đúng điểm bắt (đầu mút, trung điểm, tâm, góc block…) của một hình thì hình đổi, dim chạy theo ----------
+let dimPre = null; // ảnh chụp lần trước: doc nào, id → hình
+const FOLLOW_ON = ['end', 'mid', 'cen'];
+function dimFollow() {
+  const pre = dimPre; dimPre = { doc, m: new Map(doc.ents.map((e) => [e.id, e])) };
+  if (!pre || pre.doc !== doc) return; // mở file, hoàn tác: không kéo dim
+  const changed = [];
+  for (const e of doc.ents) { const o = pre.m.get(e.id); if (o && o !== e && e.t !== 'dim' && e.t !== 'text') changed.push([o, e]); }
+  if (!changed.length) return;
+  const dims = doc.ents.filter((d) => d.t === 'dim' && pre.m.get(d.id) === d); if (!dims.length) return;
+  const TOL = 0.05;
+  const feet = dims.flatMap((d) => [d.p1, d.p2]);
+  const maps = changed.filter(([o]) => { const bb = info(o).bb; return feet.some((p) => p[0] >= bb[0] - TOL && p[0] <= bb[2] + TOL && p[1] >= bb[1] - TOL && p[1] <= bb[3] + TOL); }).map(([o, e]) => { const a = [], b = []; entSnapPts(o, a, FOLLOW_ON); entSnapPts(e, b, FOLLOW_ON); return a.length === b.length && a.every((x, i) => x.k === b[i].k) ? { a, b, bb: info(o).bb } : null; }).filter(Boolean);
+  if (!maps.length) return;
+  const to = (p) => { // điểm cũ p nằm đúng điểm bắt nào của hình đã đổi thì trả về điểm mới tương ứng
+    for (const M of maps) {
+      if (p[0] < M.bb[0] - TOL || p[0] > M.bb[2] + TOL || p[1] < M.bb[1] - TOL || p[1] > M.bb[3] + TOL) continue;
+      let hit = null; for (let i = 0; i < M.a.length; i++) if (dist(M.a[i].p, p) < TOL) { hit = M.b[i].p; if (dist(hit, p) > 1e-9) break; }
+      if (hit) return hit;
+    }
+    return null;
+  };
+  for (const d of dims) {
+    const n1 = to(d.p1), n2 = to(d.p2); if (!n1 && !n2) continue;
+    const p1 = n1 || d.p1, p2 = n2 || d.p2;
+    if (dist(p1, d.p1) < 1e-9 && dist(p2, d.p2) < 1e-9) continue;
+    const n = { ...d, p1: [p1[0], p1[1]], p2: [p2[0], p2[1]] };
+    const an = d.an || 0, u = dir(an), v = sub(d.p2, d.p1), w = sub(p2, p1);
+    const d1 = sub(p1, d.p1), d2 = sub(p2, d.p2);
+    if (dist(d1, d2) < 1e-6) n.q = add(d.q, d1); // cả hai chân cùng dời: đường dim dời theo
+    else if (len(v) > 1e-6 && len(w) > 1e-6 && Math.abs(crs(u, v)) / len(v) < 1e-6) { // dim xiên theo cạnh: giữ xiên theo cạnh mới, giữ khoảng cách tới vật
+      const off = dot(sub(d.q, d.p1), perp(u)); let a2 = Math.atan2(w[1], w[0]); if (dot(u, v) < 0) a2 += Math.PI;
+      n.an = Math.abs(Math.sin(a2 - an)) < 1e-9 ? an : a2; n.q = add(p1, mul(perp(dir(n.an)), off));
+    }
+    replaceEnt(d, n);
+  }
+}
+function afterChange() { dimFollow(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
 function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
@@ -345,8 +382,7 @@ function near(wp, r, fn) {
     fn(e);
   }
 }
-function entSnapPts(e, out) {
-  const on = SET.osnap;
+function entSnapPts(e, out, on = SET.osnap) {
   const push = (p, k) => out.push({ p, k });
   if (e.t === 'line') { if (on.includes('end')) { push(e.a, 'end'); push(e.b, 'end'); } if (on.includes('mid')) push(mid(e.a, e.b), 'mid'); }
   else if (e.t === 'pl' || e.t === 'rect') {
@@ -365,7 +401,7 @@ function entSnapPts(e, out) {
     const g = info(e).segs[0]; if (on.includes('end')) { push(g.p, 'end'); push(g.q, 'end'); }
     if (on.includes('mid')) { let sw = G.normAng(e.a1 - e.a0); push(add(e.c, mul(dir(e.a0 + sw / 2), e.r)), 'mid'); }
   } else if (e.t === 'text') { if (on.includes('end')) push(e.p, 'ins'); }
-  else if (e.t === 'blk') { if (on.includes('end')) push(e.p, 'ins'); for (const k of info(e).kids) if (k.t !== 'text') entSnapPts(k, out); }
+  else if (e.t === 'blk') { if (on.includes('end')) push(e.p, 'ins'); for (const k of info(e).kids) if (k.t !== 'text') entSnapPts(k, out, on); }
   else if (e.t === 'dim') { const g = info(e).g; if (on.includes('end')) { push(g.d1, 'end'); push(g.d2, 'end'); } }
 }
 const gridR = (v) => SET.grid > 0 ? Math.round(v / SET.grid) * SET.grid : v;
