@@ -5,7 +5,7 @@ import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt, setGeo, ctR } from './thu-vien.js';
 import { canBool, boolOp, clipRings } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
-import { flatSegs, segsLen, findFace, ringArea, ringCentroid } from './dien-tich.js';
+import { flatSegs, segsLen, findFace, ringArea, ringCentroid, inRing } from './dien-tich.js';
 import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
@@ -512,6 +512,7 @@ function near(wp, r, fn) {
   }
 }
 function entSnapPts(e, out, on = SET.osnap) {
+  if (e.ho) return; // hatch chạm vùng: biên trùng nét thật, khỏi bắt điểm lặp
   const push = (p, k) => out.push({ p, k });
   if (e.t === 'line') { if (on.includes('end')) { push(e.a, 'end'); push(e.b, 'end'); } if (on.includes('mid')) push(mid(e.a, e.b), 'mid'); }
   else if (e.t === 'pl' || e.t === 'rect') {
@@ -659,6 +660,7 @@ function hitEnt(sp) {
     // khung callout chỉ bắt ở viền, leader, bóng số: chạm vào trong khung là chọn vật gốc (cửa, tường…) để sửa
     if (I.box && (e.t === 'text' || e.t === 'dim' || e.t === 'blk') && !isCtK(e)) { if (G.pointInPoly(wp, I.box)) d = 0; }
     for (const g of I.segs) d = Math.min(d, G.distSeg(wp, g));
+    if (e.ho) { d += r * 0.05; if (d >= bd && e.t === 'pl' && G.pointInPoly(wp, e.v)) d = r * 0.95; } // hatch chạm vùng: chạm trong lòng là chọn; sát biên thì nhường cho nét
     if (d < bd || (d === bd && best && sel.has(best.id))) { bd = d; best = e; }
   });
   return best;
@@ -692,6 +694,7 @@ function snapAxis(sp, b) {
 function gripsOf(e) {
   const out = [];
   const g = (p, kind, data) => out.push({ p, kind, e, ...data });
+  if (e.ho) return out; // hatch chạm vùng: không có nút kéo (biên theo vùng đã chạm)
   if (e.t === 'line') { g(e.a, 'ln-a'); g(e.b, 'ln-b'); g(mid(e.a, e.b), 'ln-m'); }
   else if (G.isCloud(e)) { // đám mây: nút kéo trên đường gốc, kéo là cung tự chia lại
     const rv = e.rv;
@@ -1486,7 +1489,7 @@ function trimCuts(e, P, S) {
   const cuts = [], bb = info(e).bb, n = P.pts.length, N = S.length;
   const at = (i, x) => i + Math.min(1, Math.max(0, bPar(P.pts[i], P.pts[(i + 1) % n], P.pts[i][2] || 0, x)));
   for (const o of doc.ents) {
-    if (o === e || !visible(o) || o.t === 'dim' || o.t === 'text') continue;
+    if (o === e || !visible(o) || o.t === 'dim' || o.t === 'text' || o.ho) continue;
     const ob = info(o).bb; if (ob[0] > bb[2] + 1e-6 || ob[2] < bb[0] - 1e-6 || ob[1] > bb[3] + 1e-6 || ob[3] < bb[1] - 1e-6) continue;
     for (const g of info(o).segs) for (let i = 0; i < N; i++) for (const x of G.intersect(S[i], g)) cuts.push(at(i, x));
   }
@@ -2625,7 +2628,7 @@ const bbHit = (a, b, m = 0) => !(a[2] < b[0] - m || a[0] > b[2] + m || a[3] < b[
 function regionSegs(win, wallOnly) {
   const S = [];
   for (const e of doc.ents) {
-    if (!visible(e) || e.t === 'text' || e.t === 'dim' || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue;
+    if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.ho || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue; // ho: hatch chạm vùng, không làm biên
     if (!bbHit(info(e).bb, win)) continue;
     const h = doorHole(e); if (h) flatSegs(G.segsOf(h), S);
     if (wallOnly && !(e.L === 'TUONG' || e.fill === 'wall')) continue;
@@ -2730,6 +2733,7 @@ function measureTool() {
       chips.push({ t: 'Cộng dồn', on: !!sum, f: () => { sum = sum ? null : []; LS.setItem('sadcu-dt-cong', sum ? '1' : '0'); if (sum && res && res.area != null) setRes(res); refreshPrompt(); redraw(); } });
       if (pts.length >= 3 || (res && res.area != null)) chips.push({ t: 'Ghi m²', f: writeLabel });
       if (pts.length || res || (sum && sum.length)) chips.push({ t: 'Đo lại', f: () => { pts = []; res = null; if (sum) sum = []; refreshPrompt(); redraw(); } });
+      chips.push({ t: 'Hatch vùng', f: () => setTool('hvung') });
       chips.push({ t: 'Dim', f: () => setTool('dim') });
       chips.push(finishBtn(() => { if (pts.length >= 2) T.endKey(); else setTool('sel'); refreshPrompt(); redraw(); }));
       return [t, chips];
@@ -2737,7 +2741,7 @@ function measureTool() {
     down(sp) { down = { sp, s: snapAt(sp, T.base) }; },
     move(sp) {
       snapRes = snapAt(sp, T.base); cur = snapRes.p;
-      const h = !pts.length && !realSnap(snapRes) ? hitEnt(sp) : null; hover = h && MEAS_T.includes(h.t) ? h : null;
+      const h = !pts.length && !realSnap(snapRes) ? hitEnt(sp) : null; hover = h && MEAS_T.includes(h.t) && !h.ho ? h : null;
       redraw();
     },
     up(sp) {
@@ -2751,7 +2755,7 @@ function measureTool() {
       if (dragged && dist(d.s.p, s.p) > 1e-6) { setRes({ k: 'd', a: d.s.p, b: s.p }); return; } // kéo một phát từ điểm này tới điểm kia
       if (realSnap(s)) { pts = [s.p]; res = null; refreshPrompt(); redraw(); return; }
       const e = hitEnt(sp), wp = toW(sp);
-      if (e && MEAS_T.includes(e.t)) {
+      if (e && MEAS_T.includes(e.t) && !e.ho) { // hatch chạm vùng: đo theo vùng phòng (tính cả chỗ đồ đứng)
         const m = entMeasure(e);
         setRes(m.closed ? { k: 'e', id: e.id, ring: m.ring, area: m.area, perim: m.perim, at: ringCentroid(m.ring) || wp } : { k: 'o', path: m.ring, len: m.len, at: wp });
         return;
@@ -2797,6 +2801,100 @@ function measureTool() {
         else if (P.length >= 3) { const r = chainRes(P); areaLab(r.at, r.area, r.perim); }
       }
       c.restore();
+    },
+  };
+  return T;
+}
+// ---------- Hatch chạm vùng (kiểu BHATCH chọn điểm của AutoCAD) ----------
+// chạm vào lòng vùng kín (phòng vẽ bằng line rời, tường, hình kín) là ra hatch đúng vùng đó. Dò biên chung findFace với lệnh Đo m².
+// Hatch là polyline kín chỉ có hatch, không viền (ho: 1), layer HATCH; đảo (hình kín đứng riêng trong vùng) ghép vào bằng đường nối ẩn.
+let HV = (() => { try { return { k: 'ANSI31', hs: 1, dao: true, ...JSON.parse(LS.getItem('sadcu-hvung') || '{}') }; } catch { return { k: 'ANSI31', hs: 1, dao: true }; } })();
+const hvSave = () => LS.setItem('sadcu-hvung', JSON.stringify(HV));
+// bỏ đỉnh thẳng hàng (biên dò ra có đỉnh ở mọi chỗ giao chữ T)
+function hvSimplify(R) {
+  let P = R.slice();
+  for (let pass = 0; pass < 2 && P.length > 3; pass++) {
+    const out = [];
+    for (let i = 0; i < P.length; i++) {
+      const a = out.length ? out[out.length - 1] : P[(i - 1 + P.length) % P.length], b = P[i], c = P[(i + 1) % P.length];
+      const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      if (ab < 1e-6) continue;
+      const cr = ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) / (ab * bc || 1), dt = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]);
+      if (Math.abs(cr) < 1e-9 && dt > 0) continue; // thẳng hàng
+      out.push(b);
+    }
+    P = out;
+  }
+  return P;
+}
+// các đảo: hình kín (cả hình kín trong block như giường, bàn) nằm lọt hẳn trong vùng, không chạm biên. Đảo lồng trong đảo thì bỏ
+function hvIslands(face) {
+  const R = face.ring, bb = face.bb, cand = [];
+  const near = (q) => { for (let i = 0; i < R.length; i++) if (G.distSeg(q, { k: 'L', a: R[i], b: R[(i + 1) % R.length] }) < 0.5) return true; return false; };
+  const take = (e) => {
+    if (!isClosedEnt(e) || e.ho) return; const I = info(e), b = I.bb;
+    if (!(b[0] > bb[0] && b[1] > bb[1] && b[2] < bb[2] && b[3] < bb[3])) return;
+    const ring = flatSegs(I.segs.filter((g) => !g.tw)).map((s) => [s[0], s[1]]); if (ring.length < 3) return;
+    if (I.segs.some((g) => g.tw)) return; // hình đã có lỗ (tường quanh phòng): bỏ
+    if (!ring.every((q) => inRing(q, R))) return;
+    const step = Math.max(1, Math.floor(ring.length / 40)); for (let i = 0; i < ring.length; i += step) if (near(ring[i])) return;
+    cand.push({ ring, bb: b, a: Math.abs(ringArea(ring)) });
+  };
+  for (const e of doc.ents) {
+    if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.ho || isRoomTag(e)) continue;
+    if (!bbHit(info(e).bb, bb)) continue;
+    if (e.t === 'blk') { const ks = info(e).kids; if (ks) for (const k of ks) if (k.t !== 'text' && !k.ho) take(k); } else take(e);
+  }
+  cand.sort((x, y) => y.a - x.a);
+  const out = [];
+  for (const c of cand) if (!out.some((o) => inRing(c.ring[0], o.ring))) out.push(c);
+  return out.map((c) => c.ring);
+}
+const hvOpen = (es) => es.length > 0 && es.every((e) => e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl)); // chọn nét rời: nút hatch vào Hatch chạm vùng
+function hvTool(opts) {
+  if (opts.k) { HV.k = opts.k; HV.hs = opts.hs || 1; hvSave(); }
+  let flash = null, n = 0; // flash: vùng vừa hatch (viền xanh một lúc)
+  const T = {
+    btn: 'hvung', endKeys: true, grips: false, idle: () => true,
+    prompt: () => {
+      const t = n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
+      const chips = [{ t: 'Mẫu ' + HV.k + (HV.hs !== 1 ? ' ×' + (HV.hs >= 1 ? HV.hs : '1/' + Math.round(1 / HV.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
+      chips.push({ t: 'Trừ đảo', on: HV.dao, f: () => { HV.dao = !HV.dao; hvSave(); refreshPrompt(); toast(HV.dao ? 'Hình kín đứng riêng trong vùng (bàn, giường, cột) không bị hatch' : 'Hatch cả chỗ đồ đứng trong vùng'); } });
+      chips.push(finishBtn(() => setTool('sel')));
+      return [t, chips];
+    },
+    get pat() { return HV; },
+    setPat(k, hs) { if (k) HV.k = k; if (hs) HV.hs = hs; hvSave(); refreshPrompt(); },
+    down() {},
+    move() {},
+    up(sp) {
+      const wp = toW(sp);
+      // chạm vào hatch-vùng đã có: đổi mẫu, to nhỏ theo mẫu đang chọn
+      const old = doc.ents.find((e) => e.ho && e.t === 'pl' && visible(e) && !e.lk && bbHit(info(e).bb, [wp[0], wp[1], wp[0], wp[1]]) && G.pointInPoly(wp, e.v));
+      if (old) {
+        if (old.hatch === HV.k && (old.hs || 1) === HV.hs) { toast('Vùng này đã có hatch ' + HV.k + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
+        snapshot(); const ne = { ...old, hatch: HV.k }; if (HV.hs !== 1) ne.hs = HV.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
+        flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + HV.k); return;
+      }
+      const f = regionAt(wp, false);
+      if (!f) { toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
+      const outer = hvSimplify(f.ring); if (outer.length < 3) return;
+      const holes = HV.dao ? hvIslands(f).map(hvSimplify).filter((r) => r.length >= 3) : [];
+      let v = holes.length ? G.bridgeHoles(outer, holes) : outer.map((p) => [p[0], p[1], 0]);
+      if (!v) v = outer.map((p) => [p[0], p[1], 0]); // ghép đảo không được: hatch cả vùng
+      const e = { t: 'pl', cl: true, ho: 1, v: v.map((p) => [p[0], p[1], 0, 0]), hatch: HV.k, L: 'HATCH' };
+      if (HV.hs !== 1) e.hs = HV.hs;
+      snapshot(); addEnt(e); afterChange();
+      flash = e.v; n++; refreshPrompt(); redraw();
+      toast(`Đã hatch ${fmtM2(f.area)} m²` + (holes.length ? `, trừ ${holes.length} đảo` : ''));
+    },
+    endKey() { return false; },
+    cancel() {},
+    end() { const hp = $('hpick'); if (hp && hp.dataset.tool) hp.remove(); },
+    draw(c) {
+      if (!flash) return;
+      c.save(); c.strokeStyle = isLight() ? '#0b8f55' : '#2bf598'; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath();
+      flash.forEach((q, i) => { const s = toS(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); c.stroke(); c.restore();
     },
   };
   return T;
@@ -4561,7 +4659,7 @@ function posRing() {
   el.querySelector('[data-r="mirc"]').hidden = allDim || allWall; // Mirror 2 điểm: trục xiên được, line, chữ, hình tròn lật sang chỗ khác vẫn cần
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
-  { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && es.length === 1 && isClosedEnt(es[0]); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.classList.toggle('on', !!hatchOf(es[0])); }
+  { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
     const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && es.length === 1 && es[0].t !== 'dim'; mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
     if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
@@ -4632,7 +4730,7 @@ function layQuick() {
 }
 function ringAct(k) {
   { const d = wallDoor(selEnts().filter((e) => !e.lk)); if (d && (k === 'mir' || k === 'rot')) { flipDoor(d, k); return; } }
-  if (k === 'hatch') { hatchPick(); return; }
+  if (k === 'hatch') { const es = selEnts().filter((e) => !e.lk); if (hvOpen(es)) { sel.clear(); setTool('hvung'); toast('Chạm vào lòng phòng để hatch'); } else hatchPick(); return; } // chọn nét rời: vào Hatch chạm vùng
   if (k === 'mp') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('mprop'), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
@@ -5314,7 +5412,7 @@ function drawTkScope(c) { // chọn bảng: hiện vùng đang đếm
 }
 
 const TOOLS = {
-  wallax: wallAxTool, mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
+  wallax: wallAxTool, mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -5407,14 +5505,15 @@ function panelize(box, key, def) {
   size();
   return { restore() { size(); place(); } };
 }
-function hatchPick() {
-  const old = $('hpick'); if (old) { old.remove(); redraw(); return; }
-  const e = selEnts().find(isClosedEnt); if (!e) return; const cur = hatchOf(e) || '';
-  const box = document.createElement('div'); box.id = 'hpick'; box.className = 'hpick';
+// tm: đang ở lệnh Hatch chạm vùng thì bảng chỉ chọn mẫu, to nhỏ cho lệnh (không cần hình đang chọn)
+function hatchPick(tm) {
+  const old = $('hpick'); if (old) { old.remove(); if (tm) refreshPrompt(); redraw(); return; }
+  const e = tm ? null : selEnts().find(isClosedEnt); if (!tm && !e) return; const cur = tm ? tm.pat.k : hatchOf(e) || '';
+  const box = document.createElement('div'); box.id = 'hpick'; box.className = 'hpick'; if (tm) box.dataset.tool = '1';
   const grid = document.createElement('div'); grid.className = 'hp-grid'; box.append(grid);
   const apply = (fn) => { const xs = selEnts().filter(isClosedEnt).filter((x) => !x.lk); if (!xs.length) return; snapshot(); for (const x of xs) { const n = { ...x }; delete n.fill; fn(n); replaceEnt(x, n); } afterChange(); };
   const S = 34, dpr = Math.min(2, devicePixelRatio || 1), W = 600, sq = [[0, 0], [W, 0], [W, W], [0, W]].map((a, i, A) => ({ k: 'L', a, b: A[(i + 1) % 4] }));
-  for (const k of ['', ...HATCH_NAMES]) {
+  for (const k of tm ? HATCH_NAMES : ['', ...HATCH_NAMES]) {
     const b = document.createElement('button'); b.type = 'button'; b.title = k || 'Bỏ hatch'; if (k === cur) b.className = 'on';
     const cv = document.createElement('canvas'); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
     const c = cv.getContext('2d'); c.scale(dpr, dpr); c.strokeStyle = c.fillStyle = '#3b3355'; c.lineWidth = 1; c.strokeRect(1.5, 1.5, S - 3, S - 3);
@@ -5423,18 +5522,24 @@ function hatchPick() {
     else if (k === 'SOLID') { c.globalAlpha = 0.5; c.fillRect(1.5, 1.5, S - 3, S - 3); }
     else { c.beginPath(); c.lineWidth = 0.7; for (const [p, q] of patLines(k, sq, W / 4.5 / patSize(k))) { const a = T(p), z = T(q); c.moveTo(a[0], a[1]); c.lineTo(z[0] + (a[0] === z[0] && a[1] === z[1] ? 0.6 : 0), z[1]); } c.stroke(); }
     b.append(cv);
-    b.onclick = () => { apply((n) => { if (k) { n.hatch = k; n.L = k === 'ANSI31' ? 'TUONG' : 'NET-CAT'; ensureLayer(n.L); } else { delete n.hatch; delete n.hs; } }); /* ANSI31 = tường; mẫu khác = mặt cắt (đồ gỗ…) → nét cắt */ grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
+    b.onclick = () => { if (tm) tm.setPat(k); else apply((n) => { if (k) { n.hatch = k; if (!n.ho) { n.L = k === 'ANSI31' ? 'TUONG' : 'NET-CAT'; ensureLayer(n.L); } } else { delete n.hatch; delete n.hs; } }); /* ANSI31 = tường; mẫu khác = mặt cắt (đồ gỗ…) → nét cắt */ grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
     grid.append(b);
   }
   // to nhỏ mẫu hatch (nhân hệ số)
   const bar = document.createElement('div'); bar.className = 'hp-bar';
-  const lab = document.createElement('span'); const show = () => { const x = selEnts().find(isClosedEnt); const v = (x && x.hs) || 1; lab.textContent = v >= 1 ? '×' + v : '×1/' + Math.round(1 / v); };
-  for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { apply((n) => { const v = Math.min(64, Math.max(1 / 64, (n.hs || 1) * f)); if (Math.abs(v - 1) < 1e-9) delete n.hs; else n.hs = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
+  const lab = document.createElement('span'); const show = () => { const x = tm ? tm.pat : selEnts().find(isClosedEnt); const v = (x && x.hs) || 1; lab.textContent = v >= 1 ? '×' + v : '×1/' + Math.round(1 / v); };
+  const nhs = (v0, f) => { const v = Math.min(64, Math.max(1 / 64, (v0 || 1) * f)); return Math.abs(v - 1) < 1e-9 ? 1 : v; };
+  for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (tm) tm.setPat(null, nhs(tm.pat.hs, f)); else apply((n) => { const v = nhs(n.hs, f); if (v === 1) delete n.hs; else n.hs = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
+  { // Chạm vùng: hatch phòng vẽ bằng line rời bằng cách chạm vào lòng phòng (kiểu BHATCH chọn điểm)
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hp-vung' + (tm ? ' on' : ''); b.textContent = 'Chạm vùng'; b.title = 'Chạm vào lòng phòng, vùng kín để hatch (line rời cũng được)';
+    b.onclick = () => { if (tm) { box.remove(); refreshPrompt(); redraw(); return; } const x = selEnts().find(isClosedEnt), k = (x && hatchOf(x)) || HV.k; box.remove(); sel.clear(); setTool('hvung', { k, hs: (x && hatchOf(x) && x.hs) || HV.hs }); toast('Chạm vào lòng phòng, vùng kín để hatch ' + k); };
+    bar.append(b);
+  }
   show(); box.append(bar);
   const pn = panelize(box, 'hatch', { w: 292, h: 330, minW: 170, minH: 150 });
-  const r = $('ring').querySelector('[data-r="hatch"]').getBoundingClientRect();
+  const r = (tm ? $('prompt') : $('ring').querySelector('[data-r="hatch"]')).getBoundingClientRect();
   document.body.append(box); const bw = box.offsetWidth;
-  box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, r.top - box.offsetHeight - 10)) + 'px';
+  box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, tm ? r.bottom + 8 : r.top - box.offsetHeight - 10)) + 'px';
   pn.restore();
   redraw(); // ẩn vòng nút + điểm mốc khi bảng đang mở
   const cb = grid.querySelector('.on'); if (cb) cb.scrollIntoView({ block: 'nearest' });
@@ -5770,6 +5875,7 @@ document.addEventListener('keydown', (ev) => {
   if ((k === '+' || k === '=') && sel.size && tool && tool.btn === 'sel' && !tool.number && selEnts().some((e) => !e.lk && numSlot(e))) { setTool('xf', { kind: 'copy', inc: true }); return; } // phím +: Copy tăng số
   if (sel.size && tool && tool.btn === 'sel') { const m = { m: 'move', o: 'offset', e: 'explode', j: 'join', n: 'array', i: 'mirror' }[lk]; if (m) { $('ctx').querySelector(`[data-cmd="${m}"]`).click(); return; } }
   if (lk === 'p') { const es = selEnts(); setTool('tkb', sel.size && tool && tool.btn === 'sel' && tkHas(es) ? { ids: [...sel] } : {}); return; } // P: đếm block (đang chọn thì đếm các món đã chọn)
+  if (k === 'H') { setTool('hvung'); return; } // Shift+H: hatch chạm vùng (h thường là cầu thang)
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
 });
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh

@@ -326,6 +326,7 @@ export function readDxf(txt) {
     return e.v.map((q) => r(q[0]) + ',' + r(q[1]) + ',' + r(Math.abs(q[2]))).sort().join(';');
   };
   if (out.some((e) => e.hsA != null)) {
+    const H0 = out.filter((e) => e.hsA != null); // các hatch đọc từ file
     const plain = new Map();
     for (const e of out) if (e.hsA == null && !e.hatch) { const kk = keyOf(e); if (kk && !plain.has(kk)) plain.set(kk, e); }
     const drop = new Set();
@@ -340,6 +341,8 @@ export function readDxf(txt) {
       ts[0].v = h.v; ts[0].hatch = h.hatch; ts[0].hsA = h.hsA; drop.add(h); for (const t of ts.slice(1)) drop.add(t);
     }
     if (drop.size) { const keep = out.filter((e) => !drop.has(e)); out.length = 0; for (const e of keep) out.push(e); }
+    // hatch không trùng hình kín nào (hatch chạm vùng trong phòng vẽ bằng line rời, hatch đã xoá biên): chỉ có hatch, không vẽ viền như AutoCAD
+    for (const h of H0) if (!drop.has(h) && h.t === 'pl') h.ho = 1;
   }
   const lay = {};
   for (const n of usedLayers) {

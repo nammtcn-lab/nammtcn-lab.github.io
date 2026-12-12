@@ -272,6 +272,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hp-bar { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line, #e4e7ec); font: 600 12px/1 "Be Vietnam Pro", sans-serif; color: #475467; }
 .hp-bar button { width: 30px; height: 26px; border-radius: 999px; border: 1px solid var(--line, #d0d5dd); background: transparent; font: 600 15px/1 sans-serif; color: #344054; cursor: pointer; }
 .hp-bar span { min-width: 42px; text-align: center; }
+.hp-bar button.hp-vung { width: auto; padding: 0 11px; font: 600 12px/1 "Be Vietnam Pro", sans-serif; color: var(--pri); border-color: var(--pri); }
+.hp-bar button.hp-vung.on { background: var(--pri); color: #fff; }
 .pn-grab { position: relative; flex: none; display: block; width: 44px; height: 5px; margin: 0 auto 7px; border-radius: 99px; background: #c4c9d2; cursor: grab; touch-action: none; }
 .pn-grab::before { content: ''; position: absolute; inset: -9px -30px -7px; }
 .pn-grab:active, .pn-h:active { cursor: grabbing; }

@@ -268,6 +268,14 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Ô tên phòng (`o-phong` trong ký hiệu) đặt vào lòng phòng thì ô thứ 3 tự ghi m² và tự đổi theo tường. Đặt ngoài vùng kín thì để nguyên số đã gõ.
   - Số m² ghi 2 số lẻ, dấu phẩy (18,24 m²), chu vi theo mét. Chạm chỗ trống không kín là thoát về chọn. Ctrl+Z khi đang chạm điểm là lùi một điểm.
   - Code ở `measureTool()`, `regionAt()`, `areaFollow()` trong `app.js` (chạy trong `afterChange()`), dò vùng ở `findFace()` trong `js/dien-tich.js`.
+- **Hatch chạm vùng** (kiểu BHATCH chọn điểm của AutoCAD, làm 12/12/2026):
+  - Không thêm nút trên thanh công cụ. Vào lệnh bằng: chip "Chạm vùng" trong bảng hatch (chọn hình kín, bấm nút hatch); chọn một nét rời (line, arc, polyline hở) thì nút hatch trên vòng nút vào thẳng lệnh; chip "Hatch vùng" trong lệnh Đo m²; máy tính bấm Shift+H.
+  - Chạm vào lòng vùng kín là ra hatch đúng vùng đó, phòng vẽ bằng line rời (file DXF người khác gửi) cũng được. Dò biên chung `regionAt()`, `findFace()` với lệnh Đo m² (chữ T, nét chồng, cung đều nhận).
+  - Chip "Mẫu …" mở bảng hatch để chọn mẫu, to nhỏ (nhớ lần trước, lưu ở `sadcu-hvung`). Chip "Trừ đảo" (bật sẵn): hình kín đứng riêng trong vùng (giường, bàn, cột vẽ bằng rectang, circle, polyline kín, cả hình kín trong block) không bị hatch, ghép vào bằng đường nối ẩn như tường. Hình sát tường (chạm biên) thì đã cắt vào vùng sẵn. Cột vẽ bằng line rời chưa tính là đảo.
+  - Chạm lại vùng đã hatch là đổi sang mẫu, cỡ đang chọn. Mỗi lần chạm là một bước hoàn tác. Chạm chỗ chưa kín thì báo và thoát về chọn. Kết thúc: Xong, chuột phải, Space hoặc Esc.
+  - Hatch tạo ra là polyline kín chỉ có hatch, không viền (`ho: 1`), layer HATCH; không có nút kéo, không bắt điểm, không làm biên cắt cho Trim, không làm biên cho Đo m². Chạm vào lòng hatch là chọn nó (sát biên thì nhường cho nét). Chưa tự chạy theo khi sửa nét biên (sửa phòng thì chạm lại để hatch lại).
+  - Lưu DXF ra HATCH (không thêm LWPOLYLINE). Mở DXF: hatch không trùng hình kín nào thì giữ là hatch không viền như AutoCAD (trước đây hiện thêm viền).
+  - Code ở `hvTool()`, `hvIslands()`, `hvSimplify()`, `hvOpen()`, `hatchPick(tm)` trong `app.js`; nhánh `ho` ở cuối phần đọc HATCH trong `readDxf()` (`dxf.js`).
 - **Bo góc và vát góc (Fillet, Chamfer chung nút hồng):**
   - Nam chốt không làm lệnh Chamfer riêng. Vát góc là một tuỳ chọn của nút hồng bo góc: chip "Bo cong" hoặc "Vát góc" trên thanh nhắc, nhớ kiểu dùng lần trước.
   - Polyline: chạm các đỉnh cần làm (chạm lại để bỏ), đỉnh đã chọn có vòng hồng. Chip "Chọn hết góc" là chọn cả hình. Kéo nút hồng thì bo hoặc vát tất cả góc đã chọn, có số xem trước; chạm nút hồng thì gõ số hoặc chọn nhanh, trong đó có chip "Góc đã chọn" và "Cả hình".
