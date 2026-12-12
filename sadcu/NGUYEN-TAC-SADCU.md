@@ -62,6 +62,19 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Hình khoá, layer tắt thì không đụng. Mỗi lần giãn là một bước hoàn tác. Ctrl+Z khi đang dở lệnh là lùi một bước (điểm gốc, rồi khung).
   - Giãn xong vẫn ở lệnh, kéo khung tiếp được. Kết thúc: chạm chỗ trống khi chưa có khung, nút Xong, chuột phải, Space hoặc Esc.
   - Code ở `stretchTool()` và `stretchEnt()` trong `app.js`. Dim dùng chung `dimFeet()` với dim liên kết.
+- **Explode (nút Rã, phím E khi đang chọn):**
+  - Chọn một hay nhiều hình (chạm, kéo khung, Ctrl+A) rồi bấm Rã. Nút chỉ hiện khi trong vùng chọn có món rã được.
+  - Block (cả cửa, đồ thư viện, block của tôi) rã một tầng ra nét gốc ngay tại chỗ; nét chi tiết (`m:1`) vào layer `NET-MANH`, nét còn lại theo layer của block. Cửa rã ra thì tường vẫn giữ lỗ khoét.
+  - Polyline, rectang rã thành line và arc (góc bo thành arc). Hình có hatch thì bỏ hatch, có báo.
+  - Dim chỉ rã khi vùng chọn toàn là dim (ra nét, gạch chéo, chữ số). Chọn lẫn lộn thì giữ nguyên dim để khỏi mất số tự đo.
+  - Line, circle, arc, chữ, hình khoá thì để nguyên. Nét rã ra vẫn được chọn sẵn để Move, Join tiếp. Một lần rã là một bước hoàn tác.
+  - Dim liên kết không gãy: chân dim đang nằm ở đầu mút, trung điểm của hình thì sau khi rã vẫn nằm đúng đầu mút, trung điểm của nét mới, dời nét là dim chạy theo.
+  - Code ở `doExplode()`, `explodeEnt()` trong `app.js`.
+- **Join (nút Nối, phím J khi đang chọn):**
+  - Chọn nhiều line, arc, polyline hở rồi bấm Nối. Nét nào chạm đầu mút nhau (lệch dưới 0,5 ly, hay gặp ở file DXF người khác gửi) thì nối thành một polyline, giữ cung. Nhiều chuỗi rời thì ra nhiều polyline. Chuỗi khép lại thì thành polyline kín (layer TUONG thì tự hatch tường như vẽ tay).
+  - Polyline mới lấy layer, màu, kiểu nét của nét đầu tiên trong chuỗi. Nét không nối được với ai thì để nguyên và vẫn được chọn.
+  - Nút chỉ hiện khi có ít nhất 2 nét nối được. Hai line chưa chạm nhau thì vẫn dùng nút nối góc (fillet) trên vòng nút như cũ.
+  - Code ở `doJoin()`, `joinPlan()` trong `app.js`, dùng chung `revV`, `catV` với tự nối.
 - **Sửa block (kiểu BEDIT/REFEDIT):**
   - Kích đúp chuột hoặc chạm đúp tay/bút vào block là vào sửa block. Trên thanh dưới cũng có nút "Sửa block". Cote và ký hiệu có chữ thì kích đúp vẫn là sửa chữ.
   - Nét của block rã ra ngay tại chỗ, phần còn lại của bản vẽ mờ đi, không chạm được. Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường, hoàn tác được từng bước.
@@ -108,22 +121,21 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 **Có nhưng còn yếu:**
 - Arc: chỉ đọc được cung từ DXF, chưa có lệnh vẽ cung.
 - Mirror: mới lật theo trục ngang hoặc dọc, chưa có trục xiên.
-- Join: mới tự nối khi vẽ và nối 2 line. Chưa chọn nhiều nét rồi nối thành một polyline.
 - Array: mới copy tay nhiều lần, chưa gõ số bản.
 - Đo: mới dùng dim để đo, chưa có đo nhanh và đo diện tích.
 - Dim: mới có dim thẳng, chưa có dim góc, bán kính.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung (12/12/2026). Nam chốt Extend và Fillet coi như đã có.
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét (12/12/2026). Nam chốt Extend và Fillet coi như đã có.
 
-**Chưa có:** Explode, Array theo số, vẽ Arc, Chamfer, đo diện tích, mở file DWG.
+**Chưa có:** Array theo số, vẽ Arc, Chamfer, đo diện tích, mở file DWG.
 
 **Thứ tự làm tiếp:**
 1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
 2. ~~**Extend.**~~ Nam chốt coi như đã có.
 3. ~~**Fillet.**~~ Nam chốt coi như đã có. Chamfer (vát) để sau.
 4. ~~**Stretch bằng khung.**~~ Đã xong. Kéo khung cắt qua cụm rồi kéo dài: tủ bếp, tủ áo đổi kích thước mà giữ nguyên cánh, tay nắm. Đây là việc ae nội thất làm nhiều nhất.
-5. **Explode và Join nhiều nét.** Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
+5. ~~**Explode và Join nhiều nét.**~~ Đã xong. Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
 6. **Vẽ Arc.** Ba điểm, hoặc tâm rồi hai đầu. Cho cung bàn, quầy bar, tường cong.
 7. **Array theo số.** Gõ số bản và khoảng cách, hoặc chia đều trong một đoạn (nan lam, ô tủ, bậc thang).
 8. **Đo nhanh và diện tích.** Chạm hai điểm ra khoảng cách, chạm vào vùng kín ra m². Hợp lúc đi công trường, báo giá.
