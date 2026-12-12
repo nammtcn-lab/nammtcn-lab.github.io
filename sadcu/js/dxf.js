@@ -3,6 +3,7 @@
 import { ACI } from './bang-ma.js';
 import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf } from './hinh.js';
 import { PAT, hatchName, hatchScale } from './hatch.js';
+import { stUnpack } from './thang.js';
 
 // =============== ĐỌC ===============
 // byte → chữ: thử UTF-8, lỗi thì theo bảng mã ghi trong $DWGCODEPAGE (Trung, Nhật, Hàn, Việt…)
@@ -206,6 +207,11 @@ export function readDxf(txt) {
       case 'INSERT': {
         const b = blocks[get(2, '').trim()]; if (!b || depth > 8) break;
         const ip = [num(10), num(20)], sx = num(41, 1), sy = num(42, 1), r = num(50, 0) * Math.PI / 180;
+        const xi = depth ? -1 : g.findIndex((x) => x[0] === 1001 && String(x[1]).trim() === 'SADCU');
+        if (xi >= 0) { // thang SADCU lưu ra: dựng lại đối tượng có tham số thay vì rã nét
+          const xs = g.slice(xi + 1).find((x) => x[0] === 1000), S = xs && stUnpack(String(xs[1]).trim());
+          if (S) { const fl = (sx < 0) !== (sy < 0); out.push({ t: 'blk', k: 'thang', ...base, p: P2(ip[0], ip[1]), a: ((r + (sy < 0 ? Math.PI : 0)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), mx: fl ? -S.mx : S.mx, u: S.u, th: S.th, st: S.st }); break; }
+        }
         const c = Math.cos(r), sn = Math.sin(r);
         // m · T(ip·k) · R · S · T(-base·k)
         let bm = [c * sx, sn * sx, -sn * sy, c * sy, 0, 0];
@@ -401,7 +407,7 @@ export function writeDxf(doc, opts = {}) {
   w(0, 'ENDTAB');
   table('VIEW', '7', 0); w(0, 'ENDTAB');
   table('UCS', '6', 0); w(0, 'ENDTAB');
-  table('APPID', '3', 1); rec('APPID', '2A', '3', 'AcDbRegAppTableRecord'); w(2, 'ACAD'); w(70, 0); w(0, 'ENDTAB');
+  table('APPID', '3', 2); rec('APPID', '2A', '3', 'AcDbRegAppTableRecord'); w(2, 'ACAD'); w(70, 0); rec('APPID', hnd(), '3', 'AcDbRegAppTableRecord'); w(2, 'SADCU'); w(70, 0); w(0, 'ENDTAB');
   // DIMSTYLE: mỗi tỷ lệ một kiểu
   const dims = doc.ents.filter((e) => e.t === 'dim');
   const scales = [...new Set(dims.map((d) => d.sc || sc))];
@@ -481,23 +487,11 @@ export function writeDxf(doc, opts = {}) {
   });
   // chữ thuộc tính (ATTDEF trong block, ATTRIB khi chèn): căn giữa đúng tâm (72 = 1, 74 = 2)
   const attTxt = (p, h, s) => { w(10, p[0]); w(20, p[1]); w(30, 0); w(40, h); w(1, encode(s)); w(7, 'Standard'); w(72, 1); w(11, p[0]); w(21, p[1]); w(31, 0); };
-  for (const B of nbs) blk(B.b, B.br, B.name, B.def.att ? 2 : 0, B.eb, () => {
-    for (const k of B.def.ents) {
-      if (k.t === 'circle') { ent('CIRCLE', B.br, '0', 'AcDbCircle', { ci: 0 }); w(10, k.c[0]); w(20, k.c[1]); w(30, 0); w(40, k.r); }
-      else if (k.t === 'line') { ent('LINE', B.br, '0', 'AcDbLine', { ci: 0 }); w(10, k.a[0]); w(20, k.a[1]); w(30, 0); w(11, k.b[0]); w(21, k.b[1]); w(31, 0); }
-    }
-    const A = B.def.att; if (!A) return;
-    ent('ATTDEF', B.br, '0', 'AcDbText', { ci: 0 }); attTxt([0, 0], A.h, A.s || ''); w(100, 'AcDbAttributeDefinition'); w(3, A.prompt || A.tag); w(2, A.tag); w(70, 0); w(74, 2);
-  });
-  w(0, 'ENDSEC');
-  // ---- ENTITIES
-  w(0, 'SECTION'); w(2, 'ENTITIES');
-  const MS = '17';
   let dj = 0;
   // hatch → entity HATCH thật theo mã AutoCAD (sửa được trong CAD), nằm trên layer HATCH, màu theo layer
-  const hatchOut = (hk, e, pts) => {
+  const hatchOut = (hk, e, pts, own = '17') => {
     const n = hatchName(hk); if (!n || !pts) return; const solid = n === 'SOLID', f = solid ? 1 : hatchScale(n, sc, e.hs);
-    ent('HATCH', MS, 'HATCH', 'AcDbHatch', {}); w(10, 0); w(20, 0); w(30, 0); w(210, 0); w(220, 0); w(230, 1); w(2, n); w(70, solid ? 1 : 0); w(71, 0); w(91, 1);
+    ent('HATCH', own, 'HATCH', 'AcDbHatch', {}); w(10, 0); w(20, 0); w(30, 0); w(210, 0); w(220, 0); w(230, 1); w(2, n); w(70, solid ? 1 : 0); w(71, 0); w(91, 1);
     const hb = pts.some((q) => q[2]); w(92, 2); w(72, hb ? 1 : 0); w(73, 1); w(93, pts.length);
     for (const q of pts) { w(10, q[0]); w(20, q[1]); if (hb) w(42, q[2] || 0); }
     w(97, 0); w(75, 0); w(76, 1);
@@ -507,7 +501,7 @@ export function writeDxf(doc, opts = {}) {
     }
     w(98, 0);
   };
-  for (const e of doc.ents) {
+  const put = (e, MS) => { // một hình vào model space hoặc vào block (MS = chủ sở hữu)
     const L = e.L || '0';
     switch (e.t) {
       case 'line': ent('LINE', MS, L, 'AcDbLine', e); w(10, e.a[0]); w(20, e.a[1]); w(30, 0); w(11, e.b[0]); w(21, e.b[1]); w(31, 0); break;
@@ -516,10 +510,10 @@ export function writeDxf(doc, opts = {}) {
         ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
         for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
         const hk = e.hatch || (e.fill === 'wall' ? 'ANSI31' : null);
-        if (hk && s.closed) hatchOut(hk, e, s.pts);
+        if (hk && s.closed) hatchOut(hk, e, s.pts, MS);
         break;
       }
-      case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); if (e.hatch) hatchOut(e.hatch, e, [[e.c[0] - e.r, e.c[1], 1], [e.c[0] + e.r, e.c[1], 1]]); break;
+      case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); if (e.hatch) hatchOut(e.hatch, e, [[e.c[0] - e.r, e.c[1], 1], [e.c[0] + e.r, e.c[1], 1]], MS); break;
       case 'arc': ent('ARC', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); w(100, 'AcDbArc'); w(50, ((e.a0 * 180 / Math.PI) % 360 + 360) % 360); w(51, ((e.a1 * 180 / Math.PI) % 360 + 360) % 360); break;
       case 'text': {
         const lines = String(e.s).split('\n'), at = e.at || 'bl', sty = e.b ? 'SAD_DAM' : 'Standard';
@@ -546,6 +540,7 @@ export function writeDxf(doc, opts = {}) {
         const B = nbOf[e.name]; if (!B) break; const A = B.def.att, ih = hnd();
         w(0, 'INSERT'); w(5, ih); w(330, MS); w(100, 'AcDbEntity'); w(8, encode(L)); if (e.ci != null) w(62, e.ci); w(100, 'AcDbBlockReference');
         if (A) w(66, 1); w(2, e.name); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(41, e.sx || 1); w(42, e.sx || 1); w(43, e.sx || 1); w(50, ((e.a || 0) * 180 / Math.PI % 360 + 360) % 360);
+        if (e.xd) { w(1001, 'SADCU'); w(1000, e.xd); } // tham số của SADCU (thang…): AutoCAD giữ nguyên, mở lại SADCU vẫn sửa số được
         if (A) {
           w(0, 'ATTRIB'); w(5, hnd()); w(330, ih); w(100, 'AcDbEntity'); w(8, encode(L)); w(100, 'AcDbText'); attTxt(e.p, e.h || A.h * (e.sx || 1), e.s != null ? String(e.s) : (A.s || '')); w(100, 'AcDbAttribute'); w(2, A.tag); w(70, 0); w(74, 2);
           w(0, 'SEQEND'); w(5, hnd()); w(330, ih); w(100, 'AcDbEntity'); w(8, encode(L));
@@ -576,7 +571,16 @@ export function writeDxf(doc, opts = {}) {
         break;
       }
     }
-  }
+  };
+  for (const B of nbs) blk(B.b, B.br, B.name, B.def.att ? 2 : 0, B.eb, () => {
+    for (const k of B.def.ents) if (k.t !== 'dim' && k.t !== 'ins') put(k, B.br);
+    const A = B.def.att; if (!A) return;
+    ent('ATTDEF', B.br, '0', 'AcDbText', { ci: 0 }); attTxt([0, 0], A.h, A.s || ''); w(100, 'AcDbAttributeDefinition'); w(3, A.prompt || A.tag); w(2, A.tag); w(70, 0); w(74, 2);
+  });
+  w(0, 'ENDSEC');
+  // ---- ENTITIES
+  w(0, 'SECTION'); w(2, 'ENTITIES');
+  for (const e of doc.ents) put(e, '17');
   w(0, 'ENDSEC');
   // ---- OBJECTS
   w(0, 'SECTION'); w(2, 'OBJECTS');

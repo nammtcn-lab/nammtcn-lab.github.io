@@ -61,3 +61,7 @@ Vẽ được 3D kiểu SketchUp ngay trên SADCU, nằm chung một chỗ với
 7. **Ảnh cho AI và vật liệu vân:** ảnh nét, ảnh độ sâu, thư viện vật liệu, ô tìm đồ Poly Haven, Sketchfab trong app.
 
 Bước 2 và 4 nặng nhất, mỗi bước chia làm vài luồng. Mỗi luồng vẫn theo cách làm trong `NGUYEN-TAC-SADCU.md`.
+
+## Dữ liệu 2D đã chừa sẵn cho 3D
+
+- **Tam cấp, cầu thang** (12/12/2026): `e.st` có cao độ đáy `z0` (mét, null là tự: tam cấp đỉnh ±0.000, thang đáy ±0.000), chênh cao `H`, số bậc, rộng bậc, rộng vế, chiếu nghỉ, dày bản `t`. Đủ để dựng khối bậc và bản thang khi lên 3D, không cần vẽ thêm. Lưu trong XDATA của DXF nên mở lại vẫn còn.

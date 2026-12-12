@@ -6,6 +6,7 @@ import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt } from '
 import { canBool, boolOp } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid } from './dien-tich.js';
+import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx } from './thang.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
 const $ = (id) => document.getElementById(id);
@@ -83,7 +84,7 @@ function dimFollow() {
   for (const d of dims) if (d.k === 'rad' || d.k === 'dia') { const n = radFollow(d, changed, TOL); if (n) replaceEnt(d, n); }
   dims = dims.filter((d) => d.k !== 'rad' && d.k !== 'dia'); if (!dims.length) return;
   const feet = dims.flatMap((d) => dimPtKeys(d).map((k) => d[k]));
-  const maps = changed.filter(([o]) => { const bb = info(o).bb; return feet.some((p) => p[0] >= bb[0] - TOL && p[0] <= bb[2] + TOL && p[1] >= bb[1] - TOL && p[1] <= bb[3] + TOL); }).map(([o, e]) => { const a = [], b = []; entSnapPts(o, a, FOLLOW_ON); entSnapPts(e, b, FOLLOW_ON); return a.length === b.length && a.every((x, i) => x.k === b[i].k) ? { a, b, bb: info(o).bb } : null; }).filter(Boolean);
+  const maps = changed.filter(([o]) => { const bb = info(o).bb; return feet.some((p) => p[0] >= bb[0] - TOL && p[0] <= bb[2] + TOL && p[1] >= bb[1] - TOL && p[1] <= bb[3] + TOL); }).map(([o, e]) => { let a = [], b = []; entSnapPts(o, a, FOLLOW_ON); entSnapPts(e, b, FOLLOW_ON); if (!(a.length === b.length && a.every((x, i) => x.k === b[i].k)) && isStair(o) && isStair(e)) { a = stAnchors(o).map((p) => ({ p, k: 'end' })); b = stAnchors(e).map((p) => ({ p, k: 'end' })); } /* thang chia lại bậc: theo điểm mốc cố định */ return a.length === b.length && a.every((x, i) => x.k === b[i].k) ? { a, b, bb: info(o).bb } : null; }).filter(Boolean);
   if (!maps.length) return;
   const to = (p) => { // điểm cũ p nằm đúng điểm bắt nào của hình đã đổi thì trả về điểm mới tương ứng
     for (const M of maps) {
@@ -129,8 +130,8 @@ function dimFeet(d, p1, p2) {
   }
   return n;
 }
-function afterChange() { const pre = dimPre; gridLead(pre); dimFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : { c: 7, on: true, lw: 0 })) }; }
+function afterChange() { const pre = dimPre; gridLead(pre); dimFollow(); stairFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
@@ -701,6 +702,7 @@ function gripsOf(e) {
     const tm = mid(c[2], c[3]), vv = norm(sub(c[3], c[0])); g(add(tm, mul(vv, 22 / view.z)), 'rc-k', { diamond: true });
   } else if (e.t === 'circle') { g(e.c, 'ci-c'); for (let i = 0; i < 4; i++) g(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'ci-r'); }
   else if (e.t === 'arc') { g(e.c, 'ci-c'); g(add(e.c, mul(dir(e.a0), e.r)), 'ar-a'); g(add(e.c, mul(dir(e.a1), e.r)), 'ar-b'); g(arcMidOf(e), 'ar-m'); }
+  else if (isStair(e)) { g(e.p, 'bk-p'); for (const h of stGrips(e)) g(h.p, h.kind, h); }
   else if (e.t === 'blk') { g(e.p, 'bk-p'); if (e.w && e.d) { const ux = dir(e.a || 0), uy = perp(ux); for (const sg of [1, -1]) { g(add(e.p, mul(ux, sg * e.w / 2)), 'bk-w', { sg }); g(add(e.p, mul(uy, sg * e.d / 2)), 'bk-d', { sg }); } } }
   else if (e.t === 'text') {
     g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); }
@@ -740,7 +742,7 @@ const prompt = (text, chips) => {
 };
 // ---------- From: lấy điểm lệch từ một điểm mốc (như lệnh from của CAD) ----------
 let fromSt = null, forcePt = null, lastSp = null;
-const fromOK = () => !!(tool && tool.num && tool.btn !== 'array' && (tool.btn !== 'sel' || 'base' in tool));
+const fromOK = () => !!(tool && tool.num && tool.btn !== 'array' && tool.btn !== 'stair' && (tool.btn !== 'sel' || 'base' in tool));
 function startFrom() { if (!fromOK()) { toast('From dùng khi đang vẽ hoặc Move, Copy'); return; } fromSt = { ref: null }; refreshPrompt(); redraw(); }
 function cancelFrom() { fromSt = null; refreshPrompt(); redraw(); }
 function feedPoint(pt) {
@@ -786,6 +788,7 @@ function selTool() {
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
         return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, unsel] : [unsel]];
       }
+      const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], unsel]];
       const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], unsel]];
       return [`Đang chọn ${sel.size} đối tượng`, [unsel]];
     },
@@ -818,7 +821,7 @@ function selTool() {
       if (st.mode === 'drag') {
         snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
       }
-      if (st.mode === 'grip') { snapRes = ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); redraw(); }
+      if (st.mode === 'grip') { snapRes = /^st-/.test(st.g.kind) ? snapAt(sp, null, null) : ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
@@ -849,13 +852,14 @@ function selTool() {
       }
       if (s.mode === 'grip') {
         hide.clear();
-        if (!s.moved) { const now = performance.now(); if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && (s.g.e.k === 'cote' || (KH_DEF[s.g.e.k] || '') !== '')) { lastTap = { t: 0 }; editText(s.g.e, s.g.e.p); return; } /* chạm đúp vào tâm bóng số, ký hiệu có chữ: sửa chữ */ if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && beCanEdit(s.g.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.g.e); return; } lastTap = { t: now, id: s.g.e.id }; gripTap(s.g); return; } // chạm đúp trúng điểm mốc của block vẫn vào sửa block
+        if (!s.moved) { const now = performance.now(); if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && (s.g.e.k === 'cote' || (KH_DEF[s.g.e.k] || '') !== '')) { lastTap = { t: 0 }; editText(s.g.e, s.g.e.p); return; } /* chạm đúp vào tâm bóng số, ký hiệu có chữ: sửa chữ */ if (isStair(s.g.e) && now - lastTap.t < 380 && lastTap.id === s.g.e.id && !s.g.e.lk) { lastTap = { t: 0 }; setTool('stair', { edit: s.g.e.id }); return; } if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && beCanEdit(s.g.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.g.e); return; } lastTap = { t: now, id: s.g.e.id }; gripTap(s.g); return; } // chạm đúp trúng điểm mốc của block vẫn vào sửa block
         if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); const ne = replaceEnt(s.g.e, fin); if (doorHole(s.g.e)) doorsIntoWall([ne.id], [s.g.e], true); if (/^(ln-[ab]|pl-v)$/.test(s.g.kind) && plVerts(ne)) { const nid = autoJoin(ne.id); if (nid !== ne.id || byId(nid) !== ne) { sel = new Set([nid]); toast('Đã nối thành polyline'); } } afterChange(); } }
         redraw(); return;
       }
       if (s.mode === 'ent') {
         const now = performance.now();
         if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e, toW(s.sp)); lastTap = { t: 0 }; return; }
+        if (now - lastTap.t < 380 && lastTap.id === s.e.id && isStair(s.e) && !s.e.lk) { lastTap = { t: 0 }; setTool('stair', { edit: s.e.id }); return; } // kích đúp thang: sửa số
         if (now - lastTap.t < 380 && lastTap.id === s.e.id && beCanEdit(s.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.e); return; } // kích đúp / chạm đúp block: vào sửa block
         lastTap = { t: now, id: s.e.id };
         if (ev.shiftKey || !s.was) sel.add(s.e.id); else if (s.was) sel.delete(s.e.id);
@@ -961,6 +965,7 @@ function gripApply(st, final) {
   else if (k === 'tx-p') { const d = sub(p, o.p); n.p = p; if (o.ld) n.ld = [o.ld[0], add(o.ld[1], d), add(o.ld[2], d)]; }
   else if (k === 'ld-t') { n.ld = [p, o.ld[1], o.ld[2]]; }
   else if (k === 'bk-p') n.p = p;
+  else if (/^st-/.test(k)) { n = stGripApply(g, o, p); const c = stCalc(n.st); lab = (cc) => { const s2 = toS(p); label(cc, s2[0], s2[1] - 30, k === 'st-n1' ? `Vế 1: ${c.n1} bậc · vế 2: ${c.n2} bậc` : k === 'st-w' ? `Rộng vế ${fx(c.w)}` : k === 'st-lp' ? `Chiếu nghỉ ${fx(c.lp)}` : (k === 'st-H' ? `Chênh ${fx(c.H)} · ` : '') + stSum(n.st)); }; }
   else if (k === 'bk-w' || k === 'bk-d') { // kéo 1 cạnh, cạnh đối diện đứng yên; hình vẽ lại theo luật của món đồ, tròn 10mm
     const ux = dir(o.a || 0), u = mul(k === 'bk-w' ? ux : perp(ux), g.sg || 1), L0 = k === 'bk-w' ? o.w : o.d;
     const opp = sub(o.p, mul(u, L0 / 2)); const v = Math.max(50, Math.round(dot(sub(p, opp), u) / 10) * 10);
@@ -1805,7 +1810,7 @@ function wallAt(p) {
 }
 // cửa / cửa sổ đặt vào tường: tự bắt vào tường, dày bằng tường
 // cửa: cửa thư viện, hoặc block của Nam sửa ra từ cửa (def.door = cửa gốc) → vẫn bắt tường, khoét tường, lật như cửa
-const itDoor = (it) => !it ? null : it.cat === 'Cửa' ? it.k : ((doc.blocks && doc.blocks[it.k]) || USERLIB[it.k] || {}).door || null;
+const itDoor = (it) => !it ? null : it.cat === 'Cửa, thang' && /^cua/.test(it.k) ? it.k : ((doc.blocks && doc.blocks[it.k]) || USERLIB[it.k] || {}).door || null;
 const doorBase = (e) => e && e.t === 'blk' ? itDoor(ITEM[e.k] || { k: e.k }) : null;
 function fitWall(it, p, w, exact) {
   const base = itDoor(it); if (!base) return null; const W = wallAt(p); if (!W) return null;
@@ -1909,7 +1914,7 @@ function renderLib() {
     const it = ITEM[k], b = document.createElement('button'); b.type = 'button'; b.className = 'lib-it'; b.title = it.name;
     b.append(thumb(it)); const n = document.createElement('span'); n.textContent = it.name; b.append(n);
     if (!it.ann) { const z = document.createElement('i'); z.textContent = `${it.w}×${it.d}`; b.append(z); }
-    b.onclick = () => { closePops(); setTool(k === 'cote' ? 'level' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
+    b.onclick = () => { closePops(); setTool(k === 'cote' ? 'level' : k === 'thang' || k === 'tam-cap' ? 'stair' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
     if (it.user) { const x = document.createElement('b'); x.className = 'lib-x'; x.textContent = '×'; x.title = 'Xoá khỏi thư viện'; x.onclick = (ev) => { ev.stopPropagation(); delete USERLIB[k]; saveUserLib(); renderLib(); toast('Đã xoá khỏi thư viện (bản vẽ vẫn giữ)'); }; b.append(x); }
     grid.appendChild(b);
   }
@@ -2679,6 +2684,180 @@ function levelTool() {
       if (!cur) return; const g = ghost(cur);
       if (g.D) { const a = toS(g.D.p), b = toS(cur); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[0], b[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); }
       for (const k of blkKids(g.e)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.4 });
+    },
+  };
+  return T;
+}
+// ---------- tam cấp và cầu thang tự chia bậc (kiểu HJ của YQArch) ----------
+// block k 'thang', tham số ở e.st (xem js/thang.js). Dim kèm theo có e.sd = { id: id thang, r: 'run' | 'run1' | 'run2' | 'H' }: số ghi "5×280=1400" tự đổi
+const isStair = (e) => e && e.t === 'blk' && e.k === 'thang' && e.st;
+const STS = (() => { const d = { ki: 'tc', kt: 'i', v: 'mb', dim: true, p: {} }; try { const o = Object.assign(d, JSON.parse(LS.getItem('sadcu-thang') || '{}')); if (!ST_DEF[o.ki]) o.ki = 'tc'; return o; } catch { return d; } })();
+const saveSTS = () => LS.setItem('sadcu-thang', JSON.stringify(STS));
+const ST_KEEP = ['H', 'b', 'w', 'lp', 'g', 't', 'cut'];
+const stMem = (st) => { const m = {}; for (const k of ST_KEEP) if (st[k] != null) m[k] = st[k]; STS.p[st.ki] = m; if (st.ki !== 'tc') STS.kt = st.ki; STS.ki = st.ki; saveSTS(); };
+const stNew = (ki) => ({ ...stFull({ ki }), ...(STS.p[ki] || {}), ki, v: STS.v === 'mc' ? 'mc' : 'mb', nf: 0, hw: 0, n1: 0, z0: null });
+const ST_NAME = Object.fromEntries(ST_KINDS);
+const ST_LAB = { H: 'Chênh cao (mm)', b: 'Rộng bậc (mm)', hw: 'Cao bậc (mm)', nf: 'Số bậc', w: 'Rộng vế (mm)', lp: 'Chiếu nghỉ (mm)', n1: 'Số bậc vế 1', z0: 'Cao độ đáy (m)' };
+const r10 = (v) => Math.round(v / 10) * 10;
+function stTx(S, r) {
+  const c = stCalc(S.st);
+  if (r === 'H') return c.n > 1 ? `${c.n}×${fx(c.h)}=${fx(c.H)}` : null;
+  const t = r === 'run2' ? c.n2 - 1 : r === 'run1' ? c.n1 - 1 : c.n - 1, L = r === 'run2' ? c.run2 : r === 'run1' ? c.run1 : c.run;
+  return t > 1 ? `${t}×${fx(c.b)}=${fx(L)}` : null;
+}
+// dim kèm thang: chân dim nằm ở điểm mốc của thang nên kéo grip, sửa số là dim chạy theo (dim liên kết); số "n×b=tổng" tính lại ở đây
+function stairFollow() {
+  const ds = doc.ents.filter((d) => d.t === 'dim' && d.sd); if (!ds.length) return;
+  const put = (o, n) => { const ne = replaceEnt(o, n); if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne); };
+  const stairs = doc.ents.filter(isStair), AN = new Map(stairs.map((S) => [S.id, stAnchors(S)]));
+  const on = (S, d) => { const A = AN.get(S.id); return [d.p1, d.p2].every((p) => A.some((q) => dist(p, q) < 0.5)); };
+  for (const d of ds) {
+    let S = byId(d.sd.id); if (!isStair(S) || !on(S, d)) S = stairs.find((x) => on(x, d)) || null;
+    if (!S) { const { sd, tx, ...rest } = d; void sd; void tx; put(d, rest); continue; } // thang không còn: dim về số tự đo
+    const tx = stTx(S, d.sd.r) || undefined;
+    if (tx !== d.tx || S.id !== d.sd.id) { const n = { ...d, sd: { ...d.sd, id: S.id } }; if (tx) n.tx = tx; else delete n.tx; put(d, n); }
+  }
+}
+// mở lại DXF: dim có số "n×b=tổng" mà 2 chân nằm ở điểm mốc của một thang thì nối lại thành dim kèm thang
+function stairRelink() {
+  const stairs = doc.ents.filter(isStair); if (!stairs.length) return;
+  for (const d of doc.ents) {
+    if (d.t !== 'dim' || d.k || d.sd || !/^\d+×/.test(d.tx || '')) continue;
+    for (const S of stairs) {
+      const A = stAnchors(S); if (![d.p1, d.p2].every((p) => A.some((q) => dist(p, q) < 0.5))) continue;
+      const r = ['run', 'run1', 'run2', 'H'].find((k) => stTx(S, k) === d.tx); if (r) { d.sd = { id: S.id, r }; break; }
+    }
+  }
+}
+function stDims(S) {
+  const c = stCalc(S.st), s = c.s, hw = c.w / 2, off = 8 * SET.sc, out = [], W2 = (q) => stToW(S, q), A = S.a || 0, V = A + Math.PI / 2;
+  const mk = (q1, q2, qq, an, r) => { if (dist(q1, q2) < 1) return; const d = { t: 'dim', p1: W2(q1), p2: W2(q2), q: W2(qq), an, sc: SET.sc }; if (r) { d.sd = { id: S.id, r }; const tx = stTx(S, r); if (tx) d.tx = tx; } out.push(d); };
+  if (s.v === 'mc') {
+    const top = s.ki === 'u' ? [c.run1 - c.run2, c.H] : s.ki === 'l' ? [c.run1 + c.w, c.H] : [c.run, c.H];
+    const xl = Math.min(0, top[0]) - off;
+    mk([0, 0], top, [xl, c.H / 2], V, 'H');
+    if (s.ki === 'tc' || s.ki === 'i') mk([0, 0], [c.run, c.H], [c.run / 2, -off], A, 'run');
+    else mk([0, 0], [c.run1, c.n1 * c.h], [c.run1 / 2, -off], A, 'run1');
+    return out;
+  }
+  if (s.ki === 'tc' || s.ki === 'i') { mk([-hw, 0], [-hw, c.run], [-hw - off, c.run / 2], V, 'run'); mk([-hw, 0], [hw, 0], [0, -off], A); return out; }
+  mk([-hw, 0], [-hw, c.run1], [-hw - off, c.run1 / 2], V, 'run1'); mk([-hw, 0], [hw, 0], [0, -off], A);
+  if (s.ki === 'l') mk([hw, c.run1], [hw + c.run2, c.run1], [hw + c.run2 / 2, c.run1 - off], A, 'run2');
+  else { const xR = hw + c.g + c.w; mk([xR, c.run1], [xR, c.run1 - c.run2], [xR + off, c.run1 - c.run2 / 2], V, 'run2'); }
+  return out;
+}
+// nút kéo trên thang: dài vế (đổi rộng bậc, tự chia lại), rộng vế, chia bậc 2 vế, chiếu nghỉ, chênh cao (mặt cắt)
+function stGrips(e) {
+  const c = stCalc(e.st), s = c.s, hw = c.w / 2, W2 = (q) => stToW(e, q), o = [];
+  if (s.v === 'mc') {
+    const top = s.ki === 'u' ? [c.run1 - c.run2, c.H] : s.ki === 'l' ? [c.run1 + c.w, c.H] : [c.run, c.H];
+    o.push({ p: W2(top), kind: 'st-H' });
+    if (s.ki === 'l' || s.ki === 'u') o.push({ p: W2([c.run1, c.n1 * c.h]), kind: 'st-n1', round: true });
+    return o;
+  }
+  if (s.ki === 'tc' || s.ki === 'i') { o.push({ p: W2([0, c.run]), kind: 'st-L', fl: 0 }, { p: W2([hw, c.run / 2]), kind: 'st-w', diamond: true }); return o; }
+  o.push({ p: W2([0, c.run1]), kind: 'st-n1', round: true }, { p: W2([-hw, c.run1 / 2]), kind: 'st-w', diamond: true });
+  if (s.ki === 'l') o.push({ p: W2([hw + c.run2, c.run1 + hw]), kind: 'st-L', fl: 2 });
+  else { const x2 = hw + c.g; o.push({ p: W2([x2 + hw, c.run1 - c.run2]), kind: 'st-L', fl: 2 }, { p: W2([(x2 + hw) / 2, c.run1 + c.lp]), kind: 'st-lp', diamond: true }); }
+  return o;
+}
+function stGripApply(g, o, p) {
+  const q = stToL(o, p), st = { ...o.st }, c0 = stCalc(st);
+  if (g.kind === 'st-w') st.w = Math.max(300, r10(2 * Math.abs(q[0])));
+  else if (g.kind === 'st-lp') st.lp = Math.max(300, r10(q[1] - c0.run1));
+  else if (g.kind === 'st-H') st.H = Math.max(50, r10(q[1]));
+  else if (g.kind === 'st-n1') { const y = st.v === 'mc' ? q[0] : q[1]; st.n1 = Math.max(1, Math.min(c0.n - 1, Math.round(y / c0.b) + 1)); }
+  else if (g.kind === 'st-L') { // kéo đầu vế: đổi rộng bậc cho vừa chiều dài, tự chia lại số bậc theo 2h + b
+    const hw = c0.w / 2, run = Math.max(0, g.fl === 2 ? (st.ki === 'l' ? q[0] - hw : c0.run1 - q[1]) : q[1]);
+    const tr = (c) => Math.max(1, (g.fl === 2 ? c.n2 : c.n) - 1);
+    let c = c0; for (let k = 0; k < 5; k++) { const b = Math.max(150, r10(run / tr(c))); const n2 = stCalc({ ...st, b }); st.b = b; if (n2.n === c.n) break; c = n2; }
+  }
+  return { ...o, st };
+}
+function stSelChips() {
+  if (sel.size !== 1) return null; const e = byId([...sel][0]); if (!isStair(e) || e.lk) return null;
+  const c = stCalc(e.st), s = c.s, set = (f) => { snapshot(); replaceEnt(e, f(e)); afterChange(); refreshPrompt(); };
+  const chips = [{ t: 'Sửa số', f: () => setTool('stair', { edit: e.id }) },
+    { t: 'Mặt cắt', on: s.v === 'mc', f: () => set((x) => ({ ...x, st: { ...x.st, v: s.v === 'mc' ? 'mb' : 'mc' } })) }];
+  if (s.ki === 'l' || s.ki === 'u') chips.push({ t: 'Đổi bên', f: () => set((x) => ({ ...x, mx: x.mx === -1 ? 1 : -1 })) });
+  return [`${ST_NAME[s.ki]} ${fx(c.H)}: ${stSum(e.st)}${c.ok ? '' : ' · ' + c.warn.join(', ')}. Kéo nút để chia lại`, chips];
+}
+function stairTool(o) {
+  let ed = o.edit ? byId(o.edit) : null; if (ed && !isStair(ed)) ed = null;
+  let st = ed ? stFull(ed.st) : stNew(o.k === 'tam-cap' ? 'tc' : o.k === 'thang' ? (STS.kt || 'i') : STS.ki);
+  let a = ed ? ed.a || 0 : 0, mx = ed ? ed.mx || 1 : 1, cur = null, press = null, field = 'H', placed = 0, forced = false;
+  if (ed) sel = new Set([ed.id]);
+  const ghost = (p) => ({ t: 'blk', k: 'thang', p: [p[0], p[1]], a, mx, u: SET.sc, th: SET.txt * SET.sc, st: { ...st } });
+  const apply = () => { // sửa số: thang đang sửa vẽ lại ngay, mỗi lần đổi là một bước hoàn tác
+    if (ed) { snapshot(); ed = replaceEnt(ed, { ...ed, a, mx, st: { ...st } }); afterChange(); } else stMem(st);
+    refreshPrompt(); redraw();
+  };
+  const setKind = (ki) => { if (ki === st.ki) return; if (!ed) stMem(st); const o0 = st; st = { ...stNew(ki), v: o0.v }; if (ed) { st.H = o0.H; st.b = o0.b; st.w = o0.w; st.z0 = o0.z0; } apply(); }; // đang sửa thang có sẵn: giữ chênh cao, rộng bậc, rộng vế
+  const ok1 = () => { if (forced) { kpForce = false; forced = false; } apply(); }; // gõ xong thì cất bàn phím, chạm bản vẽ đặt được ngay
+  const pick = (f) => { field = f; kpBuf = ''; kpHide = false; if (!kpForce) { kpForce = true; forced = true; } refreshPrompt(); updKeypad(); };
+  const sync = () => { if (!ed) return; const x = byId(ed.id); if (!isStair(x)) { ed = null; return; } if (x !== ed) { ed = x; st = stFull(x.st); a = x.a || 0; mx = x.mx || 1; } }; // kéo grip, hoàn tác khi đang sửa
+  const T = {
+    btn: 'stair', num: true, endKeys: true, ownDbl: true, grips: !!ed,
+    idle: () => !press,
+    kpLab: () => ST_LAB[field],
+    kpQuiet: () => true, // chạm ô số trên thanh nhắc mới bật bàn phím, khỏi che bản vẽ
+    prompt: () => {
+      sync(); const c = stCalc(st), two = st.ki === 'l' || st.ki === 'u', F = (k, t) => ({ t, on: field === k, f: () => pick(k) });
+      const chips = ST_KINDS.map(([k, t]) => ({ t, on: st.ki === k, f: () => setKind(k) }));
+      chips.push({ t: 'Mặt cắt', on: st.v === 'mc', f: () => { st.v = st.v === 'mc' ? 'mb' : 'mc'; STS.v = st.v; saveSTS(); if (!ed && st.v === 'mc') { a = 0; mx = 1; } apply(); } }); // mặt cắt mới: đứng thẳng, lên bên phải
+      chips.push(F('H', `Chênh ${fx(c.H)}`), F('b', `Rộng bậc ${fx(c.b)}`), F('hw', `Cao bậc ${fx(c.h)}${st.hw || st.nf ? '' : ' (tự)'}`), F('nf', `${c.n} bậc${st.nf ? '' : ' (tự)'}`), F('w', `Rộng vế ${fx(c.w)}`));
+      if (two) chips.push(F('n1', `Vế 1: ${c.n1} bậc`));
+      if (st.ki === 'u') chips.push(F('lp', `Chiếu nghỉ ${fx(c.lp)}`));
+      chips.push(F('z0', `Đáy ${fmtLv(c.z0)}`));
+      if (two) chips.push({ t: 'Đổi bên', f: () => { mx = mx === -1 ? 1 : -1; apply(); } });
+      if (!ed) { if (st.v !== 'mc') chips.push({ t: 'Xoay 90°', f: () => { a = (a + Math.PI / 2) % (2 * Math.PI); redraw(); } }); chips.push({ t: 'Kèm dim', on: STS.dim, f: () => { STS.dim = !STS.dim; saveSTS(); refreshPrompt(); } }); }
+      chips.push(finishBtn(() => T.done()));
+      const head = `${ST_NAME[st.ki]} ${fx(c.H)}: ${c.n} bậc × ${fx(c.h)}, rộng ${fx(c.b)}, 2h+b ${fx(c.f)}${c.ok ? ' ✓' : ' · ' + c.warn.join(', ')} (${fmtLv(c.z0)} → ${fmtLv(c.z1)})`;
+      const tail = ed ? '. Gõ số hoặc kéo nút trên hình, chạm chỗ trống là xong' : placed ? '. Chạm đặt tiếp; chuột phải, Space, Esc là xong' : st.v === 'mc' ? '. Chạm chỗ đặt chân bậc đầu (kéo sang trái là thang lên bên trái)' : '. Chạm chỗ đặt giữa mép bậc đầu, ấn rồi kéo là xoay hướng lên';
+      return [head + tail, chips];
+    },
+    number(str) {
+      sync(); const s = String(str).trim();
+      if (field === 'z0') { if (/^tự|^-$/i.test(s)) st.z0 = null; else { const v = parseLv(s); if (v == null) return false; st.z0 = v; } ok1(); return true; }
+      if (field === 'H' && s.includes(',')) { const [h, b] = s.split(',').map(Number); if (!(h > 0) || !(b > 0)) return false; st.H = h; st.b = b; ok1(); return true; } // 770,350 = chênh cao, rộng bậc
+      const v = Number(s.replace(',', '.')); if (!isFinite(v) || v < 0) return false;
+      if (field === 'H') { if (!(v > 0)) return false; st.H = v; }
+      else if (field === 'b') { if (!(v >= 100)) return false; st.b = v; }
+      else if (field === 'hw') { st.hw = v; st.nf = 0; }
+      else if (field === 'nf') { st.nf = Math.round(v); st.hw = 0; }
+      else if (field === 'w') { if (!(v >= 300)) return false; st.w = v; }
+      else if (field === 'lp') { if (!(v >= 300)) return false; st.lp = v; }
+      else if (field === 'n1') st.n1 = Math.round(v);
+      ok1(); return true;
+    },
+    down(sp) { if (ed) { press = { sp, p: toW(sp) }; return; } const p = snapAt(sp).p; press = { sp, p }; cur = p; redraw(); },
+    move(sp) {
+      if (ed) return;
+      if (press && Math.hypot(sp[0] - press.sp[0], sp[1] - press.sp[1]) > 12) { // ấn rồi kéo: hướng đi lên của thang
+        const d = sub(toW(sp), press.p); press.drag = true;
+        if (st.v === 'mc') { mx = d[0] < 0 ? -1 : 1; a = 0; }
+        else { let t = ang(d) - Math.PI / 2; const s = (SET.rstep || 0) * Math.PI / 180; if (s > 0) t = Math.round(t / s) * s; a = ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); if (Math.abs(a - 2 * Math.PI) < 1e-9) a = 0; }
+        cur = press.p; redraw(); return;
+      }
+      if (press) return;
+      snapRes = snapAt(sp); cur = snapRes.p; redraw();
+    },
+    up() {
+      const pr = press; press = null; if (!pr) return;
+      if (ed) { T.done(); return; } // đang sửa số: chạm chỗ trống là xong
+      snapshot(); ensureLayer('THANG'); ensureLayer('NET-MANH'); if (st.v === 'mc') ensureLayer('HATCH');
+      const e = addEnt({ ...ghost(pr.p), L: 'THANG' });
+      if (STS.dim) for (const d of stDims(e)) addEnt(d, 'dim');
+      stMem(st); afterChange(); placed++;
+      toast(`Đã đặt ${ST_NAME[st.ki].toLowerCase()} ${stSum(st)}`); refreshPrompt(); redraw();
+    },
+    finish() { T.done(); },
+    done() { const id = ed && ed.id; setTool('sel'); if (id) { sel = new Set([id]); updCtx(); refreshPrompt(); redraw(); } },
+    end() { if (forced) { kpForce = false; forced = false; } },
+    cancel() { press = null; },
+    draw(c, V) {
+      if (ed || !cur) return;
+      for (const k of blkKids(ghost(cur))) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.4 });
     },
   };
   return T;
@@ -3784,7 +3963,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
+  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -3930,7 +4109,7 @@ function makeBlock() { // gom vùng chọn thành 1 block, lưu vào bản vẽ 
 // Co kéo, vẽ thêm, xoá bớt bằng các lệnh thường. Lưu thì mọi bản của block đó trong bản vẽ cập nhật theo.
 let BE = null; // { inst, k, name, rest, before, hist, fut, kx, ky, lib }
 const blkDef = (k) => (doc.blocks && doc.blocks[k]) || USERLIB[k] || null;
-const beCanEdit = (e) => e && e.t === 'blk' && !(e.k === 'cote' || (KH_DEF[e.k] || '') !== ''); // cote, ký hiệu có chữ: kích đúp là sửa chữ
+const beCanEdit = (e) => e && e.t === 'blk' && !(e.k === 'cote' || e.k === 'thang' || (KH_DEF[e.k] || '') !== ''); // cote, ký hiệu có chữ: kích đúp là sửa chữ
 function beFlat(list, L) { // block lồng bên trong: rã ra nét thường
   const out = [];
   for (const n of list) { if (n.t === 'blk') out.push(...beFlat(blkKids(n), n.L || L)); else out.push(n); }
@@ -4203,7 +4382,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
@@ -4436,9 +4615,10 @@ function loadRead(f, r, sec) {
   }
   doc = { ents: r.ents, layers }; sel.clear(); cache = new WeakMap();
   const nTruc = layers['SO-TRUC'] ? gridAdopt(null) : 0; // file SADCU lưu ra có lưới trục: nhận lại thành lưới sống
+  stairRelink(); const nThang = doc.ents.filter(isStair).length; // thang lưu kèm tham số (XDATA): dim n×b nối lại
   afterChange(); fit(fitCore(doc.ents.filter(visible)));
   saveFail = false;
-  const msg = `Đã mở ${f.name}: ${r.ents.length.toLocaleString('vi-VN')} đối tượng` + (nTruc ? `, nhận lại ${nTruc} trục` : '') + (sec >= 2 ? ` trong ${sec.toFixed(0)} giây` : '') + (r.ents.length > 200000 ? '. Bản vẽ rất nặng, máy yếu sẽ giật' : '');
+  const msg = `Đã mở ${f.name}: ${r.ents.length.toLocaleString('vi-VN')} đối tượng` + (nTruc ? `, nhận lại ${nTruc} trục` : '') + (nThang ? `, ${nThang} thang` : '') + (sec >= 2 ? ` trong ${sec.toFixed(0)} giây` : '') + (r.ents.length > 200000 ? '. Bản vẽ rất nặng, máy yếu sẽ giật' : '');
   toast(msg); setTimeout(() => { if (saveFail) toast(msg + '. Máy không tự lưu được bản này, sửa xong nhớ Lưu DXF'); }, 600); // chờ lượt tự lưu (400ms) xong
 }
 // kéo thả file
@@ -4476,11 +4656,18 @@ function saveDxf() {
   if (beBusy()) return;
   if (!doc.ents.length) return toast('Bản vẽ đang trống');
   /* block thư viện: rã ra nét thường khi xuất DXF */
+  const blocks = { SAD_TRUC: { ents: [{ t: 'circle', c: [0, 0], r: 1, ci: 0 }], att: { tag: 'SO_TRUC', prompt: 'So truc', h: 3.4 / 4.5, s: '1' } } };
   const flat = []; for (const e of doc.ents) {
     if (isBub(e)) { const r = 4.5 * (e.u || SET.sc), tx = info(e).kids.find((k) => k.t === 'text'); flat.push({ t: 'ins', name: 'SAD_TRUC', p: e.p, sx: r, a: 0, L: e.L, s: e.s || '', h: tx ? tx.h : 3.4 * (e.u || SET.sc), ...(e.ci ? { ci: e.ci } : {}) }); continue; } // bóng số trục: block có chữ thuộc tính
+    if (isStair(e)) { // thang: block riêng SAD_THANG_n (nét, chữ, hatch đúng), tham số ghi vào XDATA nên mở lại DXF vẫn là thang sống
+      const name = 'SAD_THANG_' + e.id; let ks = stLocal(e); if (e.mx === -1) ks = ks.map((k) => G.transform(k, 'mir', { a: [0, 0], b: [0, 1] }));
+      blocks[name] = { ents: ks.map(({ m, ...k }) => ({ ...k, L: m ? 'NET-MANH' : '0' })) };
+      flat.push({ t: 'ins', name, p: e.p, a: e.a || 0, L: e.L, xd: stPack(e), ...(e.ci ? { ci: e.ci } : {}) }); continue;
+    }
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
-  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks: { SAD_TRUC: { ents: [{ t: 'circle', c: [0, 0], r: 1 }], att: { tag: 'SO_TRUC', prompt: 'So truc', h: 3.4 / 4.5, s: '1' } } }, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(doc.ents) });
+  if (Object.keys(blocks).length > 1) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
+  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(doc.ents) });
   download(new Blob([txt], { type: 'application/dxf' }), fileBase() + '.dxf');
   toast('Đã lưu DXF, mở bằng AutoCAD, SketchUp, coicad đều được');
 }
