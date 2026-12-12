@@ -129,6 +129,16 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Bản gốc là bản đầu tiên (kiểu Theo đường thì bản gốc được dời lên đường). Cả mảng được nhóm lại (chạm 1 bản là chọn cả mảng, dời cả dãy), cần sửa lẻ thì Bỏ nhóm. Không làm mảng liên kết như AutoCAD, sửa số thì Ctrl+Z rồi làm lại. Cả mảng là một bước hoàn tác.
   - Tối đa 1000 bản và 20.000 hình mỗi lần cho khỏi treo máy.
   - Code ở `arrayTool()`, `arrPathOf()` trong `app.js`.
+- **Cao độ tự đọc số** (chip "Cao độ" trên thanh nhắc của Dim, phím Z, hoặc chọn "Cote cao độ" trong thư viện Ký hiệu):
+  - Không thêm nút trên thanh công cụ. Nút Dim sáng khi đang ghi cao độ, trong lệnh có chip "Dim" để quay lại.
+  - **Tự đọc** (mặt đứng, mặt cắt): bản vẽ chưa có mốc thì chạm lần đầu là đặt mốc ±0.000 (nền, cốt sàn tầng 1). Mốc khác 0 thì gõ số trước khi chạm (chạm ô số để mở bàn phím, đặt mốc không tự bật bàn phím). Sau đó chạm lên mặt nền, sàn, mái: số tự ra theo chênh Y so với mốc, đổi ra mét, 3 số lẻ, có dấu (+3.520, -0.770, ±0.000). Rê chuột là thấy ký hiệu xem trước kèm số và nét gióng hồng về mốc. Có bắt điểm; chạm chỗ trống vẫn đặt được (cote hay đặt ra ngoài hình).
+  - Nhiều hình vẽ trên một bản vẽ: chip "Mốc mới" rồi chạm để đặt thêm mốc. Cote mới theo mốc gần nhất lúc đặt, rồi giữ mốc đó (dời đi đâu vẫn theo mốc cũ). Đang hiện chữ "Mốc" hồng ở các mốc khi trong lệnh.
+  - Dời, kéo grip, Stretch, Mirror cote hay mốc thì số tự đổi. Copy cả hình lẫn mốc thì cote bản copy theo mốc bản copy. Xoá mốc thì cote theo mốc còn lại gần nhất; không còn mốc nào thì giữ số cũ.
+  - **Gõ tay** (mặt bằng, cốt sàn): gõ cao độ rồi chạm chỗ đặt, chạm tiếp là ghi tiếp số đó. Gõ `3.52` hay `-0.45` là mét, gõ `3520` (từ 100 trở lên) là mm. Nhớ kiểu dùng lần trước.
+  - Kích đúp mốc là sửa cao độ mốc, mọi cote theo mốc đó tính lại. Kích đúp cote tự đọc rồi gõ số khác là cote đó thôi tự đọc, giữ số gõ tay.
+  - Mỗi lần chạm là một bước hoàn tác. Kết thúc: Xong, chuột phải, Space hoặc Esc (đang chọn "Mốc mới" thì Esc là bỏ mốc mới trước).
+  - Lưu DXF: cote rã ra nét và chữ TEXT như các block thư viện khác (±0.000 ghi là `\U+00B1`), AutoCAD mở thấy đúng số. Mở lại DXF thì cote là nét, chữ thường, không còn tự đọc số.
+  - Code ở `levelTool()`, `levelFollow()` (chạy trong `afterChange()`), `fmtLv()`, `parseLv()` trong `app.js`. Cote là block `k: 'cote'`; mốc có `lv: { m: 1, v }` (v là cao độ mốc, mét), cote tự đọc có `lv: { id }` (id mốc), cote gõ tay không có `lv`. Kiểu lưu ở `sadcu-cote`.
 - **Đo nhanh và diện tích** (chip "Đo, m²" trên thanh nhắc của Dim, phím K):
   - Không thêm nút trên thanh công cụ (điện thoại đã chật): lệnh Đo nằm chung nút Dim, nút Dim sáng khi đang đo. Trong lệnh Đo có chip "Dim" để quay lại vẽ dim.
   - Chạm 2 điểm (có bắt điểm), hoặc kéo một phát từ điểm này tới điểm kia: ra khoảng cách, kèm ngang, đứng, góc. Không để lại dim trên bản vẽ.
@@ -237,7 +247,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - ~~Dim: mới có dim thẳng, chưa có dim góc, bán kính.~~ Đã xong (12/12/2026): dim góc, bán kính, đường kính, liên kết sống.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
@@ -261,7 +271,7 @@ Nhận xét chung: ae nhanh không phải nhờ vẽ nét nhanh, mà nhờ **kh�
 
 **Thứ tự đề xuất:**
 1. ~~**Dim nhanh cả dãy (kiểu QDIM, `ddQ`).**~~ Đã xong (12/12/2026): chip "Dãy" trong lệnh Dim, xem mục Dim nhanh cả dãy ở trên. Bật lệnh rồi kéo một nét cắt ngang qua dãy tường, trục, cửa: ra luôn chuỗi dim tại mọi chỗ nét cắt qua cạnh, kèm dim tổng ở ngoài. Có nút chọn tầng: chi tiết (mép tường, cửa), trục, tổng; bật cả ba là ra ba hàng dim xếp đều như ảnh. Chân dim gắn vào điểm của hình nên tường đổi là dim chạy theo (dùng lại dim liên kết). Trên điện thoại, iPad chỉ một lần vuốt, giống Trim.
-2. **Cao độ tự đọc số.** Đặt mốc ±0.000 một lần (chạm điểm hoặc chạm một nét ngang). Ký hiệu cao độ đặt ở đâu thì tự ghi chênh Y so với mốc, đổi ra mét, có dấu +, -. Dời ký hiệu, kéo grip, Stretch nền thì số tự đổi. Ghi được nhiều ký hiệu một lượt bằng cách chạm liên tiếp lên các mặt sàn, mái, nền. Đây là đúng phần khung đỏ trong ảnh Nam gửi.
+2. ~~**Cao độ tự đọc số.**~~ Đã xong (12/12/2026): chip "Cao độ" trong lệnh Dim, xem mục Cao độ tự đọc số ở trên. Đặt mốc ±0.000 một lần (chạm điểm hoặc chạm một nét ngang). Ký hiệu cao độ đặt ở đâu thì tự ghi chênh Y so với mốc, đổi ra mét, có dấu +, -. Dời ký hiệu, kéo grip, Stretch nền thì số tự đổi. Ghi được nhiều ký hiệu một lượt bằng cách chạm liên tiếp lên các mặt sàn, mái, nền. Đây là đúng phần khung đỏ trong ảnh Nam gửi.
 3. **Lưới trục và số trục (`ax`, `DGRID`).** Gõ chuỗi khoảng cách như `4000,1600,3960,3650` cho phương ngang và một chuỗi cho phương dọc: ra trục nét chấm gạch, bóng tròn tự đánh A, B, C… và 1, 2, 3…, kèm một hàng dim trục. Kéo một trục thì dim trục chạy theo. Đổi chiều đánh (A từ trái hay từ phải) bằng một nút, vì ảnh mặt cắt đánh D, C, B, A từ trái.
 4. **Diện tích phòng (`MJ`, LISP ghi diện tích bằng field).** Gộp vào mục "Đo nhanh và diện tích" ở trên: chạm vào lòng phòng (vùng kín tạo bởi tường) là ra nhãn tên phòng và m², dùng ô `o-phong` có sẵn trong ký hiệu. Tường đổi thì m² tự tính lại. Chọn nhiều phòng thì hiện tổng m² để báo giá.
 5. **Cầu thang và tam cấp (`HJ`).** Gõ chênh cao (ví dụ 770) và bề rộng bậc (350): tự chia số bậc, cao bậc (ví dụ 4 bậc × 192,5), báo nếu bậc cao quá 180. Ra cả hai kiểu: mặt bằng (bậc, mũi tên lên, nét cắt) và mặt cắt (răng cưa bậc, có thể hatch). Thang 1 vế, 2 vế chữ U, chữ L để sau.
