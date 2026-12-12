@@ -136,6 +136,17 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Bản gốc là bản đầu tiên (kiểu Theo đường thì bản gốc được dời lên đường). Cả mảng được nhóm lại (chạm 1 bản là chọn cả mảng, dời cả dãy), cần sửa lẻ thì Bỏ nhóm. Không làm mảng liên kết như AutoCAD, sửa số thì Ctrl+Z rồi làm lại. Cả mảng là một bước hoàn tác.
   - Tối đa 1000 bản và 20.000 hình mỗi lần cho khỏi treo máy.
   - Code ở `arrayTool()`, `arrPathOf()` trong `app.js`.
+- **Copy tăng số và đánh lại số** (kiểu LISP `C+` của ae CAD, làm 12/12/2026):
+  - Không thêm nút trên thanh công cụ. Chọn chữ, tag, bóng số, ô tên phòng có số (P.01, T1, A-01, D1, 1a, Khu B…) thì thanh nhắc có chip "Copy tăng số" và "Đánh lại số". Máy tính bấm phím + cũng vào Copy tăng số.
+  - **Copy tăng số:** chạm điểm gốc rồi chạm liên tiếp các chỗ đặt, mỗi bản số tự tăng (P.01 → P.02 → P.03). Rê chuột là thấy bản xem trước đã mang số mới, dòng nhắc ghi "bản này là P.04". Có bắt điểm, khoá phương như Copy thường; phím ↑ (chip "Xoay 90°") xoay bản đang cầm. Kết thúc: chuột phải, Space, Esc hoặc Xong. Mỗi bản là một bước hoàn tác.
+  - Chọn nhiều món một lượt (ô tên phòng + tag + chữ D1) thì món nào có số cũng tăng cùng nhau. Nét, hình đi kèm thì copy như thường.
+  - Trong lệnh Copy thường, chọn món có số thì có chip "Tăng số" bật tắt (nhớ lần trước, mặc định tắt). Chip "Bước +1": chạm rồi gõ bước (2, 10, -1…), nhớ lần trước. Bàn phím số không tự bật khi đang tăng số cho khỏi che bản vẽ trên điện thoại.
+  - Cách tăng: lấy số cuối, hoặc chữ cái đứng riêng ở cuối (1a → 1b, Khu B → Khu C). Giữ số 0 đứng đầu (01 → 02, 009 → 010), giữ tiền tố, hậu tố (P., A-, WC-). Chữ in bỏ I, O như số trục, sau Z là AA. Chữ cái đứng sau số (1a, 3F) thì có chip "Tăng chữ" để đổi sang tăng số (1a → 2a).
+  - Ô tên phòng tăng ô số phòng (ô giữa), tên phòng và m² giữ nguyên. Không tăng cao độ, cote, chữ dạng cao độ (+3.520), bóng lưới trục (lưới tự đánh số), khung callout, nhãn diện tích.
+  - **Đánh lại số:** chạm lần lượt, hoặc vuốt một nét qua cả dãy (tay, bút, chuột), theo thứ tự mới. Cái đầu giữ số của nó, các cái sau tăng theo bước; chip "Gõ số đầu" để gõ số bắt đầu (01). Rê chuột lên một món là thấy số nó sẽ thành. Mỗi lần chạm hay một nét vuốt là một bước hoàn tác, Ctrl+Z trong lệnh lùi cả số đang đếm. Chạm chỗ trống, Xong, chuột phải, Space, Esc là xong. Hai ngón thu phóng không thoát lệnh (cả Copy).
+  - Array: chọn món có số thì có chip "Tăng số" (nhớ lần trước), bản thứ k tăng k bước, lưới đánh theo hàng từ trái sang.
+  - Tag, bóng mặt cắt đặt từ thư viện vẫn tự tăng như cũ, dùng chung cách tăng này (`tagInc()`).
+  - Code ở `ctrIn()`, `ctrAdd()`, `numSlot()`, `numEdit()`, `renumTool()`, chip trong `xformTool()`, `arrayTool()`, `selTool()` trong `app.js`. Cài đặt lưu ở `sadcu-cinc` (`on`, `step`, `pref`).
 - **Cao độ tự đọc số** (chip "Cao độ" trên thanh nhắc của Dim, phím Z, hoặc chọn "Cote cao độ" trong thư viện Ký hiệu):
   - Không thêm nút trên thanh công cụ. Nút Dim sáng khi đang ghi cao độ, trong lệnh có chip "Dim" để quay lại.
   - **Tự đọc** (mặt đứng, mặt cắt): bản vẽ chưa có mốc thì chạm lần đầu là đặt mốc ±0.000 (nền, cốt sàn tầng 1). Mốc khác 0 thì gõ số trước khi chạm (chạm ô số để mở bàn phím, đặt mốc không tự bật bàn phím). Sau đó chạm lên mặt nền, sàn, mái: số tự ra theo chênh Y so với mốc, đổi ra mét, 3 số lẻ, có dấu (+3.520, -0.770, ±0.000). Rê chuột là thấy ký hiệu xem trước kèm số và nét gióng hồng về mốc. Có bắt điểm; chạm chỗ trống vẫn đặt được (cote hay đặt ra ngoài hình).
@@ -352,7 +363,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - ~~Dim: mới có dim thẳng, chưa có dim góc, bán kính.~~ Đã xong (12/12/2026): dim góc, bán kính, đường kính, liên kết sống.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số, lưới trục và bóng số, tam cấp và cầu thang tự chia bậc, gióng dựng mặt cắt, mặt đứng từ mặt bằng, tường theo trục, callout trích chi tiết sống theo bản gốc, đám mây ghi chú (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số, lưới trục và bóng số, tam cấp và cầu thang tự chia bậc, gióng dựng mặt cắt, mặt đứng từ mặt bằng, tường theo trục, callout trích chi tiết sống theo bản gốc, copy tăng số và đánh lại số, đám mây ghi chú (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
@@ -382,7 +393,7 @@ Nhận xét chung: ae nhanh không phải nhờ vẽ nét nhanh, mà nhờ **kh�
 5. ~~**Cầu thang và tam cấp (`HJ`).**~~ Đã xong (12/12/2026): thư viện → Cửa, thang, phím H, xem mục Tam cấp và cầu thang ở trên. Tự chia bậc theo 2h + b, mặt bằng và mặt cắt, thang 1 vế, chữ L, chữ U có chiếu nghỉ, kéo nút là chia lại, dim kèm tự đổi số, lưu DXF vẫn sống.
 6. ~~**Gióng dựng mặt cắt, mặt đứng từ mặt bằng (`XLINE`).**~~ Đã xong (12/12/2026): chip "Gióng" trong lệnh Dim, phím Y, xem mục Gióng dựng mặt cắt ở trên. Chọn mặt bằng, bấm "Gióng": từ mọi mép tường, cửa thả đường gióng thẳng xuống vùng vẽ mặt cắt; đường ngang theo các cao độ đã đặt (nền, sàn, đáy dầm, mái). Vẽ đè lên rồi Trim bằng một lần vuốt. Đường gióng nằm layer riêng, tắt một nút là ẩn.
 7. ~~**Tường đôi theo trục (`ww`, MPL, offset hai phía).**~~ Đã xong (12/12/2026): phím W, xem mục Tường theo trục ở trên. Chạm theo trục, chọn dày 110, 220: ra tường hai mép đều hai bên trục, chỗ giao chữ T, chữ L tự nối liền và hatch, cửa vẫn tự khoét. Hiện tường vẽ bằng polyline kín nên vẽ nhà cả dãy còn chậm.
-8. **Copy tăng số (`C+`).** Copy tag, số trục, số phòng, số cửa D1, D2… thì số tự tăng. Dùng chung với Copy nhiều lần và Array.
+8. ~~**Copy tăng số (`C+`).**~~ Đã xong (12/12/2026): chip "Copy tăng số", "Đánh lại số" khi chọn món có số, xem mục Copy tăng số ở trên. Copy tag, số trục, số phòng, số cửa D1, D2… thì số tự tăng. Dùng chung với Copy nhiều lần và Array.
 9. **Đếm block, bảng cửa (`TKB`, `MCB`).** Chọn vùng là ra bảng đếm theo tên block (ghế, cửa D1 900, cửa sổ…), chèn bảng vào bản vẽ hoặc chép ra để báo giá.
 10. **Để sau:** dựng mặt đứng cửa từ cửa mặt bằng (`adE`, `wdE`), hatch mái ngói và đất có sẵn mẫu, khung tên theo khổ và tỷ lệ (đi cùng việc in theo tỷ lệ), gom chữ, dim ra bảng.
 
