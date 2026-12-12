@@ -61,14 +61,51 @@ const redraw = () => { dirty = true; };
 
 // ---------- lịch sử ----------
 const hist = [], fut = [];
-function snapshot() { hist.push(JSON.stringify(doc)); if (hist.length > 80) hist.shift(); fut.length = 0; }
+function snapshot() { dimPre = { doc, m: new Map(doc.ents.map((e) => [e.id, e])) }; hist.push(JSON.stringify(doc)); if (hist.length > 80) hist.shift(); fut.length = 0; }
 function undo() {
   if (tool && tool.undoStep && tool.undoStep()) { redraw(); return; }
   if (!hist.length) return toast('Hết bước hoàn tác');
   fut.push(JSON.stringify(doc)); doc = JSON.parse(hist.pop()); sel.clear(); cache = new WeakMap(); afterChange();
 }
 function redo() { if (!fut.length) return; hist.push(JSON.stringify(doc)); doc = JSON.parse(fut.pop()); sel.clear(); cache = new WeakMap(); afterChange(); }
-function afterChange() { hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+// ---------- dim liên kết: chân dim nằm đúng điểm bắt (đầu mút, trung điểm, tâm, góc block…) của một hình thì hình đổi, dim chạy theo ----------
+let dimPre = null; // ảnh chụp lần trước: doc nào, id → hình
+const FOLLOW_ON = ['end', 'mid', 'cen'];
+function dimFollow() {
+  const pre = dimPre; dimPre = { doc, m: new Map(doc.ents.map((e) => [e.id, e])) };
+  if (!pre || pre.doc !== doc) return; // mở file, hoàn tác: không kéo dim
+  const changed = [];
+  for (const e of doc.ents) { const o = pre.m.get(e.id); if (o && o !== e && e.t !== 'dim' && e.t !== 'text') changed.push([o, e]); }
+  if (!changed.length) return;
+  const dims = doc.ents.filter((d) => d.t === 'dim' && pre.m.get(d.id) === d); if (!dims.length) return;
+  const TOL = 0.05;
+  const feet = dims.flatMap((d) => [d.p1, d.p2]);
+  const maps = changed.filter(([o]) => { const bb = info(o).bb; return feet.some((p) => p[0] >= bb[0] - TOL && p[0] <= bb[2] + TOL && p[1] >= bb[1] - TOL && p[1] <= bb[3] + TOL); }).map(([o, e]) => { const a = [], b = []; entSnapPts(o, a, FOLLOW_ON); entSnapPts(e, b, FOLLOW_ON); return a.length === b.length && a.every((x, i) => x.k === b[i].k) ? { a, b, bb: info(o).bb } : null; }).filter(Boolean);
+  if (!maps.length) return;
+  const to = (p) => { // điểm cũ p nằm đúng điểm bắt nào của hình đã đổi thì trả về điểm mới tương ứng
+    for (const M of maps) {
+      if (p[0] < M.bb[0] - TOL || p[0] > M.bb[2] + TOL || p[1] < M.bb[1] - TOL || p[1] > M.bb[3] + TOL) continue;
+      let hit = null; for (let i = 0; i < M.a.length; i++) if (dist(M.a[i].p, p) < TOL) { hit = M.b[i].p; if (dist(hit, p) > 1e-9) break; }
+      if (hit) return hit;
+    }
+    return null;
+  };
+  for (const d of dims) {
+    const n1 = to(d.p1), n2 = to(d.p2); if (!n1 && !n2) continue;
+    const p1 = n1 || d.p1, p2 = n2 || d.p2;
+    if (dist(p1, d.p1) < 1e-9 && dist(p2, d.p2) < 1e-9) continue;
+    const n = { ...d, p1: [p1[0], p1[1]], p2: [p2[0], p2[1]] };
+    const an = d.an || 0, u = dir(an), v = sub(d.p2, d.p1), w = sub(p2, p1);
+    const d1 = sub(p1, d.p1), d2 = sub(p2, d.p2);
+    if (dist(d1, d2) < 1e-6) n.q = add(d.q, d1); // cả hai chân cùng dời: đường dim dời theo
+    else if (len(v) > 1e-6 && len(w) > 1e-6 && Math.abs(crs(u, v)) / len(v) < 1e-6) { // dim xiên theo cạnh: giữ xiên theo cạnh mới, giữ khoảng cách tới vật
+      const off = dot(sub(d.q, d.p1), perp(u)); let a2 = Math.atan2(w[1], w[0]); if (dot(u, v) < 0) a2 += Math.PI;
+      n.an = Math.abs(Math.sin(a2 - an)) < 1e-9 ? an : a2; n.q = add(p1, mul(perp(dir(n.an)), off));
+    }
+    replaceEnt(d, n);
+  }
+}
+function afterChange() { dimFollow(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
 function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
@@ -350,8 +387,7 @@ function near(wp, r, fn) {
     fn(e);
   }
 }
-function entSnapPts(e, out) {
-  const on = SET.osnap;
+function entSnapPts(e, out, on = SET.osnap) {
   const push = (p, k) => out.push({ p, k });
   if (e.t === 'line') { if (on.includes('end')) { push(e.a, 'end'); push(e.b, 'end'); } if (on.includes('mid')) push(mid(e.a, e.b), 'mid'); }
   else if (e.t === 'pl' || e.t === 'rect') {
@@ -370,7 +406,7 @@ function entSnapPts(e, out) {
     const g = info(e).segs[0]; if (on.includes('end')) { push(g.p, 'end'); push(g.q, 'end'); }
     if (on.includes('mid')) { let sw = G.normAng(e.a1 - e.a0); push(add(e.c, mul(dir(e.a0 + sw / 2), e.r)), 'mid'); }
   } else if (e.t === 'text') { if (on.includes('end')) push(e.p, 'ins'); }
-  else if (e.t === 'blk') { if (on.includes('end')) push(e.p, 'ins'); for (const k of info(e).kids) if (k.t !== 'text') entSnapPts(k, out); }
+  else if (e.t === 'blk') { if (on.includes('end')) push(e.p, 'ins'); for (const k of info(e).kids) if (k.t !== 'text') entSnapPts(k, out, on); }
   else if (e.t === 'dim') { const g = info(e).g; if (on.includes('end')) { push(g.d1, 'end'); push(g.d2, 'end'); } }
 }
 const gridR = (v) => SET.grid > 0 ? Math.round(v / SET.grid) * SET.grid : v;
@@ -1066,11 +1102,14 @@ function wallAt(p) {
   return best;
 }
 // cửa / cửa sổ đặt vào tường: tự bắt vào tường, dày bằng tường
+// cửa: cửa thư viện, hoặc block của Nam sửa ra từ cửa (def.door = cửa gốc) → vẫn bắt tường, khoét tường, lật như cửa
+const itDoor = (it) => !it ? null : it.cat === 'Cửa' ? it.k : ((doc.blocks && doc.blocks[it.k]) || USERLIB[it.k] || {}).door || null;
+const doorBase = (e) => e && e.t === 'blk' ? itDoor(ITEM[e.k] || { k: e.k }) : null;
 function fitWall(it, p, w, exact) {
-  if (it.cat !== 'Cửa') return null; const W = wallAt(p); if (!W) return null;
+  const base = itDoor(it); if (!base) return null; const W = wallAt(p); if (!W) return null;
   let tc = exact ? W.tp : Math.round(W.tp / 10) * 10; if (W.hi - W.lo >= w) tc = Math.min(W.hi - w / 2, Math.max(W.lo + w / 2, tc));
   const at = (t, y) => add(add(W.a, mul(W.u, t)), mul(W.n, y)), b = { t: 'blk', k: it.k, w, d: it.d };
-  if (it.k === 'cua-so') Object.assign(b, { p: at(tc, W.th / 2), a: ang(W.u), d: Math.round(W.th) });
+  if (base === 'cua-so') Object.assign(b, { p: at(tc, W.th / 2), a: ang(W.u), d: Math.round(W.th) });
   else { const out = W.x < W.th / 2 ? mul(W.n, -1) : W.n; Object.assign(b, { p: at(tc, W.x < W.th / 2 ? 0 : W.th), a: Math.atan2(-out[0], out[1]), tk: Math.round(W.th) }); }
   const e = 2; // lỗ mở cắt tường, nhô ra chút cho sạch
   return { b, wall: W.e, hole: { t: 'pl', cl: true, v: [at(tc - w / 2, -e), at(tc + w / 2, -e), at(tc + w / 2, W.th + e), at(tc - w / 2, W.th + e)] } };
@@ -1084,8 +1123,8 @@ function cutWall(f) {
 // cửa vừa được kéo / di chuyển tới: nếu rơi vào tường thì bắt vào tường và khoét tường
 // vùng tường mà cửa đang khoét (toạ độ thật)
 function doorHole(e) {
-  if (!e || e.t !== 'blk' || !ITEM[e.k] || ITEM[e.k].cat !== 'Cửa') return null;
-  const win = e.k === 'cua-so'; if (!win && !e.tk) return null;
+  const base = doorBase(e); if (!base) return null;
+  const win = base === 'cua-so'; if (!win && !e.tk) return null;
   const y0 = win ? -e.d / 2 : -e.tk, y1 = win ? e.d / 2 : 0, ux = dir(e.a || 0), uy = perp(ux), P = (x, y) => add(e.p, add(mul(ux, x), mul(uy, y)));
   return { t: 'pl', cl: true, v: [P(-e.w / 2, y0), P(e.w / 2, y0), P(e.w / 2, y1), P(-e.w / 2, y1)] };
 }
@@ -1102,8 +1141,8 @@ function doorsIntoWall(ids, olds = [], exact) {
   let msg = '';
   for (const o of olds) if (healWall(o)) msg = 'Tường đã liền lại chỗ cửa cũ';
   for (const id of ids) {
-    const e = byId(id), it = e && e.t === 'blk' && ITEM[e.k]; if (!it || it.cat !== 'Cửa') continue;
-    const y = [-Math.sin(e.a || 0), Math.cos(e.a || 0)], probe = it.k === 'cua-so' ? e.p : add(e.p, mul(y, 5));
+    const e = byId(id), base = doorBase(e), it = base && ITEM[e.k]; if (!it) continue;
+    const y = [-Math.sin(e.a || 0), Math.cos(e.a || 0)], probe = base === 'cua-so' ? e.p : add(e.p, mul(y, 5));
     const f = fitWall(it, probe, e.w || it.w, exact); if (!f) continue;
     replaceEnt(e, { ...e, ...f.b, L: e.L, mx: e.mx }); const n = cutWall(f);
     msg = `Cửa đã bắt vào tường dày ${f.b.tk || f.b.d}${n > 1 ? `, tường tách thành ${n} đoạn` : ''}`;
@@ -1113,11 +1152,11 @@ function doorsIntoWall(ids, olds = [], exact) {
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
   let cur = null, fit = null;
-  if (/^cad-/.test(it.k) || it.cat === 'Cửa') ensureLayer('NET-MANH');
+  if (/^cad-/.test(it.k) || itDoor(it)) ensureLayer('NET-MANH');
   const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: 0, u: SET.sc, th: SET.txt * SET.sc } : { t: 'blk', k: it.k, p, a: 0, w: it.w, d: it.d };
   return {
     btn: 'sel', idle: () => true,
-    prompt: () => [`${it.name}: chạm chỗ đặt${it.cat === 'Cửa' ? ' (chạm vào tường là tự bắt vào tường)' : ''}`, []],
+    prompt: () => [`${it.name}: chạm chỗ đặt${itDoor(it) ? ' (chạm vào tường là tự bắt vào tường)' : ''}`, []],
     down() {},
     move(sp) { fit = fitWall(it, toW(sp), it.w); snapRes = fit ? null : snapAt(sp); cur = fit ? fit.b.p : snapRes.p; redraw(); },
     up(sp) {
@@ -1683,11 +1722,11 @@ function posRing() {
   put('lay', cxm, small ? a[1] - m : cym);
 }
 // cửa đã nằm trong tường (có tk): lật = đổi bản lề trái / phải tại chỗ; xoay = cánh mở sang phía tường bên kia
-const wallDoor = (es) => es.length === 1 && es[0].t === 'blk' && ITEM[es[0].k] && ITEM[es[0].k].cat === 'Cửa' && (es[0].tk || (es[0].k === 'cua-so' && wallAt(es[0].p))) ? es[0] : null; // cửa sổ chỉ khoá xoay khi đang nằm trong tường
+const wallDoor = (es) => es.length === 1 && doorBase(es[0]) && (es[0].tk || (doorBase(es[0]) === 'cua-so' && wallAt(es[0].p))) ? es[0] : null; // cửa sổ chỉ khoá xoay khi đang nằm trong tường
 function flipDoor(e, k) {
   const n = { ...e };
   if (k === 'mir') { if (n.mx === -1) delete n.mx; else n.mx = -1; }
-  else { if (n.k === 'cua-so') return; const y = [-Math.sin(n.a || 0), Math.cos(n.a || 0)]; n.p = add(n.p, mul(y, -n.tk)); n.a = (n.a || 0) + Math.PI; if (n.mx === -1) delete n.mx; else n.mx = -1; }
+  else { if (doorBase(n) === 'cua-so') return; const y = [-Math.sin(n.a || 0), Math.cos(n.a || 0)]; n.p = add(n.p, mul(y, -n.tk)); n.a = (n.a || 0) + Math.PI; if (n.mx === -1) delete n.mx; else n.mx = -1; }
   snapshot(); replaceEnt(e, n); afterChange();
 }
 // chạm chữ layer trên hình: vài nút gợi ý ngay dưới, khỏi mở bảng layer
@@ -1921,14 +1960,14 @@ function blockEditStart(e) {
   if (e.lk) { toast('Block đang khoá, mở khoá trước rồi kích đúp để sửa'); return; }
   closePops(); setTool('sel');
   const def = blkDef(e.k), it = ITEM[e.k] || {};
-  BE = { inst: structuredClone(e), k: e.k, name: (def && def.name) || it.name || 'Block', lib: !def, before: JSON.stringify(doc), hist: hist.splice(0), fut: fut.splice(0), rest: doc.ents,
+  BE = { door: doorBase(e), inst: structuredClone(e), k: e.k, name: (def && def.name) || it.name || 'Block', lib: !def, before: JSON.stringify(doc), hist: hist.splice(0), fut: fut.splice(0), rest: doc.ents,
     kx: def && def.w ? (e.w || def.w) / def.w : 1, ky: def && def.d ? (e.d || def.d) / def.d : 1 };
   doc.ents = [];
   for (const k of beFlat(blkKids(e), e.L)) { const { m, id, gid, lk, ...q } = k; void id; void gid; void lk; addEnt({ ...q, L: m ? 'NET-MANH' : e.L }); }
   sel.clear(); cache = new WeakMap();
   $('beName').textContent = BE.name; $('beBar').hidden = false; document.body.classList.add('be');
   afterChange(); refreshPrompt();
-  toast(it.cat === 'Cửa' ? 'Đang sửa cửa. Lưu xong thì cửa thành block thường, không tự khoét tường nữa' : 'Đang sửa block: co kéo, vẽ thêm, xoá bớt rồi bấm Lưu');
+  toast('Đang sửa block: co kéo, vẽ thêm, xoá bớt rồi bấm Lưu');
 }
 function beLocal(n) { // toạ độ thật → toạ độ gốc của block (bỏ dời, xoay, lật, co giãn của bản đang sửa)
   const I = BE.inst; let o = G.transform(n, 'move', { d: [-I.p[0], -I.p[1]] });
@@ -1948,10 +1987,14 @@ function blockEditEnd(save) {
     // nét trong block → toạ độ gốc; nét ở layer NET-MANH thành nét chi tiết (m) như block thư viện
     const ents = beFlat(doc.ents, b.inst.L).map((n) => { const o = beLocal(n); const thin = o.L === 'NET-MANH'; for (const x of ['id', 'gid', 'lk', 'L']) delete o[x]; if (thin) o.m = 1; return o; });
     const bb = ents.reduce((r, n) => { const x = info(n).bb; return [Math.min(r[0], x[0]), Math.min(r[1], x[1]), Math.max(r[2], x[2]), Math.max(r[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
-    const c = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2], r1 = (v) => Math.round(v * 10) / 10;
-    const def = { name: b.name, w: r1(bb[2] - bb[0]), d: r1(bb[3] - bb[1]), ents: ents.map((n) => G.transform(n, 'move', { d: [-c[0], -c[1]] })) };
+    const r1 = (v) => Math.round(v * 10) / 10;
+    // cửa: giữ gốc (giữa mép tường) và bề rộng lỗ cửa để vẫn bắt tường, khoét tường đúng chỗ; block khác: gốc về giữa hình
+    const c = b.door ? [0, 0] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+    const def = { name: b.name, w: b.door ? r1((b.inst.w || 0) / b.kx) : r1(bb[2] - bb[0]), d: b.door ? r1((b.inst.d || 0) / b.ky) : r1(bb[3] - bb[1]), ents: ents.map((n) => G.transform(n, 'move', { d: [-c[0], -c[1]] })) };
+    if (b.door) def.door = b.door;
     const layers = doc.layers, old = blkDef(b.k);
     doc = JSON.parse(b.before); doc.layers = layers; doc.blocks = doc.blocks || {};
+    dimPre = { doc, m: new Map(doc.ents.map((x) => [x.id, x])) }; // dim gắn vào block chạy theo nếu được
     let k = b.k;
     if (b.lib) { k = 'u' + Date.now().toString(36); def.name = b.name + ' (sửa)'; }
     doc.blocks[k] = def;
@@ -1966,7 +2009,7 @@ function blockEditEnd(save) {
       const kx = old && old.w ? (x.w || old.w) / old.w : 1, ky = old && old.d ? (x.d || old.d) / old.d : 1;
       let v = [c[0] * kx, c[1] * ky]; if (x.mx === -1) v = [-v[0], v[1]]; if (x.a) v = rotP(v, [0, 0], x.a);
       const ne = { ...x, k, p: add(x.p, v), w: r1(def.w * kx), d: r1(def.d * ky) };
-      if (b.lib) for (const p of ['tk', 'u', 'th', 's']) delete ne[p];
+      if (b.lib) for (const p of b.door ? ['u', 'th', 's'] : ['tk', 'u', 'th', 's']) delete ne[p];
       return ne;
     });
     b.saved = n; b.newName = def.name;
