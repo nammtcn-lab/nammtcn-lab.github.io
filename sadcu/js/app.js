@@ -6,7 +6,7 @@ import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt } from '
 import { canBool, boolOp } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid } from './dien-tich.js';
-import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx } from './thang.js';
+import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
 const $ = (id) => document.getElementById(id);
@@ -772,27 +772,39 @@ function setTool(name, opts) {
 const finishBtn = (f) => ({ t: 'Xong ✓', go: true, f });
 
 // ---------- Chọn ----------
+const dragRot = (s) => (e) => s.rk ? G.transform(e, 'rot', { c: s.base, t: s.rk * Q90 }) : e; // hình đang kéo đã bấm ↑ mấy lần
 function selTool() {
-  let st = null; // {mode:'grip'|'drag'|'box'|'pan', ...}
+  let st = null, pickPiv = false; // {mode:'grip'|'drag'|'box'|'pan', ...}
   let lastTap = { t: 0, id: null };
   const T = {
     btn: 'sel', grips: true,
+    rot90() { // đang kéo hình (chuột giữ) thì xoay quanh điểm đang cầm, thả ra mới ghi; không thì xoay vùng chọn
+      if (st && st.mode === 'drag') { st.rk = ((st.rk || 0) + 1) % 4; st.d = smartMove(st.ents.map(dragRot(st)), st.d0 || [0, 0]); return; }
+      if (sel.size) rotSel90();
+    },
     prompt: () => {
       if (!sel.size) return ['', []];
       const unsel = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
+      if (pickPiv) return ['Chạm điểm quay (có bắt điểm), Esc là thôi', [{ t: 'Thôi', f: () => { pickPiv = false; refreshPrompt(); redraw(); } }]];
+      const pv = pivOf();
+      const r90 = selEnts().some((e) => !e.lk) ? [{ t: 'Xoay 90°', f: () => { rotSel90(); redraw(); } }, // như phím ↑ trên máy tính
+        pv ? { t: 'Điểm quay ✕', on: true, f: () => { rotPiv = null; refreshPrompt(); redraw(); } } : { t: 'Điểm quay', f: () => { pickPiv = true; refreshPrompt(); redraw(); } }] : [];
+      const tail = [...r90, unsel];
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       if (one && !one.lk && (one.t === 'pl' || one.t === 'rect')) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
-        if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, unsel]];
+        if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...tail]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
-        return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, unsel] : [unsel]];
+        return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, ...tail] : tail];
       }
-      const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], unsel]];
-      const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], unsel]];
-      return [`Đang chọn ${sel.size} đối tượng`, [unsel]];
+      const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], ...tail]];
+      const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...tail]];
+      return [`Đang chọn ${sel.size} đối tượng`, tail];
     },
+    endKey() { if (pickPiv) { pickPiv = false; return true; } return false; },
     down(sp, ev) {
+      if (pickPiv) { st = { mode: 'piv', sp }; return; }
       const g = hitGrip(sp);
       if (g) { st = { mode: 'grip', g, sp, orig: structuredClone(g.e), moved: false }; hotGrip = g; return; }
       const e = hitEnt(sp);
@@ -801,6 +813,7 @@ function selTool() {
       else st = { mode: 'box', sp, cur: sp };
     },
     move(sp, ev) {
+      if (pickPiv) { snapRes = snapAt(sp); redraw(); return; }
       if (!st) { const e = hitEnt(sp); if (e !== hover) { hover = e; redraw(); } return; }
       const moved = Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) > (ev.pointerType === 'touch' ? 9 : 4);
       if (st.mode === 'pan') {
@@ -819,13 +832,14 @@ function selTool() {
         for (const e of st.ents) hide.add(e.id);
       }
       if (st.mode === 'drag') {
-        snapRes = null; st.d = smartMove(st.ents, sub(toW(sp), toW(st.sp))); redraw(); return;
+        snapRes = null; st.d0 = sub(toW(sp), toW(st.sp)); st.d = smartMove(st.ents.map(dragRot(st)), st.d0); redraw(); return;
       }
       if (st.mode === 'grip') { snapRes = /^st-/.test(st.g.kind) ? snapAt(sp, null, null) : ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
       const s = st; st = null; snapRes = null; hotGrip = null;
+      if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc Xoay 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
       if (s.mode === 'pan') {
         if (!s.moved) { if (!ev.shiftKey) { sel.clear(); updCtx(); refreshPrompt(); } }
         redraw(); return;
@@ -847,7 +861,7 @@ function selTool() {
       }
       if (s.mode === 'drag') {
         hide.clear(); smartG = null; smartGap = null;
-        if (s.d && len(s.d) > 1e-9) { snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(e, 'move', { d: s.d })); doorsIntoWall(s.ents.map((e) => e.id), s.ents); afterChange(); }
+        if ((s.d && len(s.d) > 1e-9) || s.rk) { const R = dragRot(s), d = s.d || [0, 0]; snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(R(e), 'move', { d })); doorsIntoWall(s.ents.map((e) => e.id), s.ents); afterChange(); }
         redraw(); return;
       }
       if (s.mode === 'grip') {
@@ -867,13 +881,14 @@ function selTool() {
       }
     },
     draw(c, V) {
+      { const pv = pivOf(); if (pv) { const q = toS(pv); c.save(); c.strokeStyle = '#ec4899'; c.lineWidth = 1.5; c.beginPath(); c.arc(q[0], q[1], 7, 0, 2 * Math.PI); c.moveTo(q[0] - 11, q[1]); c.lineTo(q[0] + 11, q[1]); c.moveTo(q[0], q[1] - 11); c.lineTo(q[0], q[1] + 11); c.stroke(); c.restore(); } } // điểm quay tự chọn
       if (st && st.mode === 'box' && st.cur) {
         const cross = st.cur[0] < st.sp[0];
         c.save(); c.fillStyle = cross ? 'rgba(34,197,94,.12)' : 'rgba(118,50,247,.12)'; c.strokeStyle = cross ? '#22c55e' : '#8b5cf6'; c.lineWidth = 1; c.setLineDash(cross ? [5, 4] : []);
         c.beginPath(); c.rect(st.sp[0], st.sp[1], st.cur[0] - st.sp[0], st.cur[1] - st.sp[1]); c.fill(); c.stroke(); c.restore();
       }
       if (st && st.mode === 'drag' && st.d) {
-        for (const e of st.ents) drawEnt(c, V, G.transform(e, 'move', { d: st.d }), { color: C_PRE() });
+        for (const e of st.ents) drawEnt(c, V, G.transform(dragRot(st)(e), 'move', { d: st.d }), { color: C_PRE() });
         const a = toS(st.base), b = toS(add(st.base, st.d));
         c.save(); c.strokeStyle = C_PRE(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
         label(c, b[0] + 40, b[1] - 26, `${fmtNum(len(st.d))} · ${fmtNum(G.normAng(ang(st.d)) * 180 / Math.PI)}°`);
@@ -1858,12 +1873,14 @@ function doorsIntoWall(ids, olds = [], exact) {
 }
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
-  let cur = null, fit = null;
+  let cur = null, fit = null, rk = 0; // rk: số lần bấm ↑ / chip Xoay 90°
   if (/^cad-/.test(it.k) || itDoor(it)) ensureLayer('NET-MANH');
-  const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: 0, u: SET.sc, th: SET.txt * SET.sc } : { t: 'blk', k: it.k, p, a: 0, w: it.w, d: it.d };
-  return {
+  const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: rk * Q90, u: SET.sc, th: SET.txt * SET.sc } : { t: 'blk', k: it.k, p, a: rk * Q90, w: it.w, d: it.d };
+  const fb = (f) => { let b = f.b; if (itDoor(it) !== 'cua-so') for (let i = 0; i < rk; i++) b = doorQuarter(b); return b; }; // cửa vào tường: ↑ là đổi bản lề, đổi phía mở
+  const T = {
     btn: 'sel', idle: () => true,
-    prompt: () => [`${it.name}: chạm chỗ đặt${itDoor(it) ? ' (chạm vào tường là tự bắt vào tường)' : ''}`, []],
+    rot90() { rk = (rk + 1) % 4; },
+    prompt: () => [`${it.name}: chạm chỗ đặt${itDoor(it) ? ' (chạm vào tường là tự bắt vào tường)' : ''}`, [{ t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } }]],
     down() {},
     move(sp) { fit = fitWall(it, toW(sp), it.w); snapRes = fit ? null : snapAt(sp); cur = fit ? fit.b.p : snapRes.p; redraw(); },
     up(sp) {
@@ -1873,16 +1890,17 @@ function placeTool(opts) {
       if (f) { // tường tự ngắt thành các polyline kín độc lập, giữ hatch
         cut = cutWall(f);
       }
-      const e = addEnt(f ? { ...f.b, L: undefined } : mk(p), it.ann ? 'ann' : 'blk'); afterChange(); sel = new Set([e.id]); setTool('sel');
+      const e = addEnt(f ? { ...fb(f), L: undefined } : mk(p), it.ann ? 'ann' : 'blk'); afterChange(); sel = new Set([e.id]); setTool('sel');
       if (f) toast(`Đã đặt vào tường dày ${f.b.tk || f.b.d}${cut > 1 ? `, tường tách thành ${cut} đoạn` : ''}`);
     },
     cancel() { setTool('sel'); },
     draw(c, V) {
-      if (!cur) return; const g = fit ? fit.b : mk(cur);
+      if (!cur) return; const g = fit ? fb(fit) : mk(cur);
       if (fit) drawEnt(c, V, fit.hole, { color: C_PRE(), dash: [4, 4], lwpx: 1 });
       for (const k of blkKids(g)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.2 });
     },
   };
+  return T;
 }
 function thumb(it) {
   const cv = document.createElement('canvas'), S = 50, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
@@ -2890,11 +2908,11 @@ function giongTool() {
 const isStair = (e) => e && e.t === 'blk' && e.k === 'thang' && e.st;
 const STS = (() => { const d = { ki: 'tc', kt: 'i', v: 'mb', dim: true, p: {} }; try { const o = Object.assign(d, JSON.parse(LS.getItem('sadcu-thang') || '{}')); if (!ST_DEF[o.ki]) o.ki = 'tc'; return o; } catch { return d; } })();
 const saveSTS = () => LS.setItem('sadcu-thang', JSON.stringify(STS));
-const ST_KEEP = ['H', 'b', 'w', 'lp', 'g', 't', 'cut'];
+const ST_KEEP = ['H', 'b', 'w', 'lp', 'g', 't', 'op', 'ft', 'fr', 'fv', 'nose', 'cut'];
 const stMem = (st) => { const m = {}; for (const k of ST_KEEP) if (st[k] != null) m[k] = st[k]; STS.p[st.ki] = m; if (st.ki !== 'tc') STS.kt = st.ki; STS.ki = st.ki; saveSTS(); };
 const stNew = (ki) => ({ ...stFull({ ki }), ...(STS.p[ki] || {}), ki, v: STS.v === 'mc' ? 'mc' : 'mb', nf: 0, hw: 0, n1: 0, z0: null });
 const ST_NAME = Object.fromEntries(ST_KINDS);
-const ST_LAB = { H: 'Chênh cao (mm)', b: 'Rộng bậc (mm)', hw: 'Cao bậc (mm)', nf: 'Số bậc', w: 'Rộng vế (mm)', lp: 'Chiếu nghỉ (mm)', n1: 'Số bậc vế 1', z0: 'Cao độ đáy (m)' };
+const ST_LAB = { H: 'Chênh cao (mm)', b: 'Rộng bậc (mm)', hw: 'Cao bậc (mm)', nf: 'Số bậc', w: 'Rộng vế (mm)', lp: 'Chiếu nghỉ (mm)', n1: 'Số bậc vế 1', z0: 'Cao độ đáy (m)', t: 'Dày bản thang (mm)', ft: 'Ốp mặt,cổ,vữa (mm)' };
 const r10 = (v) => Math.round(v / 10) * 10;
 function stTx(S, r) {
   const c = stCalc(S.st);
@@ -2995,6 +3013,7 @@ function stairTool(o) {
   const sync = () => { if (!ed) return; const x = byId(ed.id); if (!isStair(x)) { ed = null; return; } if (x !== ed) { ed = x; st = stFull(x.st); a = x.a || 0; mx = x.mx || 1; } }; // kéo grip, hoàn tác khi đang sửa
   const T = {
     btn: 'stair', num: true, endKeys: true, ownDbl: true, grips: !!ed,
+    rot90() { sync(); if (st.v === 'mc') { toast('Mặt cắt thang không xoay, dùng chip "Mặt cắt" để về mặt bằng'); return; } a = (a + Q90) % (2 * Math.PI); if (ed) apply(); }, // phím ↑: như chip Xoay 90°; đang sửa thang thì xoay luôn thang đó
     idle: () => !press,
     kpLab: () => ST_LAB[field],
     kpQuiet: () => true, // chạm ô số trên thanh nhắc mới bật bàn phím, khỏi che bản vẽ
@@ -3005,6 +3024,7 @@ function stairTool(o) {
       chips.push(F('H', `Chênh ${fx(c.H)}`), F('b', `Rộng bậc ${fx(c.b)}`), F('hw', `Cao bậc ${fx(c.h)}${st.hw || st.nf ? '' : ' (tự)'}`), F('nf', `${c.n} bậc${st.nf ? '' : ' (tự)'}`), F('w', `Rộng vế ${fx(c.w)}`));
       if (two) chips.push(F('n1', `Vế 1: ${c.n1} bậc`));
       if (st.ki === 'u') chips.push(F('lp', `Chiếu nghỉ ${fx(c.lp)}`));
+      if (st.v === 'mc') { if (st.ki !== 'tc') chips.push(F('t', `Bản ${fx(st.t)}`)); for (const [k, t, d] of ST_OP) chips.push({ t, on: (st.op || 'g') === k, f: () => { if ((st.op || 'g') === k) return; st.op = k; Object.assign(st, d); apply(); } }); chips.push(F('ft', `Ốp ${fx(st.ft)}/${fx(st.fr)}/${fx(st.fv)}`)); } // kiểu ốp: chạm là đổi luôn dày ốp mặt, cổ theo kiểu
       chips.push(F('z0', `Đáy ${fmtLv(c.z0)}`));
       if (two) chips.push({ t: 'Đổi bên', f: () => { mx = mx === -1 ? 1 : -1; apply(); } });
       if (!ed) { if (st.v !== 'mc') chips.push({ t: 'Xoay 90°', f: () => { a = (a + Math.PI / 2) % (2 * Math.PI); redraw(); } }); chips.push({ t: 'Kèm dim', on: STS.dim, f: () => { STS.dim = !STS.dim; saveSTS(); refreshPrompt(); } }); }
@@ -3025,6 +3045,8 @@ function stairTool(o) {
       else if (field === 'w') { if (!(v >= 300)) return false; st.w = v; }
       else if (field === 'lp') { if (!(v >= 300)) return false; st.lp = v; }
       else if (field === 'n1') st.n1 = Math.round(v);
+      else if (field === 't') { if (!(v >= 60)) return false; st.t = v; }
+      else if (field === 'ft') { if (s.includes(',')) { const [a, r, f] = s.split(',').map(Number); if (!(a >= 0) || !(r >= 0)) return false; st.ft = a; st.fr = r; if (f >= 0) st.fv = f; } else { if (v > 100) return false; st.ft = v; } }
       ok1(); return true;
     },
     down(sp) { if (ed) { press = { sp, p: toW(sp) }; return; } const p = snapAt(sp).p; press = { sp, p }; cur = p; redraw(); },
@@ -3479,14 +3501,16 @@ function gridTool() {
   return T;
 }
 function xformTool({ kind }) {
-  const ents = selEnts().filter((e) => !e.lk); if (!ents.length) return null;
+  let ents = selEnts().filter((e) => !e.lk); if (!ents.length) return null;
+  let r90n = 0; const rots = []; // Move, Copy: các lần bấm ↑ (xoay 90° quanh điểm gốc, chưa có gốc thì quanh tâm hình), áp trước khi dời
+  const pre = (e) => rots.reduce((x, c) => G.transform(x, 'rot', { c, t: Q90 }), e);
   let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0, sk = null, dn = null;
   const bb0 = ents.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
   // Copy luôn theo trục X hoặc Y
   const snapX = (sp, b) => kind !== 'copy' || !b ? snapAt(sp, b) : snapAxis(sp, b);
   const NAMES = { move: 'Move', copy: 'Copy', rotate: 'Xoay', mirror: 'Mirror', scale: 'Scale' };
   const op = (p) => {
-    if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }];
+    if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }]; // ents đã qua pre()
     if (kind === 'rotate') { let t = ang(sub(p, base)); if (SET.rstep > 0 && (!sk || sk === 'trk')) { const s = SET.rstep * Math.PI / 180; t = Math.round(t / s) * s; } return ['rot', { c: base, t }]; }
     if (kind === 'mirror') return ['mir', { a: base, b: dist(p, base) > 1e-9 ? p : add(base, [0, 1]) }]; // trục bất kỳ qua 2 điểm (ortho F8 khoá ngang dọc, tự do thì hít góc 15°)
     const ref = Math.max(dist(base, [bb0[0], bb0[1]]), dist(base, [bb0[2], bb0[3]]), dist(base, [bb0[0], bb0[3]]), dist(base, [bb0[2], bb0[1]])) || 1;
@@ -3497,8 +3521,17 @@ function xformTool({ kind }) {
     btn: 'sel', num: true, grips: false,
     kpLab: () => !base ? 'Điểm gốc x,y' : kind === 'rotate' ? 'Góc (độ)' : kind === 'scale' ? (byW ? 'Rộng mới (mm)' : 'Hệ số') : kind === 'mirror' ? 'Góc trục (độ)' : 'Khoảng dời',
     get base() { return m2p || base; },
+    rot90() {
+      const c = base || pivOf() || (() => { const b = selBB(ents.map(pre)); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
+      if (kind === 'move' || kind === 'copy') { rots.push(c); return; }
+      if (kind !== 'rotate') return;
+      if (keep) { base = c; T.apply(add(c, dir(Q90))); return; } // xoay có copy: ra bản xoay 90°
+      for (const e of ents) hide.delete(e.id);
+      if (rotSel90(c)) r90n++; ents = selEnts().filter((e) => !e.lk); for (const e of ents) hide.add(e.id); // xoay luôn, vẫn ở lệnh, bấm tiếp là xoay tiếp
+    },
     prompt: () => {
       const chips = [{ t: 'Giữa 2 điểm', on: m2pOn, f: () => { m2pOn = !m2pOn; m2p = null; refreshPrompt(); } }];
+      if (kind === 'move' || kind === 'copy' || kind === 'rotate') chips.unshift({ t: rots.length ? `Xoay 90° (${rots.length * 90 % 360}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } });
       if (kind === 'mirror') chips.push({ t: 'Giữ bản gốc', on: keep, f: () => { keep = !keep; for (const e of ents) keep ? hide.delete(e.id) : hide.add(e.id); refreshPrompt(); redraw(); } });
       if (kind === 'rotate') chips.push({ t: 'Copy', on: keep, f: () => { keep = !keep; for (const e of ents) keep ? hide.delete(e.id) : hide.add(e.id); refreshPrompt(); redraw(); } });
       if (kind === 'scale') chips.push({ t: 'Gõ rộng mới', on: byW, f: () => { byW = !byW; refreshPrompt(); } });
@@ -3529,15 +3562,15 @@ function xformTool({ kind }) {
       snapshot();
       if (kind === 'copy' || ((kind === 'mirror' || kind === 'rotate') && keep)) {
         const gm = new Map(), ng = (g) => { if (!gm.has(g)) gm.set(g, (Date.now() % 1e9) + Math.floor(Math.random() * 1e3) + gm.size * 7919); return gm.get(g); }; // bản lật, bản xoay copy: nhóm riêng, không dính nhóm cũ
-        const nids = []; for (const e of ents) { const n = k === 'mir' ? mirEnt(e, o) : G.transform(e, k, o); delete n.id; if (kind !== 'copy') { delete n.lk; if (n.gid) n.gid = ng(n.gid); } addEnt(n); nids.push(n.id); }
+        const nids = []; for (const e of ents) { const n = k === 'mir' ? mirEnt(e, o) : G.transform(pre(e), k, o); delete n.id; if (kind !== 'copy') { delete n.lk; if (n.gid) n.gid = ng(n.gid); } addEnt(n); nids.push(n.id); }
         if (kind !== 'copy') { sel = new Set(nids); }
         if (k === 'mir') doorsIntoWall(nids, [], true); // cửa lật sang tường khác thì tự khoét tường đó
       } else {
-        for (const e of ents) replaceEnt(e, k === 'mir' ? mirEnt(e, o) : G.transform(e, k, o));
-        if (k === 'mir') doorsIntoWall(ents.map((e) => e.id), ents, true); // lấp lỗ cửa cũ, khoét chỗ mới
+        for (const e of ents) replaceEnt(e, k === 'mir' ? mirEnt(e, o) : G.transform(pre(e), k, o));
+        if (k === 'mir' || rots.length) doorsIntoWall(ents.map((e) => e.id), ents, true); // lấp lỗ cửa cũ, khoét chỗ mới
       }
       afterChange();
-      if (kind === 'copy') { count++; refreshPrompt(); return; }
+      if (kind === 'copy') { count++; refreshPrompt(); return; } // bản copy sau vẫn giữ góc xoay đang có
       // giữ vùng chọn là đối tượng mới
       if (kind !== 'mirror' && kind !== 'rotate' || !keep) sel = new Set(ents.map((e) => e.id));
       setTool('sel');
@@ -3558,14 +3591,21 @@ function xformTool({ kind }) {
       const v = parseVec(str, kpDir || (cur ? sub(cur, base) : null)); if (!v) return false;
       T.apply(add(base, v.rel)); return true;
     },
-    undoStep() { if (m2p) m2p = null; else if (base) base = null; else return false; refreshPrompt(); return true; },
+    undoStep() {
+      if (m2p) m2p = null; else if (rots.length) rots.pop(); else if (base) base = null;
+      else if (r90n && hist.length) { // lệnh Xoay: lùi lần bấm ↑ vừa rồi, vẫn giữ vùng chọn để xoay tiếp
+        r90n--; const ids = ents.map((e) => e.id); fut.push(JSON.stringify(doc)); doc = JSON.parse(hist.pop()); cache = new WeakMap(); afterChange();
+        sel = new Set(ids.filter(byId)); ents = selEnts().filter((e) => !e.lk); for (const e of ents) hide.add(e.id); updCtx();
+      } else return false;
+      refreshPrompt(); return true;
+    },
     cancel() { setTool('sel'); },
     end() { hide.clear(); },
     draw(c, V) {
       if (m2p && cur) { const a = toS(m2p), b = toS(cur), m = mid(a, b); c.save(); c.strokeStyle = C_SNAP(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(m[0], m[1] - 8); c.lineTo(m[0] + 8, m[1] + 6); c.lineTo(m[0] - 8, m[1] + 6); c.closePath(); c.stroke(); c.restore(); }
-      if (!base || !cur || dist(base, cur) < 1e-9) return;
+      if (!base || !cur || dist(base, cur) < 1e-9) { if (rots.length) for (const e of ents) drawEnt(c, V, pre(e), { color: C_PRE() }); return; }
       const [k, o] = op(cur);
-      for (const e of ents) drawEnt(c, V, k === 'mir' ? mirEnt(e, o) : G.transform(e, k, o), { color: C_PRE() });
+      for (const e of ents) drawEnt(c, V, k === 'mir' ? mirEnt(e, o) : G.transform(pre(e), k, o), { color: C_PRE() });
       if (k === 'mir') { const a = toS(add(o.a, mul(sub(o.b, o.a), -1e6))), b = toS(add(o.a, mul(sub(o.b, o.a), 1e6))); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([6, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); return; }
       const a = toS(base), b = toS(cur);
       c.save(); c.strokeStyle = C_PRE(); c.setLineDash([4, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
@@ -4077,11 +4117,31 @@ function posRing() {
 }
 // cửa đã nằm trong tường (có tk): lật = đổi bản lề trái / phải tại chỗ; xoay = cánh mở sang phía tường bên kia
 const wallDoor = (es) => es.length === 1 && doorBase(es[0]) && (es[0].tk || (doorBase(es[0]) === 'cua-so' && wallAt(es[0].p))) ? es[0] : null; // cửa sổ chỉ khoá xoay khi đang nằm trong tường
-function flipDoor(e, k) {
+function doorFlip(e, k) {
   const n = { ...e };
   if (k === 'mir') { if (n.mx === -1) delete n.mx; else n.mx = -1; }
-  else { if (doorBase(n) === 'cua-so') return; const y = [-Math.sin(n.a || 0), Math.cos(n.a || 0)]; n.p = add(n.p, mul(y, -n.tk)); n.a = (n.a || 0) + Math.PI; if (n.mx === -1) delete n.mx; else n.mx = -1; }
-  snapshot(); replaceEnt(e, n); afterChange();
+  else { if (doorBase(n) === 'cua-so') return null; const y = [-Math.sin(n.a || 0), Math.cos(n.a || 0)]; n.p = add(n.p, mul(y, -n.tk)); n.a = ((n.a || 0) + Math.PI) % (2 * Math.PI); if (n.mx === -1) delete n.mx; else n.mx = -1; }
+  return n;
+}
+function flipDoor(e, k) { const n = doorFlip(e, k); if (!n) return; snapshot(); replaceEnt(e, n); afterChange(); }
+// cửa trong tường xoay 90°: cánh mở đi vòng 4 góc (đổi bản lề, đổi phía tường, xen kẽ), không bật ra khỏi tường
+const doorQuarter = (e) => doorFlip(e, e.mx === -1 ? 'rot' : 'mir');
+// phím ↑ (hoặc chip Xoay 90°): xoay vùng chọn 90° ngược kim đồng hồ quanh tâm khung bao, mỗi lần một bước hoàn tác
+const Q90 = Math.PI / 2;
+// điểm quay tự chọn (chip "Điểm quay"): giữ cho tới khi đổi vùng chọn; không có thì quay quanh tâm khung bao
+let rotPiv = null; const selKey = () => [...sel].sort().join(',');
+const pivOf = () => rotPiv && rotPiv.k === selKey() ? rotPiv.p : null;
+function rotSel90(c0) {
+  const es = selEnts().filter((e) => !e.lk); if (!es.length) return false;
+  c0 = c0 || pivOf();
+  const d = wallDoor(es);
+  if (d) { if (doorBase(d) === 'cua-so') { toast('Cửa sổ đang nằm trong tường, kéo ra khỏi tường mới xoay được'); return false; } flipDoor(d, d.mx === -1 ? 'rot' : 'mir'); return true; }
+  const bb = selBB(es), c = c0 || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  snapshot(); for (const e of es) replaceEnt(e, G.transform(e, 'rot', { c, t: Q90 })); afterChange(); refreshPrompt(); return true;
+}
+function rot90Key() {
+  if (tool && tool.rot90) { tool.rot90(); refreshPrompt(); redraw(); return; }
+  if (sel.size && tool && tool.btn === 'sel') rotSel90();
 }
 // chạm chữ layer trên hình: vài nút gợi ý ngay dưới, khỏi mở bảng layer
 const QUICK_LAY = ['TUONG', 'NET-MANH', 'NOI-THAT'];
@@ -4594,6 +4654,12 @@ document.addEventListener('keydown', (ev) => {
   if (k === 'Enter') { kpKey('ok'); return; }
   if (k === 'Escape') { escKey(); return; }
   if (k === 'Delete' || k === 'Backspace') { if (sel.size) $('ctx').querySelector('[data-cmd="del"]').click(); return; }
+  if (/^Arrow(Up|Down|Left|Right)$/.test(k)) { // đang gõ số dở thì mũi tên là hướng (như nút mũi tên trên bàn phím số); không thì ↑ là xoay 90°
+    const dk = { ArrowUp: 'dU', ArrowDown: 'dD', ArrowLeft: 'dL', ArrowRight: 'dR' }[k];
+    if (kpBuf && tool && tool.number) { ev.preventDefault(); kpKey(dk); return; }
+    if (k === 'ArrowUp') { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; }
+    return;
+  }
   if (k === 'F3') { ev.preventDefault(); $('bSnap').click(); return; }
   if (k === 'F8') { ev.preventDefault(); $('bOrtho').click(); return; }
   const lk = k.toLowerCase();
