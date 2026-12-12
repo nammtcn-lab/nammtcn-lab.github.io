@@ -129,8 +129,8 @@ function dimFeet(d, p1, p2) {
   }
   return n;
 }
-function afterChange() { const pre = dimPre; dimFollow(); areaFollow(pre); levelFollow(pre); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : { c: 7, on: true, lw: 0 })) }; }
+function afterChange() { const pre = dimPre; gridLead(pre); dimFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
@@ -786,6 +786,7 @@ function selTool() {
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
         return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, unsel] : [unsel]];
       }
+      const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], unsel]];
       return [`Đang chọn ${sel.size} đối tượng`, [unsel]];
     },
     down(sp, ev) {
@@ -848,7 +849,7 @@ function selTool() {
       }
       if (s.mode === 'grip') {
         hide.clear();
-        if (!s.moved) { const now = performance.now(); if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && beCanEdit(s.g.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.g.e); return; } lastTap = { t: now, id: s.g.e.id }; gripTap(s.g); return; } // chạm đúp trúng điểm mốc của block vẫn vào sửa block
+        if (!s.moved) { const now = performance.now(); if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && (s.g.e.k === 'cote' || (KH_DEF[s.g.e.k] || '') !== '')) { lastTap = { t: 0 }; editText(s.g.e, s.g.e.p); return; } /* chạm đúp vào tâm bóng số, ký hiệu có chữ: sửa chữ */ if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && beCanEdit(s.g.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.g.e); return; } lastTap = { t: now, id: s.g.e.id }; gripTap(s.g); return; } // chạm đúp trúng điểm mốc của block vẫn vào sửa block
         if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); const ne = replaceEnt(s.g.e, fin); if (doorHole(s.g.e)) doorsIntoWall([ne.id], [s.g.e], true); if (/^(ln-[ab]|pl-v)$/.test(s.g.kind) && plVerts(ne)) { const nid = autoJoin(ne.id); if (nid !== ne.id || byId(nid) !== ne) { sel = new Set([nid]); toast('Đã nối thành polyline'); } } afterChange(); } }
         redraw(); return;
       }
@@ -1665,12 +1666,12 @@ const plVerts = (e) => e.t === 'line' ? [[e.a[0], e.a[1], 0, 0], [e.b[0], e.b[1]
 const revV = (v) => { const n = v.length; return v.map((_, j) => { const o = v[n - 1 - j]; return [o[0], o[1], j < n - 1 ? -(v[n - 2 - j][2] || 0) : 0, o[3] || 0]; }); };
 const catV = (A, B) => [...A.slice(0, -1), ...B];
 function autoJoin(id) {
-  let e = byId(id); if (!e || e.lk || !plVerts(e)) return id;
+  let e = byId(id); if (!e || e.lk || e.gr || !plVerts(e)) return id; // trục của lưới trục: không tự nối
   for (let guard = 0; guard < 50; guard++) {
     const v = plVerts(e); const S = v[0], T = v[v.length - 1]; let done = false;
     if (dist(S, T) < 1e-6) break;
     for (const o of doc.ents) {
-      if (o === e || o.lk || !visible(o) || o.L !== e.L) continue; const w = plVerts(o); if (!w) continue;
+      if (o === e || o.lk || o.gr || !visible(o) || o.L !== e.L) continue; const w = plVerts(o); if (!w) continue;
       const s0 = w[0], t0 = w[w.length - 1]; let nv = null;
       if (dist(T, s0) < 1e-6) nv = catV(v, w); else if (dist(T, t0) < 1e-6) nv = catV(v, revV(w));
       else if (dist(S, t0) < 1e-6) nv = catV(w, v); else if (dist(S, s0) < 1e-6) nv = catV(revV(w), v);
@@ -2005,6 +2006,14 @@ function editText(e, wp) {
       if (best) { const i = parts.indexOf(best.s); askText(toS(best.p), parts[i], (v) => { if (!v.trim() || v === parts[i]) return; parts[i] = v.replace(/\|/g, '/').replace(/\s*\n\s*/g, ' '); snapshot(); replaceEnt(e, { ...e, s: parts.join('|') }); afterChange(); }); return; }
     }
   }
+  if (isBub(e)) { // bóng số trục: gõ số riêng (1a, 2'…) thì giữ số đó, xoá trắng là về tự đánh số
+    const L = byId(e.gb.id); if (!isGridL(L)) return;
+    askText(toS(e.p), e.s || '', (v) => {
+      const s = v.replace(/\s+/g, ' ').trim(); if (s === (L.gr.s || '') || (!L.gr.s && s === e.s)) return;
+      const { s: _o, ...gr } = L.gr; void _o; snapshot(); replaceEnt(L, { ...L, gr: s ? { ...gr, s } : gr }); afterChange();
+      toast(s ? `Trục này giữ số ${s}, các trục khác vẫn tự đánh số` : 'Trục này về tự đánh số');
+    }); return;
+  }
   if (isCote(e) && e.lv) { // cote tự đọc số: sửa mốc là đổi cao độ mốc (mọi cote theo mốc đổi theo); sửa cote thường là thôi tự đọc, ghi số gõ tay
     askText(toS(e.p), e.s || '', (v) => {
       const t = v.replace(/\n+/g, ' ').trim(); if (!t || t === e.s) return;
@@ -2068,6 +2077,7 @@ function dimTool() {
       chips.push({ t: 'Dãy', f: () => setTool('dimq') });
       chips.push({ t: 'Đo, m²', f: () => setTool('measure') });
       chips.push({ t: 'Cao độ', f: () => setTool('level') });
+      chips.push({ t: 'Lưới trục', f: () => setTool('axis') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
@@ -2151,7 +2161,7 @@ function qdimHits(a, b) {
     return { x, ends: null };
   };
   for (const e of doc.ents) {
-    if (!visible(e) || hide.has(e.id) || e.t === 'text' || e.t === 'dim' || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue;
+    if (!visible(e) || hide.has(e.id) || e.t === 'text' || e.t === 'dim' || isRoomTag(e) || isBub(e) || (BE && e.id === BE.inst.id)) continue;
     if (!bbHit(info(e).bb, fb, 1)) continue;
     if (doorBase(e)) { // cửa, cửa sổ: lấy hai mép lỗ cửa, không lấy cánh, cung mở
       const h = doorHole(e) || (e.w ? { t: 'pl', cl: true, v: (() => { const ux = dir(e.a || 0), uy = perp(ux), P = (x, y) => add(e.p, add(mul(ux, x), mul(uy, y))); const dd = (e.d || 100) / 2; return [P(-e.w / 2, -dd), P(e.w / 2, -dd), P(e.w / 2, dd), P(-e.w / 2, dd)]; })() } : null);
@@ -2669,6 +2679,253 @@ function levelTool() {
       if (!cur) return; const g = ghost(cur);
       if (g.D) { const a = toS(g.D.p), b = toS(cur); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(a[0], b[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); }
       for (const k of blkKids(g.e)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.4 });
+    },
+  };
+  return T;
+}
+// ---------- lưới trục và bóng số (kiểu ax của YQArch, DGRID của LISP): gõ chuỗi khoảng cách là ra trục, bóng số, dim trục ----------
+// trục là line thật: e.gr = { g: số lưới, f: 'x' (trục dọc, đo theo X) | 'y', c: 1 nếu đánh chữ, rv: 1 nếu đảo chiều, s: số gõ tay (1a…) }
+// bóng số: blk 'bong-truc', e.gb = { id: id trục, e: 0 đầu a | 1 đầu b }. Dim trục: dim thường có e.gd = { g, f, r: 'tr' | 'tg', a, b: id 2 trục, o: lệch chân dim }
+const GRS = Object.assign({ b2: false, rvx: false, rvy: false, dim: true, sw: false, cx: '', cy: '' }, JSON.parse(LS.getItem('sadcu-truc') || '{}'));
+const saveGRS = () => LS.setItem('sadcu-truc', JSON.stringify(GRS));
+const isGridL = (e) => e && e.t === 'line' && e.gr;
+const isBub = (e) => e && e.t === 'blk' && e.k === 'bong-truc' && e.gb;
+const GR_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // bỏ I, O cho khỏi nhầm số 1, 0
+const grLab = (i, chr) => { if (!chr) return String(i + 1); let s = '', n = i; do { s = GR_ABC[n % GR_ABC.length] + s; n = Math.floor(n / GR_ABC.length) - 1; } while (n >= 0); return s; };
+const grR = () => 4.5 * SET.sc; // bán kính bóng: 9mm trên giấy
+// pháp tuyến để xếp trục (trái → phải, dưới → lên) và hướng dọc trục (đầu chính: dưới với trục dọc, trái với trục ngang)
+function grAxes(L, f) {
+  const u = norm(sub(L.b, L.a)); let n = perp(u);
+  const k = f === 'y' ? 1 : 0; if (n[k] < -1e-9 || (Math.abs(n[k]) < 1e-9 && n[1 - k] < 0)) n = mul(n, -1);
+  return { n, t: f === 'y' ? mul(perp(n), -1) : perp(n) };
+}
+const grEnd = (L, e) => (e ? L.b : L.a);
+const grBubP = (L, e) => { const p = grEnd(L, e), q = grEnd(L, 1 - e), v = sub(p, q), l = len(v); return l < 1e-9 ? p : add(p, mul(v, grR() / l)); };
+const grMain = (L, f) => { const { t } = grAxes(L, f); return dot(L.a, t) <= dot(L.b, t) ? 0 : 1; }; // đầu chính của trục
+const grAt = (L, t, tv) => { const v = sub(L.b, L.a), k = dot(v, t); if (Math.abs(k) < 1e-9) return null; return add(L.a, mul(v, (tv - dot(L.a, t)) / k)); };
+const mkBub = (L, e, s) => ({ t: 'blk', k: 'bong-truc', p: grBubP(L, e), a: 0, u: SET.sc, s, L: 'SO-TRUC', gb: { id: L.id, e } });
+// kéo bóng số (Move, grip, Stretch chỉ bóng) là kéo trục: dời trục theo phương pháp tuyến, giữ chiều dài
+function gridLead(pre) {
+  if (!pre || pre.doc !== doc) return;
+  for (const b of doc.ents) {
+    if (!isBub(b)) continue; const o = pre.m.get(b.id); if (!o || o === b || !isBub(o) || dist(o.p, b.p) < 1e-9) continue;
+    const L = byId(b.gb.id); if (!isGridL(L) || pre.m.get(L.id) !== L) continue; // trục cũng đã dời: thôi
+    const { n } = grAxes(L, L.gr.f), d = mul(n, dot(sub(b.p, o.p), n)); if (len(d) < 1e-9) continue;
+    replaceEnt(L, { ...L, a: add(L.a, d), b: add(L.b, d) });
+  }
+}
+function gridFollow(pre) {
+  const lines = [], bubs = [], gdims = [];
+  for (const e of doc.ents) { if (isGridL(e)) lines.push(e); else if (isBub(e)) bubs.push(e); else if (e.t === 'dim' && e.gd) gdims.push(e); }
+  if (!lines.length && !bubs.length && !gdims.length) return;
+  const put = (o, n) => { const ne = replaceEnt(o, n); if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne); return ne; };
+  const kill = new Set(), adds = [];
+  const fresh = pre && pre.doc === doc ? (id) => !pre.m.has(id) : () => false;
+  // copy cả lưới (cùng một khoảng dời cho mọi trục): bản copy thành lưới mới
+  const byG = new Map(); for (const L of lines) { if (!byG.has(L.gr.g)) byG.set(L.gr.g, []); byG.get(L.gr.g).push(L); }
+  let gmax = Math.max(0, ...lines.map((L) => +L.gr.g || 0));
+  const gmap = new Map(); // id trục mới → g mới
+  for (const [g, ls] of byG) {
+    const fr = ls.filter((L) => fresh(L.id)), old = ls.filter((L) => !fresh(L.id));
+    if (fr.length < 2 || fr.length !== old.length) continue;
+    const o0 = old[0]; let ok = false;
+    for (const c of fr) {
+      const D = sub(c.a, o0.a); if (dist(sub(c.b, o0.b), D) > 0.01) continue;
+      if (old.every((o) => fr.some((x) => dist(sub(x.a, o.a), D) < 0.01 && dist(sub(x.b, o.b), D) < 0.01))) { ok = true; break; }
+    }
+    if (!ok) continue;
+    const ng = ++gmax; for (const L of fr) gmap.set(L.id, ng);
+  }
+  for (let i = 0; i < lines.length; i++) { const L = lines[i], ng = gmap.get(L.id); if (ng) lines[i] = put(L, { ...L, gr: { ...L.gr, g: ng } }); }
+  for (let i = 0; i < lines.length; i++) { // trục mới copy từ trục có số gõ tay (1a…): bỏ số gõ tay cho khỏi trùng số
+    const L = lines[i]; if (!L.gr.s || !fresh(L.id) || gmap.has(L.id)) continue;
+    if (lines.some((o) => o !== L && !fresh(o.id) && o.gr.g === L.gr.g && o.gr.f === L.gr.f && o.gr.s === L.gr.s)) { const { s, ...gr } = L.gr; void s; lines[i] = put(L, { ...L, gr }); }
+  }
+  const lid = new Map(lines.map((L) => [L.id, L]));
+  // bóng số: bóng mới copy theo trục mới thì gắn vào đầu trục mới gần nhất; bóng mất trục thì xoá; mỗi đầu trục một bóng
+  const frL = lines.filter((L) => fresh(L.id));
+  for (let i = 0; i < bubs.length; i++) {
+    const b = bubs[i]; if (!fresh(b.id) || !frL.length) continue;
+    const L0 = lid.get(b.gb.id); if (L0 && fresh(L0.id)) continue;
+    let best = null, bd = 2.5 * grR();
+    for (const L of frL) for (const e of [0, 1]) { const d = dist(grBubP(L, e), b.p); if (d < bd) { bd = d; best = [L, e]; } }
+    if (best) bubs[i] = put(b, { ...b, gb: { id: best[0].id, e: best[1] } });
+  }
+  const seen = new Set();
+  for (const b of bubs) {
+    const L = lid.get(b.gb.id), key = b.gb.id + ':' + b.gb.e;
+    if (!L || seen.has(key)) { kill.add(b.id); continue; } seen.add(key);
+  }
+  // trục mới (Offset, Copy một trục) chưa có bóng: thêm bóng ở các đầu như trục cùng phương
+  const hasB = new Map(); for (const b of bubs) if (!kill.has(b.id)) { const k = b.gb.id; hasB.set(k, (hasB.get(k) || 0) | (1 << b.gb.e)); }
+  for (const L of frL) {
+    if (hasB.has(L.id)) continue;
+    const sib = lines.find((o) => o !== L && !fresh(o.id) && o.gr.g === L.gr.g && o.gr.f === L.gr.f && hasB.has(o.id)); if (!sib) continue;
+    const m = hasB.get(sib.id), sm = grMain(sib, sib.gr.f), lm = grMain(L, L.gr.f);
+    for (const e of [0, 1]) if (m & (1 << e)) { const le = e === sm ? lm : 1 - lm; adds.push(mkBub(L, le, '')); }
+  }
+  // đánh số lại theo thứ tự trên bản vẽ
+  const fams = new Map(); for (const L of lines) { const k = L.gr.g + ':' + L.gr.f; if (!fams.has(k)) fams.set(k, []); fams.get(k).push(L); }
+  const labOf = new Map(), famOf = new Map();
+  for (const [k, ls] of fams) {
+    const { n } = grAxes(ls[0], ls[0].gr.f), rv = ls[0].gr.rv, chr = ls[0].gr.c;
+    ls.sort((p, q) => dot(mid(p.a, p.b), n) - dot(mid(q.a, q.b), n)); famOf.set(k, ls);
+    const auto = (rv ? [...ls].reverse() : ls).filter((L) => !L.gr.s); auto.forEach((L, i) => labOf.set(L.id, grLab(i, chr)));
+    for (const L of ls) if (L.gr.s) labOf.set(L.id, L.gr.s);
+  }
+  for (const b of bubs) {
+    if (kill.has(b.id)) continue; const L = lid.get(b.gb.id), s = labOf.get(L.id) || '', p = grBubP(L, b.gb.e);
+    if (b.s !== s || dist(b.p, p) > 1e-9 || b.a) put(b, { ...b, s, p, a: 0 });
+  }
+  for (const b of adds) b.s = labOf.get(b.gb.id) || '';
+  // dim trục: chân dim tính lại từ trục; thêm, xoá, đổi thứ tự trục thì dựng lại cả hàng
+  const rows = new Map(); for (const d of gdims) { const k = d.gd.g + ':' + d.gd.f + ':' + d.gd.r; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(d); }
+  for (const [k, ds] of rows) {
+    const [g, f, r] = k.split(':'), ls = famOf.get(g + ':' + f);
+    if (!ls || ls.length < 2) { for (const d of ds) kill.add(d.id); continue; }
+    const { n, t } = grAxes(ls[0], f);
+    const want = r === 'tg' ? [[ls[0].id, ls[ls.length - 1].id]] : ls.slice(1).map((L, i) => [ls[i].id, L.id]);
+    const wk = new Set(want.map(([a, b]) => a + ',' + b)), cov = new Set(ds.flatMap((d) => [d.gd.a, d.gd.b]));
+    const stale = ds.some((d) => !wk.has(d.gd.a + ',' + d.gd.b)) || (r === 'tr' && ls.some((L) => fresh(L.id) && !cov.has(L.id)));
+    const foot = (d, L) => grAt(L, t, dot(d.q, t) + d.gd.o);
+    if (!stale) {
+      for (const d of ds) {
+        const A = lid.get(d.gd.a), B = lid.get(d.gd.b), p1 = foot(d, A), p2 = foot(d, B); if (!p1 || !p2) continue;
+        const an = Math.abs(crs(dir(d.an || 0), n)) > 1e-6 ? ang(n) : d.an;
+        if (dist(p1, d.p1) > 1e-9 || dist(p2, d.p2) > 1e-9 || an !== d.an) put(d, { ...d, p1, p2, an });
+      }
+      continue;
+    }
+    const d0 = ds[0]; for (const d of ds) kill.add(d.id);
+    for (const [a, b] of want) {
+      const A = lid.get(a), B = lid.get(b), p1 = foot(d0, A), p2 = foot(d0, B); if (!p1 || !p2) continue;
+      const { id, ...rest } = d0; void id; adds.push({ ...rest, p1, p2, an: ang(n), gd: { ...d0.gd, a, b } });
+    }
+  }
+  if (kill.size) doc.ents = doc.ents.filter((e) => !kill.has(e.id));
+  for (const e of adds) { const ne = addEnt(e, e.t === 'dim' ? 'dim' : 'ann'); if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne); }
+  if (kill.size) for (const id of kill) sel.delete(id);
+}
+// đang chọn trục, bóng số của một lưới: chip đảo chiều đánh số, bóng 1 hay 2 đầu ngay trên thanh nhắc
+function gridSelChips() {
+  const ls = selEnts().map((e) => isGridL(e) ? e : isBub(e) ? byId(e.gb.id) : null);
+  if (!ls.length || ls.some((L) => !isGridL(L)) || new Set(ls.map((L) => L.gr.g)).size > 1) return null;
+  const g = ls[0].gr.g, fs = [...new Set(ls.map((L) => L.gr.f))].sort();
+  const famL = (f) => doc.ents.filter((L) => isGridL(L) && L.gr.g === g && L.gr.f === f);
+  const all = fs.flatMap(famL), bubs = doc.ents.filter((b) => isBub(b) && all.some((L) => L.id === b.gb.id));
+  const two = all.every((L) => bubs.filter((b) => b.gb.id === L.id).length >= 2);
+  const chips = fs.map((f) => { const L0 = famL(f)[0]; return { t: `Đảo ${L0.gr.c ? 'chữ' : 'số'}`, on: !!L0.gr.rv, f: () => {
+    snapshot(); for (const L of famL(f)) { const { rv, ...gr } = L.gr; replaceEnt(L, { ...L, gr: rv ? gr : { ...gr, rv: 1 } }); } afterChange(); refreshPrompt();
+  } }; });
+  chips.push({ t: 'Bóng 2 đầu', on: two, f: () => {
+    snapshot();
+    if (two) { const gone = new Set(bubs.filter((b) => { const L = byId(b.gb.id); return b.gb.e !== grMain(L, L.gr.f); }).map((b) => b.id)); doc.ents = doc.ents.filter((e) => !gone.has(e.id)); for (const id of gone) sel.delete(id); }
+    else { ensureLayer('SO-TRUC'); for (const L of all) for (const e of [0, 1]) if (!bubs.some((b) => b.gb.id === L.id && b.gb.e === e)) addEnt(mkBub(L, e, ''), 'ann'); }
+    afterChange(); refreshPrompt();
+  } });
+  const labs = ls.map((L) => { const b = doc.ents.find((x) => isBub(x) && x.gb.id === L.id); return b ? b.s : ''; }).filter(Boolean);
+  return [labs.length && labs.length <= 4 ? `Trục ${[...new Set(labs)].join(', ')}: kéo trục hay kéo bóng là dim đổi` : 'Lưới trục: kéo trục hay kéo bóng là dim đổi', chips];
+}
+// dựng lưới: o là giao trục 1 với trục A (đầu tiên mỗi chuỗi). Trả về các hình (chưa có id) để xem trước và để tạo
+function gridParse(str) {
+  const out = [];
+  for (const raw of String(str).split(/[,;\s]+/)) {
+    if (!raw) continue; const m = raw.match(/^([\d.]+)[*x×]([\d.]+)$/i);
+    if (m) { let [a, b] = [Number(m[1]), Number(m[2])]; if (!(a > 0 && b > 0)) return null; if (Number.isInteger(a) && a <= 50 && b > a) [a, b] = [b, a]; if (!Number.isInteger(b) || b > 50) return null; for (let i = 0; i < b; i++) out.push(a); continue; } // 3600*3 hay 3*3600: 3 nhịp 3600
+    const v = Number(raw); if (!(v > 0)) return null; out.push(v);
+  }
+  return out.length ? out : null;
+}
+function gridBuild(o, cx, cy) {
+  const gap = 8 * SET.sc, ext = 4 * gap;
+  const xs = [0], ys = [0]; for (const v of cx || []) xs.push(xs[xs.length - 1] + v); for (const v of cy || []) ys.push(ys[ys.length - 1] + v);
+  const fx = (cx || []).length > 0, fy = (cy || []).length > 0;
+  const X1 = xs[xs.length - 1], Y1 = ys[ys.length - 1], spanY = fy ? Y1 : Math.max(X1 * 0.5, 2 * gap), spanX = fx ? X1 : Math.max(Y1 * 0.5, 2 * gap);
+  const P = (x, y) => [o[0] + x, o[1] + y];
+  const lines = [], bubs = [], dims = [];
+  const fam = (f, pos, chr, rv) => {
+    const ls = pos.map((v) => f === 'x' ? { t: 'line', a: P(v, -ext), b: P(v, spanY + ext) } : { t: 'line', a: P(-ext, v), b: P(spanX + ext, v) });
+    const ord = rv ? [...ls].reverse() : ls;
+    ls.forEach((L) => { Object.assign(L, { L: 'NET-TRUC', lt: 'center', gr: { f, ...(chr ? { c: 1 } : {}), ...(rv ? { rv: 1 } : {}) } }); lines.push(L); });
+    ls.forEach((L) => { const s = grLab(ord.indexOf(L), chr); bubs.push({ L, e: 0, s }); if (GRS.b2) bubs.push({ L, e: 1, s }); });
+    if (GRS.dim && ls.length >= 2) { // hàng khoảng cách trục cách trục ngoài cùng 2 khoảng hàng, hàng tổng 3 khoảng (khoảng hàng 8mm giấy)
+      const rowsK = ls.length >= 3 ? [['tr', 2], ['tg', 3]] : [['tr', 2]];
+      for (const [r, k] of rowsK) {
+        const pairs = r === 'tg' ? [[ls[0], ls[ls.length - 1]]] : ls.slice(1).map((L, i) => [ls[i], L]);
+        const off = -k * gap, o2 = (k - 1.4) * gap; // chân dim nằm cách hàng trong cùng 0,6 khoảng hàng về phía lưới
+        for (const [A, B] of pairs) {
+          const pa = f === 'x' ? A.a[0] - o[0] : A.a[1] - o[1], pb = f === 'x' ? B.a[0] - o[0] : B.a[1] - o[1];
+          const p1 = f === 'x' ? P(pa, off + o2) : P(off + o2, pa), p2 = f === 'x' ? P(pb, off + o2) : P(off + o2, pb), q = f === 'x' ? P(pa, off) : P(off, pa);
+          dims.push({ A, B, d: { t: 'dim', p1, p2, q, an: f === 'x' ? 0 : Math.PI / 2, sc: SET.sc, gd: { f, r, o: o2 } } });
+        }
+      }
+    }
+  };
+  if (fx) fam('x', xs, GRS.sw, GRS.rvx);
+  if (fy) fam('y', ys, !GRS.sw, GRS.rvy);
+  return { lines, bubs, dims };
+}
+function gridTool() {
+  let step = 'x', cx = null, cy = null, cur = null;
+  const RN = { x: 'trục dọc', y: 'trục ngang' };
+  const chrX = () => GRS.sw, nameX = () => chrX() ? 'A, B, C' : '1, 2, 3', nameY = () => chrX() ? '1, 2, 3' : 'A, B, C';
+  const fmtC = (a) => a ? a.map(fmtNum).join(',') : '';
+  const next = () => { step = step === 'x' ? 'y' : 'place'; if (step === 'place' && !cx && !cy) { toast('Gõ ít nhất một chuỗi khoảng cách'); step = 'x'; } kpBuf = ''; refreshPrompt(); redraw(); };
+  const tg = (k, t) => ({ t, on: !!GRS[k], f: () => { GRS[k] = !GRS[k]; saveGRS(); refreshPrompt(); redraw(); } });
+  const T = {
+    btn: 'dim', endKeys: true, grips: false, ownDbl: true, star: true, // gõ 3600*3 là 3 nhịp 3600 (bàn phím máy tính)
+    get num() { return step !== 'place'; },
+    kpLab: () => `${step === 'x' ? 'Trục dọc' : 'Trục ngang'} (mm)`,
+    idle: () => step === 'x' && !cx,
+    prompt: () => {
+      const chips = [];
+      const last = step === 'x' ? GRS.cx : GRS.cy;
+      if (step !== 'place' && last) chips.push({ t: `Như lần trước ${last.length > 18 ? last.slice(0, 16) + '…' : last}`, f: () => T.number(last) });
+      if (step !== 'place') chips.push({ t: step === 'x' && !cx ? 'Bỏ qua' : 'Tiếp', f: next });
+      if (step !== 'y' || cx) chips.push(tg('rvx', `Đảo ${chrX() ? 'chữ' : 'số'}`)); // trục dọc: 3, 2, 1 từ trái
+      if (step !== 'x') chips.push(tg('rvy', `Đảo ${chrX() ? 'số' : 'chữ'}`));
+      chips.push(tg('b2', 'Bóng 2 đầu'), tg('dim', 'Dim trục'));
+      chips.push({ t: 'Đổi số, chữ', on: GRS.sw, f: () => { GRS.sw = !GRS.sw; saveGRS(); refreshPrompt(); redraw(); } });
+      if (step !== 'x') chips.push({ t: 'Gõ lại', f: () => { step = 'x'; cx = cy = null; kpBuf = ''; refreshPrompt(); redraw(); } });
+      chips.push({ t: 'Dim', f: () => setTool('dim') });
+      let t;
+      if (step === 'x') t = `Trục dọc ${nameX()}: gõ khoảng cách, vd 4000,1600,3960 ↵`;
+      else if (step === 'y') t = `Trục ngang ${nameY()}: gõ khoảng cách ↵ (bỏ trống thì ↵ luôn)`;
+      else t = `Chạm chỗ đặt giao trục đầu tiên (${[cx && grLab(0, chrX()), cy && grLab(0, !chrX())].filter(Boolean).join('/')})`;
+      return [t, chips];
+    },
+    number(str) {
+      if (step === 'place') return false;
+      const a = gridParse(str); if (!a) return false;
+      if (a.length > 200) { toast('Tối đa 200 nhịp'); return false; }
+      if (step === 'x') { cx = a; GRS.cx = fmtC(a); } else { cy = a; GRS.cy = fmtC(a); }
+      saveGRS(); next(); return true;
+    },
+    finish() { if (step !== 'place') next(); },
+    down() {},
+    move(sp) { if (step !== 'place') return; snapRes = snapAt(sp); cur = snapRes.p; redraw(); },
+    up(sp) {
+      if (step !== 'place') return;
+      const o = snapAt(sp).p, B = gridBuild(o, cx, cy); if (!B.lines.length) return;
+      snapshot();
+      const g = Math.max(0, ...doc.ents.filter(isGridL).map((L) => +L.gr.g || 0)) + 1;
+      for (const L of B.lines) { L.gr.g = g; addEnt(L); }
+      ensureLayer('SO-TRUC');
+      for (const b of B.bubs) addEnt(mkBub(b.L, b.e, b.s), 'ann');
+      for (const { A, B: Bl, d } of B.dims) { d.gd = { g, ...d.gd, a: A.id, b: Bl.id }; addEnt(d, 'dim'); }
+      afterChange();
+      const nx = cx ? cx.length + 1 : 0, ny = cy ? cy.length + 1 : 0;
+      toast(`Đã đặt lưới ${[nx && nx + ' trục dọc', ny && ny + ' trục ngang'].filter(Boolean).join(', ')}. Kéo trục hay kéo bóng là dim đổi; Offset, Copy, Xoá trục là tự đánh lại số`);
+      setTool('sel');
+    },
+    undoStep() { if (step === 'place') { step = 'y'; cy = null; } else if (step === 'y') { step = 'x'; cx = null; } else return false; kpBuf = ''; refreshPrompt(); return true; },
+    cancel() {},
+    draw(c, V) {
+      if (step !== 'place' || !cur) return;
+      const B = gridBuild(cur, cx, cy), o = { color: C_PRE(), lwpx: 1.2 };
+      for (const L of B.lines) drawEnt(c, V, L, o);
+      for (const b of B.bubs) for (const k of blkKids({ t: 'blk', k: 'bong-truc', p: grBubP(b.L, b.e), a: 0, u: SET.sc, s: b.s })) drawEnt(c, V, k, o);
+      for (const { d } of B.dims) drawEnt(c, V, d, o);
     },
   };
   return T;
@@ -3355,7 +3612,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
+  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -3774,7 +4031,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wall', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
@@ -3784,7 +4041,7 @@ document.addEventListener('keydown', (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 's') { ev.preventDefault(); saveDxf(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.ents.filter(visible).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  if (tool && tool.num && /^[0-9.,<-]$/.test(k)) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
+  if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*'))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { kpKey('ok'); return; }
   if (k === 'Escape') { escKey(); return; }
@@ -4045,8 +4302,11 @@ function saveDxf() {
   if (beBusy()) return;
   if (!doc.ents.length) return toast('Bản vẽ đang trống');
   /* block thư viện: rã ra nét thường khi xuất DXF */
-  const flat = []; for (const e of doc.ents) { if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) }); }
-  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(doc.ents) });
+  const flat = []; for (const e of doc.ents) {
+    if (isBub(e)) { const r = 4.5 * (e.u || SET.sc), tx = info(e).kids.find((k) => k.t === 'text'); flat.push({ t: 'ins', name: 'SAD_TRUC', p: e.p, sx: r, a: 0, L: e.L, s: e.s || '', h: tx ? tx.h : 3.4 * (e.u || SET.sc), ...(e.ci ? { ci: e.ci } : {}) }); continue; } // bóng số trục: block có chữ thuộc tính
+    if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
+  }
+  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks: { SAD_TRUC: { ents: [{ t: 'circle', c: [0, 0], r: 1 }], att: { tag: 'SO_TRUC', prompt: 'So truc', h: 3.4 / 4.5, s: '1' } } }, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(doc.ents) });
   download(new Blob([txt], { type: 'application/dxf' }), fileBase() + '.dxf');
   toast('Đã lưu DXF, mở bằng AutoCAD, SketchUp, coicad đều được');
 }
@@ -4158,5 +4418,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, gripsOf, afterChange, snapshot, setTool, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
+window.__sadcu = { doc: () => doc, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);

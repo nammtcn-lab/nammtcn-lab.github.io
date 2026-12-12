@@ -166,7 +166,7 @@ export function readDxf(txt) {
         let h = num(40, 2.5) * k * s;
         let at = 'bl';
         if (e.type === 'MTEXT') { const am = num(71, 1); at = ['tl', 'tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'][am] || 'tl'; }
-        else { const hz = num(72, 0), vt = num(73, 0); at = (['b', 'b', 'm', 't'][vt] || 'b') + (['l', 'c', 'r', 'l', 'c', 'l'][hz] || 'l'); if (hz === 4) at = 'mc'; }
+        else { const hz = num(72, 0), vt = e.type === 'ATTRIB' ? num(74, 0) : num(73, 0); at = (['b', 'b', 'm', 't'][vt] || 'b') + (['l', 'c', 'r', 'l', 'c', 'l'][hz] || 'l'); if (hz === 4) at = 'mc'; }
         const tx = { t: 'text', ...base, p: P2(ip[0], ip[1]), s: str, h, a: a + rotOf(m), at };
         if (bold) tx.b = true; if (und) tx.u = true;
         if (e.type === 'MTEXT' && num(41, 0) > 0) tx.tw = num(41, 0) * k * s; // khung rộng: chữ tự ngắt dòng theo khung
@@ -425,11 +425,15 @@ export function writeDxf(doc, opts = {}) {
   // BLOCK_RECORD
   const dimBlocks = dims.map(() => ({ br: hnd(), b: hnd(), eb: hnd(), name: '' }));
   dimBlocks.forEach((d, j) => { d.name = '*D' + (j + 1); });
-  table('BLOCK_RECORD', '9', 2 + dimBlocks.length + (dotBR ? 1 : 0));
+  // block có tên (bóng số trục SAD_TRUC…): opts.blocks = { tên: { ents: [hình theo đơn vị block], att: { tag, prompt, h, s } } }, hình 'ins' trong bản vẽ chèn block đó
+  const nbs = Object.entries(opts.blocks || {}).filter(([n]) => doc.ents.some((e) => e.t === 'ins' && e.name === n)).map(([name, def]) => ({ name, def, br: hnd(), b: hnd(), eb: hnd() }));
+  const nbOf = Object.fromEntries(nbs.map((B) => [B.name, B]));
+  table('BLOCK_RECORD', '9', 2 + dimBlocks.length + (dotBR ? 1 : 0) + nbs.length);
   rec('BLOCK_RECORD', '17', '9', 'AcDbBlockTableRecord'); w(2, '*Model_Space'); w(340, '1A');
   rec('BLOCK_RECORD', '1B', '9', 'AcDbBlockTableRecord'); w(2, '*Paper_Space'); w(340, '1E');
   for (const d of dimBlocks) { rec('BLOCK_RECORD', d.br, '9', 'AcDbBlockTableRecord'); w(2, d.name); w(340, 0); }
   if (dotBR) { rec('BLOCK_RECORD', dotBR, '9', 'AcDbBlockTableRecord'); w(2, '_DOT'); w(340, 0); }
+  for (const B of nbs) { rec('BLOCK_RECORD', B.br, '9', 'AcDbBlockTableRecord'); w(2, B.name); w(340, 0); }
   w(0, 'ENDTAB');
   w(0, 'ENDSEC');
   // ---- BLOCKS
@@ -474,6 +478,16 @@ export function writeDxf(doc, opts = {}) {
     ent('LWPOLYLINE', dotBR, '0', 'AcDbPolyline', { ci: 0 }); w(90, 2); w(70, 1); w(43, 0.5);
     w(10, -0.25); w(20, 0); w(42, 1); w(10, 0.25); w(20, 0); w(42, 1);
     ent('LINE', dotBR, '0', 'AcDbLine', { ci: 0 }); w(10, -0.5); w(20, 0); w(30, 0); w(11, -1); w(21, 0); w(31, 0);
+  });
+  // chữ thuộc tính (ATTDEF trong block, ATTRIB khi chèn): căn giữa đúng tâm (72 = 1, 74 = 2)
+  const attTxt = (p, h, s) => { w(10, p[0]); w(20, p[1]); w(30, 0); w(40, h); w(1, encode(s)); w(7, 'Standard'); w(72, 1); w(11, p[0]); w(21, p[1]); w(31, 0); };
+  for (const B of nbs) blk(B.b, B.br, B.name, B.def.att ? 2 : 0, B.eb, () => {
+    for (const k of B.def.ents) {
+      if (k.t === 'circle') { ent('CIRCLE', B.br, '0', 'AcDbCircle', { ci: 0 }); w(10, k.c[0]); w(20, k.c[1]); w(30, 0); w(40, k.r); }
+      else if (k.t === 'line') { ent('LINE', B.br, '0', 'AcDbLine', { ci: 0 }); w(10, k.a[0]); w(20, k.a[1]); w(30, 0); w(11, k.b[0]); w(21, k.b[1]); w(31, 0); }
+    }
+    const A = B.def.att; if (!A) return;
+    ent('ATTDEF', B.br, '0', 'AcDbText', { ci: 0 }); attTxt([0, 0], A.h, A.s || ''); w(100, 'AcDbAttributeDefinition'); w(3, A.prompt || A.tag); w(2, A.tag); w(70, 0); w(74, 2);
   });
   w(0, 'ENDSEC');
   // ---- ENTITIES
@@ -525,6 +539,16 @@ export function writeDxf(doc, opts = {}) {
           for (const [a, b] of [[[bx, by], k], [k, en]]) { ent('LINE', MS, L, 'AcDbLine', e); w(10, a[0]); w(20, a[1]); w(30, 0); w(11, b[0]); w(21, b[1]); w(31, 0); }
           const q = [t, [bx - dy * W, by + dx * W], [bx + dy * W, by - dx * W]]; q.push(q[2]);
           ent('SOLID', MS, L, 'AcDbTrace', e); for (let i = 0; i < 4; i++) { w(10 + i, q[i][0]); w(20 + i, q[i][1]); w(30 + i, 0); }
+        }
+        break;
+      }
+      case 'ins': { // chèn block có tên, kèm chữ thuộc tính (số trục): AutoCAD kích đúp là sửa số
+        const B = nbOf[e.name]; if (!B) break; const A = B.def.att, ih = hnd();
+        w(0, 'INSERT'); w(5, ih); w(330, MS); w(100, 'AcDbEntity'); w(8, encode(L)); if (e.ci != null) w(62, e.ci); w(100, 'AcDbBlockReference');
+        if (A) w(66, 1); w(2, e.name); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(41, e.sx || 1); w(42, e.sx || 1); w(43, e.sx || 1); w(50, ((e.a || 0) * 180 / Math.PI % 360 + 360) % 360);
+        if (A) {
+          w(0, 'ATTRIB'); w(5, hnd()); w(330, ih); w(100, 'AcDbEntity'); w(8, encode(L)); w(100, 'AcDbText'); attTxt(e.p, e.h || A.h * (e.sx || 1), e.s != null ? String(e.s) : (A.s || '')); w(100, 'AcDbAttribute'); w(2, A.tag); w(70, 0); w(74, 2);
+          w(0, 'SEQEND'); w(5, hnd()); w(330, ih); w(100, 'AcDbEntity'); w(8, encode(L));
         }
         break;
       }
