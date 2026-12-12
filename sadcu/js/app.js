@@ -2058,6 +2058,7 @@ function dimTool() {
       const chips = [['auto', 'Tự động'], ['h', 'Ngang'], ['v', 'Đứng'], ['al', 'Xiên']].map(([k, t]) => ({ t, on: mode === k, f: () => { mode = k; refreshPrompt(); redraw(); } }));
       chips.push({ t: 'Nối tiếp', on: chain, f: () => { chain = !chain; if (!chain) last = null; refreshPrompt(); } });
       chips.push(...dimKindChips('lin'));
+      chips.push({ t: 'Dãy', f: () => setTool('dimq') });
       chips.push({ t: 'Đo, m²', f: () => setTool('measure') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
@@ -2119,6 +2120,149 @@ function dimTool() {
       else if (!p1 && pressing && down && cur && dist(down.s.p, cur) > 1e-6 && !last) { const a0 = down.s.p; c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(a0), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, a0, cur, 1); } // đặt bút kéo là thấy nét dim
       else if (last && cur && realSnap(snapRes)) { const d = { t: 'dim', p1: last.p2, p2: cur, q: last.q, an: last.an, sc: SET.sc }; drawEnt(c, V, d, { color: C_PRE() }); }
       for (const p of [p1, p2]) if (p) { const s = toS(p); c.fillStyle = C_PRE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); }
+    },
+  };
+  return T;
+}
+// ---------- dim nhanh cả dãy (kiểu QDIM, ddQ của YQArch): vuốt một nét cắt qua dãy tường, cửa là ra các hàng dim ----------
+// hàng chi tiết (mép tường, lỗ cửa), hàng trục (nét trục, không có thì lấy tâm tường), hàng tổng. Chân dim đặt ở đầu mút, trung điểm của hình để dim liên kết chạy theo
+const QD = Object.assign({ ct: true, tr: true, tg: true, gap: 8 }, JSON.parse(LS.getItem('sadcu-qdim') || '{}'));
+const saveQD = () => LS.setItem('sadcu-qdim', JSON.stringify(QD));
+const isWallE = (e) => e.L === 'TUONG' || e.fill === 'wall' || /tuong|tường|wall/i.test(e.L || '');
+const isAxisE = (e) => e.L === 'NET-TRUC' || /truc|trục|axis|grid/i.test(e.L || '');
+// các chỗ nét a→b cắt qua: trả về điểm ứng viên cho từng hàng
+function qdimHits(a, b) {
+  const F = { k: 'L', a, b }, lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+  const fb = [lo[0], lo[1], hi[0], hi[1]], wall = [], door = [], axis = [], other = [], walls = [];
+  const v = sub(b, a); let an = ang(v); const s15 = Math.sin(15 * Math.PI / 180);
+  if (Math.abs(Math.sin(an)) < s15) an = 0; else if (Math.abs(Math.cos(an)) < s15) an = Math.PI / 2; // gần ngang, gần đứng thì dim ngang, đứng; còn lại dim xiên theo nét vuốt
+  const u = dir(an), fl = len(v) || 1, fpar = (x) => dot(sub(x, a), v) / fl;
+  // chỗ cắt x trên đoạn g: cạnh gần vuông góc với phương đo thì lấy hai đầu cạnh (chọn đầu nào tuỳ phía đặt dim), còn lại lấy đúng chỗ cắt
+  const cand = (g, x) => {
+    if (g.k === 'L') { const w = sub(g.b, g.a), L = len(w); if (L > 1e-6 && Math.abs(dot(w, u)) / L < 0.0175) return { x, ends: [g.a, g.b] }; }
+    return { x, ends: null };
+  };
+  for (const e of doc.ents) {
+    if (!visible(e) || hide.has(e.id) || e.t === 'text' || e.t === 'dim' || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue;
+    if (!bbHit(info(e).bb, fb, 1)) continue;
+    if (doorBase(e)) { // cửa, cửa sổ: lấy hai mép lỗ cửa, không lấy cánh, cung mở
+      const h = doorHole(e) || (e.w ? { t: 'pl', cl: true, v: (() => { const ux = dir(e.a || 0), uy = perp(ux), P = (x, y) => add(e.p, add(mul(ux, x), mul(uy, y))); const dd = (e.d || 100) / 2; return [P(-e.w / 2, -dd), P(e.w / 2, -dd), P(e.w / 2, dd), P(-e.w / 2, dd)]; })() } : null);
+      if (!h) continue; const hs = G.segsOf(h); let hit = false; for (const g of hs) if (G.intersect(F, g).length) { hit = true; break; }
+      if (!hit) continue;
+      for (const g of [hs[1], hs[3]]) door.push({ ...cand(g, mid(g.a, g.b)), pri: 2 }); // hai cạnh khuôn (mép lỗ cửa)
+      continue;
+    }
+    const W = isWallE(e), A = !W && isAxisE(e), xs = [];
+    for (const g of info(e).segs) for (const x of G.intersect(F, g)) { const c = cand(g, x); xs.push(c); (W ? wall : A ? axis : other).push({ ...c, pri: W || A ? 3 : 1 }); }
+    if (W && xs.length > 1) walls.push(xs.sort((p, q) => fpar(p.x) - fpar(q.x)));
+  }
+  return { an, u, n: perp(u), wall, door, axis, other, walls, mid: mid(a, b) };
+}
+// đặt hàng dim: s là phía đặt (+1, -1 theo pháp tuyến n). Trả về các hàng [{k, pts}] đã chọn chân dim
+function qdimRows(H, s) {
+  const { u, n } = H, T = (p) => dot(p, u);
+  const foot = (c) => c.ends ? (s * dot(c.ends[0], n) >= s * dot(c.ends[1], n) ? c.ends[0] : c.ends[1]) : c.x; // đầu cạnh gần hàng dim: chân dim ngắn, bắt đúng điểm của hình
+  const uniq = (arr) => { // gộp các điểm trùng phương đo (lệch dưới 1mm), giữ điểm ưu tiên cao
+    const a = arr.map((c) => ({ p: c.p || foot(c), pri: c.pri || 0 })).sort((p, q) => T(p.p) - T(q.p)), out = [];
+    for (const c of a) { const l = out[out.length - 1]; if (l && T(c.p) - T(l.p) < 1) { if (c.pri > l.pri) out[out.length - 1] = c; } else out.push(c); }
+    return out.map((c) => c.p);
+  };
+  let det = uniq([...H.wall, ...H.door]); if (det.length < 2) det = uniq([...H.wall, ...H.door, ...H.other, ...H.axis]);
+  let tr = uniq(H.axis);
+  if (tr.length < 2) { // chưa có nét trục: lấy tâm tường (giữa hai mặt tường liền nhau của cùng một tường, dày 20–600)
+    const cs = [];
+    for (const xs of H.walls) for (let i = 0; i + 1 < xs.length; i += 2) {
+      const f0 = foot(xs[i]), f1 = foot(xs[i + 1]), t = Math.abs(T(f1) - T(f0));
+      if (t >= 20 && t <= 600) cs.push({ p: mid(f0, f1), pri: 1 });
+    }
+    tr = uniq(cs);
+  }
+  const rows = [], same = (A, B) => A.length === B.length && A.every((p, i) => Math.abs(T(p) - T(B[i])) < 1);
+  if (QD.ct && det.length >= 2) rows.push({ k: 'ct', pts: det });
+  if (QD.tr && tr.length >= 2 && !rows.some((r) => same(r.pts, tr))) rows.push({ k: 'tr', pts: tr });
+  const all = [...det, ...tr].sort((p, q) => T(p) - T(q));
+  if (QD.tg && all.length >= 2) { const tg = [all[0], all[all.length - 1]]; if (!rows.some((r) => same(r.pts, tg))) rows.push({ k: 'tg', pts: tg }); }
+  return rows;
+}
+// các dim của mọi hàng. pos: toạ độ theo pháp tuyến n của hàng đầu (gần vật nhất); không có thì tự đặt ra ngoài, cách vật 1 khoảng hàng
+// bề dày dãy theo pháp tuyến n (lấy chân dim cả hai phía)
+function qdimExt(H) { const ps = [1, -1].flatMap((s) => qdimRows(H, s).flatMap((r) => r.pts)).map((p) => dot(p, H.n)); return ps.length ? [Math.min(...ps), Math.max(...ps)] : null; }
+function qdimMake(H, pos, s) {
+  const { u, n, an } = H, gap = QD.gap * SET.sc;
+  if (!s) { // tự chọn phía: phía mép dãy gần nét vuốt hơn
+    const E = qdimExt(H); if (!E) return { dims: [], rows: [] };
+    const m = dot(H.mid, n), up = E[1] - m, dn = m - E[0];
+    if (Math.abs(up - dn) > 0.1 * Math.max(Math.abs(up), Math.abs(dn), 1)) s = up < dn ? 1 : -1;
+    else { // ngang nhau: đặt ra phía ngoài nhà (phía bản vẽ ít lan ra hơn)
+      if (!H.dext) { const ps = doc.ents.filter((e) => visible(e) && e.t !== 'dim' && e.t !== 'text').flatMap((e) => { const b = info(e).bb; return [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]; }).map((p) => dot(p, n)); H.dext = ps.length ? [Math.min(...ps), Math.max(...ps)] : E; }
+      s = H.dext[1] - m <= m - H.dext[0] ? 1 : -1;
+    }
+  }
+  const rows = qdimRows(H, s); if (!rows.length) return { dims: [], rows, s };
+  const ext = rows.flatMap((r) => r.pts).map((p) => s * dot(p, n)), edge = Math.max(...ext);
+  if (pos == null) pos = s * (edge + gap);
+  const dims = [];
+  rows.forEach((r, i) => {
+    const off = pos + s * i * gap;
+    for (let j = 1; j < r.pts.length; j++) {
+      const p1 = r.pts[j - 1], p2 = r.pts[j]; if (dot(sub(p2, p1), u) < 0.5) continue;
+      dims.push({ t: 'dim', p1: [p1[0], p1[1]], p2: [p2[0], p2[1]], q: add(mul(n, off), mul(u, dot(p1, u))), an, sc: SET.sc });
+    }
+  });
+  return { dims, rows, s, pos };
+}
+function dimQTool() {
+  let st = null, F = null, H = null, cur = null, n = 0;
+  const RN = { ct: 'Chi tiết', tr: 'Trục', tg: 'Tổng' };
+  const make = () => {
+    if (!H) return null;
+    if (!cur) return qdimMake(H);
+    const E = qdimExt(H); if (!E) return qdimMake(H);
+    const c = dot(cur, H.n), s = c >= (E[0] + E[1]) / 2 ? 1 : -1; return qdimMake(H, c, s);
+  };
+  const setFence = (a, b) => {
+    const h = qdimHits(a, b); const r = qdimMake(h);
+    if (!r.dims.length) { toast(r.rows && r.rows.length === 0 && (h.wall.length + h.door.length + h.other.length + h.axis.length) ? 'Bật ít nhất một hàng: Chi tiết, Trục, Tổng' : 'Nét vuốt chưa cắt qua tường, cửa nào'); F = H = null; return; }
+    F = [a, b]; H = h; cur = null;
+  };
+  const place = () => {
+    const r = make(); if (!r || !r.dims.length) return;
+    snapshot(); for (const d of r.dims) addEnt(d, 'dim'); afterChange();
+    n += r.dims.length; toast(`Đã dim ${r.rows.length} hàng, ${r.dims.length} dim`);
+    F = H = null; cur = null; refreshPrompt(); redraw();
+  };
+  const tog = (k) => ({ t: RN[k], on: QD[k], f: () => { QD[k] = !QD[k]; if (!QD.ct && !QD.tr && !QD.tg) { QD[k] = true; toast('Phải bật ít nhất một hàng'); } saveQD(); refreshPrompt(); redraw(); } });
+  const T = {
+    btn: 'dim', endKeys: true, ownDbl: true, grips: false, idle: () => !F, // không bật bàn phím số cho khỏi che bản vẽ: khoảng hàng chọn bằng chip
+    prompt: () => {
+      const chips = [tog('ct'), tog('tr'), tog('tg'), { t: `Cách ${fmtNum(QD.gap)}mm`, f: () => { const L = [6, 8, 10, 12]; QD.gap = L[(L.indexOf(QD.gap) + 1) % L.length] || 8; saveQD(); toast(`Hàng dim cách nhau ${fmtNum(QD.gap)}mm trên giấy`); refreshPrompt(); redraw(); } }];
+      chips.push({ t: 'Dim', f: () => setTool('dim') });
+      if (F) chips.push(finishBtn(place)); else chips.push(finishBtn(() => setTool('sel')));
+      return [F ? 'Chạm chỗ đặt hàng dim (hoặc Xong để đặt như xem trước), vuốt lại để đổi nét' : n ? `Đã dim ${n} dim. Vuốt tiếp qua dãy khác, chạm chỗ trống là xong` : 'Dim nhanh: vuốt một nét cắt ngang qua dãy tường, cửa', chips];
+    },
+    down(sp) { st = { sp, a: toW(sp), b: null, moved: false }; redraw(); },
+    move(sp, ev) {
+      if (!st) { if (F && ev && ev.pointerType !== 'touch') { cur = toW(sp); redraw(); } return; }
+      if (!st.moved && Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) < (ev && ev.pointerType === 'touch' ? 12 : 6)) return;
+      st.moved = true; st.b = toW(sp); redraw();
+    },
+    up(sp) {
+      const s = st; st = null; if (!s) return;
+      if (s.moved && s.b) { setFence(s.a, toW(sp)); refreshPrompt(); redraw(); return; }
+      if (F) { cur = toW(sp); place(); return; } // đã có nét: chạm là đặt hàng dim ở đó
+      setTool('sel'); // chạm chỗ trống khi chưa vuốt: thoát về chọn
+    },
+    undoStep() { if (F) { F = H = null; cur = null; refreshPrompt(); return true; } return false; },
+    cancelPress() { st = null; redraw(); },
+    cancel() { st = null; F = H = null; cur = null; },
+    draw(c, V) {
+      const fence = st && st.moved && st.b ? [st.a, st.b] : F;
+      if (fence) { c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 2; c.setLineDash([7, 5]); const a = toS(fence[0]), b = toS(fence[1]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); }
+      const h = st && st.moved && st.b ? qdimHits(st.a, st.b) : H; if (!h) return;
+      const r = h === H ? make() : qdimMake(h); if (!r) return;
+      for (const d of r.dims) drawEnt(c, V, d, { color: C_PRE() });
+      c.fillStyle = C_PRE(); for (const row of r.rows) for (const p of row.pts) { const s = toS(p); c.beginPath(); c.arc(s[0], s[1], 3, 0, G.TAU); c.fill(); }
+      if (r.rows.length) { const last = r.dims[r.dims.length - 1]; if (last) { const s = toS(last.q); label(c, s[0] + 14, s[1] + 18, r.rows.map((x) => RN[x.k]).join(' · '), { bg: 'rgba(192,38,211,.92)' }); } }
     },
   };
   return T;
@@ -3121,7 +3265,7 @@ function drawRingDrag(c, V) {
 }
 
 const TOOLS = {
-  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
+  mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool,
   xf: xformTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
 };
 

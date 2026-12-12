@@ -42,6 +42,19 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Đo nối tiếp được. Chạm chỗ trống là kết thúc.
   - Trên máy tính: chuột phải, Space hoặc Esc là kết thúc lệnh (kể cả khi đang gõ số dở). Đang trong lệnh thì chuột phải không bật menu của trình duyệt.
   - Dim liên kết: chân dim nằm đúng điểm bắt của một hình (đầu mút, trung điểm, tâm, góc, điểm của block như cửa) thì hình đổi (kéo grip, gõ số, dời, xoay, đổi rộng cửa…) dim tự chạy theo và đổi số. Dim xiên theo cạnh thì vẫn xiên theo cạnh mới. Cả hình lẫn dim cùng được dời thì dim chỉ dời một lần. Code ở `dimFollow()` trong `app.js`, chạy trong `afterChange()`.
+- **Dim nhanh cả dãy** (chip "Dãy" trên thanh nhắc của Dim, kiểu QDIM của AutoCAD, `ddQ` của YQArch):
+  - Không thêm nút trên thanh công cụ. Trong lệnh Dim có chip "Dãy"; trong Dãy có chip "Dim" để quay lại dim thường. Nút Dim vẫn sáng.
+  - Vuốt ngón tay, bút hoặc kéo chuột một nét cắt qua dãy tường, cửa: hiện ngay các hàng dim xem trước. Nét gần ngang thì dim ngang, gần đứng thì dim đứng (lệch dưới 15°), xiên hơn thì dim xiên theo nét vuốt.
+  - Xong thì chạm chỗ đặt hàng dim (rê chuột là thấy hàng dim chạy theo), hoặc bấm "Xong" để đặt đúng như xem trước. Xem trước tự đặt ra phía ngoài dãy, cách mép 1 khoảng hàng. Vuốt lại là đổi nét.
+  - Ba hàng, xếp từ trong ra ngoài như mặt cắt Nam gửi, bật tắt bằng chip "Chi tiết", "Trục", "Tổng" (nhớ lần trước, phải bật ít nhất một hàng):
+    - **Chi tiết:** mép tường (layer TUONG, tường hatch, layer tên có "tuong", "wall") và hai mép lỗ cửa, cửa sổ (không lấy cánh, cung mở). Nét vuốt không qua tường, cửa nào thì lấy mọi nét nó cắt qua.
+    - **Trục:** nét trục (layer NET-TRUC, tên có "truc", "axis", "grid"). Chưa có lưới trục thì lấy tâm tường (giữa hai mặt của cùng một tường dày 20–600). Hàng trùng hàng chi tiết thì bỏ.
+    - **Tổng:** một dim từ đầu tới cuối dãy. Chỉ có 2 điểm thì bỏ (trùng hàng chi tiết).
+  - Chip "Cách 8mm" đổi khoảng cách hàng 6, 8, 10, 12 mm trên giấy (nhân tỷ lệ bản vẽ). Không bật bàn phím số cho khỏi che bản vẽ trên điện thoại.
+  - Dim tạo ra là dim thẳng thường, theo cài đặt dim (đầu dim, số dim, chân dim cách vật). Chân dim đặt ở đầu cạnh tường gần hàng dim, tâm tường đặt ở trung điểm mép đầu tường, nên là dim liên kết: dời tường, kéo grip, Stretch thì dim chạy theo, số đổi. Cạnh xiên, cung thì chân dim nằm đúng chỗ cắt (không liên kết).
+  - Mỗi lần đặt là một bước hoàn tác. Đặt xong vẫn ở lệnh, vuốt tiếp dãy khác. Ctrl+Z khi chưa đặt là bỏ nét vuốt.
+  - Kết thúc: chạm chỗ trống khi chưa vuốt, nút Xong khi chưa vuốt, chuột phải, Space hoặc Esc.
+  - Code ở `dimQTool()`, `qdimHits()`, `qdimRows()`, `qdimMake()` trong `app.js`; cài đặt lưu ở `sadcu-qdim`.
 - **Dim góc, dim bán kính, đường kính** (chip "Góc, R" trên thanh nhắc của Dim, như DIMANGULAR, DIMRADIUS, DIMDIAMETER của AutoCAD):
   - Không thêm nút trên thanh công cụ. Trong lệnh Dim có chip "Góc, R"; vào dim góc thì thanh nhắc có chip Thẳng, Góc, "R, Ø"; vào dim bán kính thì có Thẳng, Góc, R, Ø (nhớ R hay Ø dùng lần trước). Nút Dim vẫn sáng.
   - **Dim góc**, ba cách, tự nhận theo chỗ chạm đầu tiên:
@@ -224,7 +237,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - ~~Dim: mới có dim thẳng, chưa có dim góc, bán kính.~~ Đã xong (12/12/2026): dim góc, bán kính, đường kính, liên kết sống.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
@@ -247,7 +260,7 @@ Làm sau khi xong lộ trình lệnh ở trên. Nguồn: các lệnh của YQArc
 Nhận xét chung: ae nhanh không phải nhờ vẽ nét nhanh, mà nhờ **khỏi phải vẽ phần ghi chú lặp lại** (dim, trục, cao độ, diện tích, số thứ tự) và **khỏi phải tính** (chia bậc, cao độ, m²). SADCU đã có nền tốt: dim liên kết, ký hiệu cao độ và trục trong thư viện ký hiệu, Array, tường tự hatch, cửa tự khoét. Việc còn lại là cho các ký hiệu đó **tự đọc số từ bản vẽ**.
 
 **Thứ tự đề xuất:**
-1. **Dim nhanh cả dãy (kiểu QDIM, `ddQ`).** Bật lệnh rồi kéo một nét cắt ngang qua dãy tường, trục, cửa: ra luôn chuỗi dim tại mọi chỗ nét cắt qua cạnh, kèm dim tổng ở ngoài. Có nút chọn tầng: chi tiết (mép tường, cửa), trục, tổng; bật cả ba là ra ba hàng dim xếp đều như ảnh. Chân dim gắn vào điểm của hình nên tường đổi là dim chạy theo (dùng lại dim liên kết). Trên điện thoại, iPad chỉ một lần vuốt, giống Trim.
+1. ~~**Dim nhanh cả dãy (kiểu QDIM, `ddQ`).**~~ Đã xong (12/12/2026): chip "Dãy" trong lệnh Dim, xem mục Dim nhanh cả dãy ở trên. Bật lệnh rồi kéo một nét cắt ngang qua dãy tường, trục, cửa: ra luôn chuỗi dim tại mọi chỗ nét cắt qua cạnh, kèm dim tổng ở ngoài. Có nút chọn tầng: chi tiết (mép tường, cửa), trục, tổng; bật cả ba là ra ba hàng dim xếp đều như ảnh. Chân dim gắn vào điểm của hình nên tường đổi là dim chạy theo (dùng lại dim liên kết). Trên điện thoại, iPad chỉ một lần vuốt, giống Trim.
 2. **Cao độ tự đọc số.** Đặt mốc ±0.000 một lần (chạm điểm hoặc chạm một nét ngang). Ký hiệu cao độ đặt ở đâu thì tự ghi chênh Y so với mốc, đổi ra mét, có dấu +, -. Dời ký hiệu, kéo grip, Stretch nền thì số tự đổi. Ghi được nhiều ký hiệu một lượt bằng cách chạm liên tiếp lên các mặt sàn, mái, nền. Đây là đúng phần khung đỏ trong ảnh Nam gửi.
 3. **Lưới trục và số trục (`ax`, `DGRID`).** Gõ chuỗi khoảng cách như `4000,1600,3960,3650` cho phương ngang và một chuỗi cho phương dọc: ra trục nét chấm gạch, bóng tròn tự đánh A, B, C… và 1, 2, 3…, kèm một hàng dim trục. Kéo một trục thì dim trục chạy theo. Đổi chiều đánh (A từ trái hay từ phải) bằng một nút, vì ảnh mặt cắt đánh D, C, B, A từ trái.
 4. **Diện tích phòng (`MJ`, LISP ghi diện tích bằng field).** Gộp vào mục "Đo nhanh và diện tích" ở trên: chạm vào lòng phòng (vùng kín tạo bởi tường) là ra nhãn tên phòng và m², dùng ô `o-phong` có sẵn trong ký hiệu. Tường đổi thì m² tự tính lại. Chọn nhiều phòng thì hiện tổng m² để báo giá.
