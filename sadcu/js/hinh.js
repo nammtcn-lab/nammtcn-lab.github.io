@@ -42,7 +42,7 @@ export function arcMidPt(p, q, b) {
 export function inSweep(t, a0, a1, ccw) {
   if (!ccw) [a0, a1] = [a1, a0];
   const sw = normAng(a1 - a0), dt = normAng(t - a0);
-  return dt <= sw + 1e-9;
+  return dt <= sw + 1e-9 || dt >= TAU - 1e-9; // điểm ngay đầu cung (lệch số lẻ một chút về phía trước a0) vẫn tính là nằm trên cung
 }
 
 // ---------- hình chữ nhật (tham số) → đỉnh ----------
@@ -166,14 +166,15 @@ function lineLine(a, b, c, d, seg = true) {
 function lineCircle(a, b, c, R) {
   const d = sub(b, a), f = sub(a, c);
   const A = dot(d, d), B = 2 * dot(f, d), C = dot(f, f) - R * R;
-  let disc = B * B - 4 * A * C; if (disc < 0 || !A) return [];
+  let disc = B * B - 4 * A * C; if (disc < 0 && disc > -1e-12 * (B * B + Math.abs(4 * A * C))) disc = 0; // tiếp xúc: số lẻ làm âm chút xíu
+  if (disc < 0 || !A) return [];
   disc = Math.sqrt(disc);
   const out = [];
   for (const t of [(-B - disc) / (2 * A), (-B + disc) / (2 * A)]) if (t >= -1e-9 && t <= 1 + 1e-9) out.push(add(a, mul(d, t)));
   return out;
 }
 function circCirc(c1, r1, c2, r2) {
-  const d = dist(c1, c2); if (d < 1e-12 || d > r1 + r2 || d < Math.abs(r1 - r2)) return [];
+  const d = dist(c1, c2), e = 1e-9 * Math.max(1, r1, r2); if (d < 1e-12 || d > r1 + r2 + e || d < Math.abs(r1 - r2) - e) return [];
   const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
   const u = norm(sub(c2, c1)), m = add(c1, mul(u, a));
   return [add(m, mul(perp(u), h)), sub(m, mul(perp(u), h))];
