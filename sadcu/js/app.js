@@ -1469,6 +1469,16 @@ function trimPlan(e, x) {
   let bi = 0, bd = Infinity; for (let i = 0; i < N; i++) { const d = G.distSeg(x, S[i]); if (d < bd) { bd = d; bi = i; } }
   const n = P.pts.length, f = Math.min(1, Math.max(0, bPar(P.pts[bi], P.pts[(bi + 1) % n], P.pts[bi][2] || 0, G.nearestOnSeg(x, S[bi])))), u = bi + f;
   const cuts = trimCuts(e, P, S);
+  // polyline, rectang: phía nào không có chỗ giao thì lấy đỉnh của cạnh đang chạm làm biên, chỉ bỏ tới đó chứ không xoá cả nét
+  if ((e.t === 'pl' || e.t === 'rect') && N > 1) {
+    if (P.closed && cuts.length < 2) return { P, keep: [pathPiece(P, bi + 1, bi + N)], gone: pathPiece(P, bi, bi + 1) };
+    if (!P.closed) {
+      let lo = null, hi = null; for (const c of cuts) { if (c < u - 1e-9) lo = c; else if (c > u + 1e-9 && hi == null) hi = c; }
+      if (lo == null) lo = bi; if (hi == null) hi = bi + 1;
+      const keep = []; if (lo > 1e-9) keep.push(pathPiece(P, 0, lo)); if (hi < N - 1e-9) keep.push(pathPiece(P, hi, N));
+      return { P, keep, gone: pathPiece(P, lo, hi) };
+    }
+  }
   if (P.closed) {
     if (cuts.length < 2) return { P, keep: [], gone: pathPiece(P, 0, N) }; // không có gì cắt qua: xoá cả hình như Trim nhanh của AutoCAD
     let lo = null, hi = null; for (const c of cuts) { if (c < u - 1e-9) lo = c; else if (c > u + 1e-9 && hi == null) hi = c; }

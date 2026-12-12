@@ -75,7 +75,8 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Không cần chọn nét làm biên trước: mọi nét đang hiện (kể cả nét trong block) đều là biên cắt, như Trim nhanh của AutoCAD.
   - Vuốt ngón tay, bút hoặc kéo chuột qua đoạn thừa: nét nào bị đường vuốt cắt qua thì cắt luôn tới chỗ giao gần nhất hai bên. Vuốt một đường cắt được nhiều nét.
   - Bấm hay chạm vào đoạn thừa cũng cắt. Trên máy tính, rê chuột tới đâu đoạn sắp cắt hiện nét đứt đỏ tới đó.
-  - Nét không có gì cắt qua thì bị xoá cả nét.
+  - Line, circle, arc không có gì cắt qua thì bị xoá cả nét.
+  - Polyline, rectang: phía nào không có chỗ giao thì lấy đỉnh của cạnh đang chạm làm biên. Ví dụ chữ U treo dưới line, bấm cạnh đáy thì chỉ mất cạnh đáy, còn hai chân (Nam chốt 12/12). Rectang không có gì cắt qua, bấm một cạnh thì mất cạnh đó, còn lại polyline hở.
   - Đầu cung nằm đúng trên một nét khác (cung đã cắt trước đó) vẫn tính là chỗ giao. Hàm `inSweep` trong `hinh.js` cho lệch số lẻ ở cả hai đầu cung, đừng bỏ.
   - Cắt được line, polyline (cả cung, cả góc bo), rectang, circle, arc. Rectang bị cắt thành polyline hở, circle thành arc. Hình có hatch, hình đang khoá thì không cắt, có báo.
   - Cả một lượt vuốt là một bước hoàn tác.
