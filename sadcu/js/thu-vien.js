@@ -156,7 +156,7 @@ export function scaleEnt(n, kx, ky) {
   else if (o.t === 'rect') { o.o = S(o.o); o.w *= kx; o.h *= ky; o.r = (o.r || 0) * km; }
   else if (o.t === 'circle' || o.t === 'arc') { o.c = S(o.c); o.r *= km; }
   else if (o.t === 'text') { o.p = S(o.p); o.h *= km; if (o.ld) o.ld = o.ld.map(S); }
-  else if (o.t === 'dim') { o.p1 = S(o.p1); o.p2 = S(o.p2); o.q = S(o.q); }
+  else if (o.t === 'dim') { for (const k of ['p1', 'p2', 'p3', 'p4', 'c', 'q']) if (o[k]) o[k] = S(o[k]); if (o.r) o.r *= km; }
   return o;
 }
 let SRC = () => null; // app cấp: (k) => def trong bản vẽ hoặc thư viện "Của tôi"
