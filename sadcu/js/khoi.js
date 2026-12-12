@@ -87,6 +87,12 @@ function toEnts(mp, arcs, from) {
   return out;
 }
 
+// phần hình kín e nằm trong vòng ring (đa giác [[x,y]...]): trả về các vòng điểm (dùng cho hatch của bản trích chi tiết)
+export function clipRings(e, ring) {
+  if (!isClosed(e) || !PC()) return [];
+  try { return PC().intersection(poly(toRing(e)), [[...ring.map((p) => [p[0], p[1]]), [ring[0][0], ring[0][1]]]]).map((pg) => pg[0].slice(0, -1)); } catch { return []; }
+}
+
 // 2 hình có đè / chạm nhau không (gộp lại thành 1 khối)
 const memo = new WeakMap();
 export function canBool(a, b) {

@@ -305,7 +305,9 @@ export function transform(e, kind, o) {
       if (kind === 'rot') n.a = (n.a || 0) + o.t;
       if (kind === 'mir') { n.a = 2 * axis - (n.a || 0) + Math.PI; n.mx = (n.mx === -1 ? 1 : -1); }
       n.a = (((n.a || 0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); if (Math.abs(n.a - 2 * Math.PI) < 1e-9 || Math.abs(n.a) < 1e-9) n.a = 0;
-      if (kind === 'scale') { if (n.w) n.w *= o.k; if (n.d) n.d *= o.k; if (n.u) n.u *= o.k; if (n.th) n.th *= o.k; }
+      if (kind === 'scale') { if (n.w) n.w *= o.k; if (n.d) n.d *= o.k; if (n.u) n.u *= o.k; if (n.th) n.th *= o.k; 
+        if (n.ct && n.k === 'ct-khung') n.ct = { ...n.ct, w: n.ct.w * o.k, h: n.ct.h * o.k, b: [n.ct.b[0] * o.k, n.ct.b[1] * o.k] }; // khung callout: to nhỏ theo
+        if (n.ct && n.k === 'ct-xem') n.ct = { ...n.ct, f: n.ct.f * o.k }; } // bản trích chi tiết: scale là đổi tỷ lệ phóng
       break;
     case 'dim':
       for (const k of ['p1', 'p2', 'p3', 'p4', 'c', 'q']) if (n[k]) n[k] = P(n[k]);

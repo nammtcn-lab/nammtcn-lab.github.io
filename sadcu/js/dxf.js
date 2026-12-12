@@ -512,6 +512,7 @@ export function writeDxf(doc, opts = {}) {
     switch (e.t) {
       case 'line': ent('LINE', MS, L, 'AcDbLine', e); w(10, e.a[0]); w(20, e.a[1]); w(30, 0); w(11, e.b[0]); w(21, e.b[1]); w(31, 0); break;
       case 'pl': case 'rect': {
+        if (e.ho) { const hk = e.hatch || (e.fill === 'wall' ? 'ANSI31' : null); if (hk && e.cl) hatchOut(hk, e, shapeOf(e).pts, MS); break; } // ho: chỉ có hatch, không viền (hatch cắt theo khung bản trích chi tiết)
         const s = shapeOf(e);
         // tường bao phòng có đường nối ẩn: nét ghi thành các vòng riêng (vòng ngoài, vòng phòng) cho CAD khỏi thấy vết, hatch vẫn 1 vòng
         const rings = s.closed && twinIdx(s.pts).length ? splitRings(s.pts) : [s.pts];
