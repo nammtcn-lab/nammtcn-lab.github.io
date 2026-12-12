@@ -1,7 +1,7 @@
 // SADCU · đọc và ghi DXF.
 // Ghi ra DXF AutoCAD 2000 (AC1015) có handle đầy đủ để AutoCAD, SketchUp, coicad đều mở được.
 import { ACI } from './bang-ma.js';
-import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf } from './hinh.js';
+import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf, twinIdx, splitRings } from './hinh.js';
 import { PAT, hatchName, hatchScale } from './hatch.js';
 import { stUnpack } from './thang.js';
 
@@ -313,6 +313,12 @@ export function readDxf(txt) {
       if (h.hsA == null) continue; const t = plain.get(keyOf(h)); if (!t) continue;
       t.hatch = h.hatch; t.hsA = h.hsA; plain.delete(keyOf(h)); drop.add(h);
     }
+    // tường bao phòng SADCU lưu ra: hatch 1 vòng có đường nối ẩn, nét là các vòng riêng → ghép lại thành 1 hình như lúc vẽ
+    for (const h of out) {
+      if (h.hsA == null || h.t !== 'pl' || drop.has(h)) continue; const pts = h.v.map((q) => [q[0], q[1], q[2] || 0]); if (!twinIdx(pts).length) continue;
+      const ts = splitRings(pts).map((r) => plain.get(keyOf({ t: 'pl', cl: true, v: r }))); if (!ts.length || ts.some((t) => !t || drop.has(t))) continue;
+      ts[0].v = h.v; ts[0].hatch = h.hatch; ts[0].hsA = h.hsA; drop.add(h); for (const t of ts.slice(1)) drop.add(t);
+    }
     if (drop.size) { const keep = out.filter((e) => !drop.has(e)); out.length = 0; for (const e of keep) out.push(e); }
   }
   const lay = {};
@@ -507,8 +513,12 @@ export function writeDxf(doc, opts = {}) {
       case 'line': ent('LINE', MS, L, 'AcDbLine', e); w(10, e.a[0]); w(20, e.a[1]); w(30, 0); w(11, e.b[0]); w(21, e.b[1]); w(31, 0); break;
       case 'pl': case 'rect': {
         const s = shapeOf(e);
-        ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, s.pts.length); w(70, s.closed ? 1 : 0); w(43, 0);
-        for (const p of s.pts) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+        // tường bao phòng có đường nối ẩn: nét ghi thành các vòng riêng (vòng ngoài, vòng phòng) cho CAD khỏi thấy vết, hatch vẫn 1 vòng
+        const rings = s.closed && twinIdx(s.pts).length ? splitRings(s.pts) : [s.pts];
+        for (const R of rings) {
+          ent('LWPOLYLINE', MS, L, 'AcDbPolyline', e); w(90, R.length); w(70, s.closed ? 1 : 0); w(43, 0);
+          for (const p of R) { w(10, p[0]); w(20, p[1]); if (p[2]) w(42, p[2]); }
+        }
         const hk = e.hatch || (e.fill === 'wall' ? 'ANSI31' : null);
         if (hk && s.closed) hatchOut(hk, e, s.pts, MS);
         break;

@@ -102,7 +102,67 @@ export function segsOfVerts(pts, closed) {
     if (Math.abs(b) < 1e-9) s.push({ k: 'L', a: [p[0], p[1]], b: [q[0], q[1]] });
     else { const A = bulgeArc(p, q, b); s.push({ k: 'A', ...A, p: [p[0], p[1]], q: [q[0], q[1]] }); }
   }
+  if (closed && n > 3) for (const i of twinIdx(pts)) if (s[i] && s[i].k === 'L') s[i].tw = 1;
   return s;
+}
+// ---------- vòng kín có "đường nối ẩn" (tường bao quanh phòng: lỗ phòng ghép vào vòng ngoài bằng một khe rộng 0) ----------
+// cạnh i (đỉnh i → i+1) là cạnh đôi nếu vòng có cạnh j đi ngược đúng lại (cả 2 thẳng): không vẽ nét, hatch chẵn lẻ tự triệt
+const TWK = (p) => Math.round(p[0] * 100) + ',' + Math.round(p[1] * 100);
+export function twinIdx(pts) {
+  const n = pts.length, m = new Map(), out = [];
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; if (Math.abs(p[2] || 0) > 1e-9) continue; m.set(TWK(p) + '>' + TWK(q), i); }
+  if (m.size < 2) return out;
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; if (Math.abs(p[2] || 0) > 1e-9 || TWK(p) === TWK(q)) continue; if (m.has(TWK(q) + '>' + TWK(p))) out.push(i); }
+  return out;
+}
+// tách vòng có khe thành các vòng sạch (vòng ngoài + lỗ), bỏ cạnh đôi. pts: [[x,y,b]] → [[[x,y,b]...]...]
+export function splitRings(pts) {
+  const n = pts.length, tw = new Set(twinIdx(pts)); if (!tw.size) return [pts.map((p) => [p[0], p[1], p[2] || 0])];
+  const left = new Set(); for (let i = 0; i < n; i++) if (!tw.has(i)) left.add(i);
+  const from = new Map(); for (const i of left) { const k = TWK(pts[i]); if (!from.has(k)) from.set(k, []); from.get(k).push(i); }
+  const rings = [];
+  while (left.size) {
+    const i0 = left.values().next().value; const ring = []; let i = i0;
+    for (let g = 0; g <= n && i != null && left.has(i); g++) {
+      left.delete(i); ring.push([pts[i][0], pts[i][1], pts[i][2] || 0]);
+      const k = TWK(pts[(i + 1) % n]), c = (from.get(k) || []).filter((j) => left.has(j)); i = c.length ? c[0] : null;
+    }
+    if (ring.length >= 2) rings.push(ring);
+  }
+  return rings;
+}
+const ringA = (r) => { let A = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; A += a[0] * b[1] - b[0] * a[1]; } return A / 2; };
+// đảo chiều vòng có bulge
+const revRing = (r) => { const n = r.length; return r.map((_, j) => { const o = r[n - 1 - j], prev = r[(2 * n - 2 - j) % n]; return [o[0], o[1], -(prev[2] || 0)]; }); };
+const inRing = (p, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const segX = (a, b, c, d) => { // 2 đoạn cắt nhau thật (không tính chạm đầu mút)
+  const d1 = crs(sub(b, a), sub(c, a)), d2 = crs(sub(b, a), sub(d, a)), d3 = crs(sub(d, c), sub(a, c)), d4 = crs(sub(d, c), sub(b, c)), e = 1e-7;
+  return ((d1 > e && d2 < -e) || (d1 < -e && d2 > e)) && ((d3 > e && d4 < -e) || (d3 < -e && d4 > e));
+};
+// ghép các lỗ vào vòng ngoài bằng khe rộng 0 (đường nối ẩn) để thành 1 polyline kín, hatch đúng, không vết nét
+export function bridgeHoles(outer, holes) {
+  let M = outer.map((p) => [p[0], p[1], p[2] || 0]); const sgn = Math.sign(ringA(M)) || 1;
+  let H = holes.map((h) => { const r = h.map((p) => [p[0], p[1], p[2] || 0]); return Math.sign(ringA(r)) === sgn ? revRing(r) : r; });
+  while (H.length) {
+    let best = null;
+    const edges = (r) => r.map((p, i) => [p, r[(i + 1) % r.length]]);
+    const all = [...edges(M), ...H.flatMap(edges)];
+    const used = new Map(); for (const p of M) { const k = TWK(p); used.set(k, (used.get(k) || 0) + 1); }
+    for (let h = 0; h < H.length; h++) for (let j = 0; j < H[h].length; j++) for (let i = 0; i < M.length; i++) {
+      if (used.get(TWK(M[i])) > 1) continue; // đỉnh đã là đầu khe
+      const a = M[i], b = H[h][j], d = dist(a, b); if (best && d >= best.d) continue;
+      if (all.some(([c, e]) => segX(a, b, c, e))) continue;
+      const m = mid(a, b); if (!inRing(m, outer) || holes.some((r) => inRing(m, r))) { if (d > 1e-9) continue; }
+      best = { d, h, i, j };
+    }
+    if (!best) return null;
+    const { h, i, j } = best, R = H[h], k = R.length;
+    const rot = Array.from({ length: k }, (_, t) => R[(j + t) % k]);
+    const pre = M.slice(0, i), Mi = M[i];
+    M = [...pre, [Mi[0], Mi[1], 0], ...rot, [rot[0][0], rot[0][1], 0], [Mi[0], Mi[1], Mi[2] || 0], ...M.slice(i + 1)];
+    H.splice(h, 1);
+  }
+  return M;
 }
 export function shapeOf(e) { // trả về {pts:[[x,y,b]], closed} cho pl/rect
   if (e.t === 'rect') {
