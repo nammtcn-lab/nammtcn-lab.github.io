@@ -48,7 +48,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Xong thì chạm chỗ đặt hàng dim (rê chuột là thấy hàng dim chạy theo), hoặc bấm "Xong" để đặt đúng như xem trước. Xem trước tự đặt ra phía ngoài dãy, cách mép 1 khoảng hàng. Vuốt lại là đổi nét.
   - Ba hàng, xếp từ trong ra ngoài như mặt cắt Nam gửi, bật tắt bằng chip "Chi tiết", "Trục", "Tổng" (nhớ lần trước, phải bật ít nhất một hàng):
     - **Chi tiết:** mép tường (layer TUONG, tường hatch, layer tên có "tuong", "wall") và hai mép lỗ cửa, cửa sổ (không lấy cánh, cung mở). Nét vuốt không qua tường, cửa nào thì lấy mọi nét nó cắt qua.
-    - **Trục:** nét trục (layer NET-TRUC, tên có "truc", "axis", "grid"). Chưa có lưới trục thì lấy tâm tường (giữa hai mặt của cùng một tường dày 20–600). Hàng trùng hàng chi tiết thì bỏ.
+    - **Trục:** nét trục (layer NET-TRUC, tên có "truc", "axis", "grid"; bỏ qua bóng số của lưới trục). Chưa có lưới trục thì lấy tâm tường (giữa hai mặt của cùng một tường dày 20–600). Hàng trùng hàng chi tiết thì bỏ.
     - **Tổng:** một dim từ đầu tới cuối dãy. Chỉ có 2 điểm thì bỏ (trùng hàng chi tiết).
   - Chip "Cách 8mm" đổi khoảng cách hàng 6, 8, 10, 12 mm trên giấy (nhân tỷ lệ bản vẽ). Không bật bàn phím số cho khỏi che bản vẽ trên điện thoại.
   - Dim tạo ra là dim thẳng thường, theo cài đặt dim (đầu dim, số dim, chân dim cách vật). Chân dim đặt ở đầu cạnh tường gần hàng dim, tâm tường đặt ở trung điểm mép đầu tường, nên là dim liên kết: dời tường, kéo grip, Stretch thì dim chạy theo, số đổi. Cạnh xiên, cung thì chân dim nằm đúng chỗ cắt (không liên kết).
@@ -139,6 +139,28 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Mỗi lần chạm là một bước hoàn tác. Kết thúc: Xong, chuột phải, Space hoặc Esc (đang chọn "Mốc mới" thì Esc là bỏ mốc mới trước).
   - Lưu DXF: cote rã ra nét và chữ TEXT như các block thư viện khác (±0.000 ghi là `\U+00B1`), AutoCAD mở thấy đúng số. Mở lại DXF thì cote là nét, chữ thường, không còn tự đọc số.
   - Code ở `levelTool()`, `levelFollow()` (chạy trong `afterChange()`), `fmtLv()`, `parseLv()` trong `app.js`. Cote là block `k: 'cote'`; mốc có `lv: { m: 1, v }` (v là cao độ mốc, mét), cote tự đọc có `lv: { id }` (id mốc), cote gõ tay không có `lv`. Kiểu lưu ở `sadcu-cote`.
+- **Lưới trục và bóng số** (chip "Lưới trục" trên thanh nhắc của Dim, phím G; kiểu `ax` của YQArch, `DGRID` của LISP):
+  - Không thêm nút trên thanh công cụ. Nút Dim sáng khi đang làm lưới, trong lệnh có chip "Dim" để quay lại.
+  - Gõ chuỗi khoảng cách trục dọc rồi ↵ (ví dụ `4000,1600,3960,3650`), rồi chuỗi trục ngang rồi ↵. Một phương để trống thì ↵ luôn (hoặc chip "Bỏ qua"), lưới chỉ có một phương. Trên máy tính gõ `3600*3` (hay `3*3600`) là 3 nhịp 3600. Chip "Như lần trước" gõ lại chuỗi lần trước (lưu ở `sadcu-truc`).
+  - Hai cách, chọn bằng chip "Gõ khoảng" và "Theo khung" (nhớ cách dùng lần trước):
+    - **Gõ khoảng**: như trên.
+    - **Theo khung** (kiểu 5D Plus, Nam chốt 12/12/2026): kéo khung bao cả mô hình (hoặc chạm 2 góc). Trong khung có cột thì trục tự đặt vào tâm cột (chip "Theo tâm cột (N)", cột thẳng hàng lệch dưới 100 gộp một trục). Không có cột, hay gõ số trục (`5,4` là 5 trục dọc, 4 trục ngang; gõ `5` là 5 mỗi phương) thì chia đều từ mép khung này tới mép kia, làm tròn 10 ly; chưa gõ thì tự lấy khoảng 4 m một nhịp. Thấy xem trước ngay, bấm Xong, ↵ hoặc chạm bản vẽ là đặt. Đặt xong kéo bóng số để dời từng trục vào đúng chỗ. Không tự bật bàn phím số (chạm ô số để gõ).
+    - Cột là hình kín nhỏ (cạnh 100–1500, không dẹt quá 4 lần) nằm trong khung, có hatch hay tô đặc, hoặc layer, tên block có "cot", "cột", "col", "column". Bàn, ghế, cửa không tính.
+  - Xong thì rê ra thấy lưới xem trước, chạm chỗ đặt giao trục đầu tiên (1/A, góc dưới trái), có bắt điểm. Đặt xong về lệnh chọn. Kết thúc giữa chừng: chuột phải, Space hoặc Esc. Ctrl+Z khi đang dở là lùi một bước gõ.
+  - Trục dọc đánh 1, 2, 3 từ trái sang, trục ngang đánh A, B, C từ dưới lên (thứ tự tính theo chiều vẽ trục, nên xoay, dời cả lưới thì số giữ nguyên). Chữ bỏ I, O cho khỏi nhầm số 1, 0 (sau Z là AA, AB…). Chip "Đảo số", "Đảo chữ" đánh ngược chiều (mặt cắt đánh D, C, B, A từ trái). Chip "Đổi số, chữ" cho trục dọc đánh chữ, trục ngang đánh số.
+  - Chip "Bóng 2 đầu": bóng ở cả hai đầu trục; tắt đi thì chỉ có bóng ở đầu dưới (trục dọc) và đầu trái (trục ngang). Chip "Dim trục": hàng khoảng cách trục và hàng tổng (chỉ 2 trục thì bỏ hàng tổng), ở phía có bóng.
+  - Kích thước theo giấy, nhân tỷ lệ bản vẽ: bóng tròn đường kính 9mm, chữ 3,4mm; trục thò ra khỏi trục ngoài cùng 4 khoảng hàng (khoảng hàng 8mm), hàng dim trục ở 2 khoảng hàng, hàng tổng ở 3 khoảng hàng.
+  - Mỗi trục là một line thật, layer NET-TRUC, nét gạch dài gạch ngắn (`center`). Bóng số layer SO-TRUC. Nên Move, Copy, Offset, Xoá, Stretch, Mirror, Xoay dùng như thường:
+    - Kéo trục (grip, Move, Stretch) thì bóng chạy theo đầu trục, dim trục và dim tổng đổi số.
+    - Kéo bóng số là kéo trục theo phương vuông góc (bóng to dễ chạm hơn nét mảnh trên điện thoại).
+    - Offset hay Copy một trục là ra trục mới có bóng như trục bên cạnh; xoá trục thì bóng đi theo. Hai trường hợp đều tự đánh lại số và hàng dim trục tự dựng lại cho đủ nhịp.
+    - Copy cả lưới (cùng một khoảng dời) thì bản copy là lưới riêng, đánh số riêng.
+    - Xoá một dim trục thì để vậy, chỉ dựng lại hàng khi thêm, xoá, đổi thứ tự trục.
+  - Chọn trục hay bóng số của một lưới thì thanh nhắc có chip "Đảo số" (hoặc "Đảo chữ") và "Bóng 2 đầu" để đổi sau khi đã đặt.
+  - Kích đúp bóng số là gõ số riêng cho trục đó (1a, 2'…), các trục khác vẫn tự đánh số và không tính trục này. Xoá trắng là về tự đánh số. Copy trục có số riêng thì bản copy về tự đánh số.
+  - Dim nhanh cả dãy: hàng Trục lấy đúng các nét trục của lưới (chân dim ở đầu trục, nên kéo trục là dim chạy theo), bỏ qua vòng bóng số.
+  - Lưu DXF: trục ra LINE layer NET-TRUC kiểu nét SAD_CENTER; bóng số ra INSERT block `SAD_TRUC` (vòng tròn bán kính 1, chèn với tỷ lệ bằng bán kính bóng) có thuộc tính `SO_TRUC` mang số trục, AutoCAD kích đúp là sửa số. Dim trục là DIMENSION thường. Mở lại DXF thì trục là line, bóng là vòng tròn và chữ, không còn tự đánh số.
+  - Code ở `gridTool()`, `gridBuild()`, `gridMake()`, `gridCreate()`, `gridCols()` (tìm cột), `gridParse()`, `gridLead()` (chạy trước `dimFollow()`), `gridFollow()` (chạy sau), `gridSelChips()` trong `app.js`; bóng là ký hiệu `bong-truc` trong `ky-hieu.js`; ghi block ở `writeDxf()` (`opts.blocks`, hình `t: 'ins'`). Trục có `e.gr = { g, f: 'x' | 'y', c: 1 nếu đánh chữ, rv: 1 nếu đảo, s: số gõ tay }`, bóng có `e.gb = { id: id trục, e: 0 | 1 đầu a | b }`, dim trục có `e.gd = { g, f, r: 'tr' | 'tg', a, b: id 2 trục, o: chân dim lệch khỏi đường dim về phía lưới }` (chân dim do `gridFollow()` tính lại từ trục, không qua dim liên kết).
 - **Đo nhanh và diện tích** (chip "Đo, m²" trên thanh nhắc của Dim, phím K):
   - Không thêm nút trên thanh công cụ (điện thoại đã chật): lệnh Đo nằm chung nút Dim, nút Dim sáng khi đang đo. Trong lệnh Đo có chip "Dim" để quay lại vẽ dim.
   - Chạm 2 điểm (có bắt điểm), hoặc kéo một phát từ điểm này tới điểm kia: ra khoảng cách, kèm ngang, đứng, góc. Không để lại dim trên bản vẽ.
@@ -247,7 +269,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - ~~Dim: mới có dim thẳng, chưa có dim góc, bán kính.~~ Đã xong (12/12/2026): dim góc, bán kính, đường kính, liên kết sống.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số, lưới trục và bóng số (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
@@ -272,7 +294,7 @@ Nhận xét chung: ae nhanh không phải nhờ vẽ nét nhanh, mà nhờ **kh�
 **Thứ tự đề xuất:**
 1. ~~**Dim nhanh cả dãy (kiểu QDIM, `ddQ`).**~~ Đã xong (12/12/2026): chip "Dãy" trong lệnh Dim, xem mục Dim nhanh cả dãy ở trên. Bật lệnh rồi kéo một nét cắt ngang qua dãy tường, trục, cửa: ra luôn chuỗi dim tại mọi chỗ nét cắt qua cạnh, kèm dim tổng ở ngoài. Có nút chọn tầng: chi tiết (mép tường, cửa), trục, tổng; bật cả ba là ra ba hàng dim xếp đều như ảnh. Chân dim gắn vào điểm của hình nên tường đổi là dim chạy theo (dùng lại dim liên kết). Trên điện thoại, iPad chỉ một lần vuốt, giống Trim.
 2. ~~**Cao độ tự đọc số.**~~ Đã xong (12/12/2026): chip "Cao độ" trong lệnh Dim, xem mục Cao độ tự đọc số ở trên. Đặt mốc ±0.000 một lần (chạm điểm hoặc chạm một nét ngang). Ký hiệu cao độ đặt ở đâu thì tự ghi chênh Y so với mốc, đổi ra mét, có dấu +, -. Dời ký hiệu, kéo grip, Stretch nền thì số tự đổi. Ghi được nhiều ký hiệu một lượt bằng cách chạm liên tiếp lên các mặt sàn, mái, nền. Đây là đúng phần khung đỏ trong ảnh Nam gửi.
-3. **Lưới trục và số trục (`ax`, `DGRID`).** Gõ chuỗi khoảng cách như `4000,1600,3960,3650` cho phương ngang và một chuỗi cho phương dọc: ra trục nét chấm gạch, bóng tròn tự đánh A, B, C… và 1, 2, 3…, kèm một hàng dim trục. Kéo một trục thì dim trục chạy theo. Đổi chiều đánh (A từ trái hay từ phải) bằng một nút, vì ảnh mặt cắt đánh D, C, B, A từ trái.
+3. ~~**Lưới trục và số trục (`ax`, `DGRID`).**~~ Đã xong (12/12/2026): chip "Lưới trục" trong lệnh Dim, phím G, xem mục Lưới trục và bóng số ở trên. Gõ chuỗi khoảng cách như `4000,1600,3960,3650` cho phương ngang và một chuỗi cho phương dọc: ra trục nét chấm gạch, bóng tròn tự đánh A, B, C… và 1, 2, 3…, kèm một hàng dim trục. Kéo một trục thì dim trục chạy theo. Đổi chiều đánh (A từ trái hay từ phải) bằng một nút, vì ảnh mặt cắt đánh D, C, B, A từ trái.
 4. **Diện tích phòng (`MJ`, LISP ghi diện tích bằng field).** Gộp vào mục "Đo nhanh và diện tích" ở trên: chạm vào lòng phòng (vùng kín tạo bởi tường) là ra nhãn tên phòng và m², dùng ô `o-phong` có sẵn trong ký hiệu. Tường đổi thì m² tự tính lại. Chọn nhiều phòng thì hiện tổng m² để báo giá.
 5. **Cầu thang và tam cấp (`HJ`).** Gõ chênh cao (ví dụ 770) và bề rộng bậc (350): tự chia số bậc, cao bậc (ví dụ 4 bậc × 192,5), báo nếu bậc cao quá 180. Ra cả hai kiểu: mặt bằng (bậc, mũi tên lên, nét cắt) và mặt cắt (răng cưa bậc, có thể hatch). Thang 1 vế, 2 vế chữ U, chữ L để sau.
 6. **Gióng dựng mặt cắt, mặt đứng từ mặt bằng (`XLINE`).** Chọn mặt bằng, bấm "Gióng": từ mọi mép tường, cửa thả đường gióng thẳng xuống vùng vẽ mặt cắt; đường ngang theo các cao độ đã đặt (nền, sàn, đáy dầm, mái). Vẽ đè lên rồi Trim bằng một lần vuốt. Đường gióng nằm layer riêng, tắt một nút là ẩn.
