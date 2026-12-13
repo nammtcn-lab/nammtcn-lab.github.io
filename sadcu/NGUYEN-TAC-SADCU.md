@@ -37,6 +37,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 - Thanh lệnh khi chọn (Offset, Scale, Mảng, Rã…) cũng phải vừa một hàng trên máy 375 khi chọn một hình: nút rộng 37 trong `@media (max-width: 430px)`.
 - Chạm chỗ trống khi đang trong lệnh (dim…) thì thoát về lệnh chọn.
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
+- **Phím tắt khi bật Unikey, EVKey** (Nam báo 13/12/2026): bấm W một lần là ăn lệnh tường dù đang bật bộ gõ tiếng Việt, không đổi sang Ctrl+W (đó là phím đóng tab của trình duyệt). Code đọc phím vật lý (`ev.code`) khi bộ gõ giữ phím (`Process`, 229), đổi chữ có dấu về phím vừa bấm (ư → W, á → S, đ → D…; VNI đang gõ số thì á → 1), và hoãn Backspace 40ms để bỏ Backspace giả mà bộ gõ gửi trước chữ có dấu (khỏi xoá nhầm hình đang chọn). Thấy W ra ư một lần là app nhớ máy gõ Telex (`sadcu-telex`). Trong ô chữ, ô ghi chú vẫn gõ tiếng Việt bình thường. Code ở `vnKey()`, `codeKey()`, `hotKey()` trong `app.js`.
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
 - Kéo chọn từ trái sang phải: phải bao kín mới chọn.
 
