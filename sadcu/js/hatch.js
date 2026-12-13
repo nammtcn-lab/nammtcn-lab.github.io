@@ -5,7 +5,7 @@ export { PAT };
 // ---------- Sàn gỗ xương cá (Nam thêm 13/12/2026): ván L×W ghép xương cá, ván nằm chéo 45°, kích thước thật (mm) ----------
 // Lưới lặp trong hệ ván (ván ngang theo x): e1 = (W, W), e2 = (L, −L). Mỗi ô có 1 ván ngang [0,L]×[0,W] và 1 ván dọc [L,L+W]×[W−L,W].
 // Đường biên mọi ván = cạnh dưới + cạnh trái của từng ván (cạnh trên, phải trùng cạnh dưới, trái của ván kề).
-export const HB = { 'XC_604X94': [604, 94], 'XC_600X115': [600, 115], 'XC_753X116': [753, 116] };
+export const HB = { 'XC_604X94': [604, 94], 'XC_600X115': [600, 115], 'XC_753X116': [753, 116], 'XC_600X150': [600, 150], 'XC_600X208': [600, 208] }; // 600x150, 600x208 (xương cá đôi 2 ván 600x104): khớp map ảnh Nam gửi 13/12/2026
 const HB_EDGES = (L, W) => [[[0, 0], 0, L], [[0, 0], 1, W], [[L, W - L], 0, W], [[L, W - L], 1, L]]; // [gốc, 0 ngang / 1 dọc, dài]
 const rot45 = (v) => [(v[0] - v[1]) * Math.SQRT1_2, (v[0] + v[1]) * Math.SQRT1_2];
 const rotM45 = (v) => [(v[0] + v[1]) * Math.SQRT1_2, (v[1] - v[0]) * Math.SQRT1_2];
@@ -86,6 +86,17 @@ export function addMap(key, m) {
   REAL.add(key); return m;
 }
 const MAP_DEF = [
+  // ảnh thật Nam gửi 13/12/2026: cắt đúng một chu kỳ lặp, góc dưới trái là đỉnh ván / góc viên nên khe ảnh trùng nét hatch
+  ['XC_600X150_SOI', 'Xương cá sồi tự nhiên 600x150 (ảnh)', 'go', 'xc-600x150-soi', { base: 'XC_600X150', tw: 1697.0563, th: 1484.9242 }],
+  ['XC_DOI_SOI_TRANG', 'Xương cá đôi sồi trắng 2x600x104 (ảnh)', 'go', 'xc-doi-600x104-soi-trang', { base: 'XC_600X208', tw: 848.5281, th: 1764.9385 }],
+  ['DECK_300', 'Vỉ gỗ nhựa ngoài trời 300x300 (ảnh)', 'go', 'deck-go-nhua-300', { cell: [300, 300, 0], tw: 600, th: 600 }],
+  ['TERRAZZO_600', 'Terrazzo xám 600x600 (ảnh)', 'gach', 'terrazzo-xam-600', { cell: [600, 600, 0], tw: 600, th: 600 }],
+  ['TERRAZZO_600X1200', 'Terrazzo xám 600x1200 (ảnh)', 'gach', 'terrazzo-xam-600x1200', { cell: [600, 1200, 0], tw: 600, th: 1200 }],
+  ['GACH_TRANG_600', 'Gạch trắng 600x600 (ảnh)', 'gach', 'gach-trang-600', { cell: [600, 600, 0], tw: 2400, th: 2400 }],
+  ['GACH_TRANG_600X300', 'Gạch trắng 600x300 ron đen (ảnh)', 'gach', 'gach-trang-600x300', { cell: [600, 300, 0], tw: 600, th: 900 }],
+  ['GACH_DO_HA_LONG', 'Gạch đỏ Hạ Long 300x300 (ảnh)', 'gach', 'gach-do-ha-long-300', { cell: [300, 300, 0], tw: 900, th: 900 }],
+  ['KITKAT_TRANG', 'Kitkat trắng 75x300 (ảnh)', 'gach', 'kitkat-trang-75x300', { cell: [75, 300, 0], tw: 1050, th: 900 }],
+  ['KITKAT_XANH', 'Kitkat xanh rêu 60x300 (ảnh)', 'gach', 'kitkat-xanh-60x300', { cell: [60, 300, 0], tw: 480, th: 300 }],
   ['GO_SOI', 'Gỗ sồi sáng 1200x150', 'go', 'go-soi', { cell: [1200, 150, 1 / 3], tw: 2400, th: 900 }],
   ['GO_XAM', 'Gỗ xám 1500x180', 'go', 'go-xam', { cell: [1500, 180, 1 / 3], tw: 3000, th: 1080 }],
   ['GO_OC_CHO', 'Gỗ óc chó 1200x190', 'go', 'go-oc-cho', { cell: [1200, 190, 1 / 3], tw: 2400, th: 1140 }],
