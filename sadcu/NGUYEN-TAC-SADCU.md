@@ -52,6 +52,12 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 
 ## Từng lệnh
 
+- **Join (nối nét rời)** (Nam chốt 13/12/2026): chọn các line, arc, polyline hở chạm đầu nhau thì có nút Nối ngay trên hình (hàng nút trên, cạnh Nhóm, Copy), trên thanh lệnh khi chọn, và phím J. Nối thành một polyline liền, khép kín thì thành hình kín.
+  - Hở nhẹ vẫn nối (dưới khoảng 5px trên màn, tối đa 20 ly). Chồng một đoạn thẳng hàng cũng nối. Đoạn thẳng hàng liền nhau gộp thành một đoạn.
+  - Chọn một phần đường bao là đủ: tự kéo theo các nét cùng layer chạm đầu, đang hiện, không khoá. Chỗ rẽ nhánh (một đầu chạm từ 2 nét chưa chọn trở lên) thì dừng, không đoán.
+  - Khác Gộp: Gộp là union các hình kín, Join là nối nét hở. Hai nút không hiện cùng lúc (Gộp được thì ẩn Nối).
+  - Code ở `joinPlan()`, `joinTail()`, `joinClean()`, `doJoin()` trong `app.js`; nút vòng `data-r="join"`.
+
 - **Dim:**
   - Chạm hai điểm để đo.
   - Hoặc chạm hay kéo từ một cạnh ra thì đo hết cạnh đó.
