@@ -32,7 +32,11 @@ for (const [W, H] of GACH) {
   PAT[n + '_SL'] = [[0, 0, 0, 0, H], [90, 0, 0, -W / 2, H, H, -H]]; // so le: mỗi hàng lệch nửa viên
   GACH_K.push(n, n + '_SL');
 }
-const REAL = new Set([...Object.keys(HB), ...GACH_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
+// ván sàn gỗ (Nam thêm 13/12/2026): lát so le, mỗi hàng lệch 1/3 ván (lặp lại sau 3 hàng), cạnh dài nằm ngang
+export const SAN = [[1220, 167], [1291, 193], [1845, 188], [1380, 193], [1200, 191]];
+const SAN_K = [];
+for (const [W, H] of SAN) { const n = 'SAN_' + W + 'X' + H; PAT[n] = [[0, 0, 0, 0, H], [90, 0, 0, -W / 3, H, H, -2 * H]]; SAN_K.push(n); }
+const REAL = new Set([...Object.keys(HB), ...GACH_K, ...SAN_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
 // vẽ trên SADCU: dựng từng ván trong khung rồi cắt theo biên (nhanh hơn chạy hàng nghìn đường PAT)
 function hbLines(L, W, R, s) {
   L *= s; W *= s; const Rp = R.map(rotM45);
@@ -53,7 +57,7 @@ function hbLines(L, W, R, s) {
   }
   return out;
 }
-export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...GACH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
+export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...SAN_K, ...GACH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
 // ---------- Map ảnh vật liệu (Nam thêm 13/12/2026, kiểu mặt bằng màu 5D+): tô ảnh thật vào vùng, đúng kích thước thật ----------
 // Mỗi map là một mẫu hatch MAP_… (dùng chung chạm vùng, gốc lát, xoay ↑, tự canh, hướng lát, DXF) có thêm ảnh lặp liền mạch.
 // Ảnh tự sinh bằng anh/map/sinh-map.py (không lấy ảnh của ai). tw, th: ảnh phủ bao nhiêu mm thật. Ảnh khớp đúng với nét PAT:
@@ -200,6 +204,7 @@ function cellsOf(name, s) {
   }
   let W, H, f;
   if (M && M.cell) { W = M.cell[0] * s; H = M.cell[1] * s; f = M.cell[2] || 0; }
+  else if (/^SAN_\d+X\d+$/.test(name)) { const m = /^SAN_(\d+)X(\d+)$/.exec(name); W = +m[1] * s; H = +m[2] * s; f = 1 / 3; } // ván sàn so le 1/3
   else { const m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(name); if (!m) return null; W = +m[1] * s; H = +m[2] * s; f = m[3] ? 0.5 : 0; }
   const nf = f ? Math.round(1 / f) : 1, corners = []; for (let i = 0; i < nf; i++) corners.push([i * f * W, 0]);
   return { area: W * H, corners, // hàng j lệch j·f·W (so le nửa viên, 1/3 ván)
