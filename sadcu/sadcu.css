@@ -394,3 +394,15 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   .xopt { padding: 12px 12px 10px; gap: 8px; }
   .xopt .mbtn { bottom: -10px; }
 }
+
+/* nút Mở bản vẽ cạnh logo: viên thuốc nhỏ, để ae thấy ngay chỗ mở file người khác gửi */
+.top-l { gap: 8px; }
+.top-l .open-b { display: flex; align-items: center; gap: 5px; height: 40px; min-width: 0; padding: 0 14px 0 11px; border-radius: 999px; background: #e4e6ea; color: #3b4652; font-size: 14px; font-weight: 600; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
+.top-l .open-b:hover { background: #dcdfe4; }
+.top-l .open-b svg { width: 20px; height: 20px; }
+#pMo { width: 270px; }
+#pMo .small { margin-top: 6px; }
+.lk-tip { margin: 0 2px 2px !important; }
+#linkM .mcard { width: min(420px, 100%); }
+#linkM input { width: 100%; }
+@media (pointer: fine) and (min-width: 1024px) { .top-l .open-b { height: 36px; } }
