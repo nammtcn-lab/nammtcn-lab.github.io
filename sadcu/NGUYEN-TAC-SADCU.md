@@ -117,6 +117,8 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - **Ô tường khoét sẵn:** rê cửa, cửa sổ vào giữa 2 đầu tường (2 khối tường rời, mặt đầu là cạnh dài 50–400 song song, quay vào nhau, giữa trống, chưa có cửa) là tự nhận ô, lấy bề dày tường, đúng hướng tường, có nhãn xem trước:
     - **Luật cỡ cửa trong ô** (Nam chốt lại 13/12/2026 sau vẽ thử mặt bằng, issue 149: cửa phòng Làm việc giãn thành 2440, cửa WC 900 khoét lố ô 770):
       - Chọn cỡ trước khi thả: chip "Cỡ tự" và các cỡ (cửa 1 cánh 700/800/900/1000, cửa 2 cánh 1200/1400/1600/1800, cửa sổ 800–1600), nhớ theo món (`sadcu-cocua`). Dòng nhắc cửa 1 cánh ghi "Cửa WC thường 700–800". Đặt ngoài tường cũng theo cỡ đã chọn.
+      - **Không giới hạn dài** (Nam chốt 13/12/2026, issue 149: cửa sổ chỉ tới 1600, ô 1810 còn hở 210): chip "Kín ô" (mọi cửa) là cửa chạy kín ô bất kể rộng hẹp; cửa sổ, cửa xếp, lan can để "Cỡ tự" cũng chạy kín ô. Chip cửa sổ có thêm 1800/2000/2400. Kéo nút rộng không có giới hạn trên.
+      - Ô rộng hơn cửa: xét "gần giữa ô" trước "gần đầu ô" (ô 1810, cửa 1600 rê vào giữa là vào giữa).
       - Ô chênh với cửa trong ±150 (`GAP_FIT`): cửa co giãn vừa khít ô, đặt giữa ô (nhãn "Vừa ô 770").
       - Ô rộng hơn cửa quá 150 (ô 2440, cửa 900): giữ cỡ cửa, không giãn. Con trỏ gần đầu ô thì cửa áp sát mặt tường đầu đó, gần giữa thì vào giữa, còn lại theo con trỏ; phần ô còn lại để hở (nhãn "Cửa 900 trong ô 2440, hở 1540").
       - Ô hẹp hơn cửa quá 150: "Cỡ tự" thì cửa co vừa ô, không khoét thêm tường (cửa WC 900 vào ô 770 ra 770). Đã chọn cỡ bằng chip (chọn 1000 cho ô phá 730) thì giữ cỡ, một đầu áp vào mặt đầu tường gần con trỏ, tự khoét thêm tường bên kia (nhãn "Giữ 1000, khoét thêm 270").
