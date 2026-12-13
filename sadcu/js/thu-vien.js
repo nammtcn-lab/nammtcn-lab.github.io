@@ -142,10 +142,20 @@ for (const it of Rn) if (it.nhom === 'Người' && !ITEM[it.id]) ITEM[it.id] = {
 for (const it of TBT) if (it.cat === 'Người' && !ITEM[it.k]) ITEM[it.k] = { k: it.k, name: it.name, w: it.w, d: it.d, ann: false, cat: 'Người' };
 ITEM['hoa-gio'] = { k: 'hoa-gio', name: 'Hoa gió', w: 0, d: 0, ann: true, cat: 'Ký hiệu' }; // bỏ khỏi thư viện, vẫn giữ để bản vẽ cũ hiện đúng
 
+// ngạch cửa đi (Nam thêm 13/12/2026): e.ng = 1 thì có hình chữ nhật trong lòng tường ở ô cửa (rộng w, dày tường tk),
+// ngắt sàn trong và ngoài phòng. Vật liệu (hatch, map ảnh) gán khi cần: e.ngh mẫu, e.ngs to nhỏ, e.ngo gốc lát, e.nga góc mẫu (toạ độ của cửa)
+export function ngachLocal(e) {
+  if (!e || !e.ng || !e.tk || !e.w) return null;
+  const r = { t: 'rect', o: [-e.w / 2, -e.tk], w: e.w, h: e.tk, a: 0, k: 0, r: 0, ngach: 1, L: e.L };
+  if (e.ci != null) r.ci = e.ci; if (e.tc != null) r.tc = e.tc;
+  if (e.ngh) { r.hatch = e.ngh; if (e.ngs && e.ngs !== 1) r.hs = e.ngs; r.po = e.ngo || [-e.w / 2, -e.tk]; if (e.nga) r.pa = e.nga; }
+  return r;
+}
 // hình con đã đặt vào toạ độ thật (gốc p, xoay a, lật mx)
 export function blkKids(e) {
   const f = geoOf(e.k); if (!f) return [];
   let list = f(e.w, e.d, e);
+  { const n = ngachLocal(e); if (n) list = [n, ...list]; } // ngạch cửa nằm dưới khuôn, cánh
   if (e.mx === -1) list = list.map((n) => transform(n, 'mir', { a: [0, 0], b: [0, 1] }));
   if (e.a) list = list.map((n) => transform(n, 'rot', { c: [0, 0], t: e.a }));
   return list.map((n) => transform(n, 'move', { d: e.p }));
