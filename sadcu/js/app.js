@@ -269,6 +269,16 @@ function radGeo(d) {
   return { lines, solids, dots, ticks, arcs, text, d1: P, d2: dia ? Q : P, val: dia ? 2 * r : r };
 }
 function dimGeo(d) { return d.k === 'ang' ? angGeo(d) : d.k === 'rad' || d.k === 'dia' ? radGeo(d) : linGeo(d); }
+// luật dim EasyPlan (QUY-TAC-DIM.md, Nam chốt): số luôn nằm phía xa vật (dim trái, trên như CAD; dim phải số ra bên phải nét, dim dưới số xuống dưới nét).
+// Phía xa vật = phía đường dim so với chân dim; đường dim đi qua chân (dim lòng phòng) thì để mặc định
+function dimTextOut(d) {
+  if (!d || d.k || !d.p1 || !d.p2 || !d.q) return d;
+  const n = perp(dir(d.an || 0)), side = dot(d.q, n) - (dot(d.p1, n) + dot(d.p2, n)) / 2;
+  delete d.ts; if (Math.abs(side) < 1e-6) return d;
+  const g = linGeo(d), up = sub(sub(g.text.p, mid(g.d1, g.d2)), d.to ? mul(dir(d.an || 0), d.to) : [0, 0]);
+  if (dot(up, n) * side < 0) d.ts = -1;
+  return d;
+}
 function linGeo(d) {
   const S = d.sc || SET.sc;
   const u = dir(d.an || 0), n = perp(u);
@@ -302,6 +312,7 @@ function linGeo(d) {
     a = G.normAng(a); if (a > Math.PI / 2 + 1e-6 && a <= 3 * Math.PI / 2 + 1e-6) a -= Math.PI;
     up = mul(perp(dir(a)), gap + h / 2);
   }
+  if (d.ts === -1) up = mul(up, -1); // ts = -1: số sang phía bên kia đường dim (luật EasyPlan: số luôn về phía xa tường)
   const tp = add(add(mid(d1, d2), up), d.to ? mul(u, d.to) : [0, 0]); // to: số dịch dọc đường dim (đoạn ngắn không đủ chỗ, dim nhanh tự dịch ra cho khỏi đè)
   return { lines, solids, dots, ticks, arcs: [], text: { p: tp, h, a, s }, d1, d2, val };
 }
@@ -1405,7 +1416,7 @@ function gripApply(st, final) {
     lab = (cc) => { const s2 = toS(q); label(cc, s2[0] + 40, s2[1] - 28, fmtNum(Math.abs(dot(sub(n.p2, n.p1), u))), { bg: 'rgba(192,38,211,.92)' }); };
   }
   else if (k === 'dm-q' && o.k) { n.q = p; lab = (cc) => { const s = toS(p); label(cc, s[0] + 50, s[1] - 26, info(n).g.text.s, { bg: 'rgba(192,38,211,.92)' }); }; } // dim góc: kéo qua góc khác là đo góc đó
-  else if (k === 'dm-q') { const r = dimOffsetSnap(o, p); n.q = r.q; lab = (cc) => { dimGuide(cc, n); const s = toS(n.q); label(cc, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); }; }
+  else if (k === 'dm-q') { const r = dimOffsetSnap(o, p); n.q = r.q; dimTextOut(n); /* kéo đường dim sang phía kia: số vẫn về phía xa vật */ lab = (cc) => { dimGuide(cc, n); const s = toS(n.q); label(cc, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); }; }
   if (!lab && (k === 'ln-a' || k === 'ln-b' || k === 'ln-m')) lab = (cc) => ghostDim(cc, n.a, n.b, 1);
   if (!lab && k === 'pl-v') lab = (cc) => { const L = n.v.length; const i = g.i; if (i > 0 || n.cl) ghostDim(cc, n.v[(i - 1 + L) % L], n.v[i], 1); if (i < L - 1 || n.cl) ghostDim(cc, n.v[i], n.v[(i + 1) % L], 1); };
   st.prev = n; st.lab = lab; cache.delete(n);
@@ -3342,7 +3353,7 @@ function dimTool() {
     if (Math.min(da, db) < Math.min(Math.max(L * 0.3, tolPx() * 1.2), tolPx() * 3)) return { end: da < db ? seg[0] : seg[1] };
     return { seg };
   };
-  const mkDim = (q) => { const an = autoAn(p1, p2, q); const d = { t: 'dim', p1, p2, q, an, sc: SET.sc }; const r = dimOffsetSnap(d, q); d.q = r.q; return { d, r }; };
+  const mkDim = (q) => { const an = autoAn(p1, p2, q); const d = { t: 'dim', p1, p2, q, an, sc: SET.sc }; const r = dimOffsetSnap(d, q); d.q = r.q; dimTextOut(d); return { d, r }; };
   const T = {
     btn: 'dim', num: true, endKeys: true, idle: () => !p1 && !last, // endKeys: chuột phải / Space / Esc là thoát hẳn lệnh như AutoCAD kpLab: () => p2 ? 'Cách vật (mm)' : 'Dài (mm)',
     get base() { return p2 ? null : p1; },
@@ -3385,7 +3396,7 @@ function dimTool() {
         let s0 = snapAt(sp);
         if (!realSnap(s0)) { const h = edgeOrEnd(sp); if (h && h.end) s0 = { p: h.end, k: 'end' }; }
         if (!realSnap(s0)) { last = null; setTool('sel'); return; } // chạm chỗ trống: kết thúc dim, về chọn
-        const p = s0.p; const d = { t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc };
+        const p = s0.p; const d = dimTextOut({ t: 'dim', p1: last.p2, p2: p, q: last.q, an: last.an, sc: SET.sc });
         if (Math.abs(dot(sub(p, last.p2), dir(last.an))) < 1e-6) { last = null; p1 = p; refreshPrompt(); redraw(); return; } // điểm không nối tiếp được theo hướng cũ: bắt đầu dim mới từ điểm này
         snapshot(); addEnt(d, 'dim'); afterChange(); last = d; refreshPrompt(); return;
       }
@@ -3425,12 +3436,12 @@ function dimTool() {
     number(str) {
       if (!p1 && !DL.lp) { // gõ toạ độ điểm đầu x,y (Nam báo issue 149: gõ 2015,8300 không ăn); đang nối tiếp thì là điểm tiếp
         const w = parseVec(str); if (!w || !w.abs || !hasSep(String(str).replace(/^@/, ''))) return false;
-        if (last) { const d = { t: 'dim', p1: last.p2, p2: w.abs, q: last.q, an: last.an, sc: SET.sc }; if (Math.abs(dot(sub(w.abs, last.p2), dir(last.an))) < 1e-6) { last = null; p1 = w.abs; } else { snapshot(); addEnt(d, 'dim'); afterChange(); last = d; } refreshPrompt(); redraw(); return true; }
+        if (last) { const d = dimTextOut({ t: 'dim', p1: last.p2, p2: w.abs, q: last.q, an: last.an, sc: SET.sc }); if (Math.abs(dot(sub(w.abs, last.p2), dir(last.an))) < 1e-6) { last = null; p1 = w.abs; } else { snapshot(); addEnt(d, 'dim'); afterChange(); last = d; } refreshPrompt(); redraw(); return true; }
         p1 = w.abs; refreshPrompt(); redraw(); return true;
       }
       if (p1 && !p2 && hasSep(String(str).replace(/^@/, ''))) { const w = parseVec(String(str).replace(/^@/, '')); if (!w || !w.abs) return false; p2 = add(p1, w.abs); if (dist(p1, p2) < 1e-6) p2 = null; refreshPrompt(); redraw(); return true; } // điểm thứ hai: @dx,dy (hoặc dx,dy) tính từ điểm đầu
       const v = Number(str); if (!isFinite(v)) return false;
-      if (p1 && p2 && cur) { const an = autoAn(p1, p2, cur); const u = dir(an), n = perp(u); const sgn = Math.sign(dot(sub(cur, p1), n)) || 1; const ref = sgn * dot(sub(p1, p2), n) > 0 ? p1 : p2; T.place({ t: 'dim', p1, p2, q: add(ref, mul(n, sgn * v)), an, sc: SET.sc }); return true; }
+      if (p1 && p2 && cur) { const an = autoAn(p1, p2, cur); const u = dir(an), n = perp(u); const sgn = Math.sign(dot(sub(cur, p1), n)) || 1; const ref = sgn * dot(sub(p1, p2), n) > 0 ? p1 : p2; T.place(dimTextOut({ t: 'dim', p1, p2, q: add(ref, mul(n, sgn * v)), an, sc: SET.sc })); return true; }
       if (p1 && !p2 && cur) { p2 = add(p1, mul(norm(sub(cur, p1)), v)); refreshPrompt(); redraw(); return true; }
       return false;
     },
@@ -3450,7 +3461,7 @@ function dimTool() {
 }
 // ---------- dim nhanh cả dãy (kiểu QDIM, ddQ của YQArch): vuốt một nét cắt qua dãy tường, cửa là ra các hàng dim ----------
 // hàng chi tiết (mép tường, lỗ cửa), hàng trục (nét trục, không có thì lấy tâm tường), hàng tổng. Chân dim đặt ở đầu mút, trung điểm của hình để dim liên kết chạy theo
-const QD = Object.assign({ ct: true, tr: true, tg: true, gap: 8, tp: false }, JSON.parse(LS.getItem('sadcu-qdim') || '{}'));
+const QD = Object.assign({ ct: true, tr: true, tg: true, gap: 10, tp: false }, JSON.parse(LS.getItem('sadcu-qdim') || '{}'));
 // luật dim của EasyPlan (QUY-TAC-DIM.md, Nam chốt 12/12/2026), quy ra mm trên giấy ở 1/50: hàng sau xa thêm 280 (5.6mm), dim trong phòng cách nét tường 200 (4mm), chân 50 (1mm)
 const QD_ROW = 5.6, QD_IN = 4, QD_INX = 1;
 const saveQD = () => LS.setItem('sadcu-qdim', JSON.stringify(QD));
@@ -3543,7 +3554,8 @@ function qdimMake(H, pos, s) {
       const p1 = r.pts[j - 1], p2 = r.pts[j]; if (dot(sub(p2, p1), u) < 0.5) continue;
       const d = { t: 'dim', p1: [p1[0], p1[1]], p2: [p2[0], p2[1]], q: add(mul(n, off), mul(u, dot(p1, u))), an, sc: SET.sc };
       if (xl) d.xl = xl;
-      row.push(d);
+      else { const x = s * off - edge - 2 * SET.sc; if (x > 0) d.xl = x; } // chân dim cách mặt ngoài tường 100 (ở 1/50), mọi hàng cắt đều
+      dimTextOut(d); row.push(d);
     }
     qdimFit(row, u); dims.push(...row);
   });
