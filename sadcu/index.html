@@ -144,6 +144,7 @@
 <div class="pop" id="pMenu" hidden>
   <button data-act="new"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M12 11v6M9 14h6"/></svg>Bản vẽ mới</button>
   <button data-act="open"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>Mở file DWG, DXF</button>
+  <button data-act="link"><svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>Mở bản vẽ từ link</button>
   <button data-act="dxf"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>Lưu DXF (cả bản vẽ hay một vùng)</button>
   <button data-act="png"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>Xuất ảnh, PDF (chọn vùng, xem trước)</button>
   <button data-act="khung"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M12 14.5h8.5M12 14.5v4M16 14.5v4"/></svg>Sửa khung tên</button>
@@ -151,6 +152,16 @@
   <button data-act="donate" class="dn"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Đô nết động viên tác giả</button>
   <a href="../app/index.html"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>App khác của Nam</a>
   <p class="ver">sadcu · bản thử 0.1 · hocnghenoithat.vn</p>
+</div>
+
+<!-- Dán link bản vẽ -->
+<div class="modal" id="linkM" hidden role="dialog" aria-modal="true" aria-label="Mở bản vẽ từ link">
+  <div class="mcard">
+    <h3>Mở bản vẽ từ link</h3>
+    <label>Link file DWG, DXF<input id="linkU" type="url" inputmode="url" autocomplete="off" placeholder="Dán link Dropbox, OneDrive, link tải thẳng…"></label>
+    <p class="small muted lk-tip">Link phải để chế độ ai có link cũng xem được. Bấm "Chép link sadcu" để gửi ae: ai bấm vào là sadcu mở thẳng bản vẽ đó, máy tính, điện thoại, iPad đều được.</p>
+    <div class="mbtn"><button id="linkCopy" type="button">Chép link sadcu</button><button id="linkGo" class="pri" type="button">Mở</button></div>
+  </div>
 </div>
 
 <!-- Bảng tỷ lệ -->

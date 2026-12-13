@@ -460,6 +460,13 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Lưu vẫn ra DXF, không ghi DWG.
   - Sức máy: file DWG vài MB mở trong 1, 2 giây trên mọi máy. File thử DT (2).dwg 50 MB (763 nghìn nét) mở mất khoảng 10 giây trên máy tính, cần khoảng 1,5 GB bộ nhớ nên điện thoại gần như chắc chắn không mở nổi, iPad đời mới thì tuỳ máy. Bản vẽ trên 200 nghìn nét thì báo máy yếu sẽ giật, và máy không tự lưu được (nhắc Lưu DXF). iPhone, iPad, Android bỏ bộ lọc đuôi file để file .dwg không bị làm mờ.
   - Code ở `openFile()`, `openDwg()`, `loadRead()`, `fitCore()` trong `app.js`; `decodeDxf()`, `hatchLoops()` trong `dxf.js`. `readDxf()` đọc lần lượt từng cặp mã, không tách cả file ra mảng.
+- **Mở bản vẽ người khác gửi, mở từ link** (Nam yêu cầu 13/12/2026):
+  - Không có nút Mở riêng (Nam chốt 13/12/2026: "cứ vào logo"). Menu logo có "Mở file DWG, DXF" và "Mở bản vẽ từ link". Kéo thả file vào cửa sổ cũng mở.
+  - Dán link: Dropbox (đổi sang `dl.dropboxusercontent.com` mới tải được), OneDrive (qua `api.onedrive.com/v1.0/shares/u!…`), GitHub (blob → raw), link tải thẳng có CORS. Google Drive cần khoá API (`DRIVE_KEY` trong `app.js`); chưa có khoá thì báo ae tải file về máy. Trang không cho tải thẳng thì báo tải về máy. Tải từng khúc, báo số MB.
+  - Nút "Chép link sadcu" ra `sadcu/?mo=<link file>`: ai bấm là sadcu mở thẳng bản vẽ đó (máy tính, điện thoại, iPad). Mở xong bỏ `?mo` khỏi thanh địa chỉ để tải lại trang không đè bản đang sửa.
+  - Android (đã thêm sadcu ra màn hình chính): Zalo, Gmail bấm Chia sẻ → sadcu. `share_target` trong `manifest.webmanifest` POST tới `?chia-se`; `sw.js` giữ file trong cache `share-sadcu` (tên không bắt đầu bằng `sadcu` để khỏi bị xoá khi đổi bản), app mở rồi xoá. iPhone, iPad chưa có chia sẻ vào web app: Lưu vào Tệp rồi Mở file DWG, DXF.
+  - Máy tính cài sadcu bằng Chrome, Edge: `file_handlers` cho .dwg, .dxf, mở bằng sadcu qua `launchQueue`.
+  - Code ở `linkSrc()`, `openLink()`, `openLinkBox()`, `openOnLaunch()`, `menuAct()` trong `app.js`.
 - **Xoay 90° bằng phím ↑** (Nam chốt 12/12/2026):
   - Máy tính: đang chọn một hay nhiều hình thì bấm ↑ là xoay 90° ngược kim đồng hồ, bấm nữa là thêm 90°. Mỗi lần bấm là một bước hoàn tác. Giữ phím không xoay liên tục.
   - Tâm quay mặc định là tâm khung bao vùng chọn (bấm 4 lần về đúng chỗ cũ). Chip "Điểm quay" trên thanh nhắc: chạm một điểm (có bắt điểm) làm tâm quay, hiện dấu hồng; giữ tới khi đổi vùng chọn, chip "Điểm quay ✕" là về tâm. Esc khi đang chọn điểm là thôi.

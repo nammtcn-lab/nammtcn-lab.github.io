@@ -7900,16 +7900,18 @@ function renderSet() {
 function applyBg() { document.documentElement.dataset.barb = SET.barb || 'auto'; if (document.documentElement.dataset.tbo !== (SET.tbo || 'auto')) { document.documentElement.dataset.tbo = SET.tbo || 'auto'; placeTools(); } if (POS.barB && !$('barB').hidden) requestAnimationFrame(() => placeBar($('barB'), POS.barB[0], POS.barB[1])); document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
 
 // menu tệp
-$('pMenu').addEventListener('click', (ev) => {
+function menuAct(ev) {
   const b = ev.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; closePops();
-  if ((a === 'new' || a === 'open' || a === 'dxf' || a === 'png') && beBusy()) return;
+  if ((a === 'new' || a === 'open' || a === 'link' || a === 'dxf' || a === 'png') && beBusy()) return;
+  if (a === 'link') openLinkBox();
   if (a === 'new') { const had = doc.ents.length; snapshot(); doc = { ents: [], layers: DEF_LAYERS() }; sel.clear(); cache = new WeakMap(); afterChange(); fit(); if (had) toast('Đã sang bản mới, bấm Hoàn tác nếu nhầm'); }
   if (a === 'open') $('file').click();
   if (a === 'dxf') xOpen('dxf');
   if (a === 'png') xOpen(XO.fmt === 'dxf' ? 'png' : null);
   if (a === 'khung') openKhung();
   if (a === 'donate') openDonate();
-});
+}
+$('pMenu').addEventListener('click', menuAct);
 // iPhone, iPad, Android làm mờ file .dwg nếu lọc theo đuôi → bỏ bộ lọc (như coicad)
 if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('file').removeAttribute('accept');
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) openFile(f); };
@@ -7974,6 +7976,88 @@ function loadRead(f, r, sec) {
 // kéo thả file
 addEventListener('dragover', (ev) => ev.preventDefault());
 addEventListener('drop', (ev) => { ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (f) openFile(f); });
+
+// ---------- mở bản vẽ từ link (Dropbox, OneDrive, GitHub, link tải thẳng) ----------
+// Link sadcu dạng sadcu/?mo=<link file> gửi cho ae: bấm vào là mở thẳng bản vẽ ở máy nào cũng được.
+const DRIVE_KEY = ''; // khoá API Google (chỉ đọc file công khai, giới hạn theo tên miền). Chưa có thì link Google Drive báo tải về máy.
+function linkSrc(raw) {
+  let u; try { u = new URL(raw.trim()); } catch { return { err: 'Link chưa đúng, ae chép lại nguyên link nhé' }; }
+  if (!/^https?:$/.test(u.protocol)) return { err: 'Link chưa đúng, ae chép lại nguyên link nhé' };
+  const h = u.hostname.replace(/^www\./, '');
+  // Dropbox: trang dropbox.com không cho app tải, đổi sang dl.dropboxusercontent.com (giữ rlkey)
+  if (h === 'dropbox.com' || h.endsWith('.dropbox.com')) { u.hostname = 'dl.dropboxusercontent.com'; u.searchParams.delete('dl'); u.searchParams.delete('raw'); u.searchParams.delete('st'); return { url: u.href }; }
+  // Google Drive: file/d/<id>/view, open?id=, uc?id=
+  if (h === 'drive.google.com' || h === 'drive.usercontent.google.com' || h === 'docs.google.com') {
+    const id = (u.pathname.match(/\/d\/([\w-]{10,})/) || [])[1] || u.searchParams.get('id');
+    if (!id) return { err: 'Link Google Drive này là thư mục, ae mở thư mục rồi chép link của đúng file DWG, DXF nhé' };
+    if (!DRIVE_KEY) return { err: 'Link Google Drive chưa mở thẳng được trong sadcu. Ae tải file về máy rồi bấm logo, Mở file DWG, DXF nhé', drive: 1 };
+    return { url: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${DRIVE_KEY}` };
+  }
+  // OneDrive: link chia sẻ → API shares (u! + base64url)
+  if (h === '1drv.ms' || h.endsWith('onedrive.live.com') || /sharepoint\.com$/.test(h)) {
+    const b = btoa(unescape(encodeURIComponent(u.href))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+    return { url: `https://api.onedrive.com/v1.0/shares/u!${b}/root/content` };
+  }
+  // GitHub: trang blob → raw
+  if (h === 'github.com' && /\/blob\//.test(u.pathname)) return { url: 'https://raw.githubusercontent.com' + u.pathname.replace('/blob/', '/') };
+  return { url: u.href };
+}
+function linkName(raw) {
+  try { const u = new URL(raw); const n = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() || ''); if (/\.(dwg|dxf)$/i.test(n)) return n; } catch { /* bỏ qua */ }
+  return 'bản vẽ từ link';
+}
+function linkShare(raw) { return location.origin + location.pathname + '?mo=' + encodeURIComponent(raw.trim()); }
+async function openLink(raw) {
+  if (beBusy()) return false;
+  if (dwgWorker) { toast('Đang đọc file DWG, chờ chút nhé'); return false; }
+  const src = linkSrc(raw); if (src.err) { toast(src.err); return false; }
+  busyToast('Đang tải bản vẽ từ link…');
+  let res;
+  try { res = await fetch(src.url, { mode: 'cors', redirect: 'follow' }); }
+  catch (e) { console.error(e); toast('Trang chứa file không cho tải thẳng (hoặc mất mạng). Ae tải file về máy rồi bấm logo, Mở file DWG, DXF nhé'); return false; }
+  if (!res.ok) { toast(res.status === 404 || res.status === 403 || res.status === 401 ? 'Không tải được: link chưa để chế độ ai có link cũng xem, hoặc file đã bị xoá' : 'Không tải được bản vẽ (lỗi ' + res.status + ')'); return false; }
+  // tải từng khúc để báo số MB, file DWG nặng đỡ sốt ruột
+  const tot = +res.headers.get('content-length') || 0, parts = []; let got = 0, last = 0;
+  if (res.body && res.body.getReader) {
+    const rd = res.body.getReader();
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (performance.now() - last > 300) { last = performance.now(); busyToast(`Đang tải bản vẽ… ${(got / 1048576).toFixed(1)}` + (tot ? `/${(tot / 1048576).toFixed(1)}` : '') + ' MB'); } }
+  } else parts.push(new Uint8Array(await res.arrayBuffer()));
+  let name = linkName(raw);
+  const cd = res.headers.get('content-disposition') || '', m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+  if (m) { try { name = decodeURIComponent(m[1]); } catch { name = m[1]; } }
+  await openFile(new File(parts, name));
+  return true;
+}
+function openLinkBox() {
+  const m = $('linkM'), inp = $('linkU'); m.hidden = false; inp.value = ''; setTimeout(() => inp.focus(), 50);
+  // có link trong bộ nhớ tạm thì điền sẵn (máy cho phép đọc)
+  if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then((t) => { if (!inp.value && /^https?:\/\/\S+$/.test((t || '').trim())) inp.value = t.trim(); }).catch(() => {});
+}
+$('linkGo').onclick = () => { const v = $('linkU').value; if (!v.trim()) { $('linkU').focus(); return; } $('linkM').hidden = true; openLink(v); };
+$('linkU').addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') $('linkGo').click(); if (ev.key === 'Escape') $('linkM').hidden = true; });
+$('linkCopy').onclick = async () => {
+  const v = $('linkU').value; if (!v.trim()) { $('linkU').focus(); return; }
+  const src = linkSrc(v); if (src.err) { toast(src.err); return; }
+  const s = linkShare(v);
+  try { await navigator.clipboard.writeText(s); toast('Đã chép link sadcu, dán gửi ae qua Zalo, Gmail…'); }
+  catch { $('linkU').value = s; $('linkU').select(); toast('Máy không cho chép tự động, ae chép link trong ô nhé'); }
+};
+$('linkM').addEventListener('click', (e) => { if (e.target.id === 'linkM') $('linkM').hidden = true; });
+// khi mở app: link sadcu/?mo=…, file chia sẻ từ app khác (Android: ?chia-se), hoặc mở bằng sadcu trên máy tính (file_handlers)
+async function openOnLaunch() {
+  const q = new URLSearchParams(location.search);
+  const mo = q.get('mo'), shared = q.has('chia-se');
+  if (mo || shared) { $('hello').hidden = true; history.replaceState(null, '', location.pathname + location.hash); } // bỏ khỏi thanh địa chỉ: tải lại trang thì giữ bản đang sửa
+  if (mo) await openLink(mo);
+  if (shared && 'caches' in window) {
+    try {
+      const c = await caches.open('share-sadcu'), r = await c.match('file');
+      if (r) { const name = decodeURIComponent(r.headers.get('x-name') || 'ban-ve'); const f = new File([await r.blob()], name); await c.delete('file'); openFile(f); }
+      else toast('Không nhận được file chia sẻ, ae thử lại nhé');
+    } catch (e) { console.error(e); toast('Không nhận được file chia sẻ: ' + (e.message || e)); }
+  }
+  if ('launchQueue' in window) window.launchQueue.setConsumer(async (p) => { if (p.files && p.files.length) openFile(await p.files[0].getFile()); });
+}
 
 const LOGO = new Image(); LOGO.src = 'anh/logo-trong.svg';
 function fileBase() { const s = (KHUNG.ten || 'sadcu').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, ''); return s || 'sadcu'; }
@@ -8404,6 +8488,7 @@ setTool('sel');
 if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
+openOnLaunch();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
+window.__sadcu = { toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);

@@ -7,6 +7,17 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  // Android: Zalo, Gmail… bấm Chia sẻ → sadcu. Giữ file trong cache riêng (không bị xoá khi đổi bản) rồi mở app ở ?chia-se
+  if (e.request.method === 'POST' && url.origin === location.origin && url.searchParams.has('chia-se')) {
+    e.respondWith((async () => {
+      try {
+        const fd = await e.request.formData(), f = fd.getAll('file').find((x) => x && x.size);
+        if (f) { const c = await caches.open('share-sadcu'); await c.put('file', new Response(f, { headers: { 'x-name': encodeURIComponent(f.name || 'ban-ve') } })); }
+      } catch { /* mở app, app báo không nhận được file */ }
+      return Response.redirect(new URL('./?chia-se', self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put('index.html', cp)); return r; }).catch(() => caches.match('index.html')));
