@@ -1551,7 +1551,7 @@ function lineTool(kind) {
         if (pts.length === 2 && !close) e = { t: 'line', a: pts[0], b: pts[1] };
         else e = { t: 'pl', v: pts.map((p) => [p[0], p[1], 0, 0]), cl: !!close };
         if (kind === 'wall' && e.cl && wallFillOf(e.v)) e.hatch = 'ANSI31';
-        if (kind === 'line' && e.cl && wallLike(e.v)) { e.hatch = 'ANSI31'; e.L = 'TUONG'; toast('Đã nhận là tường (dày ' + Math.round(wallT(e.v)) + ')' + (tcStd(wallT(e.v)) ? ', vách thạch cao thì chọn rồi bấm "Thành vách TC"' : ', chạm chữ layer nếu muốn đổi')); }
+        if (kind === 'line' && e.cl && wallLike(e.v)) { e.hatch = 'ANSI31'; e.L = 'TUONG'; toast('Đã nhận là tường (dày ' + Math.round(wallT(e.v)) + ')' + (tcStd(tcRingT(e.v)) ? ', vách thạch cao thì chọn rồi bấm "Thành vách TC"' : ', chạm chữ layer nếu muốn đổi')); }
         addEnt(e, lay); afterChange();
       }
       pts = []; trackPts = []; refreshPrompt(); redraw();
@@ -4856,7 +4856,7 @@ const TCS = Object.assign({ t: 100, m: 'tim', o: 0 }, JSON.parse(LS.getItem('sad
 const saveTC = () => LS.setItem('sadcu-tc', JSON.stringify(TCS));
 const tcStd = (t) => TC_T.find((x) => Math.abs(t - x) <= 3) || null; // dày đúng chuẩn vách TC (lệch tới 3 ly)
 const tcArea = (e) => { try { return Math.abs(ringArea(flatSegs(info(e).segs).map((s) => [s[0], s[1]]))); } catch { return 0; } };
-const tcRingT = (R) => { const P = ringLen(R); return P > 0 ? 2 * Math.abs(ringArea(R)) / P : 0; };
+const tcRingT = (R) => { const P = ringLen(R), A = Math.abs(ringArea(R)), D = P * P - 16 * A; return P > 0 ? (D >= 0 ? (P - Math.sqrt(D)) / 4 : 2 * A / P) : 0; }; // bề dày dải: giải chữ nhật dài L, dày t (A = L·t, P = 2(L + t)), đúng cả với đoạn ngắn
 const tcThick = (e) => e.tt || Math.round(tcRingT(flatSegs(info(e).segs).map((s) => [s[0], s[1]])));
 // tường gạch, cột, vách TC khác dày: vách mới không gộp vào, chỗ chồng lên thì trừ đi
 const tcHard = (e, t) => isClosedEnt(e) && !e.lk && !e.ho && visible(e) && e.t !== 'blk' && (isTC(e) ? Math.abs(tcThick(e) - t) > 1 : (isCol(e) || isWallE(e) || ['ANSI31', 'BTCT'].includes(hatchOf(e))));
@@ -4914,7 +4914,7 @@ function tcPlan(es) {
   const closed = es.filter((e) => isClosedEnt(e) && !e.lk && !e.ho && e.t !== 'blk' && !isCol(e) && !isTC(e) && !G.isCloud(e));
   const open = es.filter(canJoinEnt), adds = [], used = [];
   if (open.length && open.length <= 200) for (const c of joinPlan(open, { tol: gapTol(), nb: false })) {
-    const v = c.v.map((p) => [p[0], p[1], p[2] || 0, 0]); if (v.length < (c.cl ? 3 : 2)) continue;
+    const v = c.v.map((p) => [p[0], p[1], p[2] || 0, 0]); if (v.length < 3) continue;
     if (!c.cl) { if (!tcEndOk(v[0]) || !tcEndOk(v[v.length - 1])) continue; v[v.length - 1][2] = 0; } // dây khép thẳng theo mặt tường
     adds.push({ t: 'pl', cl: true, v }); used.push(...c.parts);
   }
@@ -4927,13 +4927,13 @@ function tcConvert(es, t) {
   return tcMake(P.adds, [...P.closed, ...P.used], t);
 }
 // chip khi chọn hình: dải dày đúng 75/100/125 thì gợi ý nổi bật "Thành vách TC?" (không tự đổi để khỏi nhầm tủ, bậc…)
-let tcMemo = null;
+let tcMemo = null; // tường gạch chọn vào: chỉ gợi ý khi dày đúng 75/100/125
 function tcSelChips() {
   const es = selEnts().filter((e) => !e.lk); if (!es.length || es.length > 200 || es.some(isTC) || es.some((e) => e.t === 'blk' || e.t === 'text' || e.t === 'dim')) return [];
   const k = [...sel].join(',') + '|' + doc.ents.length + '|' + hist.length;
   if (!tcMemo || tcMemo.k !== k) {
     let r = null;
-    try { const P = tcPlan(es); const ok = P.rings.length && P.rings.every((R) => stripLike(R)); if (ok) r = { std: P.rings.every((R) => tcStd(tcRingT(R))), t: tcStd(tcRingT(P.rings[0])) || Math.round(tcRingT(P.rings[0])) }; } catch { r = null; }
+    try { const P = tcPlan(es); const ok = P.rings.length && P.rings.every((R) => stripLike(R)) && (P.adds.length || !P.closed.every(isWallE) || P.rings.every((R) => tcStd(tcRingT(R)))); if (ok) r = { std: P.rings.every((R) => tcStd(tcRingT(R))), t: tcStd(tcRingT(P.rings[0])) || Math.round(tcRingT(P.rings[0])) }; } catch { r = null; }
     tcMemo = { k, r };
   }
   const r = tcMemo.r; if (!r) return [];
@@ -4953,6 +4953,7 @@ function tcTool() {
   sel.clear();
   const T0 = () => TCS.t, setM = (m) => { TCS.m = m; saveTC(); path = []; a = null; cur = null; pv = null; picks.clear(); refreshPrompt(); redraw(); };
   const last = () => path[path.length - 1];
+  const snp = (sp) => TCS.m === 'cn' ? snapAt(sp) : snapAt(sp, last()); // chữ nhật: góc thứ 2 không khoá phương X, Y
   const legs = (P, close) => { const out = []; for (let i = 1; i < P.length; i++) if (dist(P[i - 1], P[i]) > 1) out.push({ p: { p: P[i - 1] }, q: { p: P[i] }, t: T0(), o: TCS.o * T0() / 2 }); if (close && P.length >= 3) out.push({ p: { p: P[P.length - 1] }, q: { p: P[0] }, t: T0(), o: TCS.o * T0() / 2 }); return out; };
   const geoTim = (P, close) => { const s = legs(P, close); return s.length ? waGeo(s) || [] : []; };
   const geoVien = (P, close) => { if (P.length < 3 && !(close && P.length >= 3)) return []; return [{ t: 'pl', cl: true, v: P.map((p) => [p[0], p[1], 0, 0]) }]; };
@@ -4995,10 +4996,10 @@ function tcTool() {
       const msg = M === 'cn' ? (a ? 'Chạm góc đối diện, hoặc gõ dài (dày lấy theo chip) hay dài,dày' : `Vách TC ${fmtNum(TCS.t)} chữ nhật: kéo hoặc chạm 2 góc`) : M === 'vien' ? 'Vách TC nét viền: vẽ hình U, L, 2 đầu chạm tường là tự khép' : `Vách TC ${fmtNum(TCS.t)}: chạm các điểm theo tim vách, chạm tới mặt tường là dừng đúng mặt`;
       return [msg, ch];
     },
-    down(sp) { down = { sp, p: snapAt(sp, T.base).p }; if (TCS.m === 'doi') box = { sp, cur: sp }; },
+    down(sp) { down = { sp, p: snp(sp).p }; if (TCS.m === 'doi') box = { sp, cur: sp }; },
     move(sp, ev) {
       if (TCS.m === 'doi') { if (box && down) { box.cur = sp; redraw(); } else if (!ev || ev.pointerType !== 'touch') { cur = hitEnt(sp); redraw(); } return; }
-      snapRes = snapAt(sp, T.base); cur = snapRes.p;
+      snapRes = snp(sp); cur = snapRes.p;
       if (TCS.m === 'cn') { const p0 = a || (down && dist(down.p, cur) > 1e-6 ? down.p : null); pv = p0 && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6 ? [mkRect(p0, cur)] : null; }
       else if (TCS.m === 'tim') pv = path.length ? geoTim([...path, cur]) : null;
       else pv = null;
@@ -5014,7 +5015,7 @@ function tcTool() {
         } else { const e = hitEnt(sp); if (e && pickable(e)) { if (picks.has(e.id)) picks.delete(e.id); else picks.add(e.id); } else if (!picks.size) { setTool('sel'); return; } }
         refreshPrompt(); redraw(); return;
       }
-      const p = snapAt(sp, T.base).p; snapRes = null;
+      const p = snp(sp).p; snapRes = null;
       if (M === 'cn') {
         if (!a && dn && Math.hypot(sp[0] - dn.sp[0], sp[1] - dn.sp[1]) > 12) { T.rect(dn.p, p); return; }
         if (!a) { a = p; refreshPrompt(); redraw(); return; }
@@ -5031,6 +5032,7 @@ function tcTool() {
     rect(p, q) {
       a = null; pv = null; cur = null;
       if (Math.abs(q[0] - p[0]) > 1e-6 && Math.abs(q[1] - p[1]) > 1e-6) { const r = mkRect(p, q), t = Math.min(r.w, r.h); done(tcMake([r], [], tcStd(t) || (t <= 400 ? Math.round(t) : TCS.t))); }
+      else toast('Hai góc thẳng hàng: chạm góc đối diện, hoặc gõ dài,dày (vd 2000,100)');
       refreshPrompt(); redraw();
     },
     number(str) {
@@ -9101,5 +9103,5 @@ document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redra
 requestAnimationFrame(loop);
 openOnLaunch();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { ringAct, setSel: (ids) => { sel = new Set(ids); updCtx(); redraw(); }, toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; }, hide, fade, snapRes: () => snapRes };
+window.__sadcu = { ringAct, tcMake, tcConvert, wallAt, isTC, setSel: (ids) => { sel = new Set(ids); updCtx(); redraw(); }, toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; }, hide, fade, snapRes: () => snapRes };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
