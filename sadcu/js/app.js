@@ -463,7 +463,7 @@ function render() {
     drawEnt(cx, V, e);
   }
   // đang chọn
-  for (const e of selEnts()) { if (hide.has(e.id)) continue; drawEnt(cx, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); }
+  if (!(tool && tool.plainSel)) for (const e of selEnts()) { if (hide.has(e.id)) continue; drawEnt(cx, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); } // lệnh Xoay: hình hiện bình thường
   if (hover && !sel.has(hover.id)) drawEnt(cx, V, hover, { color: C_SEL(), extra: 1 });
   drawTkScope(cx);
   if (tool && tool.draw) tool.draw(cx, V);
@@ -4180,6 +4180,33 @@ function xformTool({ kind, inc: inc0 }) {
   let r90n = 0; const rots = []; // Move, Copy: các lần bấm ↑ (xoay 90° quanh điểm gốc, chưa có gốc thì quanh tâm hình), áp trước khi dời
   const pre = (e) => rots.reduce((x, c) => G.transform(x, 'rot', { c, t: Q90 }), e);
   let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0, sk = null, dn = null;
+  // Xoay: hình hiện bình thường (không nét đứt chọn, không nút quanh hình) để chạm điểm quay ngay trên hình; chỉ mờ đi khi đang xoay xem trước
+  const rotK = kind === 'rotate'; let al = false, alSrc = null, alHov = null; // al: chip "Theo nét"; alSrc: {d: hướng cạnh nguồn, c: tâm quay}
+  if (rotK) base = pivOf();
+  const rotBusy = () => rotK && !keep && !al && base && cur && dist(base, cur) > 1e-9;
+  const vis = () => { if (!rotK) return; for (const e of ents) rotBusy() ? hide.add(e.id) : hide.delete(e.id); };
+  const rotBy = (c, t) => { // xoay luôn vùng chọn một góc t quanh c, vẫn ở lệnh (Theo nét)
+    if (Math.abs(t) < 1e-9) return false;
+    snapshot(); for (const e of ents) replaceEnt(e, G.transform(e, 'rot', { c, t })); afterChange();
+    r90n++; ents = selEnts().filter((e) => !e.lk); return true;
+  };
+  const alHit = (sp) => { // cạnh thẳng gần chỗ chạm nhất: {e, a, b, own}
+    const wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r;
+    near(wp, r, (e) => { if (e.t === 'dim' || e.t === 'text') return; for (const g of info(e).segs) { if (g.k !== 'L' || dist(g.a, g.b) < 1e-9) continue; const d = G.distSeg(wp, g); if (d < bd) { bd = d; best = { e, a: g.a, b: g.b }; } } });
+    if (best) best.own = ents.some((x) => x.id === best.e.id); return best;
+  };
+  const alTap = (sp) => {
+    const h = alHit(sp); if (!h) { toast('Chạm đúng một cạnh thẳng'); return; }
+    const a = ang(sub(h.b, h.a)), wp = toW(sp);
+    if (h.own) { // cạnh của hình đang xoay: về ngang hoặc đứng gần nhất
+      const tg = Math.round(a / Q90) * Q90, c = base || G.nearestOnSeg(wp, { k: 'L', a: h.a, b: h.b });
+      if (!rotBy(c, tg - a)) toast('Cạnh này đã ngang hoặc đứng rồi, chạm nét khác để xoay song song');
+      alSrc = { d: tg, c }; return;
+    }
+    if (!alSrc) { toast('Chạm một cạnh của hình đang xoay trước, rồi mới chạm nét đích'); return; }
+    let t = a - alSrc.d; t = ((t % Math.PI) + Math.PI) % Math.PI; if (t > Math.PI / 2) t -= Math.PI; // quay ít nhất, song song cùng hay ngược chiều đều được
+    if (rotBy(alSrc.c, t)) alSrc.d += t; else toast('Đã song song với nét đó rồi');
+  };
   const bb0 = ents.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
   // Copy luôn theo trục X hoặc Y
   const snapX = (sp, b) => kind !== 'copy' || !b ? snapAt(sp, b) : snapAxis(sp, b);
@@ -4191,10 +4218,10 @@ function xformTool({ kind, inc: inc0 }) {
     const ref = Math.max(dist(base, [bb0[0], bb0[1]]), dist(base, [bb0[2], bb0[3]]), dist(base, [bb0[0], bb0[3]]), dist(base, [bb0[2], bb0[1]])) || 1;
     return ['scale', { c: base, k: Math.max(0.001, dist(p, base) / ref) }];
   };
-  for (const e of ents) if (kind !== 'copy' && !keep) hide.add(e.id);
+  for (const e of ents) if (kind !== 'copy' && !keep && !rotK) hide.add(e.id);
   const T = {
-    btn: 'sel', num: true, grips: false, endKeys: kind === 'copy', // Copy: chuột phải, Space, Esc là xong
-    kpQuiet: () => inc, // Copy tăng số: không tự bật bàn phím số cho khỏi che bản vẽ (chạm ô số hay chip Bước mới bật)
+    btn: 'sel', num: true, grips: false, endKeys: kind === 'copy', plainSel: rotK, // Copy: chuột phải, Space, Esc là xong
+    kpQuiet: () => inc || rotK, // Copy tăng số, Xoay: không tự bật bàn phím số cho khỏi che bản vẽ (chạm ô số hay chip Bước mới bật)
     kpLab: () => stepEd ? 'Số bước tăng' : !base ? 'Điểm gốc x,y' : kind === 'rotate' ? 'Góc (độ)' : kind === 'scale' ? (byW ? 'Rộng mới (mm)' : 'Hệ số') : kind === 'mirror' ? 'Góc trục (độ)' : 'Khoảng dời',
     get base() { return m2p || base; },
     rot90() {
@@ -4203,13 +4230,18 @@ function xformTool({ kind, inc: inc0 }) {
       if (kind !== 'rotate') return;
       if (keep) { base = c; T.apply(add(c, dir(Q90))); return; } // xoay có copy: ra bản xoay 90°
       for (const e of ents) hide.delete(e.id);
-      if (rotSel90(c)) r90n++; ents = selEnts().filter((e) => !e.lk); for (const e of ents) hide.add(e.id); // xoay luôn, vẫn ở lệnh, bấm tiếp là xoay tiếp
+      if (rotSel90(c)) { r90n++; if (alSrc) alSrc.d += Q90; } ents = selEnts().filter((e) => !e.lk); cur = null; vis(); // xoay luôn quanh điểm quay đã chạm, vẫn ở lệnh, bấm tiếp là xoay tiếp
     },
     prompt: () => {
       const chips = [{ t: 'Giữa 2 điểm', on: m2pOn, f: () => { m2pOn = !m2pOn; m2p = null; refreshPrompt(); } }];
       if (kind === 'move' || kind === 'copy' || kind === 'rotate') chips.unshift({ t: rots.length ? `Xoay 90° (${rots.length * 90 % 360}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } });
       if (kind === 'mirror') chips.push({ t: 'Giữ bản gốc', on: keep, f: () => { keep = !keep; for (const e of ents) keep ? hide.delete(e.id) : hide.add(e.id); refreshPrompt(); redraw(); } });
-      if (kind === 'rotate') chips.push({ t: 'Copy', on: keep, f: () => { keep = !keep; for (const e of ents) keep ? hide.delete(e.id) : hide.add(e.id); refreshPrompt(); redraw(); } });
+      if (rotK) {
+        if (al) chips.splice(chips.findIndex((x) => x.t === 'Giữa 2 điểm'), 1);
+        chips.push({ t: 'Theo nét', on: al, f: () => { al = !al; alSrc = null; alHov = null; if (al) keep = false; cur = null; vis(); refreshPrompt(); redraw(); } });
+        if (!al) chips.push({ t: 'Copy', on: keep, f: () => { keep = !keep; vis(); refreshPrompt(); redraw(); } });
+        if (base) chips.push({ t: 'Đổi điểm quay', f: () => { base = null; cur = null; alSrc = null; vis(); refreshPrompt(); redraw(); } });
+      }
       if (kind === 'scale') chips.push({ t: 'Gõ rộng mới', on: byW, f: () => { byW = !byW; refreshPrompt(); } });
       if (numOK) {
         chips.push({ t: inc ? `Tăng số ${sgn(CINC.step)}` : 'Tăng số', on: inc, f: () => { inc = !inc; CINC.on = inc; saveCinc(); stepOff(); refreshPrompt(); updKeypad(); redraw(); } });
@@ -4221,23 +4253,27 @@ function xformTool({ kind, inc: inc0 }) {
       }
       if (kind === 'copy' && count) chips.push(finishBtn(() => setTool('sel')));
       let t;
-      if (m2pOn) t = m2p ? 'Chạm điểm thứ hai, lấy trung điểm' : 'Giữa 2 điểm: chạm điểm thứ nhất';
+      if (rotK && al) t = alSrc ? 'Theo nét: chạm nét khác để xoay song song với nó, hoặc chạm cạnh khác của hình' : `Theo nét: chạm cạnh lệch của hình để xoay về ngang, đứng${base ? ' (quanh điểm quay)' : ''}`;
+      else if (m2pOn) t = m2p ? 'Chạm điểm thứ hai, lấy trung điểm' : 'Giữa 2 điểm: chạm điểm thứ nhất';
+      else if (rotK && !base) t = 'Xoay: chạm điểm quay ngay trên hình (đỉnh, cạnh…)';
       else if (!base) t = kind === 'mirror' ? 'Mirror: chạm điểm 1 của trục' : inc ? `Copy tăng số (bản đầu là ${nextNo()}): chạm điểm gốc` : `${NAMES[kind]}: chạm điểm gốc`;
       else if (inc) t = `Copy tăng số: chạm điểm đến, bản này là ${nextNo()}${count ? ', chuột phải, Space, Esc là xong' : ''}`;
-      else t = kind === 'rotate' ? 'Xoay tay hoặc gõ góc' : kind === 'mirror' ? 'Chạm điểm 2 của trục, hoặc gõ góc' : kind === 'scale' ? 'Kéo để phóng to thu nhỏ, hoặc gõ số' : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
+      else t = kind === 'rotate' ? (lastPT === 'mouse' ? 'Rê chuột để xoay, gõ góc, hoặc bấm ↑ xoay 90° quanh điểm quay' : 'Kéo để xoay, gõ góc, hoặc Xoay 90° quanh điểm quay') : kind === 'mirror' ? 'Chạm điểm 2 của trục, hoặc gõ góc' : kind === 'scale' ? 'Kéo để phóng to thu nhỏ, hoặc gõ số' : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
       return [t, chips];
     },
     down(sp) { dn = kind === 'mirror' && !base && !m2pOn ? { sp, p: snapX(sp, null).p } : null; },
     move(sp) {
+      if (al) { const h = alHit(sp); if ((h && [h.a, h.b]) + '' !== (alHov && [alHov.a, alHov.b]) + '') { alHov = h; redraw(); } return; }
       // Mirror: ấn ở điểm 1 rồi kéo luôn tới điểm 2 (tay, bút, chuột giữ nút)
       if (dn && !base && ptrs.size && Math.hypot(sp[0] - dn.sp[0], sp[1] - dn.sp[1]) > 12) { base = dn.p; dn = null; refreshPrompt(); }
-      snapRes = snapX(sp, T.base); cur = snapRes.p; sk = snapRes.k; if (m2p) snapRes.m2pFrom = m2p; redraw();
+      snapRes = snapX(sp, T.base); cur = snapRes.p; sk = snapRes.k; if (m2p) snapRes.m2pFrom = m2p; vis(); redraw();
     },
     up(sp) {
       dn = null;
+      if (al) { alTap(sp); refreshPrompt(); redraw(); return; }
       const r0 = snapX(sp, T.base); let p = r0.p; sk = r0.k;
       if (m2pOn) { if (!m2p) { m2p = p; refreshPrompt(); redraw(); return; } p = mid(m2p, p); m2p = null; m2pOn = false; }
-      if (!base) { base = p; refreshPrompt(); redraw(); return; }
+      if (!base) { base = p; if (rotK) { cur = null; vis(); } refreshPrompt(); redraw(); return; }
       T.apply(p);
     },
     apply(p) {
@@ -4278,17 +4314,24 @@ function xformTool({ kind, inc: inc0 }) {
       T.apply(add(base, v.rel)); return true;
     },
     undoStep() {
-      if (m2p) m2p = null; else if (rots.length) rots.pop(); else if (base) base = null;
-      else if (r90n && hist.length) { // lệnh Xoay: lùi lần bấm ↑ vừa rồi, vẫn giữ vùng chọn để xoay tiếp
+      if (m2p) m2p = null; else if (rots.length) rots.pop();
+      else if (r90n && hist.length) { // lệnh Xoay: lùi lần bấm ↑ (hay lần Theo nét) vừa rồi, vẫn giữ vùng chọn và điểm quay để xoay tiếp
         r90n--; const ids = ents.map((e) => e.id); fut.push(JSON.stringify(doc)); doc = JSON.parse(hist.pop()); cache = new WeakMap(); afterChange();
-        sel = new Set(ids.filter(byId)); ents = selEnts().filter((e) => !e.lk); for (const e of ents) hide.add(e.id); updCtx();
-      } else return false;
+        sel = new Set(ids.filter(byId)); ents = selEnts().filter((e) => !e.lk); alSrc = null; cur = null; if (!rotK) for (const e of ents) hide.add(e.id); vis(); updCtx();
+      } else if (base) { base = null; cur = null; vis(); }
+      else return false;
       refreshPrompt(); return true;
     },
     cancel() { setTool('sel'); },
     cancelPress() { dn = null; },
     end() { hide.clear(); stepOff(); },
     draw(c, V) {
+      if (rotK) {
+        if (al && alHov) drawPickSeg(c, V, { k: 'L', a: alHov.a, b: alHov.b });
+        if (rotBusy()) { c.save(); c.globalAlpha = 0.3; for (const e of ents) drawEnt(c, V, e); c.restore(); } // hình gốc mờ khi đang xoay xem trước
+        if (base) { const q = toS(base); c.save(); c.strokeStyle = '#ec4899'; c.lineWidth = 1.5; c.beginPath(); c.arc(q[0], q[1], 7, 0, 2 * Math.PI); c.moveTo(q[0] - 11, q[1]); c.lineTo(q[0] + 11, q[1]); c.moveTo(q[0], q[1] - 11); c.lineTo(q[0], q[1] + 11); c.stroke(); c.restore(); } // điểm quay
+        if (al) return;
+      }
       if (m2p && cur) { const a = toS(m2p), b = toS(cur), m = mid(a, b); c.save(); c.strokeStyle = C_SNAP(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(m[0], m[1] - 8); c.lineTo(m[0] + 8, m[1] + 6); c.lineTo(m[0] - 8, m[1] + 6); c.closePath(); c.stroke(); c.restore(); }
       if (!base || !cur || dist(base, cur) < 1e-9) { if (rots.length) for (const e of ents) drawEnt(c, V, kind === 'copy' ? nb(pre(e), count + 1) : pre(e), { color: C_PRE() }); return; }
       const [k, o] = op(cur);
