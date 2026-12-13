@@ -4,7 +4,7 @@ import { readDxf, writeDxf, decodeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt, setGeo, ctR } from './thu-vien.js';
 import { canBool, boolOp, clipRings, unionAll, overlapArea } from './khoi.js';
-import { HATCH_NAMES, hatchName, hatchScale, patLines, patLinesAt, patSize, ringOf, bestOrigin, canAlign, MAPS, MAP_NAMES, isMap, addMap, patBase } from './hatch.js';
+import { HATCH_NAMES, hatchName, hatchScale, patLines, patLinesAt, patSize, ringOf, bestOrigin, canAlign, MAPS, MAP_NAMES, isMap, addMap, patBase, tileOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid, inRing } from './dien-tich.js';
 import { KY_HIEU } from './ky-hieu.js';
 import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
@@ -468,7 +468,7 @@ function drawEnt(c, V, e, o = {}) {
     let mc = null, mlw = null;
     for (const k of info(e).kids) {
       if (k.m) { if (mc == null) { const ML = doc.layers['NET-MANH'] || { c: 5, lw: 0.09 }; mc = o.color || aci(ML.c || 5); mlw = V.lwmm ? Math.max(ML.lw || 0.09, 0.05) * V.lwmm : Math.min(lw, 0.8); } drawEnt(c, V, k, { ...o, color: mc, lwpx: mlw }); }
-      else drawEnt(c, V, k, { ...o, color, lwpx: lw });
+      else drawEnt(c, V, k, { ...o, color, lwpx: lw, ...(k.sw && !o.color ? { own: 1 } : {}) }); // ô mẫu của bảng kê lát sàn: hatch, map giữ màu thật
     }
     return;
   }
@@ -488,9 +488,10 @@ function drawEnt(c, V, e, o = {}) {
   if (e.sf) { const Rg = ringOf(info(e).segs); if (Rg.length > 2) { c.beginPath(); Rg.forEach((a, i) => { const p = V.T(a); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.closePath(); c.fill(); } }
   const hk = e.sf ? null : hatchOf(e);
   const HL = doc.layers.HATCH;
-  if (hk && (!HL || HL.on !== false) && !(isMap(hk) && mapFill(c, V, e, hk, o.color && o.color !== colOf(e) ? o.color : null))) { // hatch: nét mảnh theo layer HATCH, cắt gọn trong biên (map ảnh thì tô ảnh)
+  const tint = o.color && o.color !== colOf(e) && !o.own ? o.color : null;
+  if (hk && (!HL || HL.on !== false) && !(isMap(hk) && mapFill(c, V, e, hk, tint))) { // hatch: nét mảnh theo layer HATCH, cắt gọn trong biên (map ảnh thì tô ảnh)
     const L = hatchCached(e, hk), hc = !HL || HL.c === 8 ? (isLight() ? '#6b7280' : '#8a8f98') : aci(HL.c);
-    c.save(); c.strokeStyle = c.fillStyle = o.color && o.color !== colOf(e) ? o.color : hc; c.globalAlpha = 0.9; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.8; c.setLineDash([]);
+    c.save(); c.strokeStyle = c.fillStyle = tint || hc; c.globalAlpha = 0.9; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.8; c.setLineDash([]);
     c.beginPath();
     if (hk === 'SOLID') { L.forEach((a, i) => { const p = V.T(a); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.closePath(); c.globalAlpha = 0.45; c.fill(); }
     else { for (const [a, b] of L) { const p = V.T(a), q = V.T(b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.stroke(); }
@@ -920,6 +921,7 @@ function selTool() {
         pv ? { t: 'Điểm quay ✕', on: true, f: () => { rotPiv = null; refreshPrompt(); redraw(); } } : { t: 'Điểm quay', f: () => { pickPiv = true; refreshPrompt(); redraw(); } }] : [];
       const nums = sel.size <= 400 && selEnts().some((e) => !e.lk && numSlot(e)) ? [{ t: 'Copy tăng số', f: () => setTool('xf', { kind: 'copy', inc: true }) }, { t: 'Đánh lại số', f: () => setTool('renum') }] : [];
       const cnt = sel.size > 1 || (sel.size === 1 && !isTk(byId([...sel][0]))) ? (tkHas(selEnts()) ? [{ t: 'Đếm block', f: () => setTool('tkb', { ids: [...sel] }) }] : []) : [];
+      if (!(sel.size === 1 && isTk(byId([...sel][0]))) && lsHas(selEnts())) cnt.push({ t: 'Kê lát sàn', f: () => setTool('lsb', { ids: [...sel] }) });
       const hes = selEnts().filter((e) => !e.lk && isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID');
       const hch = hes.length ? [{ t: 'Xoay mẫu 90°', f: () => hatchRot90(hes) }, ...(hes.some((e) => canAlign(hatchOf(e))) ? [{ t: 'Tự canh', f: () => hatchAuto(hes) }] : []), { t: 'Hướng lát', on: hes.every((e) => e.hl), f: () => hatchArrowToggle(hes) }, ...(hes.some((e) => e.hl) ? [{ t: 'Mũi tên nhỏ', f: () => hatchArrowSize(hes, 0.8) }, { t: 'Mũi tên to', f: () => hatchArrowSize(hes, 1.25) }] : [])] : [];
       const cv = selEnts().filter(colConvOk), cvc = cv.length && cv.length <= 200 ? [{ t: cv.length > 1 ? `Thành cột (${cv.length})` : 'Thành cột', f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
@@ -2537,6 +2539,7 @@ function dimTool() {
       chips.push({ t: 'Đám mây', f: () => setTool('cloud') });
       chips.push({ t: 'Hướng, dốc', f: () => setTool('slope') });
       chips.push({ t: 'Đếm block', f: () => setTool('tkb') });
+      chips.push({ t: 'Kê lát sàn', f: () => setTool('lsb') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
       return [t, chips];
@@ -3125,10 +3128,11 @@ function hvMaskOf(e) {
   HV_MASK.set(e, m); return m;
 }
 // các vùng che hatch h: hình nằm lọt trong khung hatch (nhỏ hơn hatch), tâm nằm trong lòng hatch
-function hvMasks(h, list = doc.ents) {
+function hvMasks(h, list = doc.ents, furn) { // furn: chỉ lấy đồ đạc (bảng kê lát sàn trừ đồ che), bỏ chữ, ký hiệu
   const hb = info(h).bb, out = [];
   for (const e of list) {
     if (e === h || e.ho || !visible(e) || e.t === 'dim' || e.L === 'TUONG' || e.fill === 'wall') continue;
+    if (furn && (e.t === 'text' || e.t === 'leader' || (e.t === 'blk' && (KY_HIEU[e.k] || isTk(e))))) continue;
     const b = info(e).bb; if (b[2] < hb[0] || b[0] > hb[2] || b[3] < hb[1] || b[1] > hb[3]) continue; // thò ra ngoài hatch cũng được: chỉ tô trong lòng hatch
     if (b[2] - b[0] >= hb[2] - hb[0] - 1e-6 && b[3] - b[1] >= hb[3] - hb[1] - 1e-6) continue; // hình bao cả vùng (tường, khung phòng)
     if (!G.pointInPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], h.v)) continue;
@@ -3180,6 +3184,7 @@ function hvTool(opts) {
     prompt: () => {
       const t = n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
       const chips = [{ t: (isMap(HV.k) ? 'Map ' : 'Mẫu ') + patLabel(HV.k) + (HV.hs !== 1 ? ' ×' + (HV.hs >= 1 ? HV.hs : '1/' + Math.round(1 / HV.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
+      if (n) chips.push({ t: 'Bảng kê sàn', f: () => setTool('lsb') });
       chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
     },
@@ -6148,6 +6153,7 @@ function tkSym(r, c, w, h) {
 }
 const TK_DEMO = { tt: 'BẢNG THỐNG KÊ', cz: true, hn: false, rows: [{ n: 'Ghế', z: '450×450', c: 6 }, { n: 'Cửa 1 cánh', z: '900', c: 2 }] };
 function tkLocal(e) {
+  if (e.tk && e.tk.m === 'ls') return lsLocal(e);
   const T = e.tk || TK_DEMO, u = e.u || SET.sc, th = e.th || 2.5 * u, rows = T.rows || [];
   const pad = 2 * u, rh = T.hn ? 12 * u : 7 * u, hh = 8 * u, tw = (s, b) => measureW(s, th, b);
   const cols = [{ h: 'STT', w: 10 * u, a: 'c', v: (r, i) => String(i + 1) }];
@@ -6181,44 +6187,52 @@ const tkSig = (rows) => JSON.stringify(rows);
 function tkFollow() {
   for (const e of doc.ents) {
     if (!isTk(e) || !e.tk) continue;
-    const { rows } = tkCount(e.tk.sc, e.tk.cz, e.id);
+    const { rows } = e.tk.m === 'ls' ? lsCount(e.tk.sc, e.tk, e.id) : tkCount(e.tk.sc, e.tk.cz, e.id);
     if (tkSig(rows) === tkSig(e.tk.rows || [])) continue;
     const ne = replaceEnt(e, { ...e, tk: { ...e.tk, rows } }); if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne);
   }
 }
-function tkCopy(T) { // chép ra để dán vào Excel, Zalo báo giá (cột cách nhau bằng tab)
+function tkCopy(T) { if (T.m === 'ls') return lsCopy(T); // chép ra để dán vào Excel, Zalo báo giá (cột cách nhau bằng tab)
   const L = [['STT', 'Tên', ...(T.cz ? ['Kích thước'] : []), 'SL'].join('\t'), ...T.rows.map((r, i) => [i + 1, r.n, ...(T.cz ? [r.z] : []), r.c].join('\t')), ['', 'Tổng cộng', ...(T.cz ? [''] : []), tkTot(T.rows)].join('\t')], s = L.join('\n');
-  const ok = () => toast(`Đã chép ${T.rows.length} dòng, dán vào Excel, Zalo để báo giá`);
+  clipCopy(s, `Đã chép ${T.rows.length} dòng, dán vào Excel, Zalo để báo giá`);
+}
+function clipCopy(s, msg) {
+  const ok = () => toast(msg);
   const old = () => { const ta = document.createElement('textarea'); ta.value = s; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); let r = false; try { r = document.execCommand('copy'); } catch { r = false; } ta.remove(); r ? ok() : toast('Máy chưa cho chép, thử lại trên trình duyệt khác'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(ok, old); else old();
 }
 const tkScTxt = (sc) => sc && sc.box ? 'trong vùng' : sc && sc.ids ? 'trong các món đã chọn' : 'cả bản vẽ';
 function tkTool(o = {}) {
   const ed = o.ed != null ? byId(o.ed) : null;
-  let sc = o.ids ? { ids: o.ids } : null, res = sc ? tkCount(sc, TK.cz) : null, c0 = null, cur = null, down = null;
+  const ls = !!o.ls, cnt = (s) => (ls ? lsCount(s, LSO) : tkCount(s, TK.cz)); // ls: bảng kê lát sàn (đếm hatch thay cho block)
+  let sc = o.ids ? { ids: o.ids } : null, res = sc ? cnt(sc) : null, c0 = null, cur = null, down = null;
   if (res && !res.rows.length) { sc = null; res = null; }
-  const mkTab = (p) => ({ t: 'blk', k: 'bang-tk', p: [p[0], p[1]], a: 0, u: SET.sc, th: 2.5 * SET.sc, L: 'CHU', tk: { sc, cz: TK.cz, hn: TK.hn, tt: (ed && ed.tk.tt) || 'BẢNG THỐNG KÊ', rows: res.rows } });
+  const mkTab = (p) => ({ t: 'blk', k: 'bang-tk', p: [p[0], p[1]], a: 0, u: SET.sc, th: 2.5 * SET.sc, L: 'CHU', tk: ls ? { m: 'ls', sc, hn: LSO.hn, gp: LSO.gp, tr: LSO.tr, hh: LSO.hh, tt: (ed && ed.tk.tt) || 'BẢNG KÊ LÁT SÀN', rows: res.rows } : { sc, cz: TK.cz, hn: TK.hn, tt: (ed && ed.tk.tt) || 'BẢNG THỐNG KÊ', rows: res.rows } });
+  const sumTxt = (rows) => (ls ? `${lsM2(lsTot(rows))} m²` : `${tkTot(rows)} block`);
   const setSc = (s) => {
-    const r = tkCount(s, TK.cz); c0 = null;
-    if (!r.rows.length) { toast(s.box ? 'Trong vùng này không có block nào (cửa, đồ thư viện, block)' : 'Bản vẽ chưa có block nào'); refreshPrompt(); redraw(); return; }
-    if (ed && byId(ed.id)) { snapshot(); replaceEnt(byId(ed.id), { ...byId(ed.id), tk: { ...ed.tk, sc: s, rows: r.rows } }); afterChange(); sel = new Set([ed.id]); setTool('sel'); toast(`Bảng đã đếm lại: ${tkTot(r.rows)} block`); return; }
+    const r = ls && ed ? lsCount(s, ed.tk, ed.id) : cnt(s); c0 = null;
+    if (!r.rows.length) { toast(ls ? (s.box ? 'Trong vùng này chưa có hatch sàn nào (gạch, ván, map ảnh)' : 'Bản vẽ chưa có hatch sàn nào. Hatch chạm vùng phòng trước') : s.box ? 'Trong vùng này không có block nào (cửa, đồ thư viện, block)' : 'Bản vẽ chưa có block nào'); refreshPrompt(); redraw(); return; }
+    if (ed && byId(ed.id)) { snapshot(); replaceEnt(byId(ed.id), { ...byId(ed.id), tk: { ...ed.tk, sc: s, rows: r.rows } }); afterChange(); sel = new Set([ed.id]); setTool('sel'); toast(`Bảng đã ${ls ? 'kê' : 'đếm'} lại: ${sumTxt(r.rows)}`); return; }
     sc = s; res = r; refreshPrompt(); redraw();
   };
-  const tog = (k) => () => { TK[k] = !TK[k]; saveTk(); if (sc) res = tkCount(sc, TK.cz); refreshPrompt(); redraw(); };
+  const tog = (k) => () => { TK[k] = !TK[k]; saveTk(); if (sc) res = cnt(sc); refreshPrompt(); redraw(); };
+  const lset = (ch) => () => { Object.assign(LSO, ch); saveLs(); if (sc) res = cnt(sc); refreshPrompt(); redraw(); };
   const T = {
     btn: 'dim', endKeys: true, ownDbl: true, idle: () => !sc && !c0,
     prompt: () => {
-      const opt = [{ t: 'Theo cỡ', on: TK.cz, f: tog('cz') }, { t: 'Hình', on: TK.hn, f: tog('hn') }];
-      if (!sc) return [c0 ? 'Chạm góc kia của vùng đếm' : `${ed ? 'Đếm lại' : 'Đếm block'}: kéo khung quanh vùng cần đếm (hoặc chạm 2 góc), hay chạm "Cả bản vẽ"`,
-        [{ t: 'Cả bản vẽ', f: () => setSc({ all: 1 }) }, ...(ed ? [] : opt), ...(ed ? [] : [{ t: 'Dim', f: () => setTool('dim') }]), finishBtn(() => setTool('sel'))]];
-      return [`Đếm được ${tkTot(res.rows)} block, ${res.rows.length} loại ${tkScTxt(sc)} · chạm chỗ đặt bảng (góc trên trái)`,
-        [...opt, { t: 'Chép số liệu', f: () => tkCopy({ cz: TK.cz, rows: res.rows }) }, { t: 'Vùng khác', f: () => { sc = null; res = null; refreshPrompt(); redraw(); } }, finishBtn(() => setTool('sel'))]];
+      const opt = ls ? [{ t: 'Theo phòng', on: LSO.gp, f: lset({ gp: !LSO.gp }) }, { t: 'Trừ đồ che', on: LSO.tr, f: lset({ tr: !LSO.tr }) }, { t: `Hao hụt ${LSO.hh}%`, on: LSO.hh > 0, f: () => lset({ hh: LS_HH[(LS_HH.indexOf(LSO.hh) + 1) % LS_HH.length] })() }, { t: 'Mẫu', on: LSO.hn, f: lset({ hn: !LSO.hn }) }]
+        : [{ t: 'Theo cỡ', on: TK.cz, f: tog('cz') }, { t: 'Hình', on: TK.hn, f: tog('hn') }];
+      const sw = ed ? [] : ls ? [{ t: 'Đếm block', f: () => setTool('tkb') }] : [{ t: 'Kê lát sàn', f: () => setTool('lsb') }];
+      if (!sc) return [c0 ? `Chạm góc kia của vùng ${ls ? 'kê' : 'đếm'}` : ls ? `${ed ? 'Kê lại' : 'Kê lát sàn'}: kéo khung quanh các phòng cần kê (hoặc chạm 2 góc), hay chạm "Cả bản vẽ"` : `${ed ? 'Đếm lại' : 'Đếm block'}: kéo khung quanh vùng cần đếm (hoặc chạm 2 góc), hay chạm "Cả bản vẽ"`,
+        [{ t: 'Cả bản vẽ', f: () => setSc({ all: 1 }) }, ...(ed ? [] : opt), ...sw, ...(ed ? [] : [{ t: 'Dim', f: () => setTool('dim') }]), finishBtn(() => setTool('sel'))]];
+      return [ls ? `Kê được ${lsM2(lsTot(res.rows))} m², ${res.rows.length} dòng ${tkScTxt(sc)} · chạm chỗ đặt bảng (góc trên trái)` : `Đếm được ${tkTot(res.rows)} block, ${res.rows.length} loại ${tkScTxt(sc)} · chạm chỗ đặt bảng (góc trên trái)`,
+        [...opt, { t: 'Chép số liệu', f: () => (ls ? lsCopy({ ...LSO, rows: res.rows }) : tkCopy({ cz: TK.cz, rows: res.rows })) }, { t: 'Vùng khác', f: () => { sc = null; res = null; refreshPrompt(); redraw(); } }, finishBtn(() => setTool('sel'))]];
     },
     down(sp) { down = { sp, w: toW(sp) }; },
     move(sp) { if (down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) down.drag = true; if (sc) { snapRes = snapAt(sp); cur = snapRes.p; } else cur = toW(sp); redraw(); },
     up(sp) {
       const d = down; down = null; const w = toW(sp);
-      if (sc) { const p = snapAt(sp).p; snapshot(); const e = addEnt(mkTab(p), 'ann'); afterChange(); sel = new Set([e.id]); setTool('sel'); toast(`Đã đặt bảng ${tkTot(res.rows)} block. Bản vẽ đổi là bảng tự đếm lại`); return; }
+      if (sc) { const p = snapAt(sp).p; snapshot(); const e = addEnt(mkTab(p), 'ann'); afterChange(); sel = new Set([e.id]); setTool('sel'); toast(ls ? `Đã đặt bảng kê ${lsM2(lsTot(res.rows))} m². Thêm, xoá, đổi hatch là bảng tự kê lại` : `Đã đặt bảng ${tkTot(res.rows)} block. Bản vẽ đổi là bảng tự đếm lại`); return; }
       const dragged = d && Math.hypot(sp[0] - d.sp[0], sp[1] - d.sp[1]) > 12;
       const a = dragged ? d.w : c0; if (!a) { c0 = w; refreshPrompt(); redraw(); return; }
       if (Math.abs(a[0] - w[0]) < 1e-6 || Math.abs(a[1] - w[1]) < 1e-6) return;
@@ -6241,6 +6255,7 @@ function tkTool(o = {}) {
 }
 function tkSelChips() {
   if (sel.size !== 1) return null; const e = byId([...sel][0]); if (!isTk(e) || !e.tk || e.lk) return null;
+  if (e.tk.m === 'ls') return lsSelChips(e);
   const set = (tk) => { snapshot(); replaceEnt(e, { ...e, tk }); afterChange(); refreshPrompt(); redraw(); };
   const tog = (k) => () => { TK[k] = !e.tk[k]; saveTk(); const tk = { ...e.tk, [k]: !e.tk[k] }; tk.rows = tkCount(tk.sc, tk.cz, e.id).rows; set(tk); };
   const chips = [{ t: 'Theo cỡ', on: !!e.tk.cz, f: tog('cz') }, { t: 'Hình', on: !!e.tk.hn, f: tog('hn') },
@@ -6248,7 +6263,7 @@ function tkSelChips() {
   return [`Bảng thống kê ${tkTot(e.tk.rows || [])} block, ${(e.tk.rows || []).length} loại ${tkScTxt(e.tk.sc)}. Bản vẽ đổi là bảng tự đếm lại`, chips];
 }
 function tkRename(e) {
-  askText(toS(add(e.p, [0, 6 * (e.u || SET.sc)])), e.tk.tt || 'BẢNG THỐNG KÊ', (v) => { const tt = v.replace(/\s*\n\s*/g, ' ').trim(); const x = byId(e.id); if (!tt || !x || tt === x.tk.tt) return; snapshot(); replaceEnt(x, { ...x, tk: { ...x.tk, tt } }); afterChange(); refreshPrompt(); });
+  askText(toS(add(e.p, [0, 6 * (e.u || SET.sc)])), e.tk.tt || (e.tk.m === 'ls' ? 'BẢNG KÊ LÁT SÀN' : 'BẢNG THỐNG KÊ'), (v) => { const tt = v.replace(/\s*\n\s*/g, ' ').trim(); const x = byId(e.id); if (!tt || !x || tt === x.tk.tt) return; snapshot(); replaceEnt(x, { ...x, tk: { ...x.tk, tt } }); afterChange(); refreshPrompt(); });
 }
 function drawTkScope(c) { // chọn bảng: hiện vùng đang đếm
   for (const e of selEnts()) {
@@ -6257,8 +6272,126 @@ function drawTkScope(c) { // chọn bảng: hiện vùng đang đếm
   }
 }
 
+// ================= BẢNG KÊ LÁT SÀN (Nam thêm 13/12/2026): tự kê diện tích, số viên theo mẫu gạch, ván, map ảnh trong nền =================
+// dùng chung bảng sống của Đếm block: block k 'bang-tk' có e.tk.m = 'ls'; e.tk = { m, sc, tt, hn: ô mẫu, gp: theo phòng, tr: trừ đồ che, hh: % hao hụt, rows }
+// mỗi dòng { k mẫu, hs, n tên vật liệu, z cỡ viên, p phòng, a diện tích mm², v số viên (đã cộng hao hụt) | null }
+const LSO = Object.assign({ hn: true, gp: false, tr: false, hh: 5 }, JSON.parse(LS.getItem('sadcu-ls') || '{}'));
+const saveLs = () => LS.setItem('sadcu-ls', JSON.stringify(LSO));
+const LS_HH = [0, 3, 5, 7, 10, 15];
+const isLsT = (e) => isTk(e) && e.tk && e.tk.m === 'ls';
+const LS_SKIP = new Set(['SOLID', 'BTCT']);
+const lsFloorK = (k) => !!k && (isMap(k) || /^(GACH_|SAN_|XC_)/.test(patBase(k)));
+// hatch kê được: hatch chạm vùng (trừ SOLID, BTCT), hình kín có mẫu gạch, ván, map; không lấy tường, cột (layer TUONG, hatch tường)
+const lsOk = (e) => { if (e.L === 'TUONG' || e.fill === 'wall' || !isClosedEnt(e)) return false; const k = hatchOf(e); if (!k || LS_SKIP.has(k)) return false; return e.ho ? true : lsFloorK(k); };
+const lsHas = (es) => es.some(lsOk);
+function lsName(k) {
+  if (MAPS[k]) return MAPS[k].ten.replace(/\s*\(ảnh\)$/, '');
+  const b = patBase(k); let m;
+  if ((m = /^XC_(\d+)X(\d+)$/.exec(b))) return `Sàn gỗ xương cá ${m[1]}x${m[2]}`;
+  if ((m = /^SAN_(\d+)X(\d+)$/.exec(b))) return `Sàn gỗ ${m[1]}x${m[2]} lát so le`;
+  if ((m = /^GACH_LG_(\d+)X(\d+)$/.exec(b))) return `Gạch lục giác ${m[1]}x${m[2]}`;
+  if ((m = /^GACH_BH_(\d+)X(\d+)$/.exec(b))) return `Gạch cắt góc ${m[1]}x${m[2]} + viên nhân`;
+  if ((m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(b))) return `Gạch ${m[1]}x${m[2]}${m[3] ? ' lát so le' : ''}`;
+  return 'Hatch ' + k;
+}
+const lsTile = (k, hs) => { const t = tileOf(k); if (!t) return null; const f = hs || 1; return { ...t, w: t.w * f, h: t.h * f, a: t.a * f * f }; };
+const lsSize = (t) => t ? `${Math.round(t.w)}×${Math.round(t.h)}` : '';
+const lsPolyA = (R) => { let a = 0; for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+// diện tích một vùng hatch (mm²): vòng biên có đường nối ẩn tới lỗ nên shoelace tự trừ lỗ; tr thì trừ thêm chỗ đồ đạc che (hatch chạm vùng)
+function lsArea(e, tr) {
+  const R = ringOf(info(e).segs); if (R.length < 3) return 0; const A = Math.abs(ringArea(R));
+  if (!tr || !e.ho) return A;
+  const ms = hvMasks(e, doc.ents, 1); if (!ms.length) return A;
+  try {
+    const mp = globalThis.polygonClipping.difference([[...R.map((q) => [q[0], q[1]]), [R[0][0], R[0][1]]]], ...ms.map((M) => [[...M.map((q) => [q[0], q[1]]), [M[0][0], M[0][1]]]]));
+    let s = 0; for (const pg of mp) pg.forEach((r, i) => { const a = lsPolyA(r.slice(0, -1)); s += i ? -a : a; }); return Math.min(A, s);
+  } catch { return A; }
+}
+// tên phòng của vùng: ô tên phòng (tên + số) hoặc nhãn m² có tên nằm trong lòng vùng
+function lsRoom(e, labs) {
+  const R = e.t === 'pl' ? e.v : ringOf(info(e).segs), bb = info(e).bb;
+  for (const L of labs) {
+    if (L.p[0] < bb[0] || L.p[0] > bb[2] || L.p[1] < bb[1] || L.p[1] > bb[3] || !G.pointInPoly(L.p, R)) continue;
+    if (isRoomTag(L)) { const ps = String(L.s != null ? L.s : KH_DEF['o-phong']).split('|'); const n = [ps[0], ps[1]].filter((x) => x && x.trim()).join(' ').trim(); if (n) return n; }
+    else if (L.ar && L.ar.n) return L.ar.n.trim();
+  }
+  return '';
+}
+function lsCount(sc, O, self) {
+  const B = sc && sc.box, ids = sc && sc.ids ? new Set(sc.ids) : null, hh = +O.hh || 0;
+  const labs = O.gp ? doc.ents.filter((x) => visible(x) && (isRoomTag(x) || (x.t === 'text' && x.ar && x.ar.n))) : [];
+  const rows = new Map(), hit = []; let noName = 0;
+  const list = doc.ents.filter((e) => e.id !== self && visible(e) && (!ids || ids.has(e.id)) && lsOk(e) && (!B || (() => { const b = info(e).bb, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; return c[0] >= B[0] && c[0] <= B[2] && c[1] >= B[1] && c[1] <= B[3]; })()));
+  if (O.gp) list.sort((a, b) => { const A = info(a).bb, Bb = info(b).bb; return Bb[3] - A[3] || A[0] - Bb[0]; }); // trên xuống, trái sang
+  for (const e of list) {
+    const k = hatchOf(e), hs = e.hs && Math.abs(e.hs - 1) > 1e-9 ? e.hs : 1, a = lsArea(e, O.tr); if (!(a > 1)) continue;
+    let p = ''; if (O.gp) { p = lsRoom(e, labs); if (!p) p = 'Vùng ' + (++noName); }
+    const key = (O.gp ? p + '\u0001' : '') + k + '\u0001' + hs;
+    let r = rows.get(key); if (!r) { const t = lsTile(k, hs); r = { k, hs, n: lsName(k), z: lsSize(t), p, a: 0, ta: t ? t.a : 0 }; rows.set(key, r); }
+    r.a += a; hit.push(e.id);
+  }
+  let out = [...rows.values()];
+  if (!O.gp) out.sort((a, b) => b.a - a.a);
+  out = out.map(({ ta, ...r }) => ({ ...r, a: Math.round(r.a), v: ta ? Math.ceil(r.a / ta * (1 + hh / 100) - 1e-6) : null }));
+  return { rows: out, hit };
+}
+const lsTot = (rows) => rows.reduce((s, r) => s + r.a, 0);
+const lsM2 = (a) => (a / 1e6).toFixed(2).replace('.', ',');
+const LS_DEMO = { m: 'ls', tt: 'BẢNG KÊ LÁT SÀN', hn: false, hh: 5, rows: [{ k: 'GACH_600X600', n: 'Gạch 600x600', z: '600×600', a: 24.5e6, v: 72 }] };
+function lsLocal(e) {
+  const T = e.tk || LS_DEMO, u = e.u || SET.sc, th = e.th || 2.5 * u, rows = T.rows || [];
+  const pad = 2 * u, rh = T.hn ? 10 * u : 7 * u, hh = 8 * u, tw = (s, b) => measureW(s, th, b);
+  const vH = `SỐ VIÊN${T.hh ? ` (+${T.hh}%)` : ''}`;
+  const cols = [{ h: 'STT', w: 10 * u, a: 'c', v: (r, i) => String(i + 1) }];
+  if (T.hn) cols.push({ h: 'MẪU', w: Math.max(18 * u, tw('MẪU', 1) + 2 * pad), sym: 1 });
+  if (T.gp) cols.push({ h: 'PHÒNG', w: Math.max(22 * u, tw('PHÒNG', 1) + 2 * pad, ...rows.map((r) => tw(r.p || '') + 2 * pad)), a: 'l', v: (r) => r.p || '' });
+  cols.push({ h: 'VẬT LIỆU', w: Math.max(30 * u, tw('VẬT LIỆU', 1) + 2 * pad, ...rows.map((r) => tw(r.n) + 2 * pad)), a: 'l', v: (r) => r.n });
+  if (rows.some((r) => r.z)) cols.push({ h: 'KÍCH THƯỚC', w: Math.max(tw('KÍCH THƯỚC', 1) + 2 * pad, ...rows.map((r) => tw(r.z) + 2 * pad)), a: 'c', v: (r) => r.z });
+  cols.push({ h: 'DIỆN TÍCH (m²)', w: Math.max(tw('DIỆN TÍCH (m²)', 1) + 2 * pad, tw(lsM2(lsTot(rows)), 1) + 2 * pad), a: 'c', v: (r) => lsM2(r.a) });
+  cols.push({ h: vH, w: Math.max(tw(vH, 1) + 2 * pad, 16 * u), a: 'c', v: (r) => (r.v == null ? '-' : String(r.v)) });
+  const Wt = cols.reduce((a, c) => a + c.w, 0), Ht = hh + rows.length * rh + hh, out = [];
+  const L = (x0, y0, x1, y1) => out.push({ t: 'line', a: [x0, y0], b: [x1, y1] });
+  const Tx = (x, y, s, at, b, h = th) => out.push({ t: 'text', p: [x, y], h, a: 0, s, at, ...(b ? { b: 1 } : {}) });
+  Tx(Wt / 2, 2.5 * u, T.tt || 'BẢNG KÊ LÁT SÀN', 'bc', 1, th * 1.4);
+  L(0, 0, Wt, 0); L(0, -Ht, Wt, -Ht); L(0, -hh, Wt, -hh); L(0, -Ht + hh, Wt, -Ht + hh);
+  for (let i = 1; i < rows.length; i++) L(0, -hh - i * rh, Wt, -hh - i * rh);
+  let x = 0; const xs = []; for (const c of cols) { xs.push(x); x += c.w; }
+  const ja = cols.length - 2; // cột diện tích: dòng tổng có số
+  xs.forEach((x0, j) => L(x0, 0, x0, j && j < ja ? -Ht + hh : -Ht)); L(Wt, 0, Wt, -Ht);
+  cols.forEach((c, j) => Tx(xs[j] + c.w / 2, -hh / 2, c.h, 'mc', 1));
+  rows.forEach((r, i) => {
+    const yc = -hh - i * rh - rh / 2;
+    cols.forEach((c, j) => {
+      if (c.sym) { // ô mẫu thu nhỏ: ô chữ nhật có đúng mẫu hatch, map của dòng, thu cho vừa vài viên
+        const bw = c.w - 2 * pad, bh = rh - 2 * pad, x0 = xs[j] + pad, y0 = yc - bh / 2, t = tileOf(r.k), M = MAPS[r.k];
+        const ref = t ? Math.max(t.w, t.h) * (r.hs || 1) : M ? M.tw : 0;
+        const q = { t: 'pl', cl: true, sw: 1, v: [[x0, y0, 0], [x0 + bw, y0, 0], [x0 + bw, y0 + bh, 0], [x0, y0 + bh, 0]], hatch: r.k, po: [x0, y0] };
+        if (ref) q.hs = (r.hs || 1) * Math.min(1, bw / (2.5 * ref)); else if (r.hs && r.hs !== 1) q.hs = r.hs;
+        out.push(q); return;
+      }
+      const v = c.v(r, i); if (v) Tx(c.a === 'l' ? xs[j] + pad : xs[j] + c.w / 2, yc, v, c.a === 'l' ? 'ml' : 'mc');
+    });
+  });
+  const yT = -Ht + hh / 2;
+  Tx(xs[ja] / 2, yT, 'TỔNG CỘNG', 'mc', 1); Tx(xs[ja] + cols[ja].w / 2, yT, lsM2(lsTot(rows)), 'mc', 1);
+  return out;
+}
+function lsCopy(T) { // chép ra dán Excel, Zalo (cột cách nhau bằng tab), diện tích dấu phẩy như bảng
+  const gp = !!T.gp, hd = ['STT', ...(gp ? ['Phòng'] : []), 'Vật liệu', 'Mã mẫu', 'Kích thước', 'Diện tích (m²)', `Số viên${T.hh ? ` (+${T.hh}%)` : ''}`];
+  const L = [hd.join('\t'), ...T.rows.map((r, i) => [i + 1, ...(gp ? [r.p] : []), r.n, r.k, r.z, lsM2(r.a), r.v == null ? '' : r.v].join('\t')), ['', ...(gp ? [''] : []), 'Tổng cộng', '', '', lsM2(lsTot(T.rows)), ''].join('\t')];
+  clipCopy(L.join('\n'), `Đã chép ${T.rows.length} dòng, dán vào Excel, Zalo để báo giá`);
+}
+function lsSelChips(e) {
+  const set = (tk) => { snapshot(); replaceEnt(e, { ...e, tk }); afterChange(); refreshPrompt(); redraw(); };
+  const upd = (ch) => { Object.assign(LSO, ch); saveLs(); const tk = { ...e.tk, ...ch }; tk.rows = lsCount(tk.sc, tk, e.id).rows; set(tk); };
+  const hh = e.tk.hh || 0, nx = LS_HH[(LS_HH.indexOf(hh) + 1) % LS_HH.length];
+  const chips = [{ t: 'Theo phòng', on: !!e.tk.gp, f: () => upd({ gp: !e.tk.gp }) }, { t: 'Trừ đồ che', on: !!e.tk.tr, f: () => upd({ tr: !e.tk.tr }) }, { t: `Hao hụt ${hh}%`, on: hh > 0, f: () => upd({ hh: nx }) },
+    { t: 'Mẫu', on: !!e.tk.hn, f: () => upd({ hn: !e.tk.hn }) }, { t: 'Tên bảng', f: () => tkRename(e) }, { t: 'Chép số liệu', f: () => lsCopy(e.tk) }, { t: 'Kê vùng khác', f: () => setTool('lsb', { ed: e.id }) }];
+  return [`Bảng kê lát sàn ${lsM2(lsTot(e.tk.rows || []))} m², ${(e.tk.rows || []).length} dòng ${tkScTxt(e.tk.sc)}. Thêm, xoá, đổi mẫu hatch là bảng tự kê lại`, chips];
+}
+
 const TOOLS = {
-  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
