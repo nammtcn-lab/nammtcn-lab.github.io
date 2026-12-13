@@ -3,7 +3,7 @@ import * as G from './hinh.js';
 import { readDxf, writeDxf, decodeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt, setGeo, ctR } from './thu-vien.js';
-import { canBool, boolOp, clipRings } from './khoi.js';
+import { canBool, boolOp, clipRings, unionAll, overlapArea } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid, inRing } from './dien-tich.js';
 import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
@@ -3623,7 +3623,7 @@ function gridSelChips() {
     afterChange(); refreshPrompt();
   } });
   const labs = ls.map((L) => { const b = doc.ents.find((x) => isBub(x) && x.gb.id === L.id); return b ? b.s : ''; }).filter(Boolean);
-  chips.push({ t: 'Dựng tường', f: () => { const ids = [...new Set(ls.map((L) => L.id))]; setTool('wallax'); wallMake(ids.flatMap((id) => waAxisSegs(byId(id)))); } });
+  chips.push({ t: 'Dựng tường', f: () => { const ids = [...new Set(ls.map((L) => L.id))]; setTool('wallax', { ax: 1 }); wallMake(ids.flatMap((id) => waAxisSegs(byId(id)))); } });
   return [labs.length && labs.length <= 4 ? `Trục ${[...new Set(labs)].join(', ')}: kéo trục hay kéo bóng là dim đổi` : 'Lưới trục: kéo trục hay kéo bóng là dim đổi', chips];
 }
 // ================= TƯỜNG THEO TRỤC (kiểu ww của YQArch) =================
@@ -3843,6 +3843,7 @@ function wallAxTool() {
         chips.push({ t: 'Lùi', f: () => T.undoStep() }, finishBtn(() => T.finish()));
         return [`Tường ${fmtNum(WA.t)}: chạm điểm tiếp, chạm lại điểm cuối là dựng`, chips];
       }
+      chips.push({ t: 'Chữ nhật', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }); // vẽ tường bằng hình chữ nhật, tự gộp
       chips.push(finishBtn(() => setTool('sel')));
       return [waAxes().length >= 2 ? `Tường ${fmtNum(WA.t)}: kéo khung, chạm trục, hoặc chạm các giao trục` : `Tường ${fmtNum(WA.t)}: chạm lần lượt các điểm theo tâm tường`, chips];
     },
@@ -3888,6 +3889,154 @@ function wallAxTool() {
         pre(legs(cur && dist(cur.p, last().p) > 1 ? cur : null));
         c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 1; c.setLineDash([3, 3]); c.beginPath(); path.forEach((q, i) => { const s = toS(q.p); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); if (cur) { const s = toS(cur.p); c.lineTo(s[0], s[1]); } c.stroke(); c.restore();
         if (cur) { const s = toS(cur.p), L2 = dist(last().p, cur.p); if (L2 > 1) label(c, s[0] + 46, s[1] - 28, `${fmtNum(L2)} · dày ${fmtNum(WA.t)}`); }
+      }
+    },
+  };
+  return T;
+}
+// ================= TƯỜNG BẰNG HÌNH CHỮ NHẬT (chip "Chữ nhật" trong lệnh tường) =================
+// Kéo hoặc chạm 2 góc ra một hình chữ nhật; chạm hay chồng lên tường có sẵn thì tự hoà trộn (gộp): nét giao bên trong mất, cạnh thẳng hàng nối thành một nét.
+// Kết quả là polyline kín layer TUONG hatch ANSI31 như tường vẽ tay (kéo đỉnh, bo góc, cửa tự khoét, dim nhanh, DXF dùng như cũ).
+const wrCand = (e) => isClosedEnt(e) && isWallE(e) && !e.lk && !e.ho && visible(e) && !hide.has(e.id);
+// tường có sẵn chạm hoặc chồng lên các hình mới (chỉ tính chạm trực tiếp)
+function wrTouch(adds, skip) {
+  const out = [];
+  for (const w of doc.ents) {
+    if (!wrCand(w) || (skip && skip.has(w.id))) continue; const b = info(w).bb;
+    if (adds.some((p) => { const pb = info(p).bb; if (!bbHit(pb, b, 0.5)) return false; try { return canBool(p, w); } catch { return false; } })) out.push(w);
+  }
+  return out;
+}
+// gộp các hình mới (adds, chưa nằm trong bản vẽ) và hình có sẵn (picks) với tường chạm vào; trả về số tường sau gộp hoặc 0
+function wallMerge(adds, picks = []) {
+  const pk = new Set(picks.map((e) => e.id)), olds = [...picks, ...wrTouch([...adds, ...picks], pk)];
+  const base = olds.find((e) => e.L === 'TUONG') || {}, from = { L: base.L === 'TUONG' ? base.L : 'TUONG', hatch: base.hatch || 'ANSI31' };
+  for (const k of ['c', 'lt', 'lw', 'hs', 'lts']) if (base[k] != null) from[k] = base[k];
+  let out; try { out = unionAll([...adds, ...olds], from); } catch { out = null; }
+  if (!out || !out.length) { toast('Không gộp được tường ở đây'); return 0; }
+  snapshot();
+  const area = (e) => { const b = info(e).bb; return (b[2] - b[0]) * (b[3] - b[1]); };
+  const ids = olds.slice().sort((x, y) => area(y) - area(x)).map((e) => e.id), dead = new Set(olds.map((e) => e.id)), axis = olds.some((e) => e.wt);
+  doc.ents = doc.ents.filter((e) => !dead.has(e.id)); for (const id of ids) sel.delete(id);
+  ensureLayer('TUONG');
+  const made = out.map((e, k) => { if (k < ids.length) { e.id = ids[k]; doc.ents.push(e); return e; } return addEnt(e, 'wall'); }); // giữ id cũ cho dim liên kết còn bám
+  // cửa, cửa sổ có lỗ bị hình mới lấp: khoét lại
+  for (const d of doc.ents.filter(isDoorE)) {
+    const hole = waHole(d); if (!hole || !adds.some((p) => overlapArea(hole, p) > 1)) continue; const hb = info(hole).bb;
+    for (const w of doc.ents.filter((x) => x.L === 'TUONG' && isClosedEnt(x) && made.some((m) => m.id === x.id))) { if (bbHit(info(w).bb, hb, 0) && overlapArea(hole, w) > 1) cutWall({ hole, wall: w }); }
+  }
+  afterChange();
+  toast(olds.length ? `Đã gộp ${adds.length + olds.length} hình thành ${out.length} tường${axis ? ', tường theo trục chỗ này thành tường thường' : ''}` : 'Đã thêm tường, vẽ chồng hay chạm vào là tự gộp');
+  return out.length;
+}
+function wallRectTool() {
+  let a = null, cur = null, down = null, pick = false, box = null, pv = null;
+  const picks = new Set();
+  sel.clear();
+  const mk = (p, q) => ({ t: 'rect', o: [Math.min(p[0], q[0]), Math.min(p[1], q[1])], w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]), a: 0, k: 0, r: 0 });
+  const pickEnts = () => [...picks].map(byId).filter(Boolean);
+  const pickable = (e) => isClosedEnt(e) && !e.lk && !e.ho && visible(e) && e.t !== 'blk';
+  // xem trước: tường bị gộp ẩn đi, vẽ đường bao sau gộp nét đứt
+  const preview = (adds, ps = []) => {
+    hide.clear(); pv = null; if (!adds.length && !ps.length) return;
+    const pk = new Set(ps.map((e) => e.id)), near = doc.ents.filter((w) => wrCand(w) && !pk.has(w.id) && adds.some((p) => bbHit(info(p).bb, info(w).bb, 0.5)));
+    for (const e of [...near, ...ps]) hide.add(e.id);
+    try { pv = unionAll([...adds, ...ps, ...near], { L: 'TUONG' }); } catch { pv = null; }
+  };
+  // chạm nét, hoặc chạm vào lòng hình kín (lấy hình nhỏ nhất chứa chỗ chạm, vì tường mỏng khó chạm trúng nét)
+  const pickAt = (sp) => {
+    const h = hitEnt(sp); if (h && pickable(h)) return h;
+    const wp = toW(sp); let best = null, ba = Infinity;
+    for (const e of doc.ents) {
+      if (!pickable(e)) continue; const bb = info(e).bb; if (wp[0] < bb[0] || wp[0] > bb[2] || wp[1] < bb[1] || wp[1] > bb[3]) continue;
+      const inn = e.t === 'circle' ? dist(wp, e.c) <= e.r : G.pointInPoly(wp, G.shapeOf(e).pts); if (!inn) continue;
+      const ar = (bb[2] - bb[0]) * (bb[3] - bb[1]); if (ar < ba) { ba = ar; best = e; }
+    }
+    return best;
+  };
+  const setPick = (on) => { pick = on; a = null; cur = null; box = null; picks.clear(); hide.clear(); pv = null; refreshPrompt(); redraw(); };
+  const T = {
+    btn: 'line', num: true, noFrom: true, endKeys: true, grips: false,
+    idle: () => !a && !picks.size,
+    kpQuiet: () => true, // không tự bật bàn phím số cho khỏi che bản vẽ (chạm ô số để gõ rộng,cao)
+    kpLab: () => pick ? 'Chọn hình' : a ? 'Rộng,cao' : 'Điểm góc x,y',
+    get base() { return a; },
+    prompt: () => {
+      if (pick) {
+        const n = picks.size, chips = [];
+        if (n) chips.push({ t: `Gộp thành tường (${n})`, go: true, f: () => { const ps = pickEnts(); hide.clear(); pv = null; picks.clear(); if (ps.length) wallMerge([], ps); refreshPrompt(); redraw(); } });
+        chips.push({ t: 'Vẽ chữ nhật', f: () => setPick(false) });
+        return [n ? `Đã chọn ${n} hình, chạm thêm hoặc bấm Gộp` : 'Chạm hoặc kéo khung chọn các hình kín đã vẽ để gộp thành tường', chips];
+      }
+      const chips = [
+        { t: 'Chữ nhật', on: true, f: () => {} },
+        { t: 'Theo trục', f: () => { WA.m = 'truc'; saveWA(); setTool('wallax'); } },
+        { t: 'Gộp hình có sẵn', f: () => setPick(true) },
+      ];
+      chips.push(finishBtn(() => setTool('sel')));
+      return [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 3000,220)' : 'Tường chữ nhật: kéo hoặc chạm 2 góc, chồng lên tường có sẵn là tự gộp', chips];
+    },
+    down(sp) { down = { sp, p: snapAt(sp).p }; if (pick) box = { sp, cur: sp }; },
+    move(sp, ev) {
+      if (pick) { if (box && down) { box.cur = sp; redraw(); } else if (!ev || ev.pointerType !== 'touch') { cur = pickAt(sp); redraw(); } return; }
+      snapRes = snapAt(sp, a); cur = snapRes.p; if (snapRes.guides && a) snapRes.guides = snapRes.guides.filter((g) => g.trk);
+      const p0 = a || (down && down.p && dist(down.p, cur) > 1e-6 ? down.p : null);
+      if (p0 && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) preview([mk(p0, cur)]); else { hide.clear(); pv = null; }
+      redraw();
+    },
+    up(sp) {
+      if (pick) {
+        const b = box; box = null; down = null;
+        if (b && Math.hypot(sp[0] - b.sp[0], sp[1] - b.sp[1]) > 8) {
+          const p = toW(b.sp), q = toW(sp), cross = sp[0] < b.sp[0], x0 = Math.min(p[0], q[0]), x1 = Math.max(p[0], q[0]), y0 = Math.min(p[1], q[1]), y1 = Math.max(p[1], q[1]);
+          for (const e of doc.ents) {
+            if (!pickable(e)) continue; const bb = info(e).bb, inside = bb[0] >= x0 && bb[2] <= x1 && bb[1] >= y0 && bb[3] <= y1;
+            if (inside || (cross && bb[2] >= x0 && bb[0] <= x1 && bb[3] >= y0 && bb[1] <= y1 && crossHit(e, x0, y0, x1, y1))) picks.add(e.id);
+          }
+        } else {
+          const e = pickAt(sp);
+          if (e) { if (picks.has(e.id)) picks.delete(e.id); else picks.add(e.id); }
+          else if (!e && !picks.size) { setPick(false); return; }
+        }
+        preview([], pickEnts()); refreshPrompt(); redraw(); return;
+      }
+      const p = snapAt(sp, a).p;
+      if (!a && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { T.make(down.p, p); return; }
+      down = null;
+      if (!a) { a = p; refreshPrompt(); redraw(); return; }
+      { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) { a = null; refreshPrompt(); redraw(); return; } }
+      T.make(a, p);
+    },
+    make(p, q) {
+      hide.clear(); pv = null;
+      const ok = Math.abs(q[0] - p[0]) > 1e-6 && Math.abs(q[1] - p[1]) > 1e-6;
+      a = null; cur = null; down = null;
+      if (ok) wallMerge([mk(p, q)]);
+      refreshPrompt(); redraw();
+    },
+    number(str) {
+      if (pick) return false;
+      if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
+      const parts = str.split(',').map(Number); if (!parts.every(isFinite)) return false;
+      const sx = kpDir ? (kpDir[0] || 1) : cur ? Math.sign(cur[0] - a[0]) || 1 : 1, sy = kpDir ? (kpDir[1] || 1) : cur ? Math.sign(cur[1] - a[1]) || 1 : 1;
+      const w = parts[0], h = parts.length > 1 ? parts[1] : WA.t;
+      T.make(a, [a[0] + sx * w, a[1] + sy * h]); return true;
+    },
+    endKey() { if (pick && picks.size) { picks.clear(); preview([]); refreshPrompt(); redraw(); return true; } if (!a) return false; a = null; hide.clear(); pv = null; refreshPrompt(); redraw(); return true; },
+    undoStep() { if (pick && picks.size) { picks.delete([...picks].pop()); preview([], pickEnts()); refreshPrompt(); return true; } if (!a) return false; a = null; hide.clear(); pv = null; refreshPrompt(); return true; },
+    cancelPress() { down = null; box = null; hide.clear(); pv = null; redraw(); },
+    cancel() { a = null; picks.clear(); hide.clear(); pv = null; refreshPrompt(); },
+    end() { hide.clear(); },
+    draw(c, V) {
+      if (pick) {
+        if (pv) { for (const e of pv) drawEnt(c, V, e, { color: C_SEL(), extra: 1.5 }); } else for (const e of pickEnts()) drawEnt(c, V, e, { color: C_SEL(), extra: 1.5 }); // xem trước: đường bao sau gộp
+        if (cur && cur.id && !picks.has(cur.id) && pickable(cur)) drawEnt(c, V, cur, { color: C_SEL(), extra: 1 });
+        if (box) { const cr = box.cur[0] < box.sp[0]; c.save(); c.fillStyle = cr ? 'rgba(34,197,94,.10)' : 'rgba(59,130,246,.10)'; c.strokeStyle = cr ? '#22c55e' : '#3b82f6'; c.lineWidth = 1.2; if (cr) c.setLineDash([6, 4]); c.beginPath(); c.rect(box.sp[0], box.sp[1], box.cur[0] - box.sp[0], box.cur[1] - box.sp[1]); c.fill(); c.stroke(); c.restore(); }
+      }
+      if (pv && !pick) for (const e of pv) drawEnt(c, V, e, { color: C_PRE(), dash: [6, 4], lwpx: 1.6 });
+      if (!pick) {
+        const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
+        if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const C = G.rectCorners(mk(p0, cur)); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
       }
     },
   };
@@ -5586,7 +5735,7 @@ function drawTkScope(c) { // chọn bảng: hiện vùng đang đếm
 }
 
 const TOOLS = {
-  wallax: wallAxTool, mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
