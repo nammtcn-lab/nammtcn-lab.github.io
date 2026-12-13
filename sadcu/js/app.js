@@ -2882,7 +2882,15 @@ function blkPtSnap(g) {
   }
   let best = null, bd = r;
   for (const a of mp.slice(0, 400)) for (const b of sp) { if (b.k === 'nea') continue; const d = dist(a.p, b.p); if (d < bd) { bd = d; best = { d: sub(b.p, a.p), s: { p: b.p, k: b.k === 'ins' ? 'end' : b.k } }; } }
-  return best && { ...best, px: bd * view.z };
+  if (best) return { ...best, px: bd * view.z };
+  // Gần nhất (Nam báo 13/12/2026: thả đồ sát mảng tường dài phải dò tâm, góc mới bám được): không có điểm nào gần thì góc, giữa cạnh khung món đồ áp lên cạnh gần nhất (mặt tường…), trượt tự do dọc theo cạnh
+  const kp = mp.slice(-9).filter((_, i) => i !== 4); let bn = null, bnd = r;
+  for (const e of doc.ents) {
+    if (!visible(e) || hide.has(e.id) || e.t === 'text' || e.t === 'dim' || e.ho) continue; const o = info(e).bb;
+    if (o[2] < bb[0] - r || o[0] > bb[2] + r || o[3] < bb[1] - r || o[1] > bb[3] + r) continue;
+    for (const g of info(e).segs) { if (g.tw || g.k !== 'L') continue; for (const a of kp) { const q = G.nearestOnSeg(a.p, g), d = dist(q, a.p); if (d < bnd) { bnd = d; bn = { d: sub(q, a.p), s: { p: q, k: 'nea' } }; } } }
+  }
+  return bn && { ...bn, px: bnd * view.z, nea: true };
 }
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
@@ -2898,8 +2906,8 @@ function placeTool(opts) {
   const pos = (sp) => {
     const s0 = snapAt(sp), real = s0.k && s0.k !== 'nea' && s0.k !== 'trk' && s0.k !== 'tou';
     if (it.ann) return { p: s0.p, s: s0 };
-    const c = toW(sp), b = blkPtSnap(mk(c)), d0 = real ? dist(toS(s0.p), sp) : Infinity;
-    if (b && b.px < d0) return { p: add(c, b.d), s: b.s };
+    const c = s0.k ? toW(sp) : s0.p, b = blkPtSnap(mk(c)), d0 = real ? dist(toS(s0.p), sp) : Infinity; // chỗ trống: con trỏ theo bước lưới
+    if (b && (b.nea ? !real : b.px < d0)) return { p: add(c, b.d), s: b.s };
     return { p: s0.p, s: s0 };
   };
   const T = {
