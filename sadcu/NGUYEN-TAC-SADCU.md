@@ -219,6 +219,8 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Chip "Gộp hình có sẵn": chạm từng hình (chạm vào lòng hình cũng được, vì tường mỏng khó chạm trúng nét), hoặc kéo khung (trái sang phải bao kín, phải sang trái chạm là chọn), thấy đường bao sau gộp, bấm "Gộp thành tường (N)". Dùng cho các hình chữ nhật đã vẽ bằng Rectang. Hình không chọn (giường, bàn) để nguyên.
   - Kết quả là polyline kín layer TUONG hatch ANSI31 như tường vẽ tay (kéo đỉnh, bo góc, Stretch, cửa tự khoét, dim nhanh, đo m², DXF dùng như cũ). Phòng khép kín thì lỗ phòng ghép bằng đường nối ẩn như tường theo trục. Giữ id tường to nhất cho dim liên kết còn bám. Hình mới lấp lỗ cửa thì cửa khoét lại. Tường theo trục bị gộp thì thành tường thường.
   - Mỗi lần gộp là một bước hoàn tác. Kết thúc: Xong, chuột phải, Space hoặc Esc. Không tự bật bàn phím số.
+  - Cách vào lệnh (Nam chốt 13/12/2026 vì khó tìm): lệnh Rectang có chip "Tường tự gộp"; lệnh tường (chip "Tường" của Line, phím W) có chip "Chữ nhật".
+  - Chọn từ 3 hình kín trở lên chạm, chồng nhau (kéo khung, Ctrl+A) thì nút Gộp trên hình và nút Gộp trên thanh lệnh gộp cả lượt (trước chỉ gộp 2 hình). Có hình là tường thì ra tường (TUONG, hatch), không thì giữ thuộc tính hình chọn cuối. Code ở `multiUnionOk()`, `unionSel()`.
   - Code ở `wallRectTool()`, `wallMerge()`, `wrTouch()` trong `app.js`; gộp nhiều hình một lượt ở `unionAll()`, `overlapArea()` trong `khoi.js`.
 - **Callout trích chi tiết** (chip "Chi tiết" trên thanh nhắc của Dim, phím B, hoặc thư viện Ký hiệu → "Callout chi tiết"; Nam chốt 12/12/2026 theo ảnh "Chi tiết sảnh S1-3 TL 1/50"):
   - Không thêm nút trên thanh công cụ. Nút Dim sáng khi đang trong lệnh, có chip "Dim" để quay lại.
