@@ -480,6 +480,36 @@ function hatchArrowToggle(es) {
   for (const e of xs) { const n = { ...e }; if (on) { n.hl = 1; if (!n.po) n.po = hatchGripP(e); } else delete n.hl; replaceEnt(e, n); }
   afterChange(); refreshPrompt(); redraw(); if (on) toast('Kéo nút ở đầu mũi tên là đổi dài ngắn, chip Mũi tên to/nhỏ đổi cỡ, ↑ xoay hướng');
 }
+// đặt gốc lát bằng điểm bắt hoặc gõ toạ độ (Nam chốt 13/12/2026 theo góp ý so sánh AutoCAD, như HATCH > Origin): chạm điểm (góc tường, giữa cửa…), gõ x,y tuyệt đối, hoặc @dx,dy dời từ gốc đang có
+function hporgTool(o = {}) {
+  const ids = o.ids || [], es = () => ids.map(byId).filter((e) => e && !lkd(e) && isClosedEnt(e) && hatchOf(e));
+  let cur = null;
+  const put = (p) => {
+    const xs = es(); if (!xs.length) { setTool('sel'); return; }
+    snapshot(); for (const e of xs) replaceEnt(e, { ...e, po: [p[0], p[1]] }); afterChange();
+    sel = new Set(xs.map((e) => e.id)); setTool('sel'); toast(`Gốc lát đặt ở ${fmtNum(p[0])}, ${fmtNum(p[1])}: viên đầu tiên bắt đầu từ đây`);
+  };
+  const T = {
+    btn: 'sel', num: true, kpQuiet: () => true, plainSel: true, kpLab: () => 'Gốc lát x,y',
+    get base() { const e = es()[0]; return e ? hatchGripP(e) : null; },
+    dynVal: () => (cur ? `${fmtNum(Math.round(cur[0]))},${fmtNum(Math.round(cur[1]))}` : null),
+    prompt: () => ['Gốc lát: chạm điểm (góc tường, giữa cửa…) hoặc gõ x,y, @dx,dy là dời từ gốc đang có', [finishBtn(() => setTool('sel'))]],
+    down() {},
+    move(sp) { snapRes = snapAt(sp); cur = snapRes.p; redraw(); },
+    up(sp) { put(snapAt(sp).p); },
+    number(str) {
+      const t = String(str).trim(), rel = t.startsWith('@'), q = splitNums(t);
+      if (q.length !== 2 || !q.every(isFinite) || !hasSep(t.replace(/^@/, ''))) { toast('Gõ x,y (vd 2015,8300) hoặc @dx,dy dời từ gốc đang có'); return false; }
+      const e = es()[0]; put(rel && e ? add(hatchGripP(e), q) : q); return true;
+    },
+    cancel() { setTool('sel'); },
+    draw(c) {
+      const e = es()[0]; if (e) { const s0 = toS(hatchGripP(e)); c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 1.5; c.beginPath(); c.arc(s0[0], s0[1], 6, 0, G.TAU); c.stroke(); c.restore(); }
+      if (cur) { const s1 = toS(cur); c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 1.5; c.beginPath(); c.moveTo(s1[0] - 12, s1[1]); c.lineTo(s1[0] + 12, s1[1]); c.moveTo(s1[0], s1[1] - 12); c.lineTo(s1[0], s1[1] + 12); c.stroke(); c.restore(); label(c, s1[0] + 16, s1[1] - 22, 'Gốc lát mới'); }
+    },
+  };
+  return T;
+}
 function hatchAuto(es) {
   const xs = es.filter((e) => !lkd(e) && isClosedEnt(e) && canAlign(hatchOf(e) || '')); if (!xs.length) return;
   snapshot(); let ok = 0; for (const e of xs) { const po = hatchAlign(e, hatchOf(e)); if (po) { replaceEnt(e, { ...e, po }); ok++; } }
@@ -1193,7 +1223,7 @@ function selTool() {
       const cnt = sel.size > 1 || (sel.size === 1 && !isTk(byId([...sel][0]))) ? (tkHas(selEnts()) ? [{ t: 'Đếm block', f: () => setTool('tkb', { ids: [...sel] }) }] : []) : [];
       if (!(sel.size === 1 && isTk(byId([...sel][0]))) && lsHas(selEnts())) cnt.push({ t: 'Kê lát sàn', f: () => setTool('lsb', { ids: [...sel] }) });
       const hes = selEnts().filter((e) => !lkd(e) && isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID');
-      const hch = hes.length ? [{ t: 'Xoay mẫu 90°', f: () => hatchRot90(hes) }, ...(hes.some((e) => canAlign(hatchOf(e))) ? [{ t: 'Tự canh', f: () => hatchAuto(hes) }] : []), { t: 'Hướng lát', on: hes.every((e) => e.hl), f: () => hatchArrowToggle(hes) }, ...(hes.some((e) => e.hl) ? [{ t: 'Mũi tên nhỏ', f: () => hatchArrowSize(hes, 0.8) }, { t: 'Mũi tên to', f: () => hatchArrowSize(hes, 1.25) }] : [])] : [];
+      const hch = hes.length ? [{ t: 'Xoay mẫu 90°', f: () => hatchRot90(hes) }, { t: 'Gốc lát x,y', f: () => setTool('hporg', { ids: hes.map((e) => e.id) }) }, ...(hes.some((e) => canAlign(hatchOf(e))) ? [{ t: 'Tự canh', f: () => hatchAuto(hes) }] : []), { t: 'Hướng lát', on: hes.every((e) => e.hl), f: () => hatchArrowToggle(hes) }, ...(hes.some((e) => e.hl) ? [{ t: 'Mũi tên nhỏ', f: () => hatchArrowSize(hes, 0.8) }, { t: 'Mũi tên to', f: () => hatchArrowSize(hes, 1.25) }] : [])] : [];
       const cv = selEnts().filter(colConvOk), cvc = cv.length && cv.length <= 200 ? [{ t: cv.length > 1 ? `Thành cột (${cv.length})` : 'Thành cột', f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
       const kw = cv.length && cv.length <= 50 ? cv.filter((e) => !hatchOf(e) && boxWalls(e).length) : [], kwc = kw.length ? [{ t: kw.length > 1 ? `Khoét tường (${kw.length})` : 'Khoét tường', f: () => boxCutSel(kw) }] : [];
       const tcc = tcSelChips();
@@ -3042,6 +3072,7 @@ function blkPtSnap(g) {
   return bn && { ...bn, px: bnd * view.z, nea: true };
 }
 const DSZ = (() => { try { return JSON.parse(LS.getItem('sadcu-cocua') || '{}') || {}; } catch { return {}; } })(); // cỡ cửa chọn bằng chip, nhớ theo món
+let PLACE_LAST = null; // điểm vừa thả block: gõ @dx,dy tính từ đây (như LASTPOINT của CAD), giữ qua các lần thả
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
   const chipsW = DOOR_CHIP[it.k] || null, num = () => chipsW && typeof DSZ[it.k] === 'number', cw = () => (num() && DSZ[it.k]) || it.w, auto = () => (chipsW && DSZ[it.k] === 'fill' ? 'fill' : !num()); // 'fill': chip Kín ô // cỡ cửa: chip chọn trước khi thả, Tự = cỡ thư viện, ô nhỏ thì tự lấy cỡ vừa ô
@@ -3064,6 +3095,14 @@ function placeTool(opts) {
   };
   const T = {
     btn: 'sel', idle: () => true, endKeys: numK,
+    // gõ toạ độ khi thả block (Nam chốt 13/12/2026 theo góp ý so sánh AutoCAD, như INSERT nhận x,y): x,y là điểm chèn tuyệt đối, @dx,dy tính từ điểm vừa thả (chưa thả thì từ gốc 0,0)
+    num: true, kpQuiet: () => true, kpLab: () => 'Điểm chèn x,y',
+    dynVal: () => (cur ? `${fmtNum(Math.round(cur[0]))},${fmtNum(Math.round(cur[1]))}` : null),
+    number(str) {
+      const t = String(str).trim(), rel = t.startsWith('@'), q = splitNums(t);
+      if (q.length !== 2 || !q.every(isFinite) || !hasSep(t.replace(/^@/, ''))) { toast('Gõ toạ độ x,y (vd 2015,8300) hoặc @dx,dy tính từ điểm vừa thả'); return false; }
+      feedPoint(rel ? add(PLACE_LAST || [0, 0], q) : q); return true;
+    },
     rot90() { rk = (rk + 1) % 4; },
     prompt: () => [numK ? `${it.name} số ${no1()}: chạm chỗ đặt${placed ? ', số tự tăng. Chuột phải, Space, Esc là xong' : ''}` : `${it.name}${chipsW ? ' ' + (auto() === 'fill' ? 'kín ô' : auto() ? `${fmtNum(it.w)} (tự vừa ô)` : fmtNum(cw())) : ''}: chạm chỗ đặt${itDoor(it) ? ' (rê vào ô tường, vào tường là tự bắt)' : ''}${it.k === 'cua-1' ? '. Cửa WC thường 700–800' : ''}`, [{ t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } },
       ...(chipsW ? [{ t: 'Cỡ tự', on: auto() === true, f: () => setW(0) }, { t: 'Kín ô', on: auto() === 'fill', f: () => setW(DSZ[it.k] === 'fill' ? 0 : 'fill') }, ...chipsW.map((v) => ({ t: String(v), on: DSZ[it.k] === v, f: () => setW(DSZ[it.k] === v ? 0 : v) }))] : []),
@@ -3077,7 +3116,7 @@ function placeTool(opts) {
       if (f) { // tường tự ngắt thành các polyline kín độc lập, giữ hatch
         cut = cutWall(f);
       }
-      const e = addEnt(f ? { ...fb(f), L: undefined } : mk(p), it.ann ? 'ann' : 'blk'); if (f) setGp(e, f); afterChange();
+      const e = addEnt(f ? { ...fb(f), L: undefined } : mk(p), it.ann ? 'ann' : 'blk'); if (f) setGp(e, f); afterChange(); PLACE_LAST = f ? f.b.p : p;
       if (numK) { placed++; ns = tagNext(it.k); refreshPrompt(); redraw(); return; } // đặt tiếp, số tự tăng
       sel = new Set([e.id]); setTool('sel');
       if (f) toast(f.gap ? gapMsg(f) : `Đã đặt vào tường dày ${f.b.tk || f.b.d}${cut > 1 ? `, tường tách thành ${cut} đoạn` : ''}`);
@@ -8216,7 +8255,7 @@ const nlM = (a) => (a / 1000).toFixed(2).replace('.', ',');
 
 const TOOLS = {
   col: colTool, tc: tcTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, tbox: () => rectTool({ cut: 1 }), circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
-  xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: (o) => o.ext || o.tap ? trimTool(o) : rectTool({ cut: 1 }), brk: breakTool, stretch: stretchTool, array: arrayTool,
+  xf: xformTool, renum: renumTool, hporg: hporgTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: (o) => o.ext || o.tap ? trimTool(o) : rectTool({ cut: 1 }), brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
@@ -8934,7 +8973,7 @@ document.addEventListener('keydown', (ev) => {
   { const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời
   if (k === 'Tab' && tool && tool.num) { ev.preventDefault(); if (kpBuf && !/[,.;]$/.test(kpBuf)) { kpBuf += ','; updKeypad(); } return; } // 2000 Tab 140 như CAD, Tab không nhảy ra khỏi bản vẽ
   if (tool && tool.num && tool.unitKey && kpBuf && /^[mc]$/i.test(k) && /[0-9.mc]$/i.test(kpBuf)) { kpBuf += k.toLowerCase(); updKeypad(); ev.preventDefault(); return; } // Scale: gõ 3600mm như SketchUp
-  if (tool && tool.num && (/^[0-9.,<+-]$/.test(k) || (tool.star && k === '*') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
+  if (tool && tool.num && (/^[0-9.,<+-]$/.test(k) || (k === '@' && !kpBuf) || (tool.star && k === '*') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { if (!kpBuf && !ev.repeat && spaceAct()) return; kpKey('ok'); return; } // Enter khi rảnh tay: lặp lệnh vừa dùng như CAD
   if (k === 'Escape') { escKey(); return; }
