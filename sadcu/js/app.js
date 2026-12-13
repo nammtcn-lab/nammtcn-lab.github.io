@@ -5365,7 +5365,17 @@ function offsetTool() {
     sel = new Set(ents.map((e) => e.id));
   };
   setSrc(ents);
-  const edgeAt = (w) => { if (!S0) return -1; const tol = dist(toW([0, 0]), toW([14, 0])); let bi = -1, bd = tol; S0.forEach((g, i) => { const d = G.distSeg(w, g); if (d < bd) { bd = d; bi = i; } }); return bi; };
+  const edgeAt = (w) => { if (!S0) return -1; const tol = dist(toW([0, 0]), toW([14, 0])); let bi = -1, bd = tol; S0.forEach((g, i) => { if (g.tw) return; const d = G.distSeg(w, g); if (d < bd) { bd = d; bi = i; } }); return bi; };
+  // tường: offset cả khối không có nghĩa, nên phải chọn cạnh trước (chạm cạnh, hoặc kéo khung: trái sang phải bao kín, phải sang trái chạm là lấy) để ra nét ốp, len
+  const wallE = () => !!(E0 && isWallE(E0));
+  let st = null, box = null;
+  const segPts = (g) => g.k === 'A' ? Array.from({ length: 13 }, (_, k) => { const sw = g.ccw ? G.normAng(g.a1 - g.a0) : -G.normAng(g.a0 - g.a1), t = g.a0 + sw * k / 12; return [g.c[0] + g.r * Math.cos(t), g.c[1] + g.r * Math.sin(t)]; }) : Array.from({ length: 25 }, (_, k) => [g.a[0] + (g.b[0] - g.a[0]) * k / 24, g.a[1] + (g.b[1] - g.a[1]) * k / 24]);
+  const boxPick = (s1, s2) => {
+    const a = toW(s1), b = toW(s2), cross = s2[0] < s1[0], x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    const inB = (q) => q[0] >= x0 && q[0] <= x1 && q[1] >= y0 && q[1] <= y1; let k = 0;
+    S0.forEach((g, i) => { if (g.tw) return; const ps = segPts(g); if (cross ? ps.some(inB) : ps.every(inB)) { pick.add(i); k++; } });
+    if (!k) toast(cross ? 'Khung chưa chạm cạnh nào' : 'Khung chưa bao kín cạnh nào (kéo phải sang trái là chạm tới đâu lấy tới đó)');
+  };
   const chains = () => { // các cạnh đã chọn liền nhau → polyline hở
     const n = P0.length, on = (i) => pick.has(((i % n) + n) % n); let st = 0; while (st < n && on(st - 1) && on(st)) st++; if (st >= n) st = 0;
     const out = []; let cv = null;
@@ -5390,20 +5400,24 @@ function offsetTool() {
   const go2 = () => { if (ents.length && fixed) run(fixed, src(), FAR); };
   const pickable = (e) => e && OFF_T.includes(e.t);
   const T = {
-    btn: 'sel', num: true, grips: false, endKeys: true, ownDbl: true, kpLab: () => 'Khoảng offset', kpQuiet: () => !ents.length || n > 0, // đã có khoảng thì khỏi bật bàn phím che bản vẽ
+    btn: 'sel', num: true, grips: false, endKeys: true, ownDbl: true, kpLab: () => 'Khoảng offset', kpQuiet: () => !ents.length || n > 0 || (wallE() && !pick.size), // đã có khoảng thì khỏi bật bàn phím che bản vẽ
     prompt: () => {
       const two = OFF2 ? ' hai phía' : '';
       let t;
       if (!ents.length) t = n ? `Đã offset ${n} lần. Chạm nét khác để offset${two} tiếp ${fmtNum(fixed)}; chạm chỗ trống, chuột phải, Space, Esc là xong` : `Offset${two}: chạm nét cần offset`;
+      else if (wallE() && !pick.size) t = `Nét ốp, len${two}: chạm cạnh tường, hoặc kéo khung chọn cạnh (trái sang phải bao kín, phải sang trái chạm)`;
       else t = (E0 && !pick.size ? 'Chạm cạnh để chỉ offset cạnh đó. ' : pick.size ? `Đã chọn ${pick.size} cạnh. ` : '') + (free ? `Kéo tay hoặc chạm bắt điểm (đầu mút, trung điểm…) ra phía cần offset${two}, hoặc gõ số rồi ↵` : OFF2 ? `Offset hai phía ${fmtNum(fixed)}: chạm bất kỳ hoặc bấm Offset 2 phía` : closed() ? `Offset ${fmtNum(fixed)}: chạm phía cần offset, hoặc chọn` : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`);
       const chips = [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } },
         { t: 'Hai phía', on: OFF2, f: both }];
       if (ents.length && !free && fixed) { if (OFF2) chips.push({ t: 'Offset 2 phía', go: true, f: go2 }); else if (closed()) chips.push({ t: 'Ra ngoài', go: true, f: () => side(true) }, { t: 'Vào trong', go: true, f: () => side(false) }); }
+      if (pick.size) chips.push({ t: 'Bỏ chọn cạnh', f: () => { pick.clear(); cur = null; refreshPrompt(); redraw(); } });
       if (n) chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
     },
-    down() {},
-    move(sp) {
+    down(sp) { st = wallE() && !pick.size ? { sp } : null; box = null; },
+    move(sp, ev) {
+      if (st) { if (box || Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) > (ev && ev.pointerType === 'touch' ? 9 : 5)) { box = { a: st.sp, b: sp }; cur = null; redraw(); } return; }
+      if (wallE() && !pick.size) { if (ev && ev.pointerType === 'touch') return; cur = null; redraw(); return; } // chưa chọn cạnh: chưa xem trước offset cả khối tường
       if (!ents.length) { hov = hitEnt(sp); if (!pickable(hov)) hov = null; cur = null; redraw(); return; }
       if (free) { snapRes = snapAt(sp, null); cur = snapRes.p; sk = snapRes.k; } else { cur = toW(sp); snapRes = null; sk = null; } redraw();
     },
@@ -5416,7 +5430,9 @@ function offsetTool() {
         if (OFF2 && !free && fixed) { run(fixed, [e], FAR); return; } // hai phía: chạm nét là xong luôn
         T.move(sp); refreshPrompt(); return;
       }
+      { const b = box; st = null; box = null; if (b) { boxPick(b.a, sp); refreshPrompt(); redraw(); return; } }
       if (!forceCur && E0) { const i = edgeAt(toW(sp)); if (i >= 0) { if (pick.has(i)) pick.delete(i); else pick.add(i); refreshPrompt(); redraw(); return; } }
+      if (wallE() && !pick.size) { toast('Chạm cạnh tường cần ốp, len, hoặc kéo khung chọn cạnh'); return; }
       if (forceCur) { cur = forceCur; sk = null; } else if (free) { const r = snapAt(sp, null); cur = r.p; sk = r.k; } else { cur = toW(sp); sk = null; } forceCur = null; const d = dNow(); if (!(d > 0)) return;
       run(d, src(), cur);
     },
@@ -5429,7 +5445,8 @@ function offsetTool() {
         if (OFF2 && fixed && !free) for (const o of make(fixed, [hov], FAR)) drawEnt(c, V, o, { color: C_PRE() }); // hai phía: chạm là ra luôn, xem trước
         return;
       }
-      if (pick.size) for (const i of pick) { const g = S0[i]; drawEnt(c, V, { t: 'line', a: g.a, b: g.b }, { color: '#f59e0b', lwpx: 4 }); }
+      if (pick.size) for (const i of pick) { const g = S0[i]; drawEnt(c, V, g.k === 'A' ? { t: 'pl', v: [[P0[i][0], P0[i][1], P0[i][2] || 0], [P0[(i + 1) % P0.length][0], P0[(i + 1) % P0.length][1]]], cl: false } : { t: 'line', a: g.a, b: g.b }, { color: '#f59e0b', lwpx: 4 }); }
+      if (box) { const cr = box.b[0] < box.a[0]; c.save(); c.fillStyle = cr ? 'rgba(34,197,94,.10)' : 'rgba(59,130,246,.10)'; c.strokeStyle = cr ? '#22c55e' : '#3b82f6'; c.lineWidth = 1.2; if (cr) c.setLineDash([6, 4]); c.beginPath(); c.rect(box.a[0], box.a[1], box.b[0] - box.a[0], box.b[1] - box.a[1]); c.fill(); c.stroke(); c.restore(); }
       if (!cur) return; const d = dNow(); if (!(d > 0)) return;
       for (const o of make(d)) drawEnt(c, V, o, { color: C_PRE() });
       const s = toS(cur); label(c, s[0] + 40, s[1] - 28, `Offset${OFF2 ? ' 2 phía' : ''} ${fmtNum(d)}`);
@@ -5649,7 +5666,7 @@ function posRing() {
     top.forEach((k, i) => put(k, cxm + (i - (top.length - 1) / 2) * 2 * sp2, a[1] - m)); }
   const cutOk = allDim && es.some((e) => !e.k); el.querySelector('[data-r="cut"]').hidden = !cutOk; if (cutOk) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
-  offB.hidden = !offOk; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
+  offB.hidden = !offOk; if (offOk) offB.title = isClosedEnt(es[0]) && isWallE(es[0]) ? 'Nét ốp, len: chọn cạnh tường rồi offset' : 'Offset'; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
   const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;

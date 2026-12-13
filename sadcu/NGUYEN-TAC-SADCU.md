@@ -252,6 +252,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Mỗi lần gộp là một bước hoàn tác. Kết thúc: Xong, chuột phải, Space hoặc Esc. Không tự bật bàn phím số.
   - Cách vào lệnh (Nam chốt 13/12/2026 vì khó tìm): lệnh Rectang có chip "Tường tự gộp"; lệnh tường (chip "Tường" của Line, phím W) có chip "Chữ nhật".
   - Chọn từ 3 hình kín trở lên chạm, chồng nhau (kéo khung, Ctrl+A) thì nút Gộp trên hình và nút Gộp trên thanh lệnh gộp cả lượt (trước chỉ gộp 2 hình). Có hình là tường thì ra tường (TUONG, hatch), không thì giữ thuộc tính hình chọn cuối. Code ở `multiUnionOk()`, `unionSel()`.
+  - **Nét ốp, len theo cạnh tường** (Nam chốt 13/12/2026): offset cả khối tường không có nghĩa, nên chọn tường rồi bấm nút Offset trên hình là vào chọn cạnh: chạm từng cạnh (chạm lại là bỏ), hoặc kéo khung (trái sang phải bao kín cạnh mới lấy, phải sang trái chạm tới đâu lấy tới đó). Chưa chọn cạnh thì không offset cả tường, không bật bàn phím số. Chọn xong thì kéo, gõ số, Hai phía như offset thường; các cạnh liền nhau ra một polyline hở layer NET-MANH. Chip "Bỏ chọn cạnh". Đường nối ẩn của phòng không chọn được. Code trong `offsetTool()` (`wallE`, `boxPick`).
   - Code ở `wallRectTool()`, `wallMerge()`, `wrTouch()` trong `app.js`; gộp nhiều hình một lượt ở `unionAll()`, `overlapArea()` trong `khoi.js`.
 - **Cột tự chia tường** (phím O khi chưa chọn gì, chip "Cột" trong Rectang, lệnh tường, Lưới trục, chip "Đặt cột" khi chọn trục; Nam chốt 13/12/2026):
   - Không thêm nút trên thanh công cụ. Nút Rectang sáng khi đang đặt cột.
