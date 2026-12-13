@@ -2836,7 +2836,7 @@ function gapAt(p) {
 const itDoor = (it) => !it ? null : it.k === 'lan-can' ? 'cua-so' : it.cat === 'Cửa, thang' && /^cua/.test(it.k) ? it.k : ((doc.blocks && doc.blocks[it.k]) || USERLIB[it.k] || {}).door || null;
 const doorBase = (e) => e && e.t === 'blk' ? itDoor(ITEM[e.k] || { k: e.k }) : null;
 // cỡ cửa chọn bằng chip trước khi thả
-const DOOR_CHIP = { 'cua-1': [700, 800, 900, 1000], 'cua-2': [1200, 1400, 1600, 1800], 'cua-so': [800, 1000, 1200, 1400, 1600] };
+const DOOR_CHIP = { 'cua-xep': [1800, 2400, 3000, 3600], 'cua-1': [700, 800, 900, 1000], 'cua-2': [1200, 1400, 1600, 1800], 'cua-so': [800, 1000, 1200, 1400, 1600] };
 const GAP_FIT = 150; // ô chênh với cửa trong khoảng này thì cửa co giãn vừa khít ô
 // auto: cỡ cửa chưa chọn bằng chip (cỡ mặc định thư viện) → ô nhỏ hơn cửa nhiều thì cửa co vừa ô, không khoét thêm tường
 function fitWall(it, p, w, exact, auto) {
@@ -2844,7 +2844,7 @@ function fitWall(it, p, w, exact, auto) {
   let tc, cutE = W.e, gap = null;
   if (W.gap) { // ô khoét sẵn (Nam chốt lại 13/12/2026 sau vẽ thử, issue 149)
     const w0 = w;
-    if (it.k === 'lan-can' || (auto && w > W.gw + GAP_FIT)) w = W.gw; // lan can luôn chạy kín ô; cỡ tự mà ô nhỏ hơn cửa nhiều thì cửa co vừa ô, không khoét thêm tường
+    if (it.k === 'lan-can' || (auto && (it.k === 'cua-xep' || w > W.gw + GAP_FIT))) w = W.gw; // cửa xếp (cỡ tự) cũng chạy kín ô // lan can luôn chạy kín ô; cỡ tự mà ô nhỏ hơn cửa nhiều thì cửa co vừa ô, không khoét thêm tường
     if (Math.abs(w - W.gw) <= GAP_FIT) { gap = { fit: 1, w0, gw: W.gw }; w = W.gw; tc = W.gw / 2; cutE = null; } // chênh ít: co giãn vừa khít ô
     else if (w < W.gw) { // ô rộng hơn cửa nhiều (ô 2440, cửa 900): giữ cỡ cửa; gần đầu ô thì áp sát mặt tường đầu đó, gần giữa thì vào giữa, còn lại theo con trỏ; phần còn lại để hở
       const sn = Math.max(150, W.gw * 0.15), c = Math.min(W.gw - w / 2, Math.max(w / 2, W.tp));
