@@ -36,7 +36,18 @@ for (const [W, H] of GACH) {
 export const SAN = [[1220, 167], [1291, 193], [1845, 188], [1380, 193], [1200, 191]];
 const SAN_K = [];
 for (const [W, H] of SAN) { const n = 'SAN_' + W + 'X' + H; PAT[n] = [[0, 0, 0, 0, H], [90, 0, 0, -W / 3, H, H, -2 * H]]; SAN_K.push(n); }
-const REAL = new Set([...Object.keys(HB), ...GACH_K, ...SAN_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
+// gạch lục giác đều đỉnh nhọn: 200 = khoảng cách 2 cạnh song song, 230 = 2 đỉnh (cạnh a = 115)
+export const LG = [[200, 230]];
+const LG_K = [];
+for (const [, D] of LG) { const a = D / 2, w = a * Math.sqrt(3), n = 'GACH_LG_' + LG[LG_K.length][0] + 'X' + D;
+  PAT[n] = [[90, w / 2, -a / 2, w / 2, 1.5 * a, a, -2 * a], [150, w / 2, a / 2, -w / 2, 1.5 * a, a, -2 * a], [30, 0, -a, w, 0, a, -2 * a]]; LG_K.push(n); }
+// gạch vuông cắt góc + viên nhỏ chèn góc (viên nhân hình thoi, rộng d): [cạnh gạch, bề rộng viên nhân]
+export const BH = [[500, 73], [447, 100]];
+const BH_K = [];
+for (const [S, d] of BH) { const r = d / 2, t = r * Math.SQRT2, g = S * Math.SQRT2 - t, n = 'GACH_BH_' + S + 'X' + S;
+  PAT[n] = [[0, r, 0, 0, S, S - 2 * r, -2 * r], [90, 0, r, -S, 0, S - 2 * r, -2 * r],
+    [45, 0, -r, S, 0, t, -g], [45, -r, 0, S, 0, t, -g], [135, r, 0, S, 0, t, -g], [135, 0, -r, S, 0, t, -g]]; BH_K.push(n); }
+const REAL = new Set([...Object.keys(HB), ...GACH_K, ...SAN_K, ...LG_K, ...BH_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
 // vẽ trên SADCU: dựng từng ván trong khung rồi cắt theo biên (nhanh hơn chạy hàng nghìn đường PAT)
 function hbLines(L, W, R, s) {
   L *= s; W *= s; const Rp = R.map(rotM45);
@@ -57,7 +68,7 @@ function hbLines(L, W, R, s) {
   }
   return out;
 }
-export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...SAN_K, ...GACH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
+export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...SAN_K, ...GACH_K, ...LG_K, ...BH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
 // tên cũ của SADCU → mã AutoCAD
 const OLD = { cheo: 'ANSI31', betong: 'AR-CONC', da: 'GRAVEL', kinh: 'GOST_GLASS' };
 export const hatchName = (k) => (k ? OLD[k] || (PAT[k] ? k : null) : null);
@@ -163,6 +174,14 @@ function cellsOf(name, s) {
   const ms = /^SAN_(\d+)X(\d+)$/.exec(name);
   if (ms) { const W = +ms[1] * s, H = +ms[2] * s; return { area: W * H, corners: [[0, 0], [W / 3, 0], [2 * W / 3, 0]],
     gen(bb) { const out = []; for (let j = Math.floor(bb[1] / H) - 1; j <= Math.ceil(bb[3] / H) + 1; j++) { const sh = -(((j % 3) + 3) % 3) * W / 3; for (let i = Math.floor((bb[0] - sh) / W) - 1; i <= Math.ceil((bb[2] - sh) / W) + 1; i++) { const x = i * W + sh, y = j * H; out.push([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]); } } return out; } }; }
+  const ml = /^GACH_LG_(\d+)X(\d+)$/.exec(name);
+  if (ml) { const a = +ml[2] / 2 * s, w = a * Math.sqrt(3), hx = (cx, cy) => [[cx, cy - a], [cx + w / 2, cy - a / 2], [cx + w / 2, cy + a / 2], [cx, cy + a], [cx - w / 2, cy + a / 2], [cx - w / 2, cy - a / 2]];
+    return { area: 1.5 * w * a, corners: hx(0, 0),
+      gen(bb) { const out = []; for (let j = Math.floor(bb[1] / (1.5 * a)) - 1; j <= Math.ceil(bb[3] / (1.5 * a)) + 1; j++) { const sh = j * w / 2; for (let i = Math.floor((bb[0] - sh) / w) - 1; i <= Math.ceil((bb[2] - sh) / w) + 1; i++) out.push(hx(i * w + sh, j * 1.5 * a)); } return out; } }; }
+  const mb = /^GACH_BH_(\d+)X\d+$/.exec(name);
+  if (mb) { const S = +mb[1] * s, r = (BH.find((b) => b[0] === +mb[1]) || [0, 0])[1] / 2 * s;
+    return { area: S * S - 2 * r * r, corners: [[0, 0], [r, 0], [0, r]],
+      gen(bb) { const out = []; for (let j = Math.floor(bb[1] / S) - 1; j <= Math.ceil(bb[3] / S) + 1; j++) for (let i = Math.floor(bb[0] / S) - 1; i <= Math.ceil(bb[2] / S) + 1; i++) { const x = i * S, y = j * S; out.push([[x + r, y], [x + S - r, y], [x + S, y + r], [x + S, y + S - r], [x + S - r, y + S], [x + r, y + S], [x, y + S - r], [x, y + r]]); } return out; } }; }
   const m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(name); if (!m) return null;
   const W = +m[1] * s, H = +m[2] * s, sl = !!m[3];
   return { area: W * H, corners: sl ? [[0, 0], [W / 2, 0]] : [[0, 0]],
