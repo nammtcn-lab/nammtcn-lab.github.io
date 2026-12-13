@@ -323,6 +323,13 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Đang gõ số dở (bàn phím số có số) thì phím mũi tên ↑ ↓ ← → là hướng, như nút mũi tên trên bàn phím số. Ngoài ra ↓ ← → chưa dùng.
   - iPad, điện thoại: chip "Xoay 90°" và "Điểm quay" trên thanh nhắc khi đang chọn; chip "Xoay 90°" trong Move, Copy, Xoay, khi đặt đồ thư viện (ghi số độ đang xoay). Không thêm nút trên thanh công cụ.
   - Code ở `rot90Key()`, `rotSel90()`, `pivOf()`, `doorFlip()`, `doorQuarter()`, `dragRot()` và `rot90()` của từng lệnh (`selTool`, `xformTool`, `placeTool`, `stairTool`) trong `app.js`.
+- **Lệnh Xoay: chạm điểm quay ngay trên hình, chip "Theo nét"** (Nam chốt 13/12/2026):
+  - Vào lệnh Xoay thì hình đang chọn vẫn hiện bình thường (không nét đứt chọn, không nút, điểm kéo quanh hình) để thấy chỗ mà chạm. Chỉ khi đang xoay xem trước thì hình gốc mờ đi, bản xoay hiện màu xem trước.
+  - Chạm điểm quay ngay trên hình: đỉnh, trung điểm, điểm bất kỳ trên cạnh (bắt điểm gần nhất), hay điểm của hình khác. Điểm quay hiện dấu hồng. Đã chọn "Điểm quay" khi đang chọn hình thì vào lệnh là có sẵn điểm đó.
+  - Có điểm quay rồi: rê chuột hoặc kéo tay để xoay, gõ góc, hoặc ↑ (chip "Xoay 90°") xoay 90° quanh đúng điểm đó, vẫn ở lệnh, bấm tiếp là xoay tiếp. Chip "Đổi điểm quay" để chạm lại điểm khác. Ctrl+Z lùi lần xoay vừa rồi, hết thì bỏ điểm quay.
+  - Điện thoại: không tự bật bàn phím số cho khỏi che hình, chạm ô Góc mới bật.
+  - Chip "Theo nét": chạm một cạnh lệch của hình là xoay về ngang hoặc đứng gần nhất (quanh điểm quay nếu đã có, không thì quanh chỗ chạm trên cạnh). Rồi chạm một nét khác (không thuộc hình) là xoay tiếp cho cạnh đó song song với nét ấy, quay ít nhất. Mỗi lần là một bước hoàn tác, vẫn ở lệnh.
+  - Code ở `xformTool()` (`rotK`, `vis()`, `alTap()`, `rotBy()`), cờ `plainSel` của lệnh bỏ nét đứt chọn trong `render()` của `app.js`.
 - **Mirror** (nút gương có dấu + bên trái hình đang chọn, phím I khi đang chọn), như MIRROR của AutoCAD:
   - Không thêm nút trên thanh công cụ (điện thoại đã chật). Bên trái hình đang chọn có 2 nút: nút gương thường là **lật nhanh** tại cạnh trái như cũ, nút gương có dấu + là **Mirror 2 điểm**.
   - Mirror 2 điểm: chạm điểm 1 rồi điểm 2 của trục, hoặc ấn ở điểm 1 rồi kéo luôn tới điểm 2. Trục xiên bao nhiêu cũng được. Có bắt điểm (đầu mút, trung điểm, tâm…), chip "Giữa 2 điểm"; khoá phương X, Y (F8) thì trục chỉ ngang hoặc dọc, tắt thì hít góc 15°.
