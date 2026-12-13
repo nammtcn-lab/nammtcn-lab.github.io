@@ -2,7 +2,7 @@
 // Ghi ra DXF AutoCAD 2000 (AC1015) có handle đầy đủ để AutoCAD, SketchUp, coicad đều mở được.
 import { ACI } from './bang-ma.js';
 import { add, sub, mul, dir, ang, norm, perp, dot, dist, rotP, rectCorners, shapeOf, expand, TAU, mid, segsOf, twinIdx, splitRings, isCloud, cloudXf } from './hinh.js';
-import { PAT, hatchName, hatchScale } from './hatch.js';
+import { PAT, hatchName, hatchScale, MAPS, addMap } from './hatch.js';
 import { stUnpack } from './thang.js';
 
 // =============== ĐỌC ===============
@@ -183,6 +183,10 @@ export function readDxf(txt) {
       case 'POLYLINE': break; // xử lý riêng
       case 'HATCH': { // mỗi vòng biên ngoài thành một polyline kín có hatch (đảo bên trong thì bỏ)
         const H = hatchLoops(g); if (!H) break;
+        if (/^MAPU_/.test(H.name) && !PAT[H.name]) { // map ảnh của ae từ máy khác: chưa có ảnh thì là lưới tấm đúng cỡ
+          const xi = g.findIndex((x) => x[0] === 1001 && String(x[1]).trim() === 'SADCU'), xs = xi >= 0 ? g.slice(xi + 1).find((x) => x[0] === 1000) : null;
+          try { const o = JSON.parse(String(xs[1]).trim().slice(4)); if (o.w > 0 && o.h > 0) addMap(H.name, { ten: 'Ảnh ' + o.w + 'x' + o.h + ' (máy này chưa có ảnh)', nhom: 'toi', cell: [o.w, o.h, 0], tw: o.w, th: o.h, u: 1 }); } catch { /* không có XDATA: thành ANSI31 */ }
+        }
         const name = H.solid ? 'SOLID' : PAT[H.name] ? H.name : 'ANSI31';
         // gốc lát, góc mẫu: đọc lại từ họ đường đầu tiên (SADCU ghi gốc po, góc pa); mẫu không lệch thì bỏ qua
         let po = null, pa = 0;
@@ -538,6 +542,8 @@ export function writeDxf(doc, opts = {}) {
       for (const l of PAT[n]) { const B = R(l[1] * f, l[2] * f), O = R(l[3] * f, l[4] * f); w(53, l[0] + pa * 180 / Math.PI); w(43, po[0] + B[0]); w(44, po[1] + B[1]); w(45, O[0]); w(46, O[1]); w(79, l.length - 5); for (const v of l.slice(5)) w(49, v * f); }
     }
     w(98, 0);
+    // map ảnh của ae (MAPU_…): ghi kích thước một tấm vào XDATA, mở ở máy khác chưa có ảnh vẫn ra lưới tấm đúng cỡ
+    const M = MAPS[n]; if (M && M.u && M.cell) { w(1001, 'SADCU'); w(1000, 'MAP:' + JSON.stringify({ k: n, w: M.cell[0], h: M.cell[1] })); }
   };
   const put = (e, MS) => { // một hình vào model space hoặc vào block (MS = chủ sở hữu)
     const L = e.L || '0';

@@ -4,7 +4,7 @@ import { readDxf, writeDxf, decodeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
 import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt, setGeo, ctR } from './thu-vien.js';
 import { canBool, boolOp, clipRings, unionAll, overlapArea } from './khoi.js';
-import { HATCH_NAMES, hatchName, hatchScale, patLines, patLinesAt, patSize, ringOf, bestOrigin, canAlign } from './hatch.js';
+import { HATCH_NAMES, hatchName, hatchScale, patLines, patLinesAt, patSize, ringOf, bestOrigin, canAlign, MAPS, MAP_NAMES, isMap, addMap, patBase } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid, inRing } from './dien-tich.js';
 import { KY_HIEU } from './ky-hieu.js';
 import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
@@ -371,6 +371,41 @@ function hatchCached(e, k) { const sc = SET.sc, hs = e.hs || 1; let m = hatchMem
 // gốc lát tự canh (ít mẩu vụn nhất) cho mẫu ván, gạch; mẫu khác thì null
 const hatchAlign = (e, k) => (k && canAlign(k) ? bestOrigin(k, info(e).segs, hatchScale(k, SET.sc, e.hs || 1), e.pa || 0) : null);
 const hatchGripP = (e) => e.po || (() => { const b = info(e).bb; return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
+// ---------- Map ảnh vật liệu (Nam thêm 13/12/2026): tô ảnh lặp liền mạch vào vùng, đúng mm thật, theo gốc lát po, góc mẫu pa ----------
+// ảnh của ae tự thêm: lưu trong máy (sadcu-maps), mỗi ảnh là một tấm, ae gõ kích thước thật. Xoá chỉ ẩn khỏi bảng (bản vẽ cũ vẫn còn ảnh)
+const USERMAP = (() => { try { return JSON.parse(LS.getItem('sadcu-maps') || '{}'); } catch { return {}; } })();
+const userMapDef = (u) => ({ ten: u.ten, nhom: 'toi', src: u.src, cell: [u.w, u.h, 0], tw: u.w, th: u.h, u: 1 });
+for (const [k, u] of Object.entries(USERMAP)) addMap(k, userMapDef(u));
+const saveUserMaps = () => { try { LS.setItem('sadcu-maps', JSON.stringify(USERMAP)); return true; } catch { toast('Máy hết chỗ lưu ảnh, xoá bớt ảnh của tôi rồi thêm lại'); return false; } };
+const patLabel = (k) => (MAPS[k] ? MAPS[k].ten : k);
+const MAP_IMG = new Map(); // ảnh + các bậc thu nhỏ (khi thu nhỏ bản vẽ, ảnh không bị nhiễu vân)
+function mapImg(k) {
+  const m = MAPS[k]; if (!m || !m.src) return null; let r = MAP_IMG.get(k);
+  if (!r) { const im = new Image(); r = { im, lv: [] }; im.onload = () => { r.lv = [im]; redraw(); }; im.onerror = () => { r.bad = 1; }; im.src = m.src; MAP_IMG.set(k, r); }
+  return r.lv.length ? r : null;
+}
+function mapLevel(r, i) {
+  while (r.lv.length <= i) { const p = r.lv[r.lv.length - 1], w = Math.max(1, Math.round(p.width / 2)), h = Math.max(1, Math.round(p.height / 2)); if (w === p.width && h === p.height) return p; const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(p, 0, 0, w, h); r.lv.push(cv); }
+  return r.lv[i];
+}
+const MAP_RING = new WeakMap();
+// tô ảnh vào biên hình e (đường nối ẩn tự triệt nhờ chẵn lẻ). hl: màu phủ nhẹ khi đang chọn. Ảnh chưa tải xong thì trả false (vẽ nét tạm)
+function mapFill(c, V, e, k, hl) {
+  const m = MAPS[k], r = mapImg(k); if (!r) return false;
+  const s = hatchScale(k, SET.sc, e.hs || 1), o = e.po || [0, 0], pa = e.pa || 0, ca = Math.cos(pa), sa = Math.sin(pa);
+  const iw = r.lv[0].naturalWidth || r.lv[0].width, ih = r.lv[0].naturalHeight || r.lv[0].height;
+  const P = (i, j) => { const x = i * m.tw / iw * s, y = (m.th - j * m.th / ih) * s; return V.T([o[0] + x * ca - y * sa, o[1] + x * sa + y * ca]); };
+  const p0 = P(0, 0), px = P(1, 0), py = P(0, 1), pxl = Math.min(Math.hypot(px[0] - p0[0], px[1] - p0[1]), Math.hypot(py[0] - p0[0], py[1] - p0[1]));
+  let lv = 0; while (pxl * (1 << lv) < 0.6 && lv < 8) lv++;
+  const im = mapLevel(r, lv), f = iw / (im.naturalWidth || im.width), f2 = ih / (im.naturalHeight || im.height);
+  const pat = c.createPattern(im, 'repeat'); if (!pat) return false;
+  pat.setTransform(new DOMMatrix([(px[0] - p0[0]) * f, (px[1] - p0[1]) * f, (py[0] - p0[0]) * f2, (py[1] - p0[1]) * f2, p0[0], p0[1]]));
+  let R = MAP_RING.get(e); if (!R) { R = ringOf(info(e).segs); MAP_RING.set(e, R); }
+  c.save(); c.beginPath(); R.forEach((a, i) => { const q = V.T(a); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.closePath();
+  c.fillStyle = pat; c.fill('evenodd');
+  if (hl) { c.globalAlpha = 0.22; c.fillStyle = hl; c.fill('evenodd'); }
+  c.restore(); return true;
+}
 // xoay mẫu 90° quanh điểm gốc (phím ↑ khi chọn hatch, chip Xoay mẫu)
 function hatchRot90(es) {
   const xs = es.filter((e) => !e.lk && isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID'); if (!xs.length) return false;
@@ -380,7 +415,7 @@ function hatchRot90(es) {
 // mũi tên hướng lát (e.hl): chấm tròn ở gốc lát + mũi tên theo hướng lát, đi theo gốc và góc mẫu. Xương cá: hướng mũi nhọn; gạch: theo cạnh dài
 function hatchArrow(e) {
   if (!e.hl) return null; const k = hatchOf(e) || ''; const u = SET.sc, o = hatchGripP(e);
-  const t = (e.pa || 0) + (/^XC_/.test(k) ? Q90 : 0), d = dir(t), n = perp(d), Lg = 22 * u, hd = 4 * u;
+  const t = (e.pa || 0) + (/^XC_/.test(patBase(k)) ? Q90 : 0), d = dir(t), n = perp(d), Lg = 22 * u, hd = 4 * u;
   const tip = add(o, mul(d, Lg)), b = add(o, mul(d, Lg - hd));
   const tn = G.normAng(t), up = !(tn > Math.PI / 2 + 1e-6 && tn <= 3 * Math.PI / 2 + 1e-6), rd = up ? t : t + Math.PI; // chữ luôn đọc xuôi
   return { c: o, r: 1.6 * u, lines: [[o, tip], [tip, add(b, mul(n, hd * 0.45))], [tip, add(b, mul(n, -hd * 0.45))]], txt: { p: add(add(o, mul(d, Lg * 0.5)), mul(n, 1.6 * u)), a: rd, s: 'HƯỚNG LÁT', h: 2.2 * u, at: up ? 'bc' : 'tc' } };
@@ -426,7 +461,7 @@ function drawEnt(c, V, e, o = {}) {
   if (e.sf) { const Rg = ringOf(info(e).segs); if (Rg.length > 2) { c.beginPath(); Rg.forEach((a, i) => { const p = V.T(a); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.closePath(); c.fill(); } }
   const hk = e.sf ? null : hatchOf(e);
   const HL = doc.layers.HATCH;
-  if (hk && (!HL || HL.on !== false)) { // hatch: nét mảnh theo layer HATCH, cắt gọn trong biên
+  if (hk && (!HL || HL.on !== false) && !(isMap(hk) && mapFill(c, V, e, hk, o.color && o.color !== colOf(e) ? o.color : null))) { // hatch: nét mảnh theo layer HATCH, cắt gọn trong biên (map ảnh thì tô ảnh)
     const L = hatchCached(e, hk), hc = !HL || HL.c === 8 ? (isLight() ? '#6b7280' : '#8a8f98') : aci(HL.c);
     c.save(); c.strokeStyle = c.fillStyle = o.color && o.color !== colOf(e) ? o.color : hc; c.globalAlpha = 0.9; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.8; c.setLineDash([]);
     c.beginPath();
@@ -3103,7 +3138,7 @@ function hvTool(opts) {
     btn: 'hvung', endKeys: true, grips: false, idle: () => true,
     prompt: () => {
       const t = n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
-      const chips = [{ t: 'Mẫu ' + HV.k + (HV.hs !== 1 ? ' ×' + (HV.hs >= 1 ? HV.hs : '1/' + Math.round(1 / HV.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
+      const chips = [{ t: (isMap(HV.k) ? 'Map ' : 'Mẫu ') + patLabel(HV.k) + (HV.hs !== 1 ? ' ×' + (HV.hs >= 1 ? HV.hs : '1/' + Math.round(1 / HV.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
       chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
     },
@@ -3116,9 +3151,9 @@ function hvTool(opts) {
       // chạm vào hatch-vùng đã có: đổi mẫu, to nhỏ theo mẫu đang chọn
       const old = doc.ents.find((e) => e.ho && e.t === 'pl' && visible(e) && !e.lk && bbHit(info(e).bb, [wp[0], wp[1], wp[0], wp[1]]) && G.pointInPoly(wp, e.v));
       if (old) {
-        if (old.hatch === HV.k && (old.hs || 1) === HV.hs) { toast('Vùng này đã có hatch ' + HV.k + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
+        if (old.hatch === HV.k && (old.hs || 1) === HV.hs) { toast('Vùng này đã có ' + patLabel(HV.k) + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
         snapshot(); const ne = { ...old, hatch: HV.k }; if (HV.hs !== 1) ne.hs = HV.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
-        flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + HV.k); return;
+        flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(HV.k)); return;
       }
       const f = regionAt(wp, false, null, true);
       if (!f) { toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
@@ -3129,7 +3164,7 @@ function hvTool(opts) {
       const po = hatchAlign(e, HV.k); if (po) e.po = po; else e.po = [outer[0][0], outer[0][1]]; // ván, gạch: tự canh ít mẩu vụn; mẫu khác: gốc ở góc vùng
       snapshot(); addEnt(e); afterChange();
       flash = e.v; n++; refreshPrompt(); redraw();
-      toast(`Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`);
+      toast(isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`);
     },
     endKey() { return false; },
     cancel() {},
@@ -5995,6 +6030,32 @@ function panelize(box, key, def) {
   size();
   return { restore() { size(); place(); } };
 }
+// thêm ảnh vật liệu của ae: chọn ảnh một tấm (gạch, ván, đá…), gõ kích thước thật rộng x cao (mm). Ảnh thu về cạnh dài 768px cho nhẹ
+function mapAddUser(done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => {
+    const fl = inp.files && inp.files[0]; if (!fl) return; const url = URL.createObjectURL(fl), im = new Image();
+    im.onerror = () => { URL.revokeObjectURL(url); toast('Không đọc được ảnh này'); };
+    im.onload = () => {
+      const z = Math.min(1, 768 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * z)); cv.height = Math.max(1, Math.round(im.height * z));
+      cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); const src = cv.toDataURL('image/jpeg', 0.82);
+      const g0 = im.width >= im.height ? '600x' + Math.round(600 * im.height / im.width) : Math.round(600 * im.width / im.height) + 'x600';
+      toast('Gõ kích thước thật của một tấm trong ảnh (mm): rộng x cao, vd 600x600');
+      const tb = $('tinput'); tb.style.zIndex = '60'; // nổi trên bảng hatch
+      askText([W / 2 - 120, H * 0.72], g0, (t) => {
+        tb.style.zIndex = '';
+        const m = /(\d+(?:[.,]\d+)?)\s*(?:[x×*,;\s]\s*(\d+(?:[.,]\d+)?))?/i.exec(t || ''); if (!m) { toast('Chưa có kích thước nên chưa thêm ảnh'); return; }
+        const w = Math.max(10, +m[1].replace(',', '.')), h = Math.max(10, m[2] ? +m[2].replace(',', '.') : w);
+        const k = 'MAPU_' + Date.now().toString(36).toUpperCase(), ten = (fl.name.replace(/\.[^.]+$/, '') || 'Ảnh của tôi').slice(0, 32) + ' ' + w + 'x' + h;
+        USERMAP[k] = { ten, src, w, h }; if (!saveUserMaps()) { delete USERMAP[k]; return; }
+        addMap(k, userMapDef(USERMAP[k])); done(k); toast('Đã thêm ' + ten + ', chạm vùng để tô');
+      });
+      const ta = $('tArea'), kd = ta.onkeydown; ta.onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); $('tOk').click(); return; } if (kd) kd(ev); }; // một dòng: Enter là xong
+    };
+    im.src = url;
+  };
+  inp.click();
+}
 // tm: đang ở lệnh Hatch chạm vùng thì bảng chỉ chọn mẫu, to nhỏ cho lệnh (không cần hình đang chọn)
 function hatchPick(tm) {
   const old = $('hpick'); if (old) { old.remove(); if (tm) refreshPrompt(); redraw(); return; }
@@ -6003,6 +6064,27 @@ function hatchPick(tm) {
   const grid = document.createElement('div'); grid.className = 'hp-grid'; box.append(grid);
   const apply = (fn) => { const xs = selEnts().filter(isClosedEnt).filter((x) => !x.lk); if (!xs.length) return; snapshot(); for (const x of xs) { const n = { ...x }; delete n.fill; fn(n); replaceEnt(x, n); } afterChange(); };
   const S = 34, dpr = Math.min(2, devicePixelRatio || 1), W = 600, sq = [[0, 0], [W, 0], [W, W], [0, W]].map((a, i, A) => ({ k: 'L', a, b: A[(i + 1) % 4] }));
+  const pickK = (k, b) => { if (tm) tm.setPat(k); else apply((n) => { if (k) { n.hatch = k; if (!n.po && canAlign(k)) { const po = hatchAlign(n, k); if (po) n.po = po; } if (!n.ho && !isMap(k)) { n.L = k === 'ANSI31' ? 'TUONG' : 'NET-CAT'; ensureLayer(n.L); } } else { delete n.hatch; delete n.hs; } }); /* ANSI31 = tường; mẫu khác = mặt cắt (đồ gỗ…) → nét cắt; map ảnh giữ layer */ grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
+  const head = (t) => { const h = document.createElement('div'); h.className = 'hp-head'; h.textContent = t; grid.append(h); };
+  // map ảnh vật liệu: ô xem trước là 1,5 m thật nên to nhỏ các viên đúng tỷ lệ với nhau
+  const mapBtn = (k) => {
+    const m = MAPS[k], b = document.createElement('button'); b.type = 'button'; b.className = 'hp-map' + (k === cur ? ' on' : ''); b.title = m.ten;
+    const cv = document.createElement('canvas'); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px'; b.append(cv);
+    const paint = () => { const r = mapImg(k); if (!r) return false; const c = cv.getContext('2d'), im = r.lv[0], iw = im.naturalWidth, ih = im.naturalHeight, z = S * dpr / 1500;
+      const lv = mapLevel(r, Math.max(0, Math.floor(Math.log2(1 / Math.max(1e-6, m.tw / iw * z))))), pt = c.createPattern(lv, 'repeat');
+      const f = iw / (lv.naturalWidth || lv.width); pt.setTransform(new DOMMatrix([m.tw / iw * z * f, 0, 0, m.th / ih * z * f, 0, 0])); c.fillStyle = pt; c.fillRect(0, 0, cv.width, cv.height); return true; };
+    if (!paint()) { const t = setInterval(() => { if (paint() || !box.isConnected || (MAP_IMG.get(k) || {}).bad) clearInterval(t); }, 150); }
+    b.onclick = () => { pickK(k, b); toast(m.ten + (m.base || m.cell ? ' · kéo nút gốc lát để đặt viên đầu, ↑ xoay' : '')); };
+    if (m.u) { const x = document.createElement('span'); x.className = 'hp-x'; x.textContent = '×'; x.title = 'Bỏ ảnh này khỏi bảng'; x.onclick = (ev) => { ev.stopPropagation(); if (USERMAP[k]) { USERMAP[k].an = 1; saveUserMaps(); } b.remove(); toast('Đã bỏ ' + m.ten + ' khỏi bảng (bản vẽ đang dùng vẫn giữ ảnh)'); }; b.append(x); }
+    grid.append(b); return b;
+  };
+  head('Map ảnh vật liệu');
+  for (const k of MAP_NAMES) mapBtn(k);
+  const addB = document.createElement('button'); addB.type = 'button'; addB.className = 'hp-add'; addB.title = 'Thêm ảnh của tôi'; addB.textContent = '+ Ảnh';
+  addB.onclick = () => mapAddUser((k) => { const b = mapBtn(k); grid.insertBefore(b, addB); pickK(k, b); });
+  for (const k of Object.keys(USERMAP)) if (!USERMAP[k].an) mapBtn(k);
+  grid.append(addB);
+  head('Nét hatch');
   for (const k of tm ? HATCH_NAMES : ['', ...HATCH_NAMES]) {
     const b = document.createElement('button'); b.type = 'button'; b.title = k || 'Bỏ hatch'; if (k === cur) b.className = 'on';
     const cv = document.createElement('canvas'); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
@@ -6012,7 +6094,7 @@ function hatchPick(tm) {
     else if (k === 'SOLID') { c.globalAlpha = 0.5; c.fillRect(1.5, 1.5, S - 3, S - 3); }
     else { c.beginPath(); c.lineWidth = 0.7; for (const [p, q] of patLines(k, sq, W / 4.5 / patSize(k))) { const a = T(p), z = T(q); c.moveTo(a[0], a[1]); c.lineTo(z[0] + (a[0] === z[0] && a[1] === z[1] ? 0.6 : 0), z[1]); } c.stroke(); }
     b.append(cv);
-    b.onclick = () => { if (tm) tm.setPat(k); else apply((n) => { if (k) { n.hatch = k; if (!n.po && canAlign(k)) { const po = hatchAlign(n, k); if (po) n.po = po; } if (!n.ho) { n.L = k === 'ANSI31' ? 'TUONG' : 'NET-CAT'; ensureLayer(n.L); } } else { delete n.hatch; delete n.hs; } }); /* ANSI31 = tường; mẫu khác = mặt cắt (đồ gỗ…) → nét cắt */ grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
+    b.onclick = () => pickK(k, b);
     grid.append(b);
   }
   // to nhỏ mẫu hatch (nhân hệ số)
@@ -6022,7 +6104,7 @@ function hatchPick(tm) {
   for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (tm) tm.setPat(null, nhs(tm.pat.hs, f)); else apply((n) => { const v = nhs(n.hs, f); if (v === 1) delete n.hs; else n.hs = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
   { // Chạm vùng: hatch phòng vẽ bằng line rời bằng cách chạm vào lòng phòng (kiểu BHATCH chọn điểm)
     const b = document.createElement('button'); b.type = 'button'; b.className = 'hp-vung' + (tm ? ' on' : ''); b.textContent = 'Chạm vùng'; b.title = 'Chạm vào lòng phòng, vùng kín để hatch (line rời cũng được)';
-    b.onclick = () => { if (tm) { box.remove(); refreshPrompt(); redraw(); return; } const x = selEnts().find(isClosedEnt), k = (x && hatchOf(x)) || HV.k; box.remove(); sel.clear(); setTool('hvung', { k, hs: (x && hatchOf(x) && x.hs) || HV.hs }); toast('Chạm vào lòng phòng, vùng kín để hatch ' + k); };
+    b.onclick = () => { if (tm) { box.remove(); refreshPrompt(); redraw(); return; } const x = selEnts().find(isClosedEnt), k = (x && hatchOf(x)) || HV.k; box.remove(); sel.clear(); setTool('hvung', { k, hs: (x && hatchOf(x) && x.hs) || HV.hs }); toast('Chạm vào lòng phòng, vùng kín để tô ' + patLabel(k)); };
     bar.append(b);
   }
   show(); box.append(bar);

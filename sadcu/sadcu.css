@@ -363,3 +363,9 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 .numbar.desk .nb-kb { display: block; }
 .numbar.desk .nb-field.on .nb-kb { stroke: var(--pri); }
 .numbar.desk .nb-field { width: 172px; }
+/* map ảnh vật liệu trong bảng hatch */
+.hp-head { grid-column: 1 / -1; padding: 4px 4px 0; font: 700 11px/1.4 "Be Vietnam Pro", sans-serif; color: #667085; letter-spacing: .02em; }
+.hp-grid button.hp-map { position: relative; }
+.hp-grid button.hp-map canvas { border-radius: 7px; }
+.hp-grid .hp-x { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid #d0d5dd; font: 700 11px/14px sans-serif; color: #667085; }
+.hp-grid button.hp-add { font: 600 11px/1.1 "Be Vietnam Pro", sans-serif; color: var(--pri); border: 1.5px dashed var(--pri); min-height: 40px; }
