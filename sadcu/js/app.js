@@ -1198,6 +1198,9 @@ function parseVec(str, dirv) {
   return { rel: mul(d, l), abs: null, len: l };
 }
 
+// Ô hai số (rộng, cao): 2000,140 hay 2000.140 hay @2000,140 đều là 2000 × 140 (mm ít khi lẻ nên dấu chấm là dấu tách)
+const pair = (str) => { let t = String(str).trim().replace(/^@/, '').replace(/\s+/g, ','); if (!t.includes(',') && /^-?\d+\.-?\d+$/.test(t)) t = t.replace('.', ','); return t.split(',').map(Number); };
+
 // ---------- rectang ----------
 function rectTool() {
   let a = null, cur = null, down = null;
@@ -1222,7 +1225,7 @@ function rectTool() {
     },
     number(str) {
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
-      const parts = str.split(',').map(Number); if (!parts.every(isFinite)) return false;
+      const parts = pair(str); if (!parts.every(isFinite)) return false;
       const sx = kpDir ? (kpDir[0] || 1) : cur ? Math.sign(cur[0] - a[0]) || 1 : 1, sy = kpDir ? (kpDir[1] || 1) : cur ? Math.sign(cur[1] - a[1]) || 1 : 1;
       const w = parts[0], h = parts.length > 1 ? parts[1] : (cur ? Math.abs(cur[1] - a[1]) : parts[0]);
       T.make(a, [a[0] + sx * w, a[1] + sy * h]); return true;
@@ -4075,7 +4078,7 @@ function wallRectTool() {
     number(str) {
       if (pick) return false;
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
-      const parts = str.split(',').map(Number); if (!parts.every(isFinite)) return false;
+      const parts = pair(str); if (!parts.every(isFinite)) return false;
       const sx = kpDir ? (kpDir[0] || 1) : cur ? Math.sign(cur[0] - a[0]) || 1 : 1, sy = kpDir ? (kpDir[1] || 1) : cur ? Math.sign(cur[1] - a[1]) || 1 : 1;
       const w = parts[0], h = parts.length > 1 ? parts[1] : WA.t;
       T.make(a, [a[0] + sx * w, a[1] + sy * h]); return true;
@@ -6289,6 +6292,7 @@ document.addEventListener('keydown', (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 's') { ev.preventDefault(); saveDxf(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.ents.filter(visible).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (k === 'Tab' && tool && tool.num && kpBuf && !kpBuf.includes(',')) { kpBuf += ','; updKeypad(); ev.preventDefault(); return; } // 2000 Tab 140 như CAD
   if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*'))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { kpKey('ok'); return; }
