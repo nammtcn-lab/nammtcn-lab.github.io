@@ -1071,6 +1071,8 @@ function liveApply(st, quiet) {
   if (grip) { st.cur = add(base, rel); gripApply(st, false); } else st.d = rel;
   return true;
 }
+// kéo hình: đang copy thì bản gốc không mờ (vẫn ở chỗ cũ), dời thì chỗ cũ mờ đi
+function dragFade(st) { const cp = st.cp || st.ch; for (const e of st.ents) cp ? fade.delete(e.id) : fade.add(e.id); }
 function liveReset(st) { if (st.mode === 'grip') { if (st.mcur) { st.cur = st.mcur; gripApply(st, false); } } else if (st.md) st.d = st.md; } // bỏ số: về theo chuột
 // nút kéo được hiện dim Dời, dim Còn: đầu, giữa line; đỉnh, giữa cạnh polyline; cạnh, góc rectang; tâm tròn; điểm đặt block
 const LIVE_GRIP = /^(ln-[abm]|pl-[ve]|rc-[ce]|ci-c|bk-p)$/;
@@ -1079,6 +1081,8 @@ function selTool() {
   let lastTap = { t: 0, id: null };
   const T = {
     btn: 'sel', grips: true,
+    // kéo hình kiểu SketchUp (Nam chốt 13/12/2026): đang kéo mà bấm nhả Ctrl là chuyển qua lại Copy (bản gốc đứng yên, thả ra là bản copy), giữ Ctrl lúc thả cũng là copy
+    ctrlTap() { if (!st || st.mode !== 'drag') return false; st.cp = !st.cp; dragFade(st); return true; },
     rot90() { // đang kéo hình (chuột giữ) thì xoay quanh điểm đang cầm, thả ra mới ghi; không thì xoay vùng chọn
       if (st && st.mode === 'drag') { st.rk = ((st.rk || 0) + 1) % 4; st.d = smartMove(st.ents.map(dragRot(st)), st.d0 || [0, 0]); return; }
       if (sel.size) { const es = selEnts(); if (es.every((e) => e.ho)) hatchRot90(es); else rotSel90(); }
@@ -1158,6 +1162,7 @@ function selTool() {
         for (const e of st.ents) fade.add(e.id); // chỗ cũ mờ đi, bản kéo đi theo tay
       }
       if (st.mode === 'drag') {
+        if (ev && !!ev.ctrlKey !== !!st.ch) { st.ch = !!ev.ctrlKey; dragFade(st); refreshPrompt(); }
         snapRes = null; st.d0 = sub(toW(sp), toW(st.sp)); st.d = st.md = smartMove(st.ents.map(dragRot(st)), st.d0); if (st.nb) liveApply(st, 1); redraw(); return;
       }
       if (st.mode === 'grip') { snapRes = /^st-/.test(st.g.kind) ? snapAt(sp, null, null) : ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = st.mcur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); if (st.nb) liveApply(st, 1); redraw(); }
@@ -1189,7 +1194,11 @@ function selTool() {
       }
       if (s.mode === 'drag') {
         hide.clear(); fade.clear(); smartG = null; smartGap = null;
-        if ((s.d && len(s.d) > 1e-9) || s.rk) { const R = dragRot(s), d = s.d || [0, 0]; snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(R(e), 'move', { d })); doorsIntoWall(s.ents.map((e) => e.id), s.ents); afterChange(); }
+        if ((s.cp || (ev && ev.ctrlKey)) && ((s.d && len(s.d) > 1e-9) || s.rk)) { // copy: bản gốc đứng yên, chọn các bản mới
+          const R = dragRot(s), d = s.d || [0, 0], gm = new Map(), nids = []; snapshot();
+          for (const e of s.ents) { const n = G.transform(R(e), 'move', { d }); delete n.id; delete n.lk; if (n.gid) { if (!gm.has(n.gid)) gm.set(n.gid, (Date.now() % 1e9) + Math.floor(Math.random() * 1e3) + gm.size * 7919); n.gid = gm.get(n.gid); } addEnt(n); nids.push(n.id); }
+          sel = new Set(nids); afterChange(); refreshPrompt(); toast(`Đã copy ${nids.length} đối tượng`);
+        } else if ((s.d && len(s.d) > 1e-9) || s.rk) { const R = dragRot(s), d = s.d || [0, 0]; snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(R(e), 'move', { d })); doorsIntoWall(s.ents.map((e) => e.id), s.ents); afterChange(); }
         redraw(); return;
       }
       if (s.mode === 'grip') {
@@ -1220,7 +1229,7 @@ function selTool() {
         for (const e of st.ents) drawEnt(c, V, G.transform(dragRot(st)(e), 'move', { d: st.d }), { color: C_PRE() });
         const a = toS(st.base), b = toS(add(st.base, st.d));
         c.save(); c.strokeStyle = C_PRE(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
-        label(c, b[0] + 40, b[1] - 26, `${fmtNum(len(st.d))} · ${fmtNum(G.normAng(ang(st.d)) * 180 / Math.PI)}°`);
+        label(c, b[0] + 40, b[1] - 26, `${st.cp || st.ch ? '+ Copy · ' : ''}${fmtNum(len(st.d))} · ${fmtNum(G.normAng(ang(st.d)) * 180 / Math.PI)}°`);
       }
       if (st && st.mode === 'grip' && st.prev) {
         drawEnt(c, V, st.prev, { color: C_PRE(), extra: 0.5 }); if (st.lab) st.lab(c);
@@ -5770,6 +5779,8 @@ function xformTool({ kind, inc: inc0 }) {
   let r90n = 0; const rots = []; // Move, Copy: các lần bấm ↑ (xoay 90° quanh điểm gốc, chưa có gốc thì quanh tâm hình), áp trước khi dời
   const pre = (e) => rots.reduce((x, c) => G.transform(x, 'rot', { c, t: Q90 }), e);
   let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0, sk = null, dn = null;
+  let cp = false, ch = false; // Move: bấm nhả Ctrl (hay chip Copy) là chuyển qua lại Copy như SketchUp; ch: đang giữ Ctrl
+  const cpOn = () => kind === 'move' && (cp || ch);
   // Scale chip "Tham chiếu" (như SCALE > Reference của AutoCAD): gốc, 2 điểm đoạn đang có (hoặc gõ dài đang có), rồi gõ dài đúng. Nhớ lần trước (sadcu-scref)
   let rf = kind === 'scale' && LS.getItem('sadcu-scref') === '1', r1 = null, refL = null;
   const rfOn = () => kind === 'scale' && rf;
@@ -5783,7 +5794,7 @@ function xformTool({ kind, inc: inc0 }) {
   const rotK = kind === 'rotate'; let al = false, alSrc = null, alHov = null; // al: chip "Theo nét"; alSrc: {d: hướng cạnh nguồn, c: tâm quay}
   if (rotK) base = pivOf();
   const pvOn = () => (base && cur && dist(base, cur) > 1e-9 && !(rfOn() && !refL)) || (kind === 'move' && rots.length > 0); // đang vẽ bản xem trước
-  const busy = () => kind !== 'copy' && !keep && !al && pvOn();
+  const busy = () => kind !== 'copy' && !cpOn() && !keep && !al && pvOn();
   const vis = () => { const b = busy(); for (const e of ents) b ? fade.add(e.id) : fade.delete(e.id); };
   const rotBy = (c, t) => { // xoay luôn vùng chọn một góc t quanh c, vẫn ở lệnh (Theo nét)
     if (Math.abs(t) < 1e-9) return false;
@@ -5841,6 +5852,7 @@ function xformTool({ kind, inc: inc0 }) {
     prompt: () => {
       const chips = [{ t: 'Giữa 2 điểm', on: m2pOn, f: () => { m2pOn = !m2pOn; m2p = null; refreshPrompt(); } }];
       if (kind === 'move' || kind === 'copy' || kind === 'rotate') chips.unshift({ t: rots.length ? `Xoay 90° (${rots.length * 90 % 360}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } });
+      if (kind === 'move') chips.push({ t: 'Copy (Ctrl)', on: cpOn(), f: () => { cp = !cp; vis(); refreshPrompt(); redraw(); } });
       if (kind === 'mirror') chips.push({ t: 'Giữ bản gốc', on: keep, f: () => { keep = !keep; vis(); refreshPrompt(); redraw(); } });
       if (rotK) {
         if (al) chips.splice(chips.findIndex((x) => x.t === 'Giữa 2 điểm'), 1);
@@ -5870,10 +5882,13 @@ function xformTool({ kind, inc: inc0 }) {
       else if (!base) t = kind === 'mirror' ? 'Mirror: chạm điểm 1 của trục' : inc ? `Copy tăng số (bản đầu là ${nextNo()}): chạm điểm gốc` : kind === 'scale' ? `Scale: chạm điểm gốc, hoặc gõ luôn ${byW ? 'rộng mới' : '3600mm'} là ra đúng rộng đó` : `${NAMES[kind]}: chạm điểm gốc`;
       else if (inc) t = `Copy tăng số: chạm điểm đến, bản này là ${nextNo()}${count ? ', chuột phải, Space, Esc là xong' : ''}`;
       else t = kind === 'rotate' ? (lastPT === 'mouse' ? 'Rê chuột để xoay, gõ góc, hoặc bấm ↑ xoay 90° quanh điểm quay' : 'Kéo để xoay, gõ góc, hoặc Xoay 90° quanh điểm quay') : kind === 'mirror' ? 'Chạm điểm 2 của trục, hoặc gõ góc' : kind === 'scale' ? (byW ? `Kéo theo phương cần đo, gõ ${scAx() ? 'cao' : 'rộng'} mới (mm)` : 'Kéo để phóng to thu nhỏ, gõ hệ số (2, 0.5) hoặc kích thước có đuôi mm (3600mm)') : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
+      if (kind === 'move') t = cpOn() ? t.replace(/^Move:/, 'Move + Copy:') + (base ? ' (đang copy, bấm Ctrl là về Move)' : '') : t + (lastPT === 'mouse' ? ' · bấm Ctrl là Copy' : '');
       return [t, chips];
     },
     down(sp) { dn = kind === 'mirror' && !base && !m2pOn ? { sp, p: snapX(sp, null).p } : null; },
-    move(sp) {
+    ctrlTap() { if (kind !== 'move') return false; cp = !cp; vis(); return true; },
+    move(sp, ev) {
+      if (kind === 'move' && ev && !!ev.ctrlKey !== ch) { ch = !!ev.ctrlKey; vis(); refreshPrompt(); }
       if (al) { const h = alHit(sp); if ((h && [h.a, h.b]) + '' !== (alHov && [alHov.a, alHov.b]) + '') { alHov = h; redraw(); } return; }
       // Mirror: ấn ở điểm 1 rồi kéo luôn tới điểm 2 (tay, bút, chuột giữ nút)
       if (dn && !base && ptrs.size && Math.hypot(sp[0] - dn.sp[0], sp[1] - dn.sp[1]) > 12) { base = dn.p; dn = null; refreshPrompt(); }
@@ -5881,8 +5896,8 @@ function xformTool({ kind, inc: inc0 }) {
       if (kind === 'scale' && !rf) { const a = scAx(); if (a !== T.ax) { T.ax = a; refreshPrompt(); } } // kéo ngang là rộng, kéo đứng là cao
       redraw();
     },
-    up(sp) {
-      dn = null;
+    up(sp, ev) {
+      dn = null; if (kind === 'move' && ev) ch = !!ev.ctrlKey;
       if (al) { alTap(sp); refreshPrompt(); redraw(); return; }
       const r0 = snapX(sp, T.base); let p = r0.p; sk = r0.k;
       if (m2pOn) { if (!m2p) { m2p = p; refreshPrompt(); redraw(); return; } p = mid(m2p, p); m2p = null; m2pOn = false; }
@@ -5900,7 +5915,8 @@ function xformTool({ kind, inc: inc0 }) {
       if (k === 'move' && len(o.d) < 1e-9) return;
       if (k === 'mir' && dist(p, base) < 1e-6) { toast('Điểm 2 trùng điểm 1, chạm điểm khác để lấy trục'); return; }
       snapshot();
-      if (kind === 'copy' || ((kind === 'mirror' || kind === 'rotate') && keep)) {
+      const mc = cpOn(); // Move đang bật Copy
+      if (kind === 'copy' || mc || ((kind === 'mirror' || kind === 'rotate') && keep)) {
         const gm = new Map(), ng = (g) => { if (!gm.has(g)) gm.set(g, (Date.now() % 1e9) + Math.floor(Math.random() * 1e3) + gm.size * 7919); return gm.get(g); }; // bản lật, bản xoay copy: nhóm riêng, không dính nhóm cũ
         const nids = []; for (const e of ents) { const n = k === 'mir' ? mirEnt(e, o) : kind === 'copy' ? nb(G.transform(pre(e), k, o), count + 1) : G.transform(pre(e), k, o); delete n.id; if (kind !== 'copy') { delete n.lk; if (n.gid) n.gid = ng(n.gid); } addEnt(n); nids.push(n.id); }
         if (kind !== 'copy') { sel = new Set(nids); }
@@ -5913,7 +5929,8 @@ function xformTool({ kind, inc: inc0 }) {
       afterChange();
       if (kind === 'copy') { count++; refreshPrompt(); return; } // bản copy sau vẫn giữ góc xoay đang có
       // giữ vùng chọn là đối tượng mới
-      if (kind !== 'mirror' && kind !== 'rotate' || !keep) sel = new Set(ents.map((e) => e.id));
+      if (mc) toast(`Đã copy ${ents.length} đối tượng`);
+      else if (kind !== 'mirror' && kind !== 'rotate' || !keep) sel = new Set(ents.map((e) => e.id));
       setTool('sel');
     },
     number(str) {
@@ -8172,6 +8189,7 @@ document.addEventListener('pointerdown', (ev) => { if (ev.isTrusted && ev.pointe
 
 // ================= SỰ KIỆN CON TRỎ =================
 const ptrs = new Map(); let gest = null; let spaceDown = false, spacePanned = false; let panM = null;
+let ctrlLone = false; // bấm nhả Ctrl một mình (không kèm phím, không thả chuột): Move, kéo hình chuyển qua lại Copy như SketchUp
 const spOf = (ev) => { const r = cv.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; };
 cv.addEventListener('pointerdown', (ev) => {
   closePops();
@@ -8238,6 +8256,7 @@ const endPtr = (ev) => {
   if (ev.type === 'pointercancel') { if (tool && tool.cancel) tool.cancel(); return; }
   if (ev.button === 2 || ev.button === 1) return;
   if (fromSt && fromSt.eat) { fromSt.eat = false; redraw(); return; }
+  if (ev.ctrlKey) ctrlLone = false; // giữ Ctrl lúc thả chuột là copy luôn, nhả Ctrl sau đó không đảo nữa
   if (proxy && proxy.busy()) { proxy.up(spOf(ev), ev); refreshPrompt(); }
   else if (tool) tool.up(spOf(ev), ev);
   dblEnd(ev); pinSnap = null;
@@ -8526,6 +8545,7 @@ document.addEventListener('keydown', (ev) => {
   }
   if (CMDL.on && clKey(ev)) return; // ô lệnh tắt đang mở: phím vào ô lệnh
   const k = ev.key;
+  if (k === 'Control') { if (!ev.repeat) ctrlLone = true; return; } ctrlLone = false;
   if (k === 'Shift') { if (tool && tool.shiftKey) tool.shiftKey(true); return; } // Trim: giữ Shift là kéo tới (và ngược lại)
   if (k === ' ') { ev.preventDefault(); if (!ev.repeat) { spaceDown = true; spacePanned = false; } return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
@@ -8587,6 +8607,7 @@ function rightEnd() {
 function escKey() { if (kpBuf && !(tool && tool.endKeys)) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.endKey && tool.endKey()) { refreshPrompt(); redraw(); return; } if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
 document.addEventListener('keyup', (ev) => {
   if (ev.key === 'Shift' && tool && tool.shiftKey) { tool.shiftKey(false); return; }
+  if (ev.key === 'Control') { const lone = ctrlLone; ctrlLone = false; if (!lone) return; const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.ctrlTap && lt.ctrlTap()) { refreshPrompt(); redraw(); } return; }
   if (ev.key !== ' ') return; const was = spaceDown; spaceDown = false;
   if (was && !spacePanned && !(ev.target.closest && ev.target.closest('input, textarea'))) { if (spaceAct()) return; escKey(); } // Space khi rảnh tay: chạy lệnh đang chờ chọn hình, hoặc lặp lệnh vừa dùng
 });
