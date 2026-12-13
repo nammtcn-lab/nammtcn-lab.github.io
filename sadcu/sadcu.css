@@ -121,6 +121,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pop.wide { width: 360px; }
 .pop > button, .pop > a { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 14px; background: transparent; text-align: left; color: var(--ink); text-decoration: none; font-size: 14px; }
 .pop > button:hover, .pop > a:hover { background: #f1f4f8; }
+.pop.gmenu { z-index: 70; min-width: 150px; padding: 6px; border-radius: 18px; } .pop.gmenu > button { min-height: 40px; font-weight: 500; }
 .pop > button svg, .pop > a svg { width: 20px; height: 20px; flex: none; fill: none; stroke: #5a6572; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .pop .dn { color: var(--pri); } .pop .dn svg { stroke: var(--pri); }
 .pop hr { border: 0; border-top: 1px solid #eceef2; margin: 6px 8px; }
