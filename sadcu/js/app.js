@@ -1479,13 +1479,15 @@ function parseVec(str, dirv) {
 const pair = (str) => { let t = String(str).trim().replace(/^@/, '').replace(/\s+/g, ','); if (!t.includes(',') && /^-?\d+\.-?\d+$/.test(t)) t = t.replace('.', ','); return t.split(',').map(Number); };
 
 // ---------- rectang ----------
-function rectTool() {
-  let a = null, cur = null, down = null;
+function rectTool(o = {}) {
+  let a = null, cur = null, down = null, nk = 0; const cut = !!o.cut; // cut: khung khoét tường của Trim
   const mk = (p, q) => ({ t: 'rect', o: [Math.min(p[0], q[0]), Math.min(p[1], q[1])], w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]), a: 0, k: 0, r: 0 });
   const T = {
-    btn: 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y',
+    btn: cut ? 'trim' : 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y', endKeys: cut,
     get base() { return a; },
-    prompt: () => [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Cột', f: () => setTool('col') }]],
+    prompt: () => cut
+      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk ? `Đã khoét ${nk} ô. ` : '') + 'Khung khoét: kéo hoặc chạm 2 góc chữ nhật đè lên tường là khoét ô cửa', a ? [] : [{ t: 'Trim', f: () => setTool('trim') }, finishBtn(() => setTool('sel'))]]
+      : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Cột', f: () => setTool('col') }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; },
     move(sp) { snapRes = snapAt(sp, a); cur = snapRes.p; if (snapRes.guides && a) snapRes.guides = snapRes.guides.filter((g) => g.trk); redraw(); },
     up(sp) {
@@ -1497,6 +1499,7 @@ function rectTool() {
     },
     make(p, q) {
       if (Math.abs(q[0] - p[0]) < 1e-6 || Math.abs(q[1] - p[1]) < 1e-6) { a = null; refreshPrompt(); return; }
+      if (cut) { if (boxCut(mk(p, q))) nk++; a = null; cur = null; down = null; refreshPrompt(); redraw(); return; }
       snapshot(); const e = addEnt(mk(p, q), 'rect'); afterChange(); a = null; cur = null; down = null; refreshPrompt();
       sel.clear(); sel.add(e.id); updCtx(); redraw();
     },
@@ -1512,7 +1515,7 @@ function rectTool() {
     draw(c, V) {
       // đặt bút là bắt đầu: đang kéo chéo cũng hiện hình và số ở cạnh dọc trái, cạnh ngang trên
       const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
-      if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const e = mk(p0, cur); drawEnt(c, V, e, { color: C_PRE(), lwpx: 1.3 }); const C = G.rectCorners(e); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
+      if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const e = mk(p0, cur); drawEnt(c, V, e, { color: cut ? "#ef4444" : C_PRE(), lwpx: 1.3 }); const C = G.rectCorners(e); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
     },
   };
   return T;
@@ -1831,8 +1834,55 @@ function doTrim(e, x) {
   for (const v of keep.slice(1)) addEnt(trimPiece(e, v));
   return true;
 }
+// ---------- Trim khoét tường (Nam 13/12/2026): tường đã hatch mà vẽ line ô cửa hay chữ nhật ô cửa cắt ngang, ----------
+// Trim chạm (hoặc vuốt) vào lòng tường giữa các nét đó là bỏ đoạn tường ấy, như Trim 2 nét tường của CAD. Nét ô cửa nằm trọn trong chỗ khoét thì xoá theo.
+function wallCutPlan(wp) {
+  for (const w of doc.ents) {
+    if (!colWallOk(w)) continue; const wb = info(w).bb; if (wp[0] < wb[0] || wp[0] > wb[2] || wp[1] < wb[1] || wp[1] > wb[3]) continue;
+    const WS = info(w).segs.filter((g) => !g.tw), WR = flatSegs(WS).map((s) => [s[0], s[1]]);
+    if (!inRing(wp, flatSegs(info(w).segs).map((s) => [s[0], s[1]]))) continue;
+    const S = flatSegs(WS), cut = [];
+    for (const o of doc.ents) {
+      if (o === w || !visible(o) || !TRIM_T.includes(o.t) || o.ho || colWallOk(o) || !bbHit(info(o).bb, wb, 0.5)) continue;
+      const before = S.length; flatSegs(info(o).segs, S); if (S.length > before) cut.push(o);
+    }
+    if (!cut.length) return { w, none: true };
+    const f = findFace(S, wp); if (!f) return { w, none: true };
+    const wA = Math.abs(ringArea(flatSegs(info(w).segs).map((s) => [s[0], s[1]]))); void WR;
+    const fe = { t: 'pl', cl: true, v: f.ring.map((q) => [q[0], q[1], 0, 0]) };
+    let ov = 0; try { ov = overlapArea(fe, w); } catch { ov = 0; }
+    if (f.area >= wA - 1 || ov < f.area * 0.98) return { w, none: true }; // vùng chạm là cả tường, hoặc ăn ra ngoài tường
+    const tol = 0.5, inF = (x, y) => inRing([x, y], f.ring) || f.ring.some((a, i) => G.distSeg([x, y], { k: 'L', a, b: f.ring[(i + 1) % f.ring.length] }) <= tol);
+    const gone = cut.filter((o) => flatSegs(info(o).segs).every((s) => inF(s[0], s[1]) && inF(s[2], s[3]) && inF((s[0] + s[2]) / 2, (s[1] + s[3]) / 2)));
+    return { w, f, fe, gone };
+  }
+  return null;
+}
+// khung chữ nhật đè lên tường (Trim, chip "Khung"): khoét phần tường nằm trong khung, tường tách thành các khối riêng, tự có nét bịt đầu
+function boxCut(R) {
+  const rb = info(R).bb, ws = doc.ents.filter((w) => colWallOk(w) && bbHit(info(w).bb, rb, 0) && (() => { try { return overlapArea(R, w) > 1; } catch { return false; } })());
+  if (!ws.length) { toast('Khung chưa đè lên tường nào (tường đã hatch). Tường nét rời thì Hatch cho thành tường trước'); return false; }
+  snapshot(); let np = 0;
+  for (const w of ws) {
+    let r; try { r = boolOp('trim', R, w); } catch { r = null; } if (!r) continue;
+    const i = doc.ents.indexOf(w); if (i < 0) continue; doc.ents.splice(i, 1); sel.delete(w.id);
+    const keep = r.add.filter((p) => { try { return Math.abs(ringArea(flatSegs(G.segsOf(p)).map((s) => [s[0], s[1]]))) > 100; } catch { return true; } });
+    keep.sort((x, y) => bbArea(y) - bbArea(x)).forEach((p, k) => { delete p.wt; if (!k) { p.id = w.id; doc.ents.splice(i, 0, p); } else addEnt(p, 'wall'); }); np += keep.length;
+  }
+  afterChange(); toast(`Đã khoét ${ws.length} tường, còn ${np} khối tường`); return true;
+}
+function wallCutDo(pl) {
+  let R; try { R = boolOp('trim', pl.fe, pl.w); } catch { R = null; }
+  if (!R) return false;
+  const i = doc.ents.indexOf(pl.w); if (i < 0) return false;
+  doc.ents.splice(i, 1); sel.delete(pl.w.id);
+  const keep = R.add.filter((p) => { try { return Math.abs(ringArea(flatSegs(G.segsOf(p)).map((s) => [s[0], s[1]]))) > 100; } catch { return true; } });
+  keep.sort((x, y) => bbArea(y) - bbArea(x)).forEach((p, k) => { delete p.wt; if (!k) { p.id = pl.w.id; doc.ents.splice(i, 0, p); } else addEnt(p, 'wall'); });
+  const dead = new Set(pl.gone.map((o) => o.id)); doc.ents = doc.ents.filter((o) => !dead.has(o.id));
+  return true;
+}
 function trimTool(o) {
-  let st = null, prev = null, pext = null, n = 0, nx = 0, ext = !!o.ext, shift = false; // ext: chip "Kéo tới"; giữ Shift là đảo (Trim ↔ Kéo tới) như AutoCAD
+  let st = null, prev = null, pext = null, prevW = null, nw = 0, n = 0, nx = 0, ext = !!o.ext, shift = false; // ext: chip "Kéo tới"; giữ Shift là đảo (Trim ↔ Kéo tới) như AutoCAD
   sel.clear();
   const isExt = (ev) => ext !== !!((ev && ev.shiftKey) || shift);
   // hình có thể cắt (hoặc kéo dài) nằm dưới điểm màn hình sp
@@ -1840,6 +1890,12 @@ function trimTool(o) {
     const ok = ex ? extOk : trimOk, wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r, hat = null;
     near(wp, r, (e) => { if (!TRIM_T.includes(e.t)) return; for (const g of info(e).segs) { const d = G.distSeg(wp, g); if (d < bd) { if (ok(e)) { bd = d; best = e; } else hat = e; } } });
     return best ? { e: best, x: wp } : hat ? { bad: hat } : null;
+  };
+  // chạm vào lòng tường giữa các nét ô cửa: phương án khoét. Chạm sát một nét (≤ 4px và ≤ 1/4 bề dày, tường mỏng trên điện thoại) thì nhường cho Trim nét đó
+  const cutAt = (h, sp) => {
+    const wp = toW(sp), wc = wallCutPlan(wp); if (!wc || !wc.f || !(h && h.e)) return wc;
+    let d = Infinity; for (const g of info(h.e).segs) d = Math.min(d, G.distSeg(wp, g));
+    return d <= Math.min(4 / view.z, wc.f.area / wc.f.perim / 2) ? null : wc;
   };
   const badMsg = (e, ex) => e.lk ? 'Nét này đang khoá' : hatchOf(e) ? `Hình có hatch: bỏ hatch trước rồi mới ${ex ? 'kéo' : 'cắt'} được` : ex ? 'Kéo tới dùng cho line, polyline hở, cung. Hình kín không kéo dài được' : 'Nét này không cắt được';
   const start = () => { if (!st.snap) { snapshot(); st.snap = true; } };
@@ -1871,8 +1927,10 @@ function trimTool(o) {
   };
   // xem trước khi rê chuột: đoạn sắp cắt (đỏ đứt) hoặc đoạn sắp kéo thêm
   const hover = (sp, ev) => {
-    prev = pext = null; const ex = isExt(ev), h = pickAt(sp, ex);
-    if (h && h.e) { if (ex) { const pl = extPlan(h.e, h.x); pext = pl && !pl.err ? pl.seg : null; } else { const pl = trimPlan(h.e, h.x); prev = pl ? pl.gone : null; } }
+    prev = pext = prevW = null; const ex = isExt(ev), h = pickAt(sp, ex);
+    const wc = ex ? null : cutAt(h, sp);
+    if (wc && wc.f) prevW = wc.f.ring;
+    else if (h && h.e) { if (ex) { const pl = extPlan(h.e, h.x); pext = pl && !pl.err ? pl.seg : null; } else { const pl = trimPlan(h.e, h.x); prev = pl ? pl.gone : null; } }
     redraw();
   };
   const setExt = (v) => { ext = v; prev = pext = null; refreshPrompt(); redraw(); };
@@ -1881,21 +1939,28 @@ function trimTool(o) {
     prompt: () => {
       const ex = ext !== shift, m = lastPT === 'mouse';
       const t = ex ? (nx ? `Đã kéo ${nx} nét. Chạm chỗ trống là xong` : `Kéo tới: chạm hoặc vuốt qua gần đầu nét, nét kéo dài tới nét gần nhất${m ? ' (giữ Shift là Trim)' : ''}`)
-        : (n ? `Đã cắt ${n} đoạn. Chạm chỗ trống là xong` : `Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao${m ? ' (giữ Shift là kéo tới)' : ''}`);
-      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, finishBtn(() => setTool('sel'))]];
+        : (n || nw ? `Đã cắt ${n + nw} đoạn. Chạm chỗ trống là xong` : `Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao, chạm lòng tường giữa 2 nét ô cửa là khoét${m ? ' (giữ Shift là kéo tới)' : ''}`);
+      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, { t: 'Khung', f: () => setTool('tbox') }, finishBtn(() => setTool('sel'))]];
     },
     shiftKey(on) { if (shift === on) return; shift = on; refreshPrompt(); if (!st && lastSp && lastPT === 'mouse') hover(lastSp, null); },
-    down(sp, ev) { st = { sp, path: [toW(sp)], moved: false, snap: false, ext: isExt(ev), done: new Set(), hit: false }; prev = pext = null; redraw(); },
+    down(sp, ev) { st = { sp, path: [toW(sp)], moved: false, snap: false, ext: isExt(ev), done: new Set(), hit: false }; prev = pext = prevW = null; redraw(); },
     move(sp, ev) {
       if (!st) { if (ev && ev.pointerType === 'mouse') hover(sp, ev); return; }
       if (!st.moved && Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) < (ev && ev.pointerType === 'touch' ? 9 : 4)) return;
       st.moved = true; prev = pext = null;
-      const w = toW(sp), a = st.path[st.path.length - 1]; st.path.push(w); fence(a, w); refreshPrompt(); redraw();
+      const w = toW(sp), a = st.path[st.path.length - 1]; st.path.push(w); fence(a, w);
+      if (!st.ext) { const wc = wallCutPlan(w); if (wc && wc.f) { start(); if (wallCutDo(wc)) { nw++; afterChange(); } } } // vuốt qua lòng tường giữa 2 nét ô cửa: khoét
+      refreshPrompt(); redraw();
     },
     up(sp) {
       const s = st; st = null; if (!s) return;
       if (!s.moved) {
         const h = pickAt(sp, s.ext);
+        const wc = s.ext ? null : cutAt(h, sp);
+        if (wc) { // chạm vào lòng tường: khoét đoạn giữa các nét ô cửa (chạm sát nét thì vẫn Trim nét đó)
+          if (wc && wc.f) { snapshot(); if (wallCutDo(wc)) { nw++; afterChange(); toast('Đã khoét tường' + (wc.gone.length ? `, xoá ${wc.gone.length} nét ô cửa` : '')); } prev = prevW = null; refreshPrompt(); redraw(); return; }
+          if (!(h && h.e)) { toast('Tường này chưa có nét nào cắt ngang ở đây. Vẽ 2 line hoặc chữ nhật ô cửa cắt qua tường rồi chạm vào giữa'); return; }
+        }
         if (!h) { setTool('sel'); return; } // chạm chỗ trống: thoát lệnh
         if (h.bad) { toast(badMsg(h.bad, s.ext)); return; }
         if (s.ext) { const pl = extPlan(h.e, h.x); if (!pl) return; if (pl.err) { toast(pl.err); return; } snapshot(); replaceEnt(h.e, pl.ne); nx++; afterChange(); }
@@ -1904,9 +1969,10 @@ function trimTool(o) {
       } else if (s.ext && s.hit && !s.snap) toast('Không có nét nào để kéo tới');
       redraw();
     },
-    cancelPress() { st = null; prev = pext = null; redraw(); },
-    cancel() { st = null; prev = pext = null; },
+    cancelPress() { st = null; prev = pext = prevW = null; redraw(); },
+    cancel() { st = null; prev = pext = prevW = null; },
     draw(c, V) {
+      if (prevW) { c.save(); c.strokeStyle = '#ef4444'; c.fillStyle = 'rgba(239,68,68,.18)'; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); prevW.forEach((q, i) => { const s = toS(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); c.fill(); c.stroke(); c.restore(); }
       if (prev) { c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, G.segsOfVerts(prev, false)); c.stroke(); c.restore(); }
       if (pext) { c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, pext); c.stroke(); c.restore(); }
       if (st && st.moved && st.path.length > 1) { c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); st.path.forEach((p, i) => { const s = toS(p); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.stroke(); c.restore(); }
@@ -3188,7 +3254,7 @@ function regionSegs(win, wallOnly, noBlk) {
   return S;
 }
 // vùng kín bao điểm p (kiểu BOUNDARY). Tìm trong khung nhỏ trước (màn hình, hoặc quanh vùng cũ), không ra thì nới dần tới cả bản vẽ
-function regionAt(p, wallOnly, hint, noBlk) {
+function regionAt(p, wallOnly, hint, noBlk, tol) {
   const all = docBbox(doc.ents.filter((e) => visible(e) && e.t !== 'text' && e.t !== 'dim'));
   if (!(all[0] <= all[2])) return null;
   let win;
@@ -3197,12 +3263,12 @@ function regionAt(p, wallOnly, hint, noBlk) {
   win = [Math.min(win[0], p[0] - 1), Math.min(win[1], p[1] - 1), Math.max(win[2], p[0] + 1), Math.max(win[3], p[1] + 1)];
   for (let k = 0; k < 10; k++) {
     const full = win[0] <= all[0] && win[1] <= all[1] && win[2] >= all[2] && win[3] >= all[3];
-    const f = findFace(regionSegs(win, wallOnly, noBlk), p);
+    const f = findFace(regionSegs(win, wallOnly, noBlk), p, tol);
     if (f && (full || (f.bb[0] > win[0] && f.bb[1] > win[1] && f.bb[2] < win[2] && f.bb[3] < win[3]))) return f;
     if (full) break;
     const w = win[2] - win[0], h = win[3] - win[1]; win = [win[0] - w, win[1] - h, win[2] + w, win[3] + h];
   }
-  return wallOnly ? regionAt(p, false, hint, noBlk) : null; // bản vẽ chưa có tường: lấy mọi nét
+  return wallOnly ? regionAt(p, false, hint, noBlk, tol) : null; // bản vẽ chưa có tường: lấy mọi nét
 }
 // đo một hình: kín thì ra diện tích + chu vi, hở thì ra chiều dài
 function entMeasure(e) {
@@ -3503,6 +3569,52 @@ function hvBake(h) {
   }
   return out.length ? out : h;
 }
+// ---------- Hatch tự Join (Nam yêu cầu 13/12/2026): nét rời hở nhau vài ly vẫn tự nối kín rồi hatch ----------
+const HV_GAP = 5; // ly: nét hở nhau tới chừng này (hoặc ~5px trên màn khi thu nhỏ) vẫn coi là chạm
+const gapTol = () => Math.max(HV_GAP, joinTol());
+const ringLen = (R) => { let s = 0; for (let i = 0; i < R.length; i++) s += dist(R[i], R[(i + 1) % R.length]); return s; };
+// vùng kín R có phải dải tường không: dày ước (2·diện tích / chu vi) ≤ 400 và dài hơn hẳn bề dày
+function stripLike(R) {
+  const A = Math.abs(ringArea(R)), P = ringLen(R), t = P > 0 ? 2 * A / P : 0; if (!(t > 20 && t <= 400)) return false;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of R) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+  return Math.max(x1 - x0, y1 - y0) >= 3 * t;
+}
+// nét e nằm trọn trên viền vòng R (lệch ≤ tol)
+function onRing(e, R, tol) {
+  const F = flatSegs(info(e).segs); if (!F.length) return false;
+  const dR = (x, y) => { let m = Infinity; for (let i = 0; i < R.length && m > tol; i++) m = Math.min(m, G.distSeg([x, y], { k: 'L', a: R[i], b: R[(i + 1) % R.length] })); return m; };
+  return F.every((s) => dR(s[0], s[1]) <= tol && dR(s[2], s[3]) <= tol && dR((s[0] + s[2]) / 2, (s[1] + s[3]) / 2) <= tol);
+}
+// chuỗi đã nối kín → polyline kín thay chỗ các nét cũ. Dải tường thì thành tường (TUONG, ANSI31) như vẽ tay
+function hjMake(c) {
+  const e0 = c.parts[0], ring = c.v.map((p) => [p[0], p[1]]), wall = stripLike(ring);
+  const n = { t: 'pl', ...styleOf(e0), v: c.v, cl: true }; if (e0.gid) n.gid = e0.gid;
+  if (wall) { n.L = 'TUONG'; n.hatch = 'ANSI31'; ensureLayer('TUONG'); }
+  const drop = new Set(c.parts.slice(1)); doc.ents = doc.ents.filter((x) => !drop.has(x));
+  replaceEnt(e0, n); return { id: n.id, wall };
+}
+// chọn nét rời rồi bấm Hatch: chuỗi nào khép kín thì tự Join. Tường thì hatch luôn, hình khác thì mở bảng mẫu hatch. false: không chuỗi nào kín
+function hatchJoinSel(es) {
+  const plan = joinPlan(es, { tol: gapTol(), nb: false }).filter((c) => c.cl && c.v.length >= 3);
+  if (!plan.length) return false;
+  snapshot(); const made = plan.map(hjMake), walls = made.filter((m) => m.wall), rest = made.filter((m) => !m.wall), nParts = plan.reduce((s, c) => s + c.parts.length, 0);
+  sel = new Set(rest.length ? rest.map((m) => m.id) : walls.map((m) => m.id)); joinMemo = null; afterChange(); refreshPrompt();
+  toast(`Đã tự nối ${nParts} nét thành ${made.length} hình kín` + (walls.length ? `, ${walls.length} tường hatch ANSI31` : '') + (rest.length ? ', chọn mẫu hatch cho hình còn lại' : ''));
+  if (rest.length) hatchPick();
+  return true;
+}
+// Hatch chạm vùng chạm vào lòng tường vẽ bằng nét rời: nối các nét viền thành tường kín (TUONG, ANSI31). false: không phải trường hợp này
+function hatchJoinFace(f, tol) {
+  if (!stripLike(f.ring)) return false;
+  const cands = doc.ents.filter((e) => visible(e) && canJoinEnt(e) && bbHit(info(e).bb, f.bb, tol) && onRing(e, f.ring, tol));
+  if (!cands.length) return false;
+  const plan = joinPlan(cands, { tol, nb: false });
+  if (plan.length !== 1 || !plan[0].cl || plan[0].parts.length !== cands.length) return false;
+  const A = Math.abs(ringArea(plan[0].v)); if (Math.abs(A - f.area) > Math.max(1, f.area * 0.02)) return false; // các nét viền chưa phủ hết vùng (vùng còn ăn vào hình khác)
+  snapshot(); hjMake(plan[0]); joinMemo = null; afterChange();
+  toast(`Đã tự nối ${cands.length} nét thành tường kín, hatch ANSI31`);
+  return true;
+}
 const hvOpen = (es) => es.length > 0 && es.every((e) => e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl)); // chọn nét rời: nút hatch vào Hatch chạm vùng
 function hvTool(opts) {
   if (opts.k) { HV.k = opts.k; HV.hs = opts.hs || 1; hvSave(); }
@@ -3529,8 +3641,10 @@ function hvTool(opts) {
         snapshot(); const ne = { ...old, hatch: HV.k }; if (HV.hs !== 1) ne.hs = HV.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
         flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(HV.k)); return;
       }
-      let f = regionAt(wp, false, null, true), shut = false;
+      let f = regionAt(wp, false, null, true), shut = false, gap = 0;
       if (!f && doc.ents.some((x) => isSwingDoor(x) && !x.ng)) { f = regionAt(wp, false, null, 2); shut = !!f; } // cửa ra ngoài chưa có gì khép: sàn dừng ở mép cửa như cũ
+      if (!f) { gap = gapTol(); f = regionAt(wp, false, null, true, gap); } // nét hở nhau vài ly vẫn nhận là kín
+      if (f && hatchJoinFace(f, gap || 0.5)) { flash = f.ring; n++; refreshPrompt(); redraw(); return; } // lòng tường vẽ bằng nét rời: tự Join thành tường
       if (!f) { toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
       const outer = hvSimplify(f.ring); if (outer.length < 3) return;
       const v = outer.map((p) => [p[0], p[1], 0]); // hatch cả vùng, nằm dưới cùng: đồ đạc đặt lên tự che
@@ -6031,7 +6145,7 @@ function layQuick() {
 }
 function ringAct(k) {
   { const d = wallDoor(selEnts().filter((e) => !e.lk)); if (d && (k === 'mir' || k === 'rot')) { flipDoor(d, k); return; } }
-  if (k === 'hatch') { const es = selEnts().filter((e) => !e.lk); if (hvOpen(es)) { sel.clear(); setTool('hvung'); toast('Chạm vào lòng phòng để hatch'); } else hatchPick(); return; } // chọn nét rời: vào Hatch chạm vùng
+  if (k === 'hatch') { const es = selEnts().filter((e) => !e.lk); if (hvOpen(es)) { if (hatchJoinSel(es)) return; sel.clear(); setTool('hvung'); toast('Chạm vào lòng phòng để hatch'); } else hatchPick(); return; } // chọn nét rời: vào Hatch chạm vùng
   if (k === 'mp') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('mprop'), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
@@ -7132,7 +7246,7 @@ function nlRows(sc, O, labs) {
 const nlM = (a) => (a / 1000).toFixed(2).replace('.', ',');
 
 const TOOLS = {
-  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, tbox: () => rectTool({ cut: 1 }), circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -8627,5 +8741,5 @@ document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redra
 requestAnimationFrame(loop);
 openOnLaunch();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
+window.__sadcu = { ringAct, setSel: (ids) => { sel = new Set(ids); updCtx(); redraw(); }, toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
