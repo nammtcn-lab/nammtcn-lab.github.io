@@ -260,6 +260,12 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Array: chọn món có số thì có chip "Tăng số" (nhớ lần trước), bản thứ k tăng k bước, lưới đánh theo hàng từ trái sang.
   - Tag, bóng mặt cắt đặt từ thư viện vẫn tự tăng như cũ, dùng chung cách tăng này (`tagInc()`).
   - Code ở `ctrIn()`, `ctrAdd()`, `numSlot()`, `numEdit()`, `renumTool()`, chip trong `xformTool()`, `arrayTool()`, `selTool()` trong `app.js`. Cài đặt lưu ở `sadcu-cinc` (`on`, `step`, `pref`).
+- **Nhân bản ký hiệu có số thì tự đánh số tiếp** (Nam hỏi 13/12/2026: thả ký hiệu mặt cắt từ thư viện thì tự đánh số, copy ra thì trùng số):
+  - Mọi cách nhân bản: Copy, Move bật Copy (Ctrl, chip Copy), cầm hình kéo giữ Ctrl, nút Nhân đôi, Mảng, Mirror và Xoay có giữ bản gốc. Ký hiệu có số tự đánh (tag, ký hiệu mặt cắt, chi tiết, mặt đứng: các ký hiệu `tag-…`, `mc-…` trong thư viện, trừ mặt đứng 4 hướng) thì bản mới tự lấy số kế tiếp chưa dùng trong bản vẽ, cùng loại ký hiệu, giống thả từ thư viện (A đã có B thì bản copy là C; 1, 2, 4 có rồi thì copy ra 3). Copy nhiều ký hiệu một lượt hay Mảng thì mỗi bản một số, không trùng nhau.
+  - Chỉ đổi số trên (ô đầu); mã tờ A.XX giữ nguyên. Số không trùng ai (bản gốc đã xoá) thì giữ. Bản xem trước khi rê đã mang số mới.
+  - Copy tăng số, Mảng bật chip Tăng số thì theo bước ae chọn như cũ, không tự đánh. Cao độ, cote, ô tên phòng, bóng lưới trục không tự đánh.
+  - Đường lui: sau khi nhân bản, thông báo dưới màn hình ghi "Ký hiệu tự đánh số C" kèm nút **Giữ số cũ** (để 6 giây), chạm là các bản vừa copy về lại số bản gốc (vd cùng một mặt cắt cần ký hiệu ở hai đầu). Không thêm bước hoàn tác riêng: Ctrl+Z vẫn bỏ cả lần copy.
+  - Code ở `autoNo()`, `keepNoToast()`, `toastAct()` trong `app.js`; gọi trong `xformTool()` (apply, `pvNo` xem trước), kéo hình Ctrl trong `selTool()`, `dupSel()`, `arrayTool()` (commit, xem trước).
 - **Cao độ tự đọc số** (chip "Cao độ" trên thanh nhắc của Dim, phím Z, hoặc chọn "Cote cao độ" trong thư viện Ký hiệu):
   - Không thêm nút trên thanh công cụ. Nút Dim sáng khi đang ghi cao độ, trong lệnh có chip "Dim" để quay lại.
   - **Tự đọc** (mặt đứng, mặt cắt): bản vẽ chưa có mốc thì chạm lần đầu là đặt mốc ±0.000 (nền, cốt sàn tầng 1). Mốc khác 0 thì gõ số trước khi chạm (chạm ô số để mở bàn phím, đặt mốc không tự bật bàn phím). Sau đó chạm lên mặt nền, sàn, mái: số tự ra theo chênh Y so với mốc, đổi ra mét, 3 số lẻ, có dấu (+3.520, -0.770, ±0.000). Rê chuột là thấy ký hiệu xem trước kèm số và nét gióng hồng về mốc. Có bắt điểm; chạm chỗ trống vẫn đặt được (cote hay đặt ra ngoài hình).
