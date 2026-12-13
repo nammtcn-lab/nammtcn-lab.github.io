@@ -23,6 +23,16 @@ function hbPat(L, W) {
   return out;
 }
 for (const [k, [L, W]] of Object.entries(HB)) PAT[k] = hbPat(L, W);
+// ---------- Gạch lát (Nam thêm 13/12/2026): kích thước thật (mm), cạnh dài nằm ngang. Lát thẳng (ô vuông góc) và lát so le nửa viên ----------
+export const GACH = [[600, 300], [800, 400], [900, 450], [1200, 600], [600, 600], [1000, 1000], [1200, 1200]];
+const GACH_K = [];
+for (const [W, H] of GACH) {
+  const n = 'GACH_' + W + 'X' + H;
+  PAT[n] = [[0, 0, 0, 0, H], [90, 0, 0, -W, 0]]; // lát thẳng: hàng ngang cách H, cột đứng cách W
+  PAT[n + '_SL'] = [[0, 0, 0, 0, H], [90, 0, 0, -W / 2, H, H, -H]]; // so le: mỗi hàng lệch nửa viên
+  GACH_K.push(n, n + '_SL');
+}
+const REAL = new Set([...Object.keys(HB), ...GACH_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
 // vẽ trên SADCU: dựng từng ván trong khung rồi cắt theo biên (nhanh hơn chạy hàng nghìn đường PAT)
 function hbLines(L, W, R, s) {
   L *= s; W *= s; const Rp = R.map(rotM45);
@@ -43,12 +53,12 @@ function hbLines(L, W, R, s) {
   }
   return out;
 }
-export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !HB[k])];
+export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...GACH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
 // tên cũ của SADCU → mã AutoCAD
 const OLD = { cheo: 'ANSI31', betong: 'AR-CONC', da: 'GRAVEL', kinh: 'GOST_GLASS' };
 export const hatchName = (k) => (k ? OLD[k] || (PAT[k] ? k : null) : null);
 // hệ số phóng mẫu theo tỷ lệ bản vẽ: mẫu AR-* là kích thước thật (gạch, ván…), còn lại tính theo mm trên giấy
-export const hatchScale = (name, sc, hs = 1) => (name.startsWith('AR-') || HB[name] ? 1 : Math.max(sc || 50, 1) * 2 / 3.175) * (hs || 1);
+export const hatchScale = (name, sc, hs = 1) => (name.startsWith('AR-') || REAL.has(name) ? 1 : Math.max(sc || 50, 1) * 2 / 3.175) * (hs || 1);
 
 // biên hình: các cạnh đã rải điểm thành đa giác
 export function ringOf(segs) {
@@ -117,4 +127,4 @@ export function patLines(name, segs, s) {
 // tiện cho chỗ cũ: kind (tên cũ hoặc mã) + tỷ lệ bản vẽ
 export function hatchLines(kind, segs, sc, hs) { const n = hatchName(kind); return n ? patLines(n, segs, hatchScale(n, sc, hs)) : []; }
 // cỡ đặc trưng của mẫu (để vẽ ô xem trước cho vừa)
-export function patSize(name) { if (HB[name]) return HB[name][0] * 1.6; let m = 0; for (const l of PAT[name] || []) { m = Math.max(m, Math.hypot(l[3], l[4]), l.slice(5).reduce((t, v) => t + Math.abs(v), 0) / 2); } return m || 1; }
+export function patSize(name) { if (HB[name]) return HB[name][0] * 0.4; let m = 0; for (const l of PAT[name] || []) { m = Math.max(m, Math.hypot(l[3], l[4]), l.slice(5).reduce((t, v) => t + Math.abs(v), 0) / 2); } return m || 1; }
