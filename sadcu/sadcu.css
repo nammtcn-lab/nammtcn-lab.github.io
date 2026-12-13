@@ -354,3 +354,12 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   [data-tbo="doc"] .ctx { bottom: calc(var(--safe-b) + 14px); }
   [data-tbo="doc"] .coord { bottom: calc(var(--safe-b) + 12px); left: 56px; }
 }
+
+/* Máy tính (chuột): gõ số thẳng bằng bàn phím thật, ô số có con trỏ nhấp nháy; bàn phím số ảo ẩn, bấm ô số hay nút bàn phím để bật */
+.numbar.desk .nb-field output::after { content: ''; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -0.15em; background: var(--pri); animation: nbCaret 1s steps(1) infinite; }
+.numbar.desk .nb-field.on output::after { display: none; }
+@keyframes nbCaret { 50% { opacity: 0; } }
+.nb-kb { display: none; width: 18px; height: 18px; flex: none; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; margin-left: 2px; }
+.numbar.desk .nb-kb { display: block; }
+.numbar.desk .nb-field.on .nb-kb { stroke: var(--pri); }
+.numbar.desk .nb-field { width: 172px; }
