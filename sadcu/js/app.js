@@ -2,7 +2,7 @@
 import * as G from './hinh.js';
 import { readDxf, writeDxf, decodeDxf, LTYPES } from './dxf.js';
 import { ACI } from './bang-ma.js';
-import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt, setGeo, ctR } from './thu-vien.js';
+import { LIB, ITEM, blkKids, ngachLocal, setBlockSource, userItem, KH_DEF, scaleEnt, setGeo, ctR } from './thu-vien.js';
 import { canBool, boolOp, clipRings, unionAll, overlapArea } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patLinesAt, patSize, ringOf, bestOrigin, canAlign, MAPS, MAP_NAMES, isMap, addMap, patBase, tileOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid, inRing } from './dien-tich.js';
@@ -468,6 +468,7 @@ function drawEnt(c, V, e, o = {}) {
     let mc = null, mlw = null;
     for (const k of info(e).kids) {
       if (k.m) { if (mc == null) { const ML = doc.layers['NET-MANH'] || { c: 5, lw: 0.09 }; mc = o.color || aci(ML.c || 5); mlw = V.lwmm ? Math.max(ML.lw || 0.09, 0.05) * V.lwmm : Math.min(lw, 0.8); } drawEnt(c, V, k, { ...o, color: mc, lwpx: mlw }); }
+      else if (k.ngach) drawEnt(c, V, k, o.color ? { ...o, lwpx: lw } : { lwpx: lw }); // ngạch cửa: hatch, map theo layer HATCH như hình thường
       else drawEnt(c, V, k, { ...o, color, lwpx: lw, ...(k.sw && !o.color ? { own: 1 } : {}) }); // ô mẫu của bảng kê lát sàn: hatch, map giữ màu thật
     }
     return;
@@ -942,6 +943,7 @@ function selTool() {
       const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...tail]];
       const cc = ctSelChips(); if (cc) return [cc[0], [...cc[1], ...tail]];
       const tc = tkSelChips(); if (tc) return [tc[0], [...tc[1], ...tail]];
+      const nc = ngSelChips(); if (nc) return [nc[0], [...nc[1], ...tail]];
       return [`Đang chọn ${sel.size} đối tượng`, tail];
     },
     endKey() { if (pickPiv) { pickPiv = false; return true; } return false; },
@@ -2889,7 +2891,7 @@ function regionSegs(win, wallOnly, noBlk) {
   for (const e of doc.ents) {
     if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.ho || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue; // ho: hatch chạm vùng, không làm biên
     if (!bbHit(info(e).bb, win)) continue;
-    const h = doorHole(e); if (h) flatSegs(G.segsOf(h), S);
+    const h = doorHole(e); if (h && !(noBlk === true && isSwingDoor(e) && !e.ng)) flatSegs(G.segsOf(h), S); // hatch chạm vùng: cửa đi không có ngạch thì sàn tràn qua ô cửa (noBlk = 2 là vẫn lấy lỗ cửa làm biên)
     if (wallOnly && !(e.L === 'TUONG' || e.fill === 'wall')) continue;
     if (noBlk && e.t === 'blk') continue; // hatch chạm vùng: bỏ qua đồ đạc (block), chỉ dò theo tường, nét phòng; lỗ cửa vẫn làm biên
     flatSegs(info(e).segs, S);
@@ -3201,7 +3203,8 @@ function hvTool(opts) {
         snapshot(); const ne = { ...old, hatch: HV.k }; if (HV.hs !== 1) ne.hs = HV.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
         flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(HV.k)); return;
       }
-      const f = regionAt(wp, false, null, true);
+      let f = regionAt(wp, false, null, true), shut = false;
+      if (!f && doc.ents.some((x) => isSwingDoor(x) && !x.ng)) { f = regionAt(wp, false, null, 2); shut = !!f; } // cửa ra ngoài chưa có gì khép: sàn dừng ở mép cửa như cũ
       if (!f) { toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
       const outer = hvSimplify(f.ring); if (outer.length < 3) return;
       const v = outer.map((p) => [p[0], p[1], 0]); // hatch cả vùng, nằm dưới cùng: đồ đạc đặt lên tự che
@@ -3210,7 +3213,7 @@ function hvTool(opts) {
       const po = hatchAlign(e, HV.k); if (po) e.po = po; else e.po = [outer[0][0], outer[0][1]]; // ván, gạch: tự canh ít mẩu vụn; mẫu khác: gốc ở góc vùng
       snapshot(); addEnt(e); afterChange();
       flash = e.v; n++; refreshPrompt(); redraw();
-      toast(isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`);
+      toast((isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`) + (shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
     },
     endKey() { return false; },
     cancel() {},
@@ -5457,6 +5460,42 @@ function doorFlip(e, k) {
   else { if (doorBase(n) === 'cua-so') return null; const y = [-Math.sin(n.a || 0), Math.cos(n.a || 0)]; n.p = add(n.p, mul(y, -n.tk)); n.a = ((n.a || 0) + Math.PI) % (2 * Math.PI); if (n.mx === -1) delete n.mx; else n.mx = -1; }
   return n;
 }
+// ---------- ngạch cửa đi (Nam thêm 13/12/2026) ----------
+// chỉ bật khi chọn (có cửa sàn tràn qua 2 phòng thì không cần ngạch). Mặc định là nét chữ nhật trong lòng tường ở ô cửa,
+// gán vật liệu (đá, gạch, map ảnh) khi cần. Ngạch là hình con của cửa nên chạy theo khi dời, đổi rộng, lật cửa; lỗ cửa vốn là biên của hatch chạm vùng nên sàn hai phòng dừng đúng mép ngạch
+const isSwingDoor = (e) => !!(e && e.t === 'blk' && e.tk && doorBase(e) && doorBase(e) !== 'cua-so');
+const ngDoors = () => { const es = selEnts(); return es.length && es.every(isSwingDoor) ? es.filter((e) => !e.lk) : null; };
+// ngạch của cửa e trong toạ độ thật: { ring, area, hatch, hs } (cho bảng kê vật liệu sàn); cửa không có ngạch thì null
+function ngachOf(e) {
+  const k = isSwingDoor(e) && info(e).kids.find((x) => x.ngach); if (!k) return null;
+  const ring = ringOf(info(k).segs); return { ring, area: Math.abs(ringArea(ring)), hatch: k.hatch || null, hs: k.hs || 1, w: e.w, tk: e.tk };
+}
+function ngSet(ds, fn) { if (!ds.length) return; snapshot(); for (const d0 of ds) { const d = byId(d0.id) || d0, n = { ...d }; fn(n); for (const x of ['ng', 'ngh', 'ngs', 'ngo', 'nga']) if (n[x] == null || n[x] === 0) delete n[x]; replaceEnt(d, n); } afterChange(); refreshPrompt(); redraw(); }
+function ngPat(ds) { // bảng hatch, map ảnh của SADCU, áp vào ngạch các cửa đang chọn
+  const tm = { noVung: true,
+    get pat() { const d = ds.find((x) => x.ngh) || ds[0]; return { k: (byId(d.id) || d).ngh || '', hs: (byId(d.id) || d).ngs || 1 }; },
+    setPat(k, hs) {
+      ngSet(ds.map((d) => byId(d.id) || d), (n) => {
+        n.ng = 1; if (hs) n.ngs = hs === 1 ? null : hs;
+        if (k) { n.ngh = k; const r = ngachLocal({ ...n, ngo: null }), po = hatchAlign(r, k); n.ngo = po || null; } // ván, gạch: tự canh ít mẩu vụn
+      });
+    },
+  };
+  hatchPick(tm);
+}
+function ngSelChips() {
+  const ds = ngDoors(); if (!ds || !ds.length) return null;
+  const on = ds.every((d) => d.ng), any = ds.some((d) => d.ng), mat = ds.find((d) => d.ng && d.ngh);
+  const chips = [{ t: 'Ngạch', on, f: () => ngSet(ds, (n) => { n.ng = on ? 0 : 1; }) }];
+  if (any) {
+    chips.push({ t: mat ? 'Vật liệu: ' + patLabel(mat.ngh) : 'Vật liệu ngạch', on: !!$('hpick'), f: () => ngPat(ds) });
+    if (mat) chips.push({ t: 'Xoay vân 90°', f: () => ngSet(ds, (n) => { if (!n.ngh) return; n.nga = ((n.nga || 0) + Q90) % G.TAU; const r = ngachLocal({ ...n, ngo: null }), po = hatchAlign(r, n.ngh); n.ngo = po || null; }) },
+      { t: 'Bỏ vật liệu', f: () => ngSet(ds, (n) => { n.ngh = null; n.ngs = null; n.ngo = null; n.nga = null; }) });
+  }
+  const t = !any ? 'Cửa đi: bật Ngạch là có ngạch đá, gạch ở ô cửa, ngắt sàn trong và ngoài phòng'
+    : mat ? `Ngạch ${patLabel(mat.ngh)} · ${ds[0].w} × ${ds[0].tk}` : `Ngạch ${ds[0].w} × ${ds[0].tk} · chạm Vật liệu ngạch để gán đá, gạch, map ảnh`;
+  return [t, chips];
+}
 function flipDoor(e, k) { const n = doorFlip(e, k); if (!n) return; snapshot(); replaceEnt(e, n); afterChange(); }
 // cửa trong tường xoay 90°: cánh mở đi vòng 4 góc (đổi bản lề, đổi phía tường, xen kẽ), không bật ra khỏi tường
 const doorQuarter = (e) => doorFlip(e, e.mx === -1 ? 'rot' : 'mir');
@@ -6330,9 +6369,18 @@ function lsCount(sc, O, self) {
     let r = rows.get(key); if (!r) { const t = lsTile(k, hs); r = { k, hs, n: lsName(k), z: lsSize(t), p, a: 0, ta: t ? t.a : 0 }; rows.set(key, r); }
     r.a += a; hit.push(e.id);
   }
+  // ngạch cửa có gán vật liệu: mỗi cỡ ngạch một dòng, số viên là số ngạch (thường một viên đá mỗi cửa)
+  const inB = (e) => { if (!B) return true; const b = info(e).bb, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; return c[0] >= B[0] && c[0] <= B[2] && c[1] >= B[1] && c[1] <= B[3]; };
+  for (const e of doc.ents) {
+    if (e.id === self || !visible(e) || (ids && !ids.has(e.id)) || !inB(e)) continue;
+    const g = ngachOf(e); if (!g || !g.hatch || !(g.area > 1)) continue;
+    const z = `${Math.round(g.w)}×${Math.round(g.tk)}`, key = '\u0002ng' + g.hatch + '\u0001' + g.hs + '\u0001' + z;
+    let r = rows.get(key); if (!r) { r = { k: g.hatch, hs: g.hs, n: 'Ngạch ' + lsName(g.hatch).replace(/\s*\d+\s*[x×]\s*\d+.*$/i, '').replace(/^./, (c) => c.toLowerCase()), z, p: O.gp ? 'Ngạch cửa' : '', a: 0, ta: 0, ng: 0 }; rows.set(key, r); }
+    r.a += g.area; r.ng++; hit.push(e.id);
+  }
   let out = [...rows.values()];
   if (!O.gp) out.sort((a, b) => b.a - a.a);
-  out = out.map(({ ta, ...r }) => ({ ...r, a: Math.round(r.a), v: ta ? Math.ceil(r.a / ta * (1 + hh / 100) - 1e-6) : null }));
+  out = out.map(({ ta, ng, ...r }) => ({ ...r, a: Math.round(r.a), v: ng ? ng : ta ? Math.ceil(r.a / ta * (1 + hh / 100) - 1e-6) : null }));
   return { rows: out, hit };
 }
 const lsTot = (rows) => rows.reduce((s, r) => s + r.a, 0);
@@ -6556,7 +6604,7 @@ function hatchPick(tm) {
   const lab = document.createElement('span'); const show = () => { const x = tm ? tm.pat : selEnts().find(isClosedEnt); const v = (x && x.hs) || 1; lab.textContent = v >= 1 ? '×' + v : '×1/' + Math.round(1 / v); };
   const nhs = (v0, f) => { const v = Math.min(64, Math.max(1 / 64, (v0 || 1) * f)); return Math.abs(v - 1) < 1e-9 ? 1 : v; };
   for (const [t, f] of [['−', 0.5], ['+', 2]]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { if (tm) tm.setPat(null, nhs(tm.pat.hs, f)); else apply((n) => { const v = nhs(n.hs, f); if (v === 1) delete n.hs; else n.hs = v; }); show(); }; bar.append(b); if (f < 1) bar.append(lab); }
-  { // Chạm vùng: hatch phòng vẽ bằng line rời bằng cách chạm vào lòng phòng (kiểu BHATCH chọn điểm)
+  if (!(tm && tm.noVung)) { // Chạm vùng: hatch phòng vẽ bằng line rời bằng cách chạm vào lòng phòng (kiểu BHATCH chọn điểm)
     const b = document.createElement('button'); b.type = 'button'; b.className = 'hp-vung' + (tm ? ' on' : ''); b.textContent = 'Chạm vùng'; b.title = 'Chạm vào lòng phòng, vùng kín để hatch (line rời cũng được)';
     b.onclick = () => { if (tm) { box.remove(); refreshPrompt(); redraw(); return; } const x = selEnts().find(isClosedEnt), k = (x && hatchOf(x)) || HV.k; box.remove(); sel.clear(); setTool('hvung', { k, hs: (x && hatchOf(x) && x.hs) || HV.hs }); toast('Chạm vào lòng phòng, vùng kín để tô ' + patLabel(k)); };
     bar.append(b);
@@ -7313,5 +7361,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, addEnt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf };
+window.__sadcu = { doc: () => doc, addEnt, ngachOf, lsCount, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
