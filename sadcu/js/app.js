@@ -1305,7 +1305,7 @@ function rectTool() {
   const T = {
     btn: 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y',
     get base() { return a; },
-    prompt: () => [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', []],
+    prompt: () => [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; },
     move(sp) { snapRes = snapAt(sp, a); cur = snapRes.p; if (snapRes.guides && a) snapRes.guides = snapRes.guides.filter((g) => g.trk); redraw(); },
     up(sp) {
@@ -4096,7 +4096,23 @@ function wallMerge(adds, picks = []) {
   }
   afterChange();
   toast(olds.length ? `Đã gộp ${adds.length + olds.length} hình thành ${out.length} tường${axis ? ', tường theo trục chỗ này thành tường thường' : ''}` : 'Đã thêm tường, vẽ chồng hay chạm vào là tự gộp');
-  return out.length;
+  return made.map((e) => e.id).filter((id) => byId(id)); // id tường sau gộp (cửa khoét lại thì có thể ra id mới)
+}
+// chọn từ 3 hình kín trở lên mà chúng chạm, chồng nhau: nút Gộp gộp cả lượt (tính một lần cho mỗi vùng chọn)
+let muMemo = null;
+function multiUnionOk(ord) {
+  if (ord.length < 3 || ord.length > 60 || !ord.every((e) => isClosedEnt(e) && !e.lk && e.t !== 'blk')) return false;
+  if (muMemo && muMemo.es.length === ord.length && muMemo.es.every((e, i) => e === ord[i])) return muMemo.ok;
+  let ok = false; try { ok = unionAll(ord, {}).length < ord.length; } catch { ok = false; }
+  muMemo = { es: ord, ok }; return ok;
+}
+// gộp nhiều hình đã chọn: tường (layer TUONG, hatch tường) thì gộp như tường chữ nhật, còn lại giữ thuộc tính hình chọn cuối
+function unionSel(ord) {
+  if (ord.some(isWallE)) { const ids = wallMerge([], ord); if (ids) { sel = new Set(ids); updCtx(); refreshPrompt(); redraw(); } return; }
+  let out; try { out = unionAll(ord, ord[ord.length - 1]); } catch { out = null; }
+  if (!out || !out.length) { toast('Không tính được hình này'); return; }
+  snapshot(); const d = new Set(ord.map((e) => e.id)); doc.ents = doc.ents.filter((x) => !d.has(x.id));
+  sel = new Set(out.map((n) => addEnt(n).id)); afterChange(); refreshPrompt(); redraw(); toast(`Gộp ${ord.length} hình: ra ${out.length} hình`);
 }
 function wallRectTool() {
   let a = null, cur = null, down = null, pick = false, box = null, pv = null;
@@ -5199,7 +5215,7 @@ function posRing() {
     if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
-  { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ord.length === 2 && canBool(ord[0], ord[1]);
+  { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
     const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk; // gộp: ngay trên hình, đối diện nút xoay
     // nhóm / bỏ nhóm: nút tròn ngay trên hình
     const gb = el.querySelector('[data-r="grp"]'), gids = new Set(es.map((e) => e.gid || 0)), inGrp = es.some((e) => e.gid), oneGrp = gids.size === 1 && inGrp;
@@ -6091,8 +6107,8 @@ function updCtx() {
     const lb = $('ctx').querySelector('[data-cmd="lock"]'); lb.classList.toggle('on', lk); lb.title = lk ? 'Mở khoá' : 'Khoá (chống chạm nhầm)'; 
     lb.querySelector('svg').innerHTML = lk ? '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' : '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.8"/>';
     const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean);
-    const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]);
-    for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !bOk;
+    const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]), mOk = !lk && !bOk && multiUnionOk(ord);
+    for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !(bOk || (mOk && n.dataset.cmd === 'b-union'));
     $('ctx').querySelector('[data-cmd="offset"]').hidden = es.length !== 1; // nhiều vật: bỏ offset
     $('ctx').querySelector('[data-cmd="explode"]').hidden = lk || !es.some(canExplode);
     $('ctx').querySelector('[data-cmd="array"]').hidden = lk;
@@ -6327,7 +6343,7 @@ $('ctx').addEventListener('click', (ev) => {
   if (c === 'mkblk') { makeBlock(); return; }
   if (c === 'bedit') { blockEditStart(selEnts()[0]); return; }
   if (c.startsWith('b-')) { // gộp / trừ / cắt / giao / tách
-    const es = selEnts(), ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); if (ord.length !== 2) return;
+    const es = selEnts(), ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); if (c === 'b-union' && ord.length > 2) { unionSel(ord); return; } if (ord.length !== 2) return;
     let r; try { r = boolOp(c.slice(2), ord[0], ord[1]); } catch (err) { toast('Không tính được hình này'); return; }
     if (!r) return;
     snapshot(); const dset = new Set(r.del); doc.ents = doc.ents.filter((x) => !dset.has(x.id));
