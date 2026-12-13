@@ -265,6 +265,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lib-it i { font-style: normal; font-size: 9.5px; color: #98a2b3; }
 .lib-it { position: relative; }
 .lib-x { position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--line); color: #b42318; font: 700 13px/18px sans-serif; text-align: center; }
+.lib-sub { grid-column: 1 / -1; margin: 6px 2px 0; font: 600 11.5px/1.2 "Be Vietnam Pro", sans-serif; color: #667085; }
+.lib-sub:first-child { margin-top: 0; }
 .lib-empty { grid-column: 1 / -1; margin: 10px 4px; font: 400 12.5px/1.45 "Be Vietnam Pro", sans-serif; color: #667085; }
 .hpick { position: fixed; z-index: 45; width: 292px; height: 330px; display: flex; flex-direction: column; padding: 8px 8px 12px; border-radius: 18px; background: var(--glass, #fff); border: 1px solid var(--line, #e4e7ec); box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); }
 .hp-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); align-content: start; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }

@@ -154,7 +154,27 @@ const SHORT = { 'Tủ bếp chữ I': 'Bếp chữ I', 'Tủ bếp có chậu': 
   'Hướng nhìn nét': 'Hướng nhìn 2', 'Mặt đứng 4 hướng': '4 hướng', 'Tag lục giác dài': 'Tag lục dài', 'Ký hiệu chi tiết': 'Chi tiết', 'Ghế thư giãn': 'Ghế thư giãn' };
 const SHORT_K = { 'cad-bon-cau-1': 'Bồn cầu 2', 'cad-bon-cau-2': 'Bồn cầu 3', 'cad-ghe-don': 'Ghế đơn 2' };
 for (const g of LIB) g.items = g.items.map(([k, n, ...r]) => [k, SHORT_K[k] || SHORT[n] || n.replace(/^Tủ bếp dưới /, 'Tủ dưới ').replace(/^Lavabo mặt đứng/, 'Lavabo đứng'), ...r]);
-export const ITEM = {}; for (const g of LIB) for (const [k, name, w, d, ann] of g.items) ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat };
+// món bỏ khỏi bảng thư viện (lỗi hoặc trùng), vẫn giữ trong ITEM để bản vẽ cũ hiện đúng tên, đếm đúng
+const AN = new Set(['cad-cua-di-1']); // "Cửa đi" trong nhóm Vệ sinh: lỗi, đã có cửa ở nhóm Cửa, thang (Nam chốt 13/12/2026)
+// loại trong từng nhóm (Nam chốt 13/12/2026): món cùng loại xếp liền nhau, có tiêu đề nhỏ. Thử theo thứ tự, không khớp thì vào loại cuối
+const LOAI = {
+  'Phòng ngủ': [['Giường', /giường/i], ['Tủ áo', /^tủ áo/i], ['Bàn, tab', /^(bàn|tab)/i], ['Ghế', /^ghế/i], ['Tủ, kệ, tivi', /./]],
+  'Phòng khách': [['Sofa', /^sofa/i], ['Ghế, đôn', /^(ghế|bành|bộ đôn)/i], ['Bàn', /^bàn/i], ['Tủ, kệ, tivi', /^(tủ|kệ|tivi)/i], ['Khác', /./]],
+  'Bếp – ăn': [['Tủ bếp, đảo', /^(bếp chữ|tủ (chậu|bếp|dưới)|đảo)/i], ['Bếp nấu', /^bếp/i], ['Chậu rửa', /^chậu/i], ['Tủ lạnh', /^tủ lạnh/i], ['Bàn ăn', /^bàn/i], ['Khác', /./]],
+  'Vệ sinh – giặt': [['Bồn cầu', /bồn cầu/i], ['Lavabo mặt đứng', /^lavabo đứng/i], ['Lavabo', /(lavabo|chậu|bán âm)/i], ['Bồn tắm', /^bồn/i], ['Sen, vòi, thoát sàn', /(sen|vòi|thoát sàn)/i], ['Vách kính', /kính/i], ['Máy giặt, sấy', /^máy/i], ['Khác', /./]],
+  'Trang trí': [['Cây', /^(cây|chậu cây)/i], ['Khác', /./]],
+  'Gym': [['Máy tập', /^máy/i], ['Ghế tập', /^ghế/i], ['Tạ', /(tạ|đòn)/i], ['Khác', /./]],
+  'Người': [['Mặt đứng', /đứng/i], ['Mặt bằng', /./]],
+};
+for (const g of LIB) {
+  g.items = g.items.filter(([k]) => !AN.has(k));
+  const L = LOAI[g.cat]; if (!L) continue;
+  const li = (n) => L.findIndex(([, re]) => re.test(n));
+  g.items = g.items.map((x, i) => ({ x, i, l: li(x[1]) })).sort((a, b) => a.l - b.l || a.i - b.i).map(({ x, l }) => (x.loai = L[l][0], x));
+  if (new Set(g.items.map((x) => x.loai)).size < 2) for (const x of g.items) delete x.loai; // nhóm chỉ có 1 loại: khỏi tiêu đề
+}
+export const ITEM = {}; for (const g of LIB) for (const it of g.items) { const [k, name, w, d, ann] = it; ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat, loai: it.loai }; }
+for (const it of CAD) if (AN.has(it.k)) ITEM[it.k] = { k: it.k, name: it.n, w: it.w, d: it.d, ann: false, cat: it.cat };
 for (const it of Rn) if (it.nhom === 'Người' && !ITEM[it.id]) ITEM[it.id] = { k: it.id, name: it.ten, w: it.w, d: it.d, ann: false, cat: 'Người' };
 for (const it of TBT) if (it.cat === 'Người' && !ITEM[it.k]) ITEM[it.k] = { k: it.k, name: it.name, w: it.w, d: it.d, ann: false, cat: 'Người' };
 ITEM['hoa-gio'] = { k: 'hoa-gio', name: 'Hoa gió', w: 0, d: 0, ann: true, cat: 'Ký hiệu' }; // bỏ khỏi thư viện, vẫn giữ để bản vẽ cũ hiện đúng
