@@ -344,6 +344,9 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
   - Hình kín còn có nút "Ra ngoài" và "Vào trong".
+  - **Ở lại lệnh** (như AutoCAD, làm 12/12/2026): offset xong không thoát, chạm nét khác là offset tiếp cùng khoảng (chip số vẫn đổi được, chip "Kéo tự do" để kéo lại). Bắt đầu không chọn gì cũng được: chạm nét cần offset. Rê chuột lên nét là nét sáng cam. Bàn phím số chỉ tự bật lần đầu cho khỏi che bản vẽ trên điện thoại. Kết thúc: chạm chỗ trống khi đang chờ chọn nét, nút Xong, chuột phải, Space hoặc Esc; các nét vừa tạo được chọn sẵn. Mỗi lần offset là một bước hoàn tác.
+  - **Hai phía** (chip "Hai phía", kiểu LISP offset hai phía, nhớ lần trước ở `sadcu-off2`): mỗi bên cách nét gốc đúng khoảng đã gõ, giữ nét gốc. Đã có khoảng thì chạm nét là ra luôn hai bên (rê chuột thấy xem trước), gõ số rồi ↵ cũng ra luôn cho nét đang chọn, hoặc chip "Offset 2 phía". Kéo tự do thì kéo ra một bên, bên kia đối xứng.
+  - Code ở `offsetTool()`, `offOpp()` (điểm phía bên kia nét) trong `app.js`; khoảng dùng lần trước ở `OFFD`.
 - **Cọ lăn sơn (bôi thuộc tính):**
   - Nút nằm cạnh nút hatch khi chọn một hình.
   - Chép layer, màu, kiểu nét, độ dày. Hai hình đều kín thì chép cả hatch.
