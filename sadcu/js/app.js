@@ -806,7 +806,7 @@ function gripsOf(e) {
   else if (e.t === 'pl') {
     e.v.forEach((v, i) => g([v[0], v[1]], 'pl-v', { i }));
     const n = e.v.length, m = e.cl ? n : n - 1;
-    for (let i = 0; i < m; i++) { const a = e.v[i], b = e.v[(i + 1) % n]; if (!(a[2])) g(mid(a, b), 'pl-e', { i }); }
+    for (let i = 0; i < m; i++) { const a = e.v[i], b = e.v[(i + 1) % n]; if (!(a[2])) g(mid(a, b), 'pl-e', { i }); else if (dist(a, b) > 1e-6) g(G.arcMidPt(a, b, a[2]), 'pl-b', { i, diamond: true }); } // cạnh cung: thoi hồng ở giữa cung, kéo là phồng, xẹp
     if (plPick && plPick.id === e.id && e.v[plPick.i]) { const h = plFilHandle(e, plPick.i); if (h) g(h.p, 'pl-r', { i: plPick.i, round: true }); }
   } else if (e.t === 'rect') {
     const c = G.rectCorners(e);
@@ -942,7 +942,8 @@ function selTool() {
         if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...tail]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
-        return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : 'Chạm các đỉnh cần bo, vát', ac.length ? [...mode, pickAll, ...tail] : tail];
+        const hold = lastPT === 'mouse' ? 'giữ lâu hay Ctrl+bấm nút' : 'giữ lâu nút';
+        return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : `Chạm các đỉnh cần bo, vát · ${hold}: thêm, xoá đỉnh, thành cung${one.cl ? '' : ' · chạm nút đầu: đổi dài'}`, ac.length ? [...mode, pickAll, ...tail] : tail];
       }
       const rc = cloudSelChips(); if (rc) return [rc[0], [...rc[1], ...tail]];
       const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], ...tail]];
@@ -952,13 +953,19 @@ function selTool() {
       const tc = tkSelChips(); if (tc) return [tc[0], [...tc[1], ...tail]];
       const nc = ngSelChips(); if (nc) return [nc[0], [...nc[1], ...tail]];
       const lc = nlSelChips(); if (lc) return [lc[0], [...lc[1], ...tail]];
+      if (one && !one.lk && (one.t === 'line' || one.t === 'arc')) return [one.t === 'line' ? `Line dài ${fmtNum(dist(one.a, one.b))} · chạm nút đầu: gõ dài mới, +200, -200 · ${lastPT === 'mouse' ? 'giữ lâu hay Ctrl+bấm' : 'giữ lâu'} nút giữa: thêm đỉnh, thành cung` : `Cung dài ${fmtNum(lenInfo(one).L)} · chạm nút đầu cung: gõ dài mới, +200, -200`, tail];
       return [`Đang chọn ${sel.size} đối tượng`, tail];
     },
     endKey() { if (pickPiv) { pickPiv = false; return true; } return false; },
     down(sp, ev) {
       if (pickPiv) { st = { mode: 'piv', sp }; return; }
       const g = hitGrip(sp);
-      if (g) { st = { mode: 'grip', g, sp, orig: structuredClone(g.e), moved: false }; hotGrip = g; return; }
+      if (g) {
+        if (gmOk(g) && (ev.ctrlKey || ev.metaKey) && ev.pointerType === 'mouse') { st = { mode: 'held' }; gripMenu(g, sp); return; } // máy tính: Ctrl+bấm nút là mở menu đỉnh ngay
+        const s0 = st = { mode: 'grip', g, sp, orig: structuredClone(g.e), moved: false }; hotGrip = g;
+        if (gmOk(g)) s0.hold = setTimeout(() => { if (st === s0 && !s0.moved) { st = { mode: 'held' }; hotGrip = null; hide.clear(); gripMenu(g, sp); redraw(); } }, 500); // giữ lâu nút (tay, bút, chuột): menu thêm, xoá đỉnh, thành cung, đổi dài
+        return;
+      }
       const e = hitEnt(sp);
       if (e) { st = { mode: 'ent', e, sp, base: snapAt(sp).p, was: sel.has(e.id), moved: false }; return; }
       if (ev.pointerType === 'touch') st = { mode: 'pan', sp, v0: { ...view }, t0: performance.now() };
@@ -967,6 +974,7 @@ function selTool() {
     move(sp, ev) {
       if (pickPiv) { snapRes = snapAt(sp); redraw(); return; }
       if (!st) { const e = hitEnt(sp); if (e !== hover) { hover = e; redraw(); } return; }
+      if (st.mode === 'held') return;
       const moved = Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) > (ev.pointerType === 'touch' ? 9 : 4);
       if (st.mode === 'pan') {
         if (!st.moved && !moved && performance.now() - st.t0 > 450) { st = { mode: 'box', sp: st.sp, cur: sp }; return; }
@@ -991,7 +999,8 @@ function selTool() {
     up(sp, ev) {
       if (!st) return;
       if (st.nb && !st.done && (st.mode === 'grip' || st.mode === 'drag')) liveApply(st); // thả chuột khi đã gõ số: dời đúng số
-      const s = st; st = null; snapRes = null; hotGrip = null;
+      const s = st; st = null; snapRes = null; hotGrip = null; clearTimeout(s.hold);
+      if (s.mode === 'held') return; // đã mở menu nút
       if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc Xoay 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
       if (s.mode === 'pan') {
         if (!s.moved) { if (!ev.shiftKey) { sel.clear(); updCtx(); refreshPrompt(); } }
@@ -1118,6 +1127,11 @@ function gripApply(st, final) {
       if (is.length > 1) txt += ` · ${is.length} góc`;
       lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, txt); };
     }
+  }
+  else if (k === 'pl-b') { // kéo giữa cung: độ phồng theo tay (hai đầu cung đứng yên)
+    const j = (g.i + 1) % o.v.length, a = o.v[g.i], b = o.v[j], c = dist(a, b), s = dot(sub(p, mid(a, b)), perp(norm(sub(b, a))));
+    n.v[g.i][2] = Math.abs(s) < c * 1e-4 ? 0 : Math.max(-20, Math.min(20, -2 * s / c));
+    const bb = n.v[g.i][2]; lab = (cc) => { const q = toS(p); label(cc, q[0], q[1] - 30, bb ? `Cung R ${fmtNum(G.bulgeArc(a, b, bb).r)} · phồng ${fmtNum(Math.abs(s))}` : 'Thẳng'); };
   }
   else if (k === 'pl-e') { const d = sub(p, g.p); const j = (g.i + 1) % o.v.length; for (const i of [g.i, j]) { n.v[i][0] = o.v[i][0] + d[0]; n.v[i][1] = o.v[i][1] + d[1]; } }
   else if (k === 'rc-c' || k === 'rc-e') {
@@ -1259,6 +1273,7 @@ function plFilHandle(e, i) {
 }
 function gripTap(g) {
   const e = g.e;
+  { const end = lenEnd(g); if (end != null && !e.lk) { setTool('len', { id: e.id, end }); return; } } // chạm nút đầu line, cung, polyline hở: gõ dài mới, +200, -200
   if (g.kind === 'pl-v') { // chạm đỉnh: thêm / bớt đỉnh vào danh sách góc cần bo, vát
     const i = g.i; if (!plCorner(e, i)) return;
     const is = plPick && plPick.id === e.id ? plPick.is.filter((j) => j !== i) : [];
@@ -1267,6 +1282,125 @@ function gripTap(g) {
   }
   if (g.kind === 'pl-r') { setTool('fillet', { e, is: plPick && plPick.id === e.id ? plPick.is : [g.i] }); return; }
   else if (g.kind === 'rc-c' || g.kind === 'rc-r') setTool('fillet', { e, i: -1 });
+}
+
+// ---------- Sửa đỉnh polyline (kiểu PEDIT) và đổi dài nét (kiểu LENGTHEN), làm trên nút kéo ----------
+// giữ lâu nút (máy tính thêm Ctrl+bấm): đỉnh → xoá đỉnh; giữa cạnh → thêm đỉnh, thành cung; giữa cung → thêm đỉnh, thành thẳng, đảo phía
+// chạm nút đầu line, cung, polyline hở → gõ dài mới hoặc +200, -200 (lenTool)
+const GM_KINDS = new Set(['pl-v', 'pl-e', 'pl-b', 'ln-m', 'ln-a', 'ln-b', 'ar-a', 'ar-b', 'rc-c', 'rc-e']);
+const gmOk = (g) => GM_KINDS.has(g.kind) && !g.e.lk && !g.e.ho && !G.isCloud(g.e);
+// đầu nào của nét được đổi dài: line 'a' | 'b', cung 'a' | 'b', polyline hở 0 (đầu) | 1 (cuối)
+function lenEnd(g) {
+  const e = g.e;
+  if (g.kind === 'ln-a' || g.kind === 'ar-a') return 'a';
+  if (g.kind === 'ln-b' || g.kind === 'ar-b') return 'b';
+  if (g.kind === 'pl-v' && e.t === 'pl' && !e.cl && !G.isCloud(e) && e.v.length >= 2) return g.i === 0 ? 0 : g.i === e.v.length - 1 ? 1 : null;
+  return null;
+}
+const lineToPl = (e) => { const { a, b, t, ...rest } = structuredClone(e); void t; return { ...rest, t: 'pl', cl: false, v: [[a[0], a[1], 0, 0], [b[0], b[1], 0, 0]] }; };
+// sửa hình thành polyline rồi đổi đỉnh: f(n) trả false là thôi (đã báo)
+function vxEdit(e, f, msg) {
+  if (e.lk) { toast('Đối tượng đang khoá, mở khoá trên thanh nổi để sửa'); return; }
+  const n = e.t === 'rect' ? rectToPl(e) : e.t === 'line' ? lineToPl(e) : structuredClone(e);
+  if (f(n) === false) return;
+  snapshot(); const ne = replaceEnt(e, n); plPick = null; afterChange(); sel = new Set([ne.id]); updCtx(); refreshPrompt(); redraw(); if (msg) toast(msg);
+}
+function vxDel(n, i) {
+  const N = n.v.length; if (N <= (n.cl ? 3 : 2)) { toast(n.cl ? 'Hình kín cần ít nhất 3 đỉnh' : 'Nét chỉ còn 2 đỉnh, muốn bỏ thì xoá cả nét'); return false; }
+  n.v.splice(i, 1); const pi = n.cl ? (i - 1 + N - 1) % (N - 1) : i - 1; if (pi >= 0 && n.v[pi]) n.v[pi][2] = 0; // cạnh nối qua chỗ bỏ đỉnh là cạnh thẳng
+}
+function vxAdd(n, i) { // thêm đỉnh ở giữa cạnh i (cạnh cung thì tách đôi cung, vẫn cong như cũ)
+  const j = (i + 1) % n.v.length, a = n.v[i], b = n.v[j], bu = a[2] || 0;
+  if (bu) { const h = Math.tan(Math.atan(bu) / 2), m = G.arcMidPt(a, b, bu); a[2] = h; n.v.splice(i + 1, 0, [m[0], m[1], h, 0]); }
+  else { const m = mid(a, b); n.v.splice(i + 1, 0, [m[0], m[1], 0, 0]); }
+}
+function vxArc(n, i) { // cạnh thẳng thành cung: hình kín thì phồng ra ngoài, phồng 1/5 dây cung; kéo nút thoi để chỉnh
+  const N = n.v.length; if (dist(n.v[i], n.v[(i + 1) % N]) < 1e-6) return false;
+  let A = 0; if (n.cl) for (let k = 0; k < N; k++) { const p = n.v[k], q = n.v[(k + 1) % N]; A += p[0] * q[1] - q[0] * p[1]; }
+  n.v[i][2] = A < 0 ? -0.4 : 0.4;
+}
+// menu nhỏ cạnh nút kéo
+function gripMenu(g, sp) {
+  closePops(); const e = g.e, i = g.i; let items = [];
+  const end = lenEnd(g), lenIt = end != null ? [['Đổi dài (gõ số)', () => setTool('len', { id: e.id, end })]] : [];
+  if (g.kind === 'pl-v' || g.kind === 'rc-c') items = [['Xoá đỉnh', () => vxEdit(e, (n) => vxDel(n, i), 'Đã xoá đỉnh')], ...lenIt];
+  else if (g.kind === 'pl-e' || g.kind === 'rc-e' || g.kind === 'ln-m') { const k = g.kind === 'ln-m' ? 0 : i; items = [['Thêm đỉnh', () => vxEdit(e, (n) => vxAdd(n, k), 'Đã thêm đỉnh, kéo nút vuông mới để đổi hình')], ['Thành cung', () => vxEdit(e, (n) => vxArc(n, k), 'Đã đổi thành cung, kéo nút thoi hồng để chỉnh độ phồng')]]; }
+  else if (g.kind === 'pl-b') items = [['Thêm đỉnh', () => vxEdit(e, (n) => vxAdd(n, i), 'Đã thêm đỉnh giữa cung')], ['Thành thẳng', () => vxEdit(e, (n) => { n.v[i][2] = 0; }, 'Đã đổi cung thành cạnh thẳng')], ['Đảo phía cung', () => vxEdit(e, (n) => { n.v[i][2] = -(n.v[i][2] || 0); })]];
+  else items = lenIt;
+  if (!items.length) return;
+  let m = $('gMenu'); if (!m) { m = document.createElement('div'); m.id = 'gMenu'; m.className = 'pop gmenu'; document.body.appendChild(m); }
+  m.innerHTML = '';
+  for (const [t, f] of items) { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = (ev) => { ev.stopPropagation(); m.hidden = true; f(); }; m.appendChild(b); }
+  m.hidden = false;
+  const r = cv.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  let x = r.left + sp[0] + 22, y = r.top + sp[1] - mh - 22; // lệch lên trên, sang phải cho khỏi nằm dưới ngón tay
+  if (x + mw > innerWidth - 6) x = r.left + sp[0] - mw - 22; if (y < 6) y = r.top + sp[1] + 30;
+  m.style.left = Math.max(6, x) + 'px'; m.style.top = Math.max(6, Math.min(innerHeight - mh - 6, y)) + 'px';
+}
+// đổi dài: d > 0 kéo thêm, d < 0 bớt, ở đầu end. Trả hình mới hoặc chuỗi lỗi
+const segLenW = (s) => s.k === 'L' ? dist(s.a, s.b) : s.r * (s.ccw ? G.normAng(s.a1 - s.a0) : G.normAng(s.a0 - s.a1));
+function lenInfo(e, end) { // tổng dài, dài đoạn ở đầu đó
+  if (e.t === 'line') { const L = dist(e.a, e.b); return { L, Ls: L }; }
+  if (e.t === 'arc') { const L = e.r * (G.normAng(e.a1 - e.a0) || 2 * Math.PI); return { L, Ls: L }; }
+  const L = info(e).segs.reduce((a, s) => a + segLenW(s), 0), N = e.v.length, s = end === 1 ? N - 2 : 0, p = e.v[s], q = e.v[s + 1], bu = p[2] || 0;
+  return { L, Ls: bu ? G.bulgeArc(p, q, bu).r * Math.abs(4 * Math.atan(bu)) : dist(p, q) };
+}
+function lenPlan(e, end, d) {
+  const n = structuredClone(e);
+  if (e.t === 'line') { const P = e[end], Q = e[end === 'a' ? 'b' : 'a'], L = dist(P, Q); if (L + d < 1e-3) return `Bớt quá dài nét (${fmtNum(L)})`; n[end] = add(Q, mul(norm(sub(P, Q)), L + d)); return n; }
+  if (e.t === 'arc') { const sw = G.normAng(e.a1 - e.a0) || 2 * Math.PI, nw = sw + d / e.r; if (nw < 1e-6) return `Bớt quá dài cung (${fmtNum(e.r * sw)})`; if (nw >= 2 * Math.PI - 1e-6) return 'Cung không dài quá một vòng được'; if (end === 'b') n.a1 = e.a0 + nw; else n.a0 = e.a1 - nw; return n; }
+  const N = e.v.length, s = end === 1 ? N - 2 : 0, p = e.v[s], q = e.v[s + 1], bu = p[2] || 0;
+  if (!bu) { // đoạn thẳng: dời đầu theo phương đoạn
+    const [M, K] = end === 1 ? [N - 1, N - 2] : [0, 1], L = dist(e.v[M], e.v[K]); if (L + d < 1e-3) return `Bớt quá đoạn ${end === 1 ? 'cuối' : 'đầu'} (dài ${fmtNum(L)})`;
+    const P = add(e.v[K], mul(norm(sub(e.v[M], e.v[K])), L + d)); n.v[M][0] = P[0]; n.v[M][1] = P[1]; return n;
+  }
+  const A = G.bulgeArc(p, q, bu), th = 4 * Math.atan(bu), nt = Math.sign(th) * (Math.abs(th) + d / A.r); // đoạn cung: giữ tâm, R, đổi góc chắn
+  if (Math.sign(nt) !== Math.sign(th) || Math.abs(nt) < 1e-6) return `Bớt quá đoạn cung (dài ${fmtNum(A.r * Math.abs(th))})`;
+  if (Math.abs(nt) >= 2 * Math.PI - 1e-6) return 'Cung không dài quá một vòng được';
+  if (end === 1) { const P = G.rotP(p, A.c, nt); n.v[N - 1][0] = P[0]; n.v[N - 1][1] = P[1]; } else { const P = G.rotP(q, A.c, -nt); n.v[0][0] = P[0]; n.v[0][1] = P[1]; }
+  n.v[s][2] = Math.tan(nt / 4); return n;
+}
+let LEN_M = LS.getItem('sadcu-len') || 'tong'; // tong: gõ dài mới | them | bot
+let LEN_SEG = LS.getItem('sadcu-len-seg') === '1'; // polyline: dài mới tính theo đoạn ở đầu đó
+function lenTool({ id, end }) {
+  const endP = (o) => o.t === 'line' ? o[end] : o.t === 'arc' ? add(o.c, mul(dir(end === 'a' ? o.a0 : o.a1), o.r)) : o.v[end === 1 ? o.v.length - 1 : 0];
+  const delta = (o, str) => { // chuỗi gõ → khoảng thêm (âm là bớt)
+    const t = String(str).trim().replace(/\s+/g, ''); if (!t || t === '-' || t === '+') return null;
+    const x = Number(t); if (!isFinite(x)) return null;
+    if (t[0] === '+' || t[0] === '-') return x;
+    if (LEN_M === 'them') return x; if (LEN_M === 'bot') return -x;
+    const I = lenInfo(o, end); return x - (LEN_SEG && o.t === 'pl' ? I.Ls : I.L);
+  };
+  const setM = (m) => { LEN_M = m; LS.setItem('sadcu-len', m); refreshPrompt(); redraw(); };
+  const T = {
+    btn: 'sel', num: true, grips: true, plus: true,
+    kpLab: () => LEN_M === 'them' ? 'Thêm (mm)' : LEN_M === 'bot' ? 'Bớt (mm)' : 'Dài mới',
+    prompt: () => {
+      const o = byId(id); if (!o) return ['', []]; const I = lenInfo(o, end), pl = o.t === 'pl';
+      const what = o.t === 'arc' ? 'Cung dài' : pl ? 'Nét dài' : 'Line dài', seg = pl ? ` (đoạn ${end === 1 ? 'cuối' : 'đầu'} ${fmtNum(I.Ls)})` : '';
+      const ask = LEN_M === 'them' ? 'gõ số kéo thêm ở đầu này' : LEN_M === 'bot' ? 'gõ số bớt ở đầu này' : `gõ dài mới${pl && LEN_SEG ? ' của đoạn này' : ''}, hoặc +200, -200`;
+      const chips = [{ t: 'Dài mới', on: LEN_M === 'tong', f: () => setM('tong') }, { t: 'Thêm', on: LEN_M === 'them', f: () => setM('them') }, { t: 'Bớt', on: LEN_M === 'bot', f: () => setM('bot') }];
+      if (pl && LEN_M === 'tong') chips.push({ t: LEN_SEG ? `Theo đoạn ${end === 1 ? 'cuối' : 'đầu'}` : 'Theo cả nét', on: true, f: () => { LEN_SEG = !LEN_SEG; LS.setItem('sadcu-len-seg', LEN_SEG ? '1' : '0'); refreshPrompt(); redraw(); } });
+      chips.push({ t: 'Thôi', f: () => setTool('sel') });
+      return [`${what} ${fmtNum(I.L)}${seg}: ${ask}`, chips];
+    },
+    down() {}, move() {}, up() { setTool('sel'); },
+    number(str) {
+      const o = byId(id); if (!o) return false; const d = delta(o, str); if (d == null) return false;
+      const n = lenPlan(o, end, d); if (typeof n === 'string') { toast(n); return true; }
+      const L0 = lenInfo(o, end).L; snapshot(); replaceEnt(o, n); afterChange(); sel = new Set([id]); setTool('sel');
+      toast(`Đã đổi dài ${fmtNum(L0)} → ${fmtNum(lenInfo(n, end).L)}`); return true;
+    },
+    cancel() { setTool('sel'); },
+    draw(c, V) {
+      const o = byId(id); if (!o) return; const q = toS(endP(o));
+      c.save(); c.strokeStyle = '#F44BCC'; c.lineWidth = 2; c.beginPath(); c.arc(q[0], q[1], 11, 0, G.TAU); c.stroke(); c.restore();
+      const d = kpBuf ? delta(o, kpBuf) : null; if (d == null) return;
+      const n = lenPlan(o, end, d); if (typeof n === 'string') return;
+      drawEnt(c, V, n, { color: C_PRE() }); const s2 = toS(endP(n)); label(c, s2[0], s2[1] - 28, `Dài ${fmtNum(lenInfo(n, end).L)}`);
+    },
+  };
+  return T;
 }
 
 // ---------- vẽ line / tường ----------
@@ -5676,7 +5810,8 @@ function posRing() {
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
   const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
-  put('lay', cxm, small ? a[1] - m : cym);
+  let ly = small ? a[1] - m : cym; if (!small && allGrips().some((g) => { const q = toS(g.p); return Math.abs(q[0] - cxm) < 48 && Math.abs(q[1] - ly) < 22; })) ly += 34; // chữ layer đè nút kéo (giữa line, cạnh) thì lùi xuống cho bấm, giữ lâu được nút
+  put('lay', cxm, ly);
 }
 // cửa đã nằm trong tường (có tk): lật = đổi bản lề trái / phải tại chỗ; xoay = cánh mở sang phía tường bên kia
 const wallDoor = (es) => es.length === 1 && doorBase(es[0]) && (es[0].tk || (doorBase(es[0]) === 'cua-so' && wallAt(es[0].p))) ? es[0] : null; // cửa sổ chỉ khoá xoay khi đang nằm trong tường
@@ -6862,7 +6997,7 @@ const nlM = (a) => (a / 1000).toFixed(2).replace('.', ',');
 
 const TOOLS = {
   col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
-  xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
+  xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
@@ -7571,7 +7706,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   { const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời
   if (k === 'Tab' && tool && tool.num && kpBuf && !kpBuf.includes(',')) { kpBuf += ','; updKeypad(); ev.preventDefault(); return; } // 2000 Tab 140 như CAD
-  if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
+  if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*') || (tool.plus && k === '+') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { if (!kpBuf && !ev.repeat && spaceAct()) return; kpKey('ok'); return; } // Enter khi rảnh tay: lặp lệnh vừa dùng như CAD
   if (k === 'Escape') { escKey(); return; }
