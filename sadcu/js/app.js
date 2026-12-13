@@ -18,7 +18,7 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', barb: 'auto', tbo: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', kpm: 'an', barb: 'auto', tbo: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
@@ -825,6 +825,18 @@ const finishBtn = (f) => ({ t: 'Xong ✓', go: true, f });
 
 // ---------- Chọn ----------
 const dragRot = (s) => (e) => s.rk ? G.transform(e, 'rot', { c: s.base, t: s.rk * Q90 }) : e; // hình đang kéo đã bấm ↑ mấy lần
+// gõ số khi đang cầm nút kéo / cầm hình (kiểu dynamic input của AutoCAD): một số là khoảng dời theo hướng đang kéo, "x,y" là dời theo X, Y
+function liveApply(st, quiet) {
+  const str = String(st.nb).trim(); if (!str || str === '-') return false;
+  const v = str.includes(',') ? str.split(',').map(Number) : [Number(str)]; if (!v.every(isFinite)) { if (!quiet) toast('Số chưa đúng'); return false; }
+  const grip = st.mode === 'grip', base = grip ? st.g.p : [0, 0], m = grip ? (st.mcur || st.cur) : (st.md || st.d), dv = m ? sub(m, base) : [0, 0];
+  let rel = v.length > 1 ? [v[0], v[1]] : len(dv) > 1e-9 ? mul(norm(dv), v[0]) : null;
+  if (!rel) { if (!quiet) toast('Rê chuột về hướng cần kéo rồi gõ số'); return false; }
+  if (grip) { st.cur = add(base, rel); gripApply(st, false); } else st.d = rel;
+  return true;
+}
+function liveReset(st) { if (st.mode === 'grip') { if (st.mcur) { st.cur = st.mcur; gripApply(st, false); } } else if (st.md) st.d = st.md; } // bỏ số: về theo chuột
+function liveLab(c, p, nb) { label(c, p[0] + 110, p[1] - 4, `Gõ: ${nb}▏ ↵`, { bg: 'rgba(236,72,153,.95)' }); }
 function selTool() {
   let st = null, pickPiv = false; // {mode:'grip'|'drag'|'box'|'pan', ...}
   let lastTap = { t: 0, id: null };
@@ -892,12 +904,13 @@ function selTool() {
         for (const e of st.ents) hide.add(e.id);
       }
       if (st.mode === 'drag') {
-        snapRes = null; st.d0 = sub(toW(sp), toW(st.sp)); st.d = smartMove(st.ents.map(dragRot(st)), st.d0); redraw(); return;
+        snapRes = null; st.d0 = sub(toW(sp), toW(st.sp)); st.d = st.md = smartMove(st.ents.map(dragRot(st)), st.d0); if (st.nb) liveApply(st, 1); redraw(); return;
       }
-      if (st.mode === 'grip') { snapRes = /^st-/.test(st.g.kind) ? snapAt(sp, null, null) : ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); redraw(); }
+      if (st.mode === 'grip') { snapRes = /^st-/.test(st.g.kind) ? snapAt(sp, null, null) : ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = st.mcur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); if (st.nb) liveApply(st, 1); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
+      if (st.nb && !st.done && (st.mode === 'grip' || st.mode === 'drag')) liveApply(st); // thả chuột khi đã gõ số: dời đúng số
       const s = st; st = null; snapRes = null; hotGrip = null;
       if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc Xoay 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
       if (s.mode === 'pan') {
@@ -952,9 +965,19 @@ function selTool() {
         for (const e of st.ents) drawEnt(c, V, G.transform(dragRot(st)(e), 'move', { d: st.d }), { color: C_PRE() });
         const a = toS(st.base), b = toS(add(st.base, st.d));
         c.save(); c.strokeStyle = C_PRE(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
-        label(c, b[0] + 40, b[1] - 26, `${fmtNum(len(st.d))} · ${fmtNum(G.normAng(ang(st.d)) * 180 / Math.PI)}°`);
+        if (st.nb) liveLab(c, toS(add(st.base, st.md || st.d)), st.nb); else label(c, b[0] + 40, b[1] - 26, `${fmtNum(len(st.d))} · ${fmtNum(G.normAng(ang(st.d)) * 180 / Math.PI)}°`);
       }
-      if (st && st.mode === 'grip' && st.prev) { drawEnt(c, V, st.prev, { color: C_PRE(), extra: 0.5 }); if (st.lab) st.lab(c); }
+      if (st && st.mode === 'grip' && st.prev) { drawEnt(c, V, st.prev, { color: C_PRE(), extra: 0.5 }); if (st.lab) st.lab(c); if (st.nb && st.cur) liveLab(c, toS(st.mcur || st.cur), st.nb); }
+    },
+    // đang cầm nút kéo (grip) hay cầm hình để dời: gõ số bằng bàn phím thật, Enter (hoặc thả chuột) là dời đúng khoảng theo hướng đang kéo, Esc là bỏ số
+    liveKey(k) {
+      if (!st || !(st.mode === 'grip' || st.mode === 'drag') || !st.moved) return false;
+      if (/^[0-9.,-]$/.test(k)) { st.nb = (st.nb || '') + k; liveApply(st, 1); redraw(); return true; }
+      if (k === 'Tab' && st.nb && !st.nb.includes(',')) { st.nb += ','; redraw(); return true; }
+      if (k === 'Backspace' && st.nb) { st.nb = st.nb.slice(0, -1); if (!liveApply(st, 1)) liveReset(st); redraw(); return true; }
+      if (k === 'Escape' && st.nb) { st.nb = ''; liveReset(st); redraw(); return true; }
+      if (k === 'Enter' && st.nb) { if (liveApply(st)) { const s = st; s.done = true; T.up(null, { shiftKey: false }); } return true; }
+      return false;
     },
     cancel() { st = null; hide.clear(); hotGrip = null; },
     busy: () => !!st,
@@ -1230,6 +1253,9 @@ function parseVec(str, dirv) {
   return { rel: mul(d, l), abs: null, len: l };
 }
 
+// Ô hai số (rộng, cao): 2000,140 hay 2000.140 hay @2000,140 đều là 2000 × 140 (mm ít khi lẻ nên dấu chấm là dấu tách)
+const pair = (str) => { let t = String(str).trim().replace(/^@/, '').replace(/\s+/g, ','); if (!t.includes(',') && /^-?\d+\.-?\d+$/.test(t)) t = t.replace('.', ','); return t.split(',').map(Number); };
+
 // ---------- rectang ----------
 function rectTool() {
   let a = null, cur = null, down = null;
@@ -1254,7 +1280,7 @@ function rectTool() {
     },
     number(str) {
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
-      const parts = str.split(',').map(Number); if (!parts.every(isFinite)) return false;
+      const parts = pair(str); if (!parts.every(isFinite)) return false;
       const sx = kpDir ? (kpDir[0] || 1) : cur ? Math.sign(cur[0] - a[0]) || 1 : 1, sy = kpDir ? (kpDir[1] || 1) : cur ? Math.sign(cur[1] - a[1]) || 1 : 1;
       const w = parts[0], h = parts.length > 1 ? parts[1] : (cur ? Math.abs(cur[1] - a[1]) : parts[0]);
       T.make(a, [a[0] + sx * w, a[1] + sy * h]); return true;
@@ -4115,7 +4141,7 @@ function wallRectTool() {
     number(str) {
       if (pick) return false;
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
-      const parts = str.split(',').map(Number); if (!parts.every(isFinite)) return false;
+      const parts = pair(str); if (!parts.every(isFinite)) return false;
       const sx = kpDir ? (kpDir[0] || 1) : cur ? Math.sign(cur[0] - a[0]) || 1 : 1, sy = kpDir ? (kpDir[1] || 1) : cur ? Math.sign(cur[1] - a[1]) || 1 : 1;
       const w = parts[0], h = parts.length > 1 ? parts[1] : WA.t;
       T.make(a, [a[0] + sx * w, a[1] + sy * h]); return true;
@@ -6148,10 +6174,16 @@ $('ctx').addEventListener('click', (ev) => {
 
 // ================= BÀN PHÍM SỐ =================
 let kpBuf = '', kpForce = false, kpHide = false, kpDir = null;
-function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'auto' && lastPT !== 'mouse' && !(tool.kpQuiet && tool.kpQuiet())) || kpForce); } // kpQuiet: lệnh ít khi cần gõ số, không tự bật bàn phím
+function wantsKeypad() {
+  if (!tool || !tool.num) return false;
+  if (lastPT === 'mouse') return SET.kpm === 'hien'; // máy tính có bàn phím thật: gõ thẳng vào ô số, bàn phím số ảo ẩn (bật bằng nút bàn phím, nhớ lần trước)
+  return !kpHide && ((SET.kp === 'auto' && !(tool.kpQuiet && tool.kpQuiet())) || kpForce); // kpQuiet: lệnh ít khi cần gõ số, không tự bật bàn phím
+}
+function kpDeskToggle() { SET.kpm = SET.kpm === 'hien' ? 'an' : 'hien'; saveSet(); renderSet(); toast(SET.kpm === 'hien' ? 'Đã hiện bàn phím số, bấm nút bàn phím lần nữa để ẩn' : 'Đã ẩn bàn phím số, gõ số bằng bàn phím thật'); updKeypad(); }
 function updKeypad() {
   const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
-  $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on);
+  $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on); $('numbar').classList.toggle('desk', lastPT === 'mouse');
+  $('kpField').title = lastPT === 'mouse' ? (on ? 'Bấm để ẩn bàn phím số' : 'Gõ số bằng bàn phím, bấm để hiện bàn phím số') : 'Bấm để hiện bàn phím số';
   if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ|m)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : m[2]) : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) ? '' : 'mm'; }
 }
 function kpKey(k) {
@@ -6164,9 +6196,11 @@ function kpKey(k) {
   updKeypad(); redraw();
 }
 $('nbAr').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k); });
-$('kpField').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (wantsKeypad()) { kpHide = true; kpForce = false; } else { kpHide = false; kpForce = true; } updKeypad(); });
+$('kpField').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (lastPT === 'mouse') { kpDeskToggle(); return; } if (wantsKeypad()) { kpHide = true; kpForce = false; } else { kpHide = false; kpForce = true; } updKeypad(); });
 $('kpKeys').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k || b.textContent); });
-$('bKey').onclick = () => { kpForce = !kpForce; kpHide = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
+$('bKey').onclick = () => { if (lastPT === 'mouse') { kpDeskToggle(); return; } kpForce = !kpForce; kpHide = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
+
+document.addEventListener('pointerdown', (ev) => { if (ev.isTrusted && ev.pointerType && ev.pointerType !== lastPT) { lastPT = ev.pointerType; updKeypad(); } }, true); // máy cảm ứng có chuột: dùng gì thì theo nấy
 
 // ================= SỰ KIỆN CON TRỎ =================
 const ptrs = new Map(); let gest = null; let spaceDown = false, spacePanned = false; let panM = null;
@@ -6321,6 +6355,8 @@ document.addEventListener('keydown', (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 's') { ev.preventDefault(); saveDxf(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.ents.filter(visible).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  { const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời
+  if (k === 'Tab' && tool && tool.num && kpBuf && !kpBuf.includes(',')) { kpBuf += ','; updKeypad(); ev.preventDefault(); return; } // 2000 Tab 140 như CAD
   if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*'))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { kpKey('ok'); return; }
