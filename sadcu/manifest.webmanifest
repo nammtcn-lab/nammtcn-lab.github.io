@@ -7,8 +7,63 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    { "src": "anh/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "anh/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "anh/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "anh/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "anh/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "anh/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "share_target": {
+    "action": "./?chia-se",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "file",
+          "accept": [
+            ".dwg",
+            ".dxf",
+            "application/acad",
+            "application/x-acad",
+            "application/autocad_dwg",
+            "image/vnd.dwg",
+            "image/x-dwg",
+            "application/dwg",
+            "application/x-dwg",
+            "application/dxf",
+            "image/vnd.dxf",
+            "image/x-dxf",
+            "application/x-dxf",
+            "application/octet-stream",
+            "text/plain"
+          ]
+        }
+      ]
+    }
+  },
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/acad": [
+          ".dwg"
+        ],
+        "image/vnd.dxf": [
+          ".dxf"
+        ]
+      }
+    }
   ]
 }

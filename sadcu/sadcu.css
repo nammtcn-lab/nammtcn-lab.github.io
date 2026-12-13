@@ -121,6 +121,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pop.wide { width: 360px; }
 .pop > button, .pop > a { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 14px; background: transparent; text-align: left; color: var(--ink); text-decoration: none; font-size: 14px; }
 .pop > button:hover, .pop > a:hover { background: #f1f4f8; }
+.pop.gmenu { z-index: 70; min-width: 150px; padding: 6px; border-radius: 18px; } .pop.gmenu > button { min-height: 40px; font-weight: 500; }
 .pop > button svg, .pop > a svg { width: 20px; height: 20px; flex: none; fill: none; stroke: #5a6572; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .pop .dn { color: var(--pri); } .pop .dn svg { stroke: var(--pri); }
 .pop hr { border: 0; border-top: 1px solid #eceef2; margin: 6px 8px; }
@@ -394,3 +395,34 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   .xopt { padding: 12px 12px 10px; gap: 8px; }
   .xopt .mbtn { bottom: -10px; }
 }
+
+#linkM .mcard { width: min(420px, 100%); }
+#linkM input { width: 100%; }
+.lk-tip { margin: 0 2px 2px !important; }
+/* ô gõ lệnh tắt kiểu CAD (máy tính): hiện cạnh con trỏ khi gõ chữ ở bản vẽ */
+.cmdl { position: fixed; z-index: 70; min-width: 210px; max-width: 280px; padding: 6px; border-radius: 16px; background: rgba(22,32,44,.94); color: #fff; box-shadow: var(--shadow); font-size: 13px; pointer-events: auto; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.cmdl .cl-in { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border-radius: 11px; background: rgba(255,255,255,.1); font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .5px; }
+.cmdl .cl-in svg { width: 17px; height: 17px; flex: none; fill: none; stroke: #c9b8ff; stroke-width: 1.7; stroke-linecap: round; }
+.cmdl .cl-car { width: 1.5px; height: 17px; margin-left: -5px; background: #F44BCC; animation: clBlink 1s steps(1) infinite; }
+@keyframes clBlink { 50% { opacity: 0; } }
+.cmdl .cl-li { display: grid; gap: 1px; margin-top: 4px; }
+.cmdl .cl-li:empty { display: none; }
+.cmdl .cl-li button { display: flex; align-items: center; gap: 10px; height: 28px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: #e6e9ef; font-size: 13px; text-align: left; cursor: pointer; }
+.cmdl .cl-li button b { min-width: 46px; font: 600 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #c9b8ff; }
+.cmdl .cl-li button.on { background: var(--pri); color: #fff; }
+.cmdl .cl-li button.on b { color: #fff; }
+.cmdl .cl-li button:hover:not(.on) { background: rgba(255,255,255,.08); }
+.cmdl .cl-now, .cmdl .cl-no { margin: 4px 10px 2px; font-size: 12px; color: #fbbf24; }
+.cmdl .cl-no { color: #fca5a5; }
+.cmdl .cl-hint { margin: 5px 10px 2px; font-size: 11px; color: rgba(255,255,255,.5); }
+/* bảng danh sách lệnh tắt */
+.lcard { width: min(520px, 100%); }
+.lcard > p { margin: -4px 0 10px; line-height: 1.45; }
+.lcard > input { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.lcard .ln-rows { display: grid; gap: 2px; max-height: min(56vh, 520px); overflow: auto; margin: 0 -6px; padding: 0 6px; }
+.lcard .ln-row { display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 10px; margin: 0; padding: 3px 0; border-bottom: 1px solid #f0f2f5; color: var(--ink); font-size: 13.5px; }
+.lcard .ln-row input { height: 32px; font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .3px; text-transform: uppercase; }
+.lcard .ln-bar { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.lcard .ln-bar button { height: 38px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.lcard .ln-bar button.go { background: var(--pri); border-color: var(--pri); color: #fff; font-weight: 600; }
+#pCd .lnk { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--pri); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }

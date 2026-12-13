@@ -46,6 +46,45 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 - **Bàn phím số trên máy tính** (Nam chốt 13/12/2026): dùng chuột (có bàn phím thật) thì không hiện bàn phím số ảo, gõ số hiện thẳng trong ô số (có con trỏ nhấp nháy), Enter, mũi tên như cũ. Bấm ô số (có hình bàn phím nhỏ) hoặc nút bàn phím ở nhộng tỷ lệ là bật, tắt bàn phím số ảo, nhớ lần trước (`SET.kpm`: `an`, `hien`, cũng có trong Cài đặt). Chạm ô số của lệnh (thang, gióng, đánh số…) cũng không bật bàn phím ảo. Điện thoại, iPad chạm tay, bút giữ như cũ (`SET.kp`). Nhận máy tính theo lần bấm gần nhất ở bất kỳ đâu (chuột hay ngón tay), nên máy cảm ứng có chuột dùng gì theo nấy. Code ở `wantsKeypad()`, `kpDeskToggle()` trong `app.js`.
 - **Gõ rộng, cao chữ nhật** (Rectang, chip Chữ nhật của tường; Nam chốt 13/12/2026): chạm góc đầu rồi gõ `2000,140` hoặc `2000.140` (nhanh hơn CAD), vẫn nhận `@2000,140` và `2000` Tab `140` cho ae quen CAD. Ở ô hai số này dấu chấm là dấu tách (mm ít khi lẻ); ô một số vẫn giữ số lẻ. Code ở `pair()` trong `app.js`.
 - **Gõ số khi đang cầm nút kéo, cầm hình** (kiểu dynamic input của AutoCAD; Nam chốt 13/12/2026): đang giữ chuột trên nút kéo (grip: cạnh, đỉnh, góc… như Stretch) hoặc giữ chuột kéo hình đi, gõ số trên bàn phím thật là dời đúng khoảng đó theo hướng đang kéo (`x,y` là dời theo X, Y). Số đang gõ hiện trên nhãn hồng cạnh con trỏ ("Gõ: 200▏ ↵"), hình xem trước nhảy theo số. Enter hoặc thả chuột là áp, Esc là bỏ số (về theo chuột), Backspace xoá. Không cần ô số. Lệnh khác có nút kéo (qua proxy) cũng dùng được. Code ở `liveKey()` trong `selTool()`, `liveApply()`, `liveLab()` trong `app.js`.
+- **Ô gõ lệnh tắt kiểu CAD** (Nam chốt 13/12/2026, cho ae quen AutoCAD chuyển dần sang): gõ chữ khi đang ở bản vẽ (không trong ô chữ) là hiện ô lệnh nhỏ cạnh con trỏ (chạm tay thì ở giữa phía dưới), có gợi ý tự hoàn thành. Gõ alias rồi Space, Enter hoặc chuột phải là vào lệnh. ↑↓ chọn gợi ý, Tab điền gợi ý, Backspace xoá, Esc thoát. Phím `?` mở bảng lệnh tắt.
+  - **Chung sống với phím một chữ:** phím một chữ vẫn chạy ngay như cũ (L rồi chạm là vẽ line, O rồi chạm là đặt cột). Gõ tiếp chữ thứ hai thì lệnh vừa chạy bị bỏ (cả Rã, Nối đã sửa bản vẽ cũng trả lại), ô lệnh chờ alias dài (LA, TR, CO…). Gõ một chữ rồi Space là lấy nghĩa CAD của chữ đó. Chữ có nghĩa khác nhau giữa SADCU và CAD: O (Cột / Offset), H (Cầu thang / Hatch), U (Đám mây / Undo), Z (Cao độ / Zoom), B (Callout / Block), X (Trim / Explode), E (Kéo tới, Rã / Erase), F (Vừa màn hình / Fillet), T (Leader / Text), I (Mirror khi chọn / Insert). Ô lệnh ghi rõ "Bấm luôn vào bản vẽ: Cột (phím O)".
+  - Gõ đủ alias dài rồi bấm luôn vào bản vẽ cũng được (TR rồi vuốt là Trim).
+  - **Lệnh cần chọn hình** (Move, Copy, Rotate, Scale, Mirror, Array, Erase, Explode, Join, Fillet, Chamfer, Matchprop, Block…): chọn trước rồi gõ thì chạy luôn; gõ trước thì dòng nhắc "chọn hình rồi Space", chọn xong Space, Enter, chuột phải hoặc nút "Xong chọn" (như CAD).
+  - **Space, Enter khi rảnh tay** (lệnh chọn, không chọn gì, không gõ số): lặp lệnh vừa dùng như CAD, có báo "Lặp lệnh: …". Tắt được trong Cài đặt (`SET.rep`). Đang chọn hình thì Space vẫn bỏ chọn như cũ.
+  - Bắt phím theo `ev.code` cho khỏi vướng Unikey; chữ có dấu Unikey đổi ra (ả, ư, đ…) thì quy ngược về phím Telex (`deTelex()`), nên AR, W vẫn đúng khi quên tắt bộ gõ.
+  - Cài đặt: "Ô gõ lệnh tắt" Bật / Tắt (`SET.cl`; tắt thì phím một chữ chạy như cũ) và nút "Xem, sửa lệnh tắt". Bảng lệnh tắt tìm được, sửa alias từng lệnh (cách nhau dấu cách, lưu ở `sadcu-alias`), alias trùng thì chuyển sang lệnh mới sửa, có nút "Về mặc định".
+  - Không hiện khi đang có bảng nổi (chào, khung tên, xuất…). Điện thoại không có bàn phím thật nên không dùng.
+  - **Lệnh mới phải thêm alias:** một dòng vào `CMD` (tên, hàm chạy, `1` nếu cần chọn hình trước) và alias vào `ALIAS0` trong `app.js`; nếu là công cụ (`setTool`) thì thêm vào `TOOL_CMD` để Space lặp được. Ghi thêm vào bảng dưới.
+  - Code ở `clStart()`, `clKey()`, `clGo()`, `specUndo()`, `runCmd()`, `spaceAct()`, `clList()` trong `app.js`; CSS `.cmdl`, `.lcard` cuối `sadcu.css`.
+  - Bảng alias mặc định:
+
+    | Lệnh | Alias |
+    |---|---|
+    | Line | L, LINE |
+    | Polyline (line tự nối) | PL, PLINE |
+    | Rectang | REC, RECTANG, RECTANGLE, R |
+    | Circle, Arc | C, CIRCLE · A, ARC |
+    | Tường, Cột | W, WALL, TUONG · COL, COT, COLUMN |
+    | Hatch | H, BH, HATCH |
+    | Chữ · Chữ, leader | T, DT, MT, TEXT, MTEXT · Q, LE, QLEADER, MLD |
+    | Dim · dim dãy · dim góc · dim R, Ø | D, DIM, DLI, DAL · QDIM · DAN, DIMANG · DRA, DDI, DIMRAD, DIMDIA |
+    | Cao độ, Lưới trục, Gióng | CD, COTE, LEVEL · G, GRID, AXIS · Y, XL, XLINE |
+    | Callout, Đám mây, Cầu thang | CALLOUT, CT · REVCLOUD, REV, DM · STAIR, THANG |
+    | Đếm block, Đo, m² | P, TKB, BCOUNT · K, DI, DIST, AA, AREA, MEA |
+    | Trim, Kéo tới, Bẻ, Stretch | TR, TRIM · EX, EXTEND · BR, BREAK · S, STRETCH |
+    | Offset | O, OFFSET |
+    | Move, Copy, Rotate, Scale, Mirror | M, MOVE · CO, CP, COPY · RO, ROTATE · SC, SCALE · MI, MIRROR |
+    | Mảng | AR, ARRAY, N |
+    | Xoá, Rã, Nối | E, ERASE, DEL · X, EXPLODE · J, JOIN |
+    | Bo góc, Vát góc | F, FILLET · CHA, CHAMFER |
+    | Cọ lăn sơn | MA, MATCHPROP |
+    | Nhóm, Bỏ nhóm | GROUP · UNGROUP |
+    | Tạo block, Sửa block, Thư viện | B, BLOCK · BE, BEDIT · I, INSERT |
+    | Layer, Cài đặt | LA, LAYER · OP, OPTIONS |
+    | Hoàn tác, Làm lại, Vừa màn hình | U, UNDO · REDO · Z, ZE, ZOOM |
+    | Chọn | V |
+    | Lưu DXF, Xuất ảnh PDF, Mở file | SAVE, QSAVE · PLOT, PRINT · OPEN |
+    | Bảng lệnh tắt | ALIAS, LENH, ? |
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
 - Kéo chọn từ trái sang phải: phải bao kín mới chọn.
@@ -386,6 +425,12 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - **Bảng kê lát sàn** có thêm bảng con "NẸP SÀN, LEN CHÂN TƯỜNG" ngay dưới: STT, Phòng (khi Theo phòng, len tách theo phòng, nẹp ghi -), Nẹp, len, Quy cách, Dài (m), Số lượng (+% hao hụt của bảng). Thanh chuẩn: len gỗ, len nhựa 2400, nẹp chân tường nhựa 2500, nẹp 2700, len gạch tính viên 600. Chip "Kê nẹp, len" bật tắt bảng con (`e.tk.nl`). Bảng sống: xoá, sửa nét nẹp, len là bảng tự cộng lại. "Chép số liệu" có thêm phần nẹp, len.
   - Chưa tự chạy theo khi sửa tường, cửa, hatch: bấm "Nẹp, len" lần nữa.
   - Code ở `NL_T` (loại, thanh chuẩn, màu, nhãn), `nlGrp()`, `nlBuild()` (dò cạnh giáp nhau, lỗ cửa), `nlGen()`, `nlLabel()`, `nlRetype()`, `nlSelChips()`, `nlRows()` (dòng cho `lsCount()`), bảng con trong `lsLocal()` ở `app.js`. Nét có `e.nl = { k loại, h id sàn, h2 id sàn bên kia, lp chỗ đặt nhãn }`, nhãn là chữ `e.nl = { lab: 1, of: id nét }`.
+- **Sửa đỉnh polyline, đổi dài nét** (kiểu PEDIT, LENGTHEN; Nam chốt 13/12/2026): không thêm nút, làm ngay trên nút kéo. Chạm thường vào đỉnh vẫn là chọn góc bo, vát.
+  - **Giữ lâu nút** (tay, bút, chuột giữ 0,5 giây không rê; máy tính bấm Ctrl+chuột trái là mở ngay) hiện menu nhỏ cạnh nút: đỉnh polyline, góc rectang → "Xoá đỉnh" (hình kín còn ít nhất 3 đỉnh, nét hở 2; cạnh nối qua chỗ bỏ là cạnh thẳng); nút giữa cạnh (polyline, rectang, giữa line) → "Thêm đỉnh" (ở giữa cạnh, kéo nút mới để đổi hình), "Thành cung" (hình kín phồng ra ngoài, phồng 1/5 dây cung); thoi hồng giữa cung → "Thêm đỉnh" (tách đôi cung, vẫn cong như cũ), "Thành thẳng", "Đảo phía cung". Rectang, line bị sửa đỉnh thì thành polyline (giữ layer, hatch). Mỗi lần là một bước hoàn tác.
+  - Cạnh cung của polyline có nút thoi hồng ở giữa cung: kéo là phồng, xẹp (hai đầu đứng yên), nhãn "Cung R … · phồng …", gõ số khi đang kéo vẫn dùng được.
+  - **Chạm nút đầu** line, cung, polyline hở là vào đổi dài: thanh nhắc ghi dài hiện tại (polyline ghi cả đoạn đầu, cuối), gõ dài mới, hoặc `+200`, `-200` (phím + trên máy tính). Chip "Dài mới", "Thêm", "Bớt" (cho bàn phím số điện thoại không có dấu +), polyline có chip "Theo cả nét" / "Theo đoạn cuối" (nhớ lần trước, `sadcu-len`, `sadcu-len-seg`). Gõ là thấy xem trước kèm nhãn "Dài …". Đầu thẳng dời theo phương đoạn, đầu cung giữ tâm, R. Chạm chỗ trống, Thôi, Esc là thôi.
+  - Chữ layer giữa hình đè lên nút kéo (giữa line) thì tự lùi xuống cho bấm được nút.
+  - Code ở `gripMenu()`, `gmOk()`, `vxEdit()`, `vxDel()`, `vxAdd()`, `vxArc()`, `lenEnd()`, `lenPlan()`, `lenTool()` (lệnh `len`) trong `app.js`; nút `pl-b` trong `gripsOf()`, `gripApply()`; giữ lâu ở `down()` của `selTool()` (`st.hold`, `mode: 'held'`).
 - **Bo góc và vát góc (Fillet, Chamfer chung nút hồng):**
   - Nam chốt không làm lệnh Chamfer riêng. Vát góc là một tuỳ chọn của nút hồng bo góc: chip "Bo cong" hoặc "Vát góc" trên thanh nhắc, nhớ kiểu dùng lần trước.
   - Polyline: chạm các đỉnh cần làm (chạm lại để bỏ), đỉnh đã chọn có vòng hồng. Chip "Chọn hết góc" là chọn cả hình. Kéo nút hồng thì bo hoặc vát tất cả góc đã chọn, có số xem trước; chạm nút hồng thì gõ số hoặc chọn nhanh, trong đó có chip "Góc đã chọn" và "Cả hình".
@@ -410,6 +455,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - **Cô lập layer** (LAYISO): chỉ để bật layer của vùng chọn, tắt hết layer khác, nhớ các layer đã tắt ở `doc.iso`. Còn cô lập thì chip đổi thành "Bỏ cô lập"; bỏ chọn hết thì thanh nhắc báo "Đang cô lập layer" kèm chip "Bỏ cô lập" (bật lại đúng các layer đã tắt).
   - **Tắt layer** (LAYOFF): tắt layer của các món đang chọn, bỏ chọn. Bỏ chọn rồi thì thanh nhắc có chip "Bật lại layer" (chọn món khác là chip mất, vẫn bật lại được ở bảng Layer).
   - **Xoá nét trùng** (OVERKILL): chọn nhiều món thì dọn trong vùng chọn; chọn 1 món thì chip là "Xoá nét trùng cả bản vẽ". Dọn: nét trùng hệt nhau (line ngược chiều, polyline kín bắt đầu từ đỉnh khác, tròn, cung, chữ, block, dim), line thẳng hàng chồng lên nhau gộp thành một line, line nằm trên cạnh polyline hay rectang thì bỏ phần trùng, cung nằm trong tròn hay trong cung lớn hơn cùng tâm cùng R, nét dài 0. Chỉ so nét cùng layer, màu, kiểu nét, độ dày (sai số 0,01 ly). Line nối đầu nhau không gộp (việc của Join). Hình khoá, layer tắt, hình có hatch không bị xoá, sửa.
+  - Ô gõ lệnh: `OVERKILL` (`OV`, `DON`; không chọn gì là dọn cả bản vẽ), `SELECTSIMILAR` (`SS`), `LAYISO`, `LAYUNISO`, `LAYOFF`.
   - Báo số đã xoá theo từng loại (trùng, chồng thẳng hàng, dài 0). Mỗi lần dọn, cô lập, tắt layer là một bước hoàn tác.
   - Sức máy: file DT (2).dwg 763 nghìn nét xoá nét trùng cả bản vẽ mất khoảng 3,7 giây (xoá 40 nghìn nét), Chọn giống, Cô lập dưới 2 giây. Chọn hơn 2000 món thì bỏ dò nút Nối, chỉ tô sáng nét đang thấy trên màn cho khỏi đứng máy.
   - Code ở `donSimilar()`, `donIso()`, `donUnIso()`, `donOff()`, `donOn()`, `overkillPlan()`, `donOverkill()` trong `app.js`; chip trong `prompt` của `selTool()` (biến `don`).
@@ -424,6 +470,13 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Lưu vẫn ra DXF, không ghi DWG.
   - Sức máy: file DWG vài MB mở trong 1, 2 giây trên mọi máy. File thử DT (2).dwg 50 MB (763 nghìn nét) mở mất khoảng 10 giây trên máy tính, cần khoảng 1,5 GB bộ nhớ nên điện thoại gần như chắc chắn không mở nổi, iPad đời mới thì tuỳ máy. Bản vẽ trên 200 nghìn nét thì báo máy yếu sẽ giật, và máy không tự lưu được (nhắc Lưu DXF). iPhone, iPad, Android bỏ bộ lọc đuôi file để file .dwg không bị làm mờ.
   - Code ở `openFile()`, `openDwg()`, `loadRead()`, `fitCore()` trong `app.js`; `decodeDxf()`, `hatchLoops()` trong `dxf.js`. `readDxf()` đọc lần lượt từng cặp mã, không tách cả file ra mảng.
+- **Mở bản vẽ người khác gửi, mở từ link** (Nam yêu cầu 13/12/2026):
+  - Không có nút Mở riêng (Nam chốt 13/12/2026: "cứ vào logo"). Menu logo có "Mở file DWG, DXF" và "Mở bản vẽ từ link". Kéo thả file vào cửa sổ cũng mở.
+  - Dán link: Dropbox (đổi sang `dl.dropboxusercontent.com` mới tải được), OneDrive (qua `api.onedrive.com/v1.0/shares/u!…`), GitHub (blob → raw), link tải thẳng có CORS. Google Drive cần khoá API (`DRIVE_KEY` trong `app.js`); chưa có khoá thì báo ae tải file về máy. Trang không cho tải thẳng thì báo tải về máy. Tải từng khúc, báo số MB.
+  - Nút "Chép link sadcu" ra `sadcu/?mo=<link file>`: ai bấm là sadcu mở thẳng bản vẽ đó (máy tính, điện thoại, iPad). Mở xong bỏ `?mo` khỏi thanh địa chỉ để tải lại trang không đè bản đang sửa.
+  - Android (đã thêm sadcu ra màn hình chính): Zalo, Gmail bấm Chia sẻ → sadcu. `share_target` trong `manifest.webmanifest` POST tới `?chia-se`; `sw.js` giữ file trong cache `share-sadcu` (tên không bắt đầu bằng `sadcu` để khỏi bị xoá khi đổi bản), app mở rồi xoá. iPhone, iPad chưa có chia sẻ vào web app: Lưu vào Tệp rồi Mở file DWG, DXF.
+  - Máy tính cài sadcu bằng Chrome, Edge: `file_handlers` cho .dwg, .dxf, mở bằng sadcu qua `launchQueue`.
+  - Code ở `linkSrc()`, `openLink()`, `openLinkBox()`, `openOnLaunch()`, `menuAct()` trong `app.js`.
 - **Xoay 90° bằng phím ↑** (Nam chốt 12/12/2026):
   - Máy tính: đang chọn một hay nhiều hình thì bấm ↑ là xoay 90° ngược kim đồng hồ, bấm nữa là thêm 90°. Mỗi lần bấm là một bước hoàn tác. Giữ phím không xoay liên tục.
   - Tâm quay mặc định là tâm khung bao vùng chọn (bấm 4 lần về đúng chỗ cũ). Chip "Điểm quay" trên thanh nhắc: chạm một điểm (có bắt điểm) làm tâm quay, hiện dấu hồng; giữ tới khi đổi vùng chọn, chip "Điểm quay ✕" là về tâm. Esc khi đang chọn điểm là thôi.
