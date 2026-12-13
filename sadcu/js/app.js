@@ -757,7 +757,7 @@ function snapCore(sp, base, extra) {
     }
     if (base && SET.osnap.includes('per')) for (const g of segsNear) { const f = G.perpFoot(base, g); if (f && dist(f, base) > 1e-6) consider(f, 'per'); }
     if (!best && SET.osnap.includes('nea') && segsNear.length) {
-      let bn = null, bdn = Infinity; for (const g of segsNear) { const p = G.nearestOnSeg(wp, g); const d = dist(p, wp); if (d < bdn) { bdn = d; bn = p; } }
+      let bn = null, bdn = Infinity; for (const g of segsNear) { const p = G.nearestOnSeg(wp, g); const d = dist(p, wp); if (d < bdn) { bdn = d; bn = stepOnSeg(p, g); } }
       if (bn) best = { p: bn, k: 'nea' };
     }
   }
@@ -803,14 +803,16 @@ function snapCore(sp, base, extra) {
       if (!base && SET.snap) { const t = guideOnEdge(sp, A); if (t) return { p: t, k: 'tou', guides }; if (nearOnEdge(p, 0.5 / view.z)) return { p, k: 'nea', guides }; } // gióng chạy dọc ngay trên cạnh: vẫn báo đang nằm trên nét
     }
     // gióng (chỉ để canh hàng) không được thắng nét thật: con trỏ đang sát cạnh có sẵn mà điểm gióng lệch khỏi cạnh (vd gióng y=1000, tường y=1003.7) thì bám cạnh, không để khe hở
-    if (SET.snap && !(base && guides.some((g) => g.o === base))) {
-      const bn = nearOnEdge(wp, r);
-      if (bn && !nearOnEdge(p, 0.5 / view.z)) { for (const g of guides) { const t = guideOnEdge(sp, g); if (t) return { p: t, k: 'tou', guides: [g] }; } return { p: bn, k: 'nea' }; }
+    if (SET.snap) { // cả khi khoá trục từ điểm gốc (F8): bắt nét thắng khoá trục như OSNAP thắng ORTHO của AutoCAD, Move/Copy nét tới nét kia là khít
+      const bn = nearOnEdge(wp, r, true);
+      const sd = (q) => { const s = toS(q); return Math.hypot(s[0] - sp[0], s[1] - sp[1]); };
+      // điểm gióng xa con trỏ hơn nét đang sát thì bám nét
+      if (bn && (!nearOnEdge(p, 0.5 / view.z) || sd(p) > sd(nearOnEdge(wp, r)) + 2)) { for (const g of guides) { const t = guideOnEdge(sp, g); if (t) return { p: t, k: 'tou', guides: [g] }; } return { p: bn, k: 'nea' }; }
     }
     return { p, k: 'trk', guides };
   }
   if (SET.snap) { // con trỏ nằm trên cạnh có sẵn (line, polyline, cạnh tường đã hatch…) mà không gần đầu mút, giao…: bắt Gần nhất, đặt đúng lên nét, cả điểm đầu lẫn điểm sau
-    const bn = nearOnEdge(wp, r);
+    const bn = nearOnEdge(wp, r, true);
     if (bn) return { p: bn, k: 'nea' };
   }
   if (SET.grid > 0) {
@@ -823,9 +825,22 @@ function snapCore(sp, base, extra) {
    (ép trục thì chữ nhật dẹt về 0, chạm 2 góc không ra hình); vẫn bắt điểm đủ kiểu, gióng ngang dọc từ góc đầu */
 function cornerSnap(sp, a) { const t0 = trackPts; trackPts = a ? [...t0, a] : t0; try { return snapAt(sp); } finally { trackPts = t0; } }
 /* điểm gần nhất trên cạnh có sẵn trong bán kính r (bỏ chữ, dim) */
-function nearOnEdge(wp, r) {
-  let bn = null, bdn = r; near(wp, r, (e) => { if (e.t === 'text' || e.t === 'dim') return; for (const g of info(e).segs) { if (g.tw) continue; const q = G.nearestOnSeg(wp, g); const d = dist(q, wp); if (d < bdn) { bdn = d; bn = q; } } });
-  return bn;
+function nearOnEdge(wp, r, step) {
+  let bn = null, bg = null, bdn = r; near(wp, r, (e) => { if (e.t === 'text' || e.t === 'dim') return; for (const g of info(e).segs) { if (g.tw) continue; const q = G.nearestOnSeg(wp, g); const d = dist(q, wp); if (d < bdn) { bdn = d; bn = q; bg = g; } } });
+  return bn && step ? stepOnSeg(bn, bg) : bn;
+}
+/* Gần nhất (Nam chốt 13/12/2026): khoá đúng vào nét theo phương vuông góc với nét, còn dọc theo nét thì nhảy theo bước lưới
+   (nét ngang, đứng: làm tròn toạ độ dọc nét theo lưới như điểm tự do; nét xiên: làm tròn khoảng cách tính từ đầu nét), để số đo ra chẵn, không ra 1688.2.
+   Không vượt quá đầu nét; cung tròn giữ nguyên chỗ gần nhất */
+function stepOnSeg(q, g) {
+  if (!(SET.grid > 0) || !g || g.k !== 'L') return q;
+  const d = sub(g.b, g.a), L = len(d); if (L < 1e-9) return q;
+  let p;
+  if (Math.abs(d[1]) < 1e-9 * L) p = [gridR(q[0]), g.a[1]];
+  else if (Math.abs(d[0]) < 1e-9 * L) p = [g.a[0], gridR(q[1])];
+  else { const u = mul(d, 1 / L); p = add(g.a, mul(u, gridR(dot(sub(q, g.a), u)))); }
+  const t = dot(sub(p, g.a), d) / (L * L);
+  return t < 0 ? [g.a[0], g.a[1]] : t > 1 ? [g.b[0], g.b[1]] : p;
 }
 /* đường gióng A (qua A.o, hướng A.d) cắt cạnh có sẵn gần con trỏ → điểm cắt */
 function guideOnEdge(sp, A) {
