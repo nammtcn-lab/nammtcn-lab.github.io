@@ -6,6 +6,7 @@ import { LIB, ITEM, blkKids, setBlockSource, userItem, KH_DEF, scaleEnt, setGeo,
 import { canBool, boolOp, clipRings, unionAll, overlapArea } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patSize, ringOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid, inRing } from './dien-tich.js';
+import { KY_HIEU } from './ky-hieu.js';
 import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
@@ -443,9 +444,10 @@ const C_SEL = () => isLight() ? '#7632F7' : '#b79cff';
 const C_SNAP = () => isLight() ? '#0b8f55' : '#2bf598';
 const C_GUIDE = () => isLight() ? '#c026d3' : '#e879f9'; // nét gióng hồng tím
 
+const bgCol = () => SET.bg === 'den' ? '#0b0b0d' : SET.bg === 'ghi' ? '#e9eaec' : '#f2f2ef';
 function render() {
   cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cx.fillStyle = SET.bg === 'den' ? '#0b0b0d' : SET.bg === 'ghi' ? '#e9eaec' : '#f2f2ef';
+  cx.fillStyle = bgCol();
   cx.fillRect(0, 0, W, H);
   drawGrid(cx);
   const V = screenV();
@@ -456,12 +458,14 @@ function render() {
     for (const e of BE.rest) { if (e.id === BE.inst.id || !visible(e)) continue; const bb = info(e).bb; if (bb[2] < a[0] || bb[0] > b[0] || bb[3] < a[1] || bb[1] > b[1]) continue; drawEnt(cx, V, e); }
     cx.restore();
   }
+  const vis = [];
   for (const e of doc.ents) {
     if (!visible(e)) continue;
     const bb = info(e).bb; if (bb[2] < a[0] || bb[0] > b[0] || bb[3] < a[1] || bb[1] > b[1]) continue;
     if (hide.has(e.id)) continue;
-    drawEnt(cx, V, e);
+    vis.push(e);
   }
+  drawList(cx, V, vis, bgCol()); // hatch chạm vùng nằm dưới cùng
   // đang chọn
   for (const e of selEnts()) { if (hide.has(e.id)) continue; drawEnt(cx, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); }
   if (hover && !sel.has(hover.id)) drawEnt(cx, V, hover, { color: C_SEL(), extra: 1 });
@@ -2744,19 +2748,20 @@ let AREA_WALL = LS.getItem('sadcu-dt-tuong') === '1'; // chỉ lấy tường (v
 const isRoomTag = (e) => e.t === 'blk' && e.k === 'o-phong'; // ô tên phòng trong thư viện ký hiệu: ô thứ 3 tự ghi m²
 const bbHit = (a, b, m = 0) => !(a[2] < b[0] - m || a[0] > b[2] + m || a[3] < b[1] - m || a[1] > b[3] + m);
 // các đoạn làm biên vùng trong khung win. Cửa đặt trong tường: lấy luôn lỗ cửa làm biên để phòng khép kín ở chỗ cửa
-function regionSegs(win, wallOnly) {
+function regionSegs(win, wallOnly, noBlk) {
   const S = [];
   for (const e of doc.ents) {
     if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.ho || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue; // ho: hatch chạm vùng, không làm biên
     if (!bbHit(info(e).bb, win)) continue;
     const h = doorHole(e); if (h) flatSegs(G.segsOf(h), S);
     if (wallOnly && !(e.L === 'TUONG' || e.fill === 'wall')) continue;
+    if (noBlk && e.t === 'blk') continue; // hatch chạm vùng: bỏ qua đồ đạc (block), chỉ dò theo tường, nét phòng; lỗ cửa vẫn làm biên
     flatSegs(info(e).segs, S);
   }
   return S;
 }
 // vùng kín bao điểm p (kiểu BOUNDARY). Tìm trong khung nhỏ trước (màn hình, hoặc quanh vùng cũ), không ra thì nới dần tới cả bản vẽ
-function regionAt(p, wallOnly, hint) {
+function regionAt(p, wallOnly, hint, noBlk) {
   const all = docBbox(doc.ents.filter((e) => visible(e) && e.t !== 'text' && e.t !== 'dim'));
   if (!(all[0] <= all[2])) return null;
   let win;
@@ -2765,12 +2770,12 @@ function regionAt(p, wallOnly, hint) {
   win = [Math.min(win[0], p[0] - 1), Math.min(win[1], p[1] - 1), Math.max(win[2], p[0] + 1), Math.max(win[3], p[1] + 1)];
   for (let k = 0; k < 10; k++) {
     const full = win[0] <= all[0] && win[1] <= all[1] && win[2] >= all[2] && win[3] >= all[3];
-    const f = findFace(regionSegs(win, wallOnly), p);
+    const f = findFace(regionSegs(win, wallOnly, noBlk), p);
     if (f && (full || (f.bb[0] > win[0] && f.bb[1] > win[1] && f.bb[2] < win[2] && f.bb[3] < win[3]))) return f;
     if (full) break;
     const w = win[2] - win[0], h = win[3] - win[1]; win = [win[0] - w, win[1] - h, win[2] + w, win[3] + h];
   }
-  return wallOnly ? regionAt(p, false, hint) : null; // bản vẽ chưa có tường: lấy mọi nét
+  return wallOnly ? regionAt(p, false, hint, noBlk) : null; // bản vẽ chưa có tường: lấy mọi nét
 }
 // đo một hình: kín thì ra diện tích + chu vi, hở thì ra chiều dài
 function entMeasure(e) {
@@ -2927,7 +2932,7 @@ function measureTool() {
 // ---------- Hatch chạm vùng (kiểu BHATCH chọn điểm của AutoCAD) ----------
 // chạm vào lòng vùng kín (phòng vẽ bằng line rời, tường, hình kín) là ra hatch đúng vùng đó. Dò biên chung findFace với lệnh Đo m².
 // Hatch là polyline kín chỉ có hatch, không viền (ho: 1), layer HATCH; đảo (hình kín đứng riêng trong vùng) ghép vào bằng đường nối ẩn.
-let HV = (() => { try { return { k: 'ANSI31', hs: 1, dao: true, ...JSON.parse(LS.getItem('sadcu-hvung') || '{}') }; } catch { return { k: 'ANSI31', hs: 1, dao: true }; } })();
+let HV = (() => { try { return { k: 'ANSI31', hs: 1, ...JSON.parse(LS.getItem('sadcu-hvung') || '{}') }; } catch { return { k: 'ANSI31', hs: 1 }; } })();
 const hvSave = () => LS.setItem('sadcu-hvung', JSON.stringify(HV));
 // bỏ đỉnh thẳng hàng (biên dò ra có đỉnh ở mọi chỗ giao chữ T)
 function hvSimplify(R) {
@@ -2946,28 +2951,84 @@ function hvSimplify(R) {
   }
   return P;
 }
-// các đảo: hình kín (cả hình kín trong block như giường, bàn) nằm lọt hẳn trong vùng, không chạm biên. Đảo lồng trong đảo thì bỏ
-function hvIslands(face) {
-  const R = face.ring, bb = face.bb, cand = [];
-  const near = (q) => { for (let i = 0; i < R.length; i++) if (G.distSeg(q, { k: 'L', a: R[i], b: R[(i + 1) % R.length] }) < 0.5) return true; return false; };
-  const take = (e) => {
-    if (!isClosedEnt(e) || e.ho) return; const I = info(e), b = I.bb;
-    if (!(b[0] > bb[0] && b[1] > bb[1] && b[2] < bb[2] && b[3] < bb[3])) return;
-    const ring = flatSegs(I.segs.filter((g) => !g.tw)).map((s) => [s[0], s[1]]); if (ring.length < 3) return;
-    if (I.segs.some((g) => g.tw)) return; // hình đã có lỗ (tường quanh phòng): bỏ
-    if (!ring.every((q) => inRing(q, R))) return;
-    const step = Math.max(1, Math.floor(ring.length / 40)); for (let i = 0; i < ring.length; i += step) if (near(ring[i])) return;
-    cand.push({ ring, bb: b, a: Math.abs(ringArea(ring)) });
-  };
-  for (const e of doc.ents) {
-    if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.ho || isRoomTag(e)) continue;
-    if (!bbHit(info(e).bb, bb)) continue;
-    if (e.t === 'blk') { const ks = info(e).kids; if (ks) for (const k of ks) if (k.t !== 'text' && !k.ho) take(k); } else take(e);
+// Hatch chạm vùng nằm dưới cùng, đồ đạc đặt lên thì che hatch (như có wipeout, xclip): không cần tính đảo, dời đồ là hatch tự lộ ra.
+// vùng che của một hình: hình kín (rectang, circle, polyline kín, cả cột có hatch); block đồ đạc thì lấy nét kín lớn nhất, không có thì bao lồi
+const HV_MASK = new WeakMap();
+function hullOf(P) {
+  const Q = [...P].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (Q.length < 3) return null;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const p of Q) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = Q.length - 1; i >= 0; i--) { const p = Q[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  lo.pop(); up.pop(); const h = lo.concat(up); return h.length >= 3 ? h : null;
+}
+const HV_NOMASK = new Set(['truc-doc', 'truc-ngang', 'bong-truc', 'net-gay', 'mat-dat', 'cl', 'ucs', 'thuoc-tl', 'dam-may', 'ghi-chu-vung', 'chi-huong', 'mui-ten', 'mui-ten-cham', 'mui-ten-2', 'cham-cham']); // ký hiệu dạng nét: không che
+function hvMaskOf(e) {
+  if (HV_MASK.has(e)) return HV_MASK.get(e);
+  let m = null;
+  const ringE = (x) => { const segs = info(x).segs.filter((g) => !g.tw); const R = flatSegs(segs).map((q) => [q[0], q[1]]); return R.length >= 3 ? R : null; };
+  // nền che quanh chữ: nới khung chữ ra một chút (như background mask của MTEXT, ký hiệu của 5D+)
+  const grow = (R, d) => { let cx0 = 0, cy0 = 0; for (const q of R) { cx0 += q[0]; cy0 += q[1]; } cx0 /= R.length; cy0 /= R.length; return R.map((q) => { const vx = q[0] - cx0, vy = q[1] - cy0, L = Math.hypot(vx, vy) || 1; return [q[0] + vx / L * d, q[1] + vy / L * d]; }); };
+  const boxOf = (x) => { if (x.t !== 'text') return null; const b = textBox(x); const u = norm(sub(b[1], b[0])), v = norm(sub(b[3], b[0])), d = (x.h || 100) * 0.35; return [add(b[0], add(mul(u, -d), mul(v, -d))), add(b[1], add(mul(u, d), mul(v, -d))), add(b[2], add(mul(u, d), mul(v, d))), add(b[3], add(mul(u, -d), mul(v, d)))]; };
+  if (e.ho || e.t === 'dim') m = null;
+  else if (e.t === 'text') { const B = boxOf(e); m = B && [B]; } // chữ, tên phòng, ghi chú, chữ leader: có khung hay không đều có nền che
+  else if (e.t === 'blk' && KY_HIEU[e.k] && !HV_NOMASK.has(e.k) && !isCtK(e) && !isCtV(e) && !isBub(e)) { // ký hiệu: mã cửa, mã sàn, tag hoàn thiện, ô tên phòng, cote…
+    // khung kín của ký hiệu (thoi, lục giác, ô tên phòng) và khung chữ; không có khung kín thì lấy bao lồi. Chân ghim, nét dẫn không che
+    const pts = [], parts = []; let th = 0;
+    for (const k of info(e).kids || []) { if (k.t === 'text') { const B = boxOf(k); if (B) { pts.push(...B); parts.push(B); } th = Math.max(th, k.h || 0); } else if (!k.ho) { for (const q of flatSegs(info(k).segs)) pts.push([q[0], q[1]], [q[2], q[3]]); if (isClosedEnt(k)) { const R = ringE(k); if (R) parts.push(R); } } }
+    if (info(e).kids.some((k) => isClosedEnt(k))) m = parts.map((R) => grow(R, th * 0.15));
+    else { const H = hullOf(pts); m = H ? [grow(H, th * 0.15)] : null; }
   }
-  cand.sort((x, y) => y.a - x.a);
+  else if (isClosedEnt(e)) { const R = ringE(e); m = R && [R]; }
+  else if (e.t === 'blk' && !isDoorE(e) && !KY_HIEU[e.k] && !isCtK(e) && !isCtV(e) && !isBub(e)) {
+    const ks = (info(e).kids || []).filter((k) => k.t !== 'text' && k.t !== 'dim' && !k.ho);
+    const pts = []; for (const k of ks) for (const q of flatSegs(info(k).segs)) pts.push([q[0], q[1]], [q[2], q[3]]);
+    const H = hullOf(pts);
+    if (H) {
+      const hA = Math.abs(ringArea(H)); let best = null, bA = 0;
+      for (const k of ks) if (isClosedEnt(k)) { const R = ringE(k); const A = R ? Math.abs(ringArea(R)) : 0; if (A > bA) { bA = A; best = R; } }
+      m = [best && bA >= hA * 0.6 ? best : H];
+    }
+  }
+  HV_MASK.set(e, m); return m;
+}
+// các vùng che hatch h: hình nằm lọt trong khung hatch (nhỏ hơn hatch), tâm nằm trong lòng hatch
+function hvMasks(h, list = doc.ents) {
+  const hb = info(h).bb, out = [];
+  for (const e of list) {
+    if (e === h || e.ho || !visible(e) || e.t === 'dim' || e.L === 'TUONG' || e.fill === 'wall') continue;
+    const b = info(e).bb; if (b[2] < hb[0] || b[0] > hb[2] || b[3] < hb[1] || b[1] > hb[3]) continue; // thò ra ngoài hatch cũng được: chỉ tô trong lòng hatch
+    if (b[2] - b[0] >= hb[2] - hb[0] - 1e-6 && b[3] - b[1] >= hb[3] - hb[1] - 1e-6) continue; // hình bao cả vùng (tường, khung phòng)
+    if (!G.pointInPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], h.v)) continue;
+    const m = hvMaskOf(e); if (m) out.push(...m);
+  }
+  return out;
+}
+// vẽ danh sách hình: hatch chạm vùng trước, rồi tô nền lên chỗ đồ đạc che (chỉ trong lòng hatch), rồi mới tới các hình khác
+function drawList(c, V, list, bg) {
+  const hs = list.filter((e) => e.ho && e.t === 'pl');
+  if (hs.length) {
+    for (const h of hs) drawEnt(c, V, h);
+    for (const h of hs) {
+      const ms = hvMasks(h, list); if (!ms.length) continue;
+      c.save(); c.beginPath(); h.v.forEach((q, i) => { const s = V.T(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); c.clip('evenodd');
+      c.fillStyle = bg; c.beginPath();
+      for (const R of ms) { R.forEach((q, i) => { const s = V.T(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); }
+      c.fill('nonzero'); c.restore();
+    }
+  }
+  for (const e of list) if (!(e.ho && e.t === 'pl')) drawEnt(c, V, e);
+}
+// lưu DXF: AutoCAD không có kiểu đồ che hatch, nên khoét chỗ đồ đạc ra khỏi hatch (lỗ ghép bằng đường nối ẩn)
+function hvBake(h) {
+  const ms = hvMasks(h); if (!ms.length) return h;
+  let mp; try { mp = globalThis.polygonClipping.difference([[...h.v.map((q) => [q[0], q[1]]), [h.v[0][0], h.v[0][1]]]], ...ms.map((R) => [[...R, R[0]]])); } catch { return h; }
   const out = [];
-  for (const c of cand) if (!out.some((o) => inRing(c.ring[0], o.ring))) out.push(c);
-  return out.map((c) => c.ring);
+  for (const pg of mp) {
+    const rings = pg.map((r) => r.slice(0, -1)).filter((r) => r.length >= 3); if (!rings.length) continue;
+    const v = rings.length > 1 ? G.bridgeHoles(rings[0], rings.slice(1)) : rings[0].map((q) => [q[0], q[1], 0]);
+    if (v) out.push({ ...h, v: v.map((q) => [q[0], q[1], 0, 0]) });
+  }
+  return out.length ? out : h;
 }
 const hvOpen = (es) => es.length > 0 && es.every((e) => e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl)); // chọn nét rời: nút hatch vào Hatch chạm vùng
 function hvTool(opts) {
@@ -2978,7 +3039,6 @@ function hvTool(opts) {
     prompt: () => {
       const t = n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
       const chips = [{ t: 'Mẫu ' + HV.k + (HV.hs !== 1 ? ' ×' + (HV.hs >= 1 ? HV.hs : '1/' + Math.round(1 / HV.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
-      chips.push({ t: 'Trừ đảo', on: HV.dao, f: () => { HV.dao = !HV.dao; hvSave(); refreshPrompt(); toast(HV.dao ? 'Hình kín đứng riêng trong vùng (bàn, giường, cột) không bị hatch' : 'Hatch cả chỗ đồ đứng trong vùng'); } });
       chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
     },
@@ -2995,17 +3055,15 @@ function hvTool(opts) {
         snapshot(); const ne = { ...old, hatch: HV.k }; if (HV.hs !== 1) ne.hs = HV.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
         flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + HV.k); return;
       }
-      const f = regionAt(wp, false);
+      const f = regionAt(wp, false, null, true);
       if (!f) { toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
       const outer = hvSimplify(f.ring); if (outer.length < 3) return;
-      const holes = HV.dao ? hvIslands(f).map(hvSimplify).filter((r) => r.length >= 3) : [];
-      let v = holes.length ? G.bridgeHoles(outer, holes) : outer.map((p) => [p[0], p[1], 0]);
-      if (!v) v = outer.map((p) => [p[0], p[1], 0]); // ghép đảo không được: hatch cả vùng
+      const v = outer.map((p) => [p[0], p[1], 0]); // hatch cả vùng, nằm dưới cùng: đồ đạc đặt lên tự che
       const e = { t: 'pl', cl: true, ho: 1, v: v.map((p) => [p[0], p[1], 0, 0]), hatch: HV.k, L: 'HATCH' };
       if (HV.hs !== 1) e.hs = HV.hs;
       snapshot(); addEnt(e); afterChange();
       flash = e.v; n++; refreshPrompt(); redraw();
-      toast(`Đã hatch ${fmtM2(f.area)} m²` + (holes.length ? `, trừ ${holes.length} đảo` : ''));
+      toast(`Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`);
     },
     endKey() { return false; },
     cancel() {},
@@ -6469,6 +6527,7 @@ function saveDxf() {
     }
     if (isCtV(e)) { for (const k of info(e).kids) { const { ctb, ca, ...q } = k; void ctb; void ca; if (q.t === 'dim' && q.ds && !q.tx) q.tx = dimGeo(q).text.s; if (q.t === 'blk') { for (const kk of info(k).kids) flat.push({ ...kk, L: q.L || e.L }); continue; } flat.push({ ...q, L: q.L || e.L }); } continue; } // bản trích: nét theo layer gốc, hatch cắt theo khung
     if (e.t === 'dim' && e.ds && !e.tx) { flat.push({ ...e, tx: dimGeo(e).text.s }); continue; } // dim trên bản trích: ghi số thật
+    if (e.ho && e.t === 'pl') { const B = hvBake(e); if (Array.isArray(B)) flat.push(...B); else flat.push(B); continue; } // hatch chạm vùng: khoét chỗ đồ đạc che
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
   if (Object.keys(blocks).some((n) => n.startsWith('SAD_THANG_'))) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
@@ -6500,7 +6559,7 @@ function exportPng() {
   V.lwmm = px;
   const old = SET.bg; SET.bg = 'trang';
   g.lineCap = 'round'; g.lineJoin = 'round';
-  for (const e of list) drawEnt(g, V, e);
+  drawList(g, V, list, '#fff');
   SET.bg = old;
   // khung
   g.strokeStyle = '#000'; g.lineWidth = 0.5 * px; g.strokeRect(ML * px, MO * px, (pw - ML - MO) * px, (ph - 2 * MO) * px);
