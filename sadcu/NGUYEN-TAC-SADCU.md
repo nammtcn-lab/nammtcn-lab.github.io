@@ -96,6 +96,14 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Lúc kéo tới điểm đến: bản xem trước màu tím đi theo con trỏ, hình gốc vẫn ở chỗ cũ nhưng mờ đi (vẫn bắt điểm được). Copy, Mirror hay Xoay có Giữ bản gốc thì hình gốc không mờ.
   - Code: dùng tập `fade` (vẽ mờ 0.3 trong `render()`, vẫn bắt điểm, không hiện nút kéo), không dùng `hide` (mất hẳn, không bắt điểm) cho hình đang sửa. `setTool()` xoá cả hai. Lệnh sửa mới đặt `plainSel: true` và chỉ thêm vào `fade` khi đã có bản xem trước (xem `busy()`, `vis()` trong `xformTool()`, `vis()` trong `stretchTool()`, `setHide()` của Mảng).
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
+- **Dấu bắt điểm hiện ở mọi lệnh** (Nam chốt 13/12/2026, sau khi vẽ Rectang, quét Khung khoét lên tường hatch mà không biết đang bắt vào đâu):
+  - Dấu kiểu OSNAP AutoCAD, có viền nền để nổi trên tường hatch, kèm nhãn ngắn dạng viên thuốc: ô vuông = Điểm cuối (cả đỉnh polyline, góc tường hatch), tam giác = Trung điểm, tròn = Tâm, thoi = Góc phần tư, X = Giao điểm / Chạm nét, góc vuông = Vuông góc, đồng hồ cát = Gần nhất. Đường gióng nét đứt hồng, chỉ có gióng thì nhãn "Gióng".
+  - Nhãn nằm bên trái dấu (bên phải dưới là ô số đi theo con trỏ); cảm ứng thì nhãn nằm phía trên vì ngón tay che phía dưới.
+  - Con trỏ nằm trên cạnh có sẵn (line, polyline, cạnh tường đã hatch) mà không gần đầu mút, giao…: luôn bắt **Gần nhất**, đặt đúng lên nét, cả điểm đầu (chưa có điểm gốc) lẫn điểm sau. Gióng từ điểm đã bắt cắt cạnh thì bắt đúng chỗ cắt (Chạm nét). Không bắt nét hatch, đường nối ẩn của tường (`tw`), chữ, dim.
+  - Góc polyline, đầu 2 nét chạm nhau là Điểm cuối, không gọi Giao điểm.
+  - Ấn rồi kéo một phát (Rectang, Khung, Move…): điểm bắt lúc đặt bút giữ dấu mờ (`pinSnap`) tới khi nhấc bút, nên kéo xong vẫn thấy góc đầu chốt ở đâu. Cảm ứng không rê được thì đặt ngón là thấy dấu ngay.
+  - Góc đối của chữ nhật (Rectang, Khung khoét, tường chữ nhật, kéo khung xuất) không ép trục X/Y từ góc đầu (ép trục thì chạm 2 góc ra hình dẹt, không tạo được), chỉ gióng ngang dọc từ góc đầu: dùng `cornerSnap()`.
+  - Code: một chỗ dùng chung. `snapAt()` (bọc `snapCore()`) trả `{p, k, guides}`; lệnh chỉ cần gán `snapRes = snapAt(...)` trong `move()` là có dấu, `drawSnap()` / `snapMark()` vẽ. Lệnh mới phải gọi `snapAt()` ở `down()`/`move()`/`up()` chứ không tự tính điểm, để có dấu và `pinSnap`. Lệnh cần chọn "điểm thật" thì lọc `k` khác `nea`, `trk`.
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
 - Kéo chọn từ trái sang phải: phải bao kín mới chọn.
 
