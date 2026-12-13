@@ -243,6 +243,19 @@ function cellsOf(name, s) {
     gen(bb) { const out = []; for (let j = Math.floor(bb[1] / H) - 1; j <= Math.ceil(bb[3] / H) + 1; j++) { const sh = f ? ((((-j * f * W) % W) + W) % W) : 0; for (let i = Math.floor((bb[0] - sh) / W) - 1; i <= Math.ceil((bb[2] - sh) / W) + 1; i++) { const x = i * W + sh, y = j * H; out.push([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]); } } return out; } };
 }
 export const canAlign = (name) => !!cellsOf(name, 1);
+// một viên, một ván của mẫu (bảng kê lát sàn, Nam thêm 13/12/2026): { w, h cỡ ghi bảng, a diện tích một viên (mm²), loai, nhan: có viên nhân chèn góc } hoặc null (vật liệu liền: cỏ, sỏi, bê tông…)
+export function tileOf(name) {
+  const M = MAPS[name], b = baseOf(name);
+  if (HB[b]) { const [L, W] = HB[b]; return { w: L, h: W, a: L * W, loai: 'xc' }; }
+  if (M && M.cell) return { w: M.cell[0], h: M.cell[1], a: M.cell[0] * M.cell[1], loai: M.nhom === 'go' ? 'go' : 'gach' };
+  let m = /^GACH_LG_(\d+)X(\d+)$/.exec(b);
+  if (m) { const a = +m[2] / 2, w = a * Math.sqrt(3); return { w: +m[1], h: +m[2], a: 1.5 * w * a, loai: 'lg' }; }
+  m = /^GACH_BH_(\d+)X\d+$/.exec(b);
+  if (m) return { w: +m[1], h: +m[1], a: +m[1] * +m[1], loai: 'bh', nhan: 1 }; // mỗi ô một viên cắt góc + một viên nhân
+  m = /^SAN_(\d+)X(\d+)$/.exec(b); if (m) return { w: +m[1], h: +m[2], a: +m[1] * +m[2], loai: 'go' };
+  m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(b); if (m) return { w: +m[1], h: +m[2], a: +m[1] * +m[2], loai: m[3] ? 'sl' : 'gach' };
+  return null;
+}
 const pArea = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
 // cắt đa giác R (lõm cũng được) theo ô lồi C (Sutherland–Hodgman), lấy diện tích phần chung
 function clipArea(R, C) {
