@@ -449,6 +449,16 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Block thư viện có sẵn: lưu thành block mới "<tên> (sửa)" vào Của tôi, chỉ các bản cùng cỡ với bản đang sửa đổi theo. Block gốc trong thư viện giữ nguyên.
   - Cửa sửa xong vẫn là cửa: vẫn tự bắt vào tường, khoét tường, lật cửa được như cửa thư viện.
   - Đang sửa block thì không mở file, bản mới, lưu DXF, xuất ảnh, tạo block. Phải Lưu hoặc Huỷ trước.
+- **Dọn file người khác gửi** (chip "Dọn…" trên thanh nhắc khi đang chọn, kiểu nhóm layer của YQArch và OVERKILL của AutoCAD; Nam chốt 13/12/2026):
+  - Không thêm nút. Chọn một hay nhiều món, chạm chip "Dọn…" là thanh nhắc đổi sang các chip dọn; "‹ Lệnh khác" là quay về các chip cũ.
+  - **Chọn giống** (như SELECTSIMILAR): mọi món đang hiện cùng loại và cùng layer với vùng chọn (block thì cùng tên block). **Cùng layer**: mọi món cùng layer. **Cùng block** (chỉ hiện khi chọn có block): mọi bản của block đó, cả block thư viện lẫn block của file DWG (nét rã ra mang tên block).
+  - **Cô lập layer** (LAYISO): chỉ để bật layer của vùng chọn, tắt hết layer khác, nhớ các layer đã tắt ở `doc.iso`. Còn cô lập thì chip đổi thành "Bỏ cô lập"; bỏ chọn hết thì thanh nhắc báo "Đang cô lập layer" kèm chip "Bỏ cô lập" (bật lại đúng các layer đã tắt).
+  - **Tắt layer** (LAYOFF): tắt layer của các món đang chọn, bỏ chọn. Bỏ chọn rồi thì thanh nhắc có chip "Bật lại layer" (chọn món khác là chip mất, vẫn bật lại được ở bảng Layer).
+  - **Xoá nét trùng** (OVERKILL): chọn nhiều món thì dọn trong vùng chọn; chọn 1 món thì chip là "Xoá nét trùng cả bản vẽ". Dọn: nét trùng hệt nhau (line ngược chiều, polyline kín bắt đầu từ đỉnh khác, tròn, cung, chữ, block, dim), line thẳng hàng chồng lên nhau gộp thành một line, line nằm trên cạnh polyline hay rectang thì bỏ phần trùng, cung nằm trong tròn hay trong cung lớn hơn cùng tâm cùng R, nét dài 0. Chỉ so nét cùng layer, màu, kiểu nét, độ dày (sai số 0,01 ly). Line nối đầu nhau không gộp (việc của Join). Hình khoá, layer tắt, hình có hatch không bị xoá, sửa.
+  - Ô gõ lệnh: `OVERKILL` (`OV`, `DON`; không chọn gì là dọn cả bản vẽ), `SELECTSIMILAR` (`SS`), `LAYISO`, `LAYUNISO`, `LAYOFF`.
+  - Báo số đã xoá theo từng loại (trùng, chồng thẳng hàng, dài 0). Mỗi lần dọn, cô lập, tắt layer là một bước hoàn tác.
+  - Sức máy: file DT (2).dwg 763 nghìn nét xoá nét trùng cả bản vẽ mất khoảng 3,7 giây (xoá 40 nghìn nét), Chọn giống, Cô lập dưới 2 giây. Chọn hơn 2000 món thì bỏ dò nút Nối, chỉ tô sáng nét đang thấy trên màn cho khỏi đứng máy.
+  - Code ở `donSimilar()`, `donIso()`, `donUnIso()`, `donOff()`, `donOn()`, `overkillPlan()`, `donOverkill()` trong `app.js`; chip trong `prompt` của `selTool()` (biến `don`).
 - **Mở file DWG** (menu Tệp → Mở file DWG, DXF; nút "Mở DWG, DXF" ở màn đầu; kéo thả file vào cửa sổ):
   - Mở thẳng DWG, khỏi đổi sang DXF. Nhận ra DWG bằng 6 byte đầu (`AC10xx`), không theo đuôi file.
   - Dùng chung bộ đọc LibreDWG (WebAssembly) của coicad ở `coicad/lib`, không chép thêm bản nào. Nâng cấp thư viện bên coicad là SADCU được luôn.
