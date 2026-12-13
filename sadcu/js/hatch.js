@@ -69,6 +69,47 @@ function hbLines(L, W, R, s) {
   return out;
 }
 export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...SAN_K, ...GACH_K, ...LG_K, ...BH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
+// ---------- Map ảnh vật liệu (Nam thêm 13/12/2026, kiểu mặt bằng màu 5D+): tô ảnh thật vào vùng, đúng kích thước thật ----------
+// Mỗi map là một mẫu hatch MAP_… (dùng chung chạm vùng, gốc lát, xoay ↑, tự canh, hướng lát, DXF) có thêm ảnh lặp liền mạch.
+// Ảnh tự sinh bằng anh/map/sinh-map.py (không lấy ảnh của ai). tw, th: ảnh phủ bao nhiêu mm thật. Ảnh khớp đúng với nét PAT:
+// ván so le (cell [dài, rộng, so le]), xương cá (base = mẫu XC_), gạch (cell), vật liệu liền (pat = mẫu nét tương ứng × hệ số).
+// Khi lưu DXF, AutoCAD không giữ được ảnh: ra HATCH nét tương ứng tên MAP_…, mở lại SADCU vẫn có ảnh.
+export const MAPS = {};
+const SQ2 = Math.SQRT2;
+const plankPat = (L, W, f) => { const n = Math.round(1 / f); return f ? [[0, 0, 0, 0, W], [90, 0, 0, -L * f, W, W, -(n - 1) * W]] : [[0, 0, 0, 0, W], [90, 0, 0, -L, 0]]; };
+const scalePat = (k, f) => (PAT[k] || []).map((l) => [l[0], ...l.slice(1).map((v) => v * f)]);
+export function addMap(key, m) {
+  MAPS[key] = m;
+  if (m.base) { const [L, W] = HB[m.base]; m.tw = m.tw || 2 * SQ2 * L; m.th = m.th || Math.max(2, Math.round(2 * L / W)) * SQ2 * W; PAT[key] = PAT[m.base]; }
+  else if (m.cell) PAT[key] = plankPat(m.cell[0], m.cell[1], m.cell[2] || 0);
+  else PAT[key] = scalePat(m.pat || 'AR-SAND', m.pf || 1);
+  REAL.add(key); return m;
+}
+const MAP_DEF = [
+  ['GO_SOI', 'Gỗ sồi sáng 1200x150', 'go', 'go-soi', { cell: [1200, 150, 1 / 3], tw: 2400, th: 900 }],
+  ['GO_XAM', 'Gỗ xám 1500x180', 'go', 'go-xam', { cell: [1500, 180, 1 / 3], tw: 3000, th: 1080 }],
+  ['GO_OC_CHO', 'Gỗ óc chó 1200x190', 'go', 'go-oc-cho', { cell: [1200, 190, 1 / 3], tw: 2400, th: 1140 }],
+  ['GO_DEN', 'Sàn gỗ ngoài trời 1800x140', 'go', 'go-den', { cell: [1800, 140, 1 / 3], tw: 3600, th: 1260 }],
+  ['XC_604', 'Xương cá 604x94 sồi xám', 'go', 'xc-604x94', { base: 'XC_604X94' }],
+  ['XC_600', 'Xương cá 600x115 mật ong', 'go', 'xc-600x115', { base: 'XC_600X115' }],
+  ['XC_753', 'Xương cá 753x116 óc chó', 'go', 'xc-753x116', { base: 'XC_753X116' }],
+  ['GACH_KEM_600', 'Gạch kem 600x600', 'gach', 'gach-kem-600', { cell: [600, 600, 0], tw: 1800, th: 1800 }],
+  ['GACH_KEM_800', 'Gạch kem 800x800', 'gach', 'gach-kem-800', { cell: [800, 800, 0], tw: 2400, th: 2400 }],
+  ['DA_XAM_600', 'Gạch xám vân đá 600x600', 'gach', 'da-xam-600', { cell: [600, 600, 0], tw: 1800, th: 1800 }],
+  ['MARBLE_1200X600', 'Đá marble trắng 1200x600', 'gach', 'marble-1200x600', { cell: [1200, 600, 0], tw: 2400, th: 2400 }],
+  ['GACH_BT_1200X600', 'Gạch giả bê tông 1200x600 so le', 'gach', 'gach-bt-1200x600', { cell: [1200, 600, 1 / 2], tw: 2400, th: 2400 }],
+  ['TAM_BT_3000X1000', 'Tấm bê tông lối xe 3000x1000', 'gach', 'tam-bt-3000x1000', { cell: [3000, 1000, 0], tw: 3000, th: 3000 }],
+  ['CO', 'Cỏ', 'khac', 'co', { pat: 'GRASS', pf: 10, tw: 2000, th: 2000 }],
+  ['SOI', 'Sỏi, đá rửa', 'khac', 'soi', { pat: 'GRAVEL', pf: 1, tw: 1200, th: 1200 }],
+  ['BE_TONG', 'Bê tông mài', 'khac', 'be-tong', { pat: 'AR-CONC', pf: 1, tw: 2400, th: 2400 }],
+  ['THAM', 'Thảm xám', 'khac', 'tham', { pat: 'AR-SAND', pf: 1, tw: 1000, th: 1000 }],
+  ['TERRAZZO', 'Terrazzo', 'khac', 'terrazzo', { pat: 'AR-SAND', pf: 1, tw: 1000, th: 1000 }],
+];
+for (const [k, ten, nhom, f, o] of MAP_DEF) addMap('MAP_' + k, { ten, nhom, src: 'anh/map/' + f + '.jpg', ...o });
+export const MAP_NAMES = Object.keys(MAPS);
+export const isMap = (k) => !!(k && MAPS[k]);
+const baseOf = (k) => (MAPS[k] && MAPS[k].base) || k;
+export const patBase = baseOf;
 // tên cũ của SADCU → mã AutoCAD
 const OLD = { cheo: 'ANSI31', betong: 'AR-CONC', da: 'GRAVEL', kinh: 'GOST_GLASS' };
 export const hatchName = (k) => (k ? OLD[k] || (PAT[k] ? k : null) : null);
@@ -117,7 +158,7 @@ export function patLinesAt(name, segs, s, po, pa) {
 function patLinesR(name, R, s) {
   const def = PAT[name]; if (!def || !def.length) return [];
   if (R.length < 3) return [];
-  if (HB[name]) { const r = hbLines(HB[name][0], HB[name][1], R, s); if (r) return r; } // xương cá: dựng từng ván
+  const hb = HB[baseOf(name)]; if (hb) { const r = hbLines(hb[0], hb[1], R, s); if (r) return r; } // xương cá: dựng từng ván
   const out = [], dotL = s * 0.25;
   for (const ln of def) {
     const a = ln[0] * Math.PI / 180, d = [Math.cos(a), Math.sin(a)], n = [-d[1], d[0]];
@@ -151,11 +192,12 @@ function patLinesR(name, R, s) {
 // tiện cho chỗ cũ: kind (tên cũ hoặc mã) + tỷ lệ bản vẽ
 export function hatchLines(kind, segs, sc, hs) { const n = hatchName(kind); return n ? patLines(n, segs, hatchScale(n, sc, hs)) : []; }
 // cỡ đặc trưng của mẫu (để vẽ ô xem trước cho vừa)
-export function patSize(name) { if (HB[name]) return HB[name][0] * 0.4; let m = 0; for (const l of PAT[name] || []) { m = Math.max(m, Math.hypot(l[3], l[4]), l.slice(5).reduce((t, v) => t + Math.abs(v), 0) / 2); } return m || 1; }
+export function patSize(name) { if (HB[baseOf(name)]) return HB[baseOf(name)][0] * 0.4; let m = 0; for (const l of PAT[name] || []) { m = Math.max(m, Math.hypot(l[3], l[4]), l.slice(5).reduce((t, v) => t + Math.abs(v), 0) / 2); } return m || 1; }
 
 // ---------- Tự canh gốc lát: thử nhiều điểm gốc, chọn chỗ ít mẩu vụn nhất (mẩu < 30% viên) ----------
 // các viên (đa giác, hệ mẫu, đã nhân s) phủ khung bb; null nếu mẫu không phải ván, gạch
 function cellsOf(name, s) {
+  const M = MAPS[name]; if (M && M.base) name = M.base;
   if (HB[name]) {
     const L = HB[name][0] * s, W = HB[name][1] * s;
     return { area: L * W, corners: [[0, 0], [L, 0], [L, W], [0, W], [L, W - L], [L + W, W - L], [L + W, W]],
@@ -171,9 +213,6 @@ function cellsOf(name, s) {
         return out;
       } };
   }
-  const ms = /^SAN_(\d+)X(\d+)$/.exec(name);
-  if (ms) { const W = +ms[1] * s, H = +ms[2] * s; return { area: W * H, corners: [[0, 0], [W / 3, 0], [2 * W / 3, 0]],
-    gen(bb) { const out = []; for (let j = Math.floor(bb[1] / H) - 1; j <= Math.ceil(bb[3] / H) + 1; j++) { const sh = -(((j % 3) + 3) % 3) * W / 3; for (let i = Math.floor((bb[0] - sh) / W) - 1; i <= Math.ceil((bb[2] - sh) / W) + 1; i++) { const x = i * W + sh, y = j * H; out.push([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]); } } return out; } }; }
   const ml = /^GACH_LG_(\d+)X(\d+)$/.exec(name);
   if (ml) { const a = +ml[2] / 2 * s, w = a * Math.sqrt(3), hx = (cx, cy) => [[cx, cy - a], [cx + w / 2, cy - a / 2], [cx + w / 2, cy + a / 2], [cx, cy + a], [cx - w / 2, cy + a / 2], [cx - w / 2, cy - a / 2]];
     return { area: 1.5 * w * a, corners: hx(0, 0),
@@ -182,10 +221,13 @@ function cellsOf(name, s) {
   if (mb) { const S = +mb[1] * s, r = (BH.find((b) => b[0] === +mb[1]) || [0, 0])[1] / 2 * s;
     return { area: S * S - 2 * r * r, corners: [[0, 0], [r, 0], [0, r]],
       gen(bb) { const out = []; for (let j = Math.floor(bb[1] / S) - 1; j <= Math.ceil(bb[3] / S) + 1; j++) for (let i = Math.floor(bb[0] / S) - 1; i <= Math.ceil(bb[2] / S) + 1; i++) { const x = i * S, y = j * S; out.push([[x + r, y], [x + S - r, y], [x + S, y + r], [x + S, y + S - r], [x + S - r, y + S], [x + r, y + S], [x, y + S - r], [x, y + r]]); } return out; } }; }
-  const m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(name); if (!m) return null;
-  const W = +m[1] * s, H = +m[2] * s, sl = !!m[3];
-  return { area: W * H, corners: sl ? [[0, 0], [W / 2, 0]] : [[0, 0]],
-    gen(bb) { const out = []; for (let j = Math.floor(bb[1] / H) - 1; j <= Math.ceil(bb[3] / H) + 1; j++) { const sh = sl && (j & 1) ? W / 2 : 0; for (let i = Math.floor((bb[0] - sh) / W) - 1; i <= Math.ceil((bb[2] - sh) / W) + 1; i++) { const x = i * W + sh, y = j * H; out.push([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]); } } return out; } };
+  let W, H, f;
+  if (M && M.cell) { W = M.cell[0] * s; H = M.cell[1] * s; f = M.cell[2] || 0; }
+  else if (/^SAN_\d+X\d+$/.test(name)) { const m = /^SAN_(\d+)X(\d+)$/.exec(name); W = +m[1] * s; H = +m[2] * s; f = 1 / 3; } // ván sàn so le 1/3
+  else { const m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(name); if (!m) return null; W = +m[1] * s; H = +m[2] * s; f = m[3] ? 0.5 : 0; }
+  const nf = f ? Math.round(1 / f) : 1, corners = []; for (let i = 0; i < nf; i++) corners.push([i * f * W, 0]);
+  return { area: W * H, corners, // hàng j lệch j·f·W (so le nửa viên, 1/3 ván)
+    gen(bb) { const out = []; for (let j = Math.floor(bb[1] / H) - 1; j <= Math.ceil(bb[3] / H) + 1; j++) { const sh = f ? ((((-j * f * W) % W) + W) % W) : 0; for (let i = Math.floor((bb[0] - sh) / W) - 1; i <= Math.ceil((bb[2] - sh) / W) + 1; i++) { const x = i * W + sh, y = j * H; out.push([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]); } } return out; } };
 }
 export const canAlign = (name) => !!cellsOf(name, 1);
 const pArea = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
