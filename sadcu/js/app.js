@@ -7777,10 +7777,6 @@ function menuAct(ev) {
   if (a === 'donate') openDonate();
 }
 $('pMenu').addEventListener('click', menuAct);
-$('pMo').addEventListener('click', menuAct);
-// Android (app đã cài lên màn hình) nhận được file chia sẻ: ghi rõ trong bảng Mở
-if (/Android/.test(navigator.userAgent)) $('moTip').textContent = 'File nhận qua Zalo, Gmail: bấm Chia sẻ rồi chọn sadcu (cần thêm sadcu ra màn hình chính), hoặc lưu về máy rồi bấm File trên máy.';
-else if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('moTip').textContent = 'File nhận qua Zalo, Gmail: bấm Chia sẻ, Lưu vào Tệp, rồi bấm File trên máy và chọn file đó.';
 // iPhone, iPad, Android làm mờ file .dwg nếu lọc theo đuôi → bỏ bộ lọc (như coicad)
 if (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('file').removeAttribute('accept');
 $('file').onchange = async () => { const f = $('file').files[0]; $('file').value = ''; if (f) openFile(f); };
@@ -7859,7 +7855,7 @@ function linkSrc(raw) {
   if (h === 'drive.google.com' || h === 'drive.usercontent.google.com' || h === 'docs.google.com') {
     const id = (u.pathname.match(/\/d\/([\w-]{10,})/) || [])[1] || u.searchParams.get('id');
     if (!id) return { err: 'Link Google Drive này là thư mục, ae mở thư mục rồi chép link của đúng file DWG, DXF nhé' };
-    if (!DRIVE_KEY) return { err: 'Link Google Drive chưa mở thẳng được trong sadcu. Ae tải file về máy rồi bấm Mở, File trên máy nhé', drive: 1 };
+    if (!DRIVE_KEY) return { err: 'Link Google Drive chưa mở thẳng được trong sadcu. Ae tải file về máy rồi bấm logo, Mở file DWG, DXF nhé', drive: 1 };
     return { url: `https://www.googleapis.com/drive/v3/files/${id}?alt=media&key=${DRIVE_KEY}` };
   }
   // OneDrive: link chia sẻ → API shares (u! + base64url)
@@ -7883,7 +7879,7 @@ async function openLink(raw) {
   busyToast('Đang tải bản vẽ từ link…');
   let res;
   try { res = await fetch(src.url, { mode: 'cors', redirect: 'follow' }); }
-  catch (e) { console.error(e); toast('Trang chứa file không cho tải thẳng (hoặc mất mạng). Ae tải file về máy rồi bấm Mở, File trên máy nhé'); return false; }
+  catch (e) { console.error(e); toast('Trang chứa file không cho tải thẳng (hoặc mất mạng). Ae tải file về máy rồi bấm logo, Mở file DWG, DXF nhé'); return false; }
   if (!res.ok) { toast(res.status === 404 || res.status === 403 || res.status === 401 ? 'Không tải được: link chưa để chế độ ai có link cũng xem, hoặc file đã bị xoá' : 'Không tải được bản vẽ (lỗi ' + res.status + ')'); return false; }
   // tải từng khúc để báo số MB, file DWG nặng đỡ sốt ruột
   const tot = +res.headers.get('content-length') || 0, parts = []; let got = 0, last = 0;

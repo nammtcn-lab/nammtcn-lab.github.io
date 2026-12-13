@@ -395,23 +395,9 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   .xopt .mbtn { bottom: -10px; }
 }
 
-/* nút Mở bản vẽ cạnh logo: viên thuốc nhỏ, để ae thấy ngay chỗ mở file người khác gửi */
-.top-l { gap: 8px; }
-.top-l .open-b { display: flex; align-items: center; gap: 5px; height: 40px; min-width: 0; padding: 0 14px 0 11px; border-radius: 999px; background: #e4e6ea; color: #3b4652; font-size: 14px; font-weight: 600; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
-.top-l .open-b:hover { background: #dcdfe4; }
-.top-l .open-b svg { width: 20px; height: 20px; }
-#pMo { width: 270px; }
-#pMo .small { margin-top: 6px; }
-.lk-tip { margin: 0 2px 2px !important; }
 #linkM .mcard { width: min(420px, 100%); }
 #linkM input { width: 100%; }
-@media (pointer: fine) and (min-width: 1024px) { .top-l .open-b { height: 36px; } }
-/* điện thoại hẹp (360–430): nút Mở tròn, chữ nhỏ dưới hình thư mục, khỏi đè thanh lệnh chung */
-@media (max-width: 430px) {
-  .top-l { gap: 6px; }
-  .top-l .open-b { flex-direction: column; justify-content: center; gap: 0; width: 46px; height: 46px; padding: 0; border-radius: 50%; font-size: 10px; line-height: 1.1; }
-  .top-l .open-b svg { width: 19px; height: 19px; }
-}
+.lk-tip { margin: 0 2px 2px !important; }
 /* ô gõ lệnh tắt kiểu CAD (máy tính): hiện cạnh con trỏ khi gõ chữ ở bản vẽ */
 .cmdl { position: fixed; z-index: 70; min-width: 210px; max-width: 280px; padding: 6px; border-radius: 16px; background: rgba(22,32,44,.94); color: #fff; box-shadow: var(--shadow); font-size: 13px; pointer-events: auto; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .cmdl .cl-in { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border-radius: 11px; background: rgba(255,255,255,.1); font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .5px; }
