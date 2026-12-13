@@ -2089,47 +2089,106 @@ function doExplode() {
   const skip = all.length - es.length;
   toast(`Đã rã ${es.length} hình thành ${nids.length} nét` + (nh ? `, bỏ hatch của ${nh} hình` : '') + (skip ? `, giữ nguyên ${skip} món (chữ, circle, line, dim…)` : ''));
 }
-// nối các line, arc, polyline hở chạm đầu mút nhau (lệch dưới 0.5 ly) thành polyline; nhiều chuỗi thì ra nhiều polyline
+// nối các line, arc, polyline hở chạm đầu mút nhau thành polyline; nhiều chuỗi thì ra nhiều polyline
+// - hở nhẹ (dưới ~5px trên màn, tối đa 20 ly) vẫn nối; chồng một đoạn thẳng hàng cũng nối
+// - đoạn thẳng hàng liền nhau gộp thành 1 đoạn
+// - chọn một phần đường bao: tự kéo theo các nét cùng layer chạm đầu (không rẽ nhánh) cho liền cả đường
 const JOIN_TOL = 0.5;
+const joinTol = () => Math.max(JOIN_TOL, Math.min(20, dist(toW([0, 0]), toW([5, 0]))));
 const joinVerts = (e) => {
   if (e.t === 'arc') { const p = add(e.c, mul(dir(e.a0), e.r)), q = add(e.c, mul(dir(e.a1), e.r)), sw = G.normAng(e.a1 - e.a0) || 2 * Math.PI; return [[p[0], p[1], Math.tan(sw / 4), 0], [q[0], q[1], 0, 0]]; }
   return plVerts(e);
 };
-const canJoinEnt = (e) => !e.lk && !e.hatch && !e.fill && (e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl));
-function joinPlan(es) {
-  const left = es.filter(canJoinEnt).map((e) => ({ e, v: joinVerts(e) })).filter((x) => x.v && x.v.length > 1);
+const canJoinEnt = (e) => !e.lk && !e.hatch && !e.fill && !e.gr && (e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl));
+// gắn w vào đuôi chuỗi v: chạm đầu (hở < tol) hoặc chồng đoạn thẳng hàng. null: không gắn được
+function joinTail(v, w, tol) {
+  const n = v.length, T = v[n - 1], s0 = w[0];
+  if (dist(T, s0) < tol) return catV(v, w);
+  if (w.length < 2 || (v[n - 2][2] || 0) || (s0[2] || 0)) return null; // chỉ xét chồng khi cả 2 đoạn đều thẳng
+  const P = v[n - 2], L = dist(P, T); if (L < 1e-9) return null;
+  const u = mul(sub(T, P), 1 / L), off = (q) => Math.abs((q[0] - P[0]) * u[1] - (q[1] - P[1]) * u[0]), at = (q) => (q[0] - P[0]) * u[0] + (q[1] - P[1]) * u[1];
+  const s1 = w[1]; if (off(s0) > tol || off(s1) > tol) return null;
+  const t0 = at(s0), t1 = at(s1); if (t1 <= t0 || t0 > L + tol) return null; // ngược chiều hoặc không chạm
+  if (t0 < -tol) return n === 2 && t1 >= L - tol ? w.map((p) => [...p]) : null; // v nằm trọn trong đoạn đầu của w
+  if (t1 < L - tol) return w.length === 2 ? v : null; // w nằm trọn trong đoạn cuối của v (nét trùng)
+  return [...v.slice(0, -1).map((p, i) => i === n - 2 ? [p[0], p[1], 0, p[3] || 0] : p), ...w.slice(1)];
+}
+// gộp các đoạn thẳng hàng liền nhau, bỏ đỉnh trùng
+function joinClean(v, cl) {
+  let a = v.map((p) => [...p]);
+  for (let again = true; again && a.length > 2;) {
+    again = false; const n = a.length;
+    for (let i = cl ? 0 : 1; i < (cl ? n : n - 1); i++) {
+      const A = a[(i - 1 + n) % n], B = a[i], C = a[(i + 1) % n];
+      if (dist(A, B) < 1e-6 && !(A[2] || 0)) { a.splice((i - 1 + n) % n, 1); again = true; break; }
+      if ((A[2] || 0) || (B[2] || 0)) continue;
+      const ab = sub(B, A), bc = sub(C, B), la = len(ab), lb = len(bc); if (la < 1e-9 || lb < 1e-9) { if (lb < 1e-9 && !(B[2] || 0)) { a.splice(i, 1); again = true; break; } continue; }
+      const cr = (ab[0] * bc[1] - ab[1] * bc[0]) / (la * lb), dt = ab[0] * bc[0] + ab[1] * bc[1];
+      if (Math.abs(cr) < 1e-4 && dt > 0) { a.splice(i, 1); again = true; break; }
+    }
+  }
+  return a;
+}
+function joinPlan(es, opt = {}) {
+  const tol = opt.tol || joinTol();
+  const pick = es.filter(canJoinEnt).map((e) => ({ e, v: joinVerts(e) })).filter((x) => x.v && x.v.length > 1);
+  const used = new Set(pick.map((x) => x.e));
+  let pool = null; // nét chưa chọn nằm sát: lấy khi cần, cùng layer, đang hiện, không khoá
+  const nb = () => {
+    if (pool) return pool; const Ls = new Set(pick.map((x) => x.e.L));
+    pool = doc.ents.filter((o) => !sel.has(o.id) && !used.has(o) && Ls.has(o.L) && visible(o) && canJoinEnt(o)).map((e) => ({ e, v: joinVerts(e) })).filter((x) => x.v && x.v.length > 1);
+    return pool;
+  };
+  const tryAll = (v, list, one) => { // gắn vào đuôi; one: chỉ nhận khi đúng 1 nét chạm (đường rẽ nhánh thì dừng)
+    let hit = null, cnt = 0; const n = v.length, P = v[n - 2], T = v[n - 1], d = sub(T, P), dd = d[0] * d[0] + d[1] * d[1] || 1;
+    const near = (q) => { const t = Math.max(0, Math.min(1, ((q[0] - P[0]) * d[0] + (q[1] - P[1]) * d[1]) / dd)); return dist(q, [P[0] + d[0] * t, P[1] + d[1] * t]) < tol; };
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i].v; if (!near(w[0]) && !near(w[w.length - 1])) continue; const nv = joinTail(v, w, tol) || joinTail(v, revV(w), tol);
+      if (!nv) continue; cnt++; if (!hit) hit = { i, nv }; if (!one) break; if (cnt > 1) return null;
+    }
+    return hit;
+  };
   const chains = [];
+  const left = pick.slice();
   while (left.length) {
-    const first = left.shift(); let v = first.v.map((p) => [...p]); const parts = [first.e];
+    const first = left.shift(); let v = first.v.map((p) => [...p]); const parts = [first.e]; let ext = 0;
     for (let grew = true; grew;) {
-      grew = false; const S = v[0], T = v[v.length - 1]; if (v.length > 2 && dist(S, T) < JOIN_TOL) break;
-      for (let i = 0; i < left.length; i++) {
-        const w = left[i].v, s0 = w[0], t0 = w[w.length - 1]; let nv = null;
-        if (dist(T, s0) < JOIN_TOL) nv = catV(v, w); else if (dist(T, t0) < JOIN_TOL) nv = catV(v, revV(w));
-        else if (dist(S, t0) < JOIN_TOL) nv = catV(w, v); else if (dist(S, s0) < JOIN_TOL) nv = catV(revV(w), v);
-        if (!nv) continue;
-        v = nv.map((p) => [...p]); parts.push(left[i].e); left.splice(i, 1); grew = true; break;
+      grew = false; if (v.length > 2 && dist(v[0], v[v.length - 1]) < tol) break;
+      for (let side = 0; side < 2 && !grew; side++) {
+        const vv = side ? revV(v) : v;
+        let h = tryAll(vv, left, false), src = left;
+        if (!h && opt.nb !== false) { src = nb(); h = tryAll(vv, src, true); }
+        if (!h) continue;
+        v = side ? revV(h.nv) : h.nv; v = v.map((p) => [...p]); parts.push(src[h.i].e); if (src !== left) ext++; used.add(src[h.i].e); src.splice(h.i, 1); grew = true;
       }
     }
-    chains.push({ v, parts });
+    let cl = v.length > 2 && dist(v[0], v[v.length - 1]) < tol; if (cl) v.pop();
+    const cv = joinClean(v, cl); if (cl && cv.length < 3) cl = false;
+    chains.push({ v: cv, cl, parts, ext });
   }
   return chains;
 }
-function canJoin(es) { return joinPlan(es).some((c) => c.parts.length > 1); }
+let joinMemo = null;
+function canJoin(es) {
+  const k = selKey() + '|' + doc.ents.length + '|' + Math.round(Math.log2(joinTol()));
+  if (joinMemo && joinMemo.k === k && joinMemo.es.length === es.length && joinMemo.es.every((e, i) => e === es[i])) return joinMemo.r;
+  const r = es.some(canJoinEnt) && joinPlan(es).some((c) => c.parts.length > 1);
+  joinMemo = { k, es, r }; return r;
+}
 function doJoin() {
   const es = selEnts(), plan = joinPlan(es).filter((c) => c.parts.length > 1);
   if (!plan.length) { toast(es.some(canJoinEnt) ? 'Các nét chưa chạm đầu mút vào nhau nên chưa nối được' : 'Chỉ nối được line, arc, polyline hở'); return; }
-  snapshot(); const nids = []; let nParts = 0, nClosed = 0;
-  for (const { v, parts } of plan) {
-    const e0 = parts[0], n = { t: 'pl', ...styleOf(e0), v, cl: false };
+  snapshot(); const nids = []; let nParts = 0, nClosed = 0, nExt = 0;
+  for (const { v, cl, parts, ext } of plan) {
+    const e0 = parts[0], n = { t: 'pl', ...styleOf(e0), v, cl: !!cl };
     if (e0.gid) n.gid = e0.gid;
-    if (v.length > 2 && dist(v[0], v[v.length - 1]) < JOIN_TOL) { v.pop(); n.cl = true; nClosed++; if (n.L === 'TUONG' && wallFillOf(v)) n.hatch = 'ANSI31'; }
+    if (cl) { nClosed++; if (n.L === 'TUONG' && wallFillOf(v)) n.hatch = 'ANSI31'; }
     const drop = new Set(parts.slice(1)); doc.ents = doc.ents.filter((x) => !drop.has(x));
-    replaceEnt(e0, n); nids.push(n.id); nParts += parts.length;
+    replaceEnt(e0, n); nids.push(n.id); nParts += parts.length; nExt += ext;
   }
   const keep = es.filter((e) => !plan.some((c) => c.parts.includes(e)) && byId(e.id)).map((e) => e.id);
-  sel = new Set([...nids, ...keep]); afterChange(); refreshPrompt();
-  toast(`Đã nối ${nParts} nét thành ${plan.length} polyline` + (nClosed ? ` (${nClosed} hình kín)` : ''));
+  sel = new Set([...nids, ...keep]); joinMemo = null; afterChange(); refreshPrompt();
+  toast(`Đã nối ${nParts} nét thành ${plan.length} polyline` + (nClosed ? ` (${nClosed} hình kín)` : '') + (nExt ? `, kéo theo ${nExt} nét chạm đầu` : ''));
 }
 // ---------- đặt block thư viện ----------
 // tìm đoạn tường (layer TUONG, hình kín) dưới điểm p: 2 cạnh song song đối diện, khoảng cách = độ dày tường
@@ -5433,7 +5492,8 @@ function posRing() {
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
   { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
-    const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk; // gộp: ngay trên hình, đối diện nút xoay
+    const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk;
+    const jOk = !ringDrag && !uOk && canJoin(es); el.querySelector('[data-r="join"]').hidden = !jOk; // gộp: ngay trên hình; nối (Join): nét rời chạm đầu, khác Gộp (hình kín)
     // nhóm / bỏ nhóm: nút tròn ngay trên hình
     const gb = el.querySelector('[data-r="grp"]'), gids = new Set(es.map((e) => e.gid || 0)), inGrp = es.some((e) => e.gid), oneGrp = gids.size === 1 && inGrp;
     const gOk = !ringDrag && (es.length >= 2 || inGrp); gb.hidden = !gOk;
@@ -5442,7 +5502,7 @@ function posRing() {
       if (gb.dataset.ic !== gb.dataset.mode) { gb.querySelector('svg').innerHTML = ic; gb.dataset.ic = gb.dataset.mode; } }
     const sp2 = lastPT === 'touch' ? 24 : 21;
     const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !allDim && !allWall; cpb.hidden = !cOk;
-    const top = [uOk && 'union', gOk && 'grp', cOk && 'cp2'].filter(Boolean); // hàng nút ngay trên hình
+    const top = [jOk && 'join', uOk && 'union', gOk && 'grp', cOk && 'cp2'].filter(Boolean); // hàng nút ngay trên hình
     top.forEach((k, i) => put(k, cxm + (i - (top.length - 1) / 2) * 2 * sp2, a[1] - m)); }
   const cutOk = allDim && es.some((e) => !e.k); el.querySelector('[data-r="cut"]').hidden = !cutOk; if (cutOk) put('cut', a[0] - m, cym);
   const offB = el.querySelector('[data-r="off"]'), offOk = es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
@@ -5539,6 +5599,7 @@ function ringAct(k) {
   if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
   if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
+  if (k === 'join') { doJoin(); return; }
   const es = selEnts().filter((e) => !e.lk); if (!es.length) return;
   if (k === 'del') { snapshot(); for (const e of es) healWall(e); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
   if (k === 'copy') { dupSel(); return; }
@@ -6502,7 +6563,7 @@ function updCtx() {
     $('ctx').querySelector('[data-cmd="offset"]').hidden = es.length !== 1; // nhiều vật: bỏ offset
     $('ctx').querySelector('[data-cmd="explode"]').hidden = lk || !es.some(canExplode);
     $('ctx').querySelector('[data-cmd="array"]').hidden = lk;
-    $('ctx').querySelector('[data-cmd="join"]').hidden = lk || es.length < 2 || !canJoin(es);
+    $('ctx').querySelector('[data-cmd="join"]').hidden = lk || !canJoin(es);
     const gids = new Set(es.map((e) => e.gid || 0)); const oneGrp = gids.size === 1 && !gids.has(0);
     $('ctx').querySelector('[data-cmd="grp"]').hidden = true; $('ctx').querySelector('[data-cmd="ungrp"]').hidden = true; void oneGrp; // nhóm nằm trên vòng nút quanh hình
     $('ctx').querySelector('[data-cmd="mkblk"]').hidden = !!BE || lk || !es.length || (es.length === 1 && es[0].t === 'blk');
