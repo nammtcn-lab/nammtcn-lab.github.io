@@ -117,6 +117,9 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
     - Cửa nhỏ hơn hay bằng ô: cửa giãn vừa khít ô, đặt giữa ô (nhãn "Vừa ô 730"). Không khoét gì thêm.
     - Cửa to hơn ô (cửa thư viện 1000, ô phá có 730): cửa giữ nguyên cỡ, một đầu áp vào mặt đầu tường gần con trỏ hơn, tự khoét thêm phần tường bên kia cho vừa (nhãn "Giữ 1000, khoét thêm 270").
     - Ô thắng tường đặc: con trỏ trong ô (lấn ra mép ô chừng 36px) là lấy ô. Move, kéo cửa vào ô cũng vậy (`doorsIntoWall()` dùng chung `fitWall()`).
+    - **Ô sát chữ T / góc** (vẽ thử mặt bằng 13/12/2026): một bên ô là mặt đầu tường (50–400), bên kia được là mặt bên dài của tường khác (VD đầu vách 100 đâm vào tường dọc), miễn mặt dài che hết bề dày mặt đầu tường. Hai mặt dài đối nhau (bề ngang phòng, lô gia) không phải ô.
+    - **Ô phải trống cả dải**: thử nhiều điểm dọc ô (mỗi 100mm, 3 hàng theo bề dày), có tường nào chồng lên là bỏ ô. Trước chỉ thử tâm ô nên ghép nhầm 2 đầu tường cách 4390 qua 2 vách dọc.
+    - Nhiều ô: ô có con trỏ nằm trong (theo bề dày và bề rộng) thắng, rồi tới ô hẹp hơn.
   - **Cửa luôn chặt tường** (Nam báo 13/12/2026 cửa sổ nhân bản ra nằm đè tường mà hatch vẫn chạy qua): sau mọi thay đổi (copy, dán, mảng, copy tăng số, co kéo, move), cửa, cửa sổ nào nằm đè lòng tường thật (layer tường, vách TC, hatch ANSI31; không lấy hatch sàn, đá ngạch) mà tường chưa khoét thì tự bắt vào tường, khoét, giữ đúng chỗ. Code ở `doorFollow()` chạy trong `afterChange()`.
   - Code: `gapAt()` (tìm ô, trả giống `wallAt()` thêm `gap`, `gw`, `eA`, `eB`), `fitWall()` (ô thắng tường, trả `gap: { fit, gw, ext }`), `gapMsg()`.
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).

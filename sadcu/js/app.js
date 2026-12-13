@@ -2792,31 +2792,43 @@ function gapAt(p) {
   for (const e of doc.ents) { const b = info(e).bb; if (p[0] < b[0] - R0 || p[0] > b[2] + R0 || p[1] < b[1] - R0 || p[1] > b[3] + R0) continue; if ((e.t === 'pl' || e.t === 'rect') && cutWallOk(e)) walls.push(e); }
   if (walls.length < 1) return null;
   const ring = (e) => { let r = rings.get(e); if (!r) { r = ringOfE(e); rings.set(e, r); } return r; };
-  const caps = [];
+  // mặt tường: cap = mặt đầu tường (cạnh dài 50–400 là bề dày); mặt dài = mặt bên của tường khác, ô sát chỗ chữ T / góc (Nam 13/12/2026: vẽ thử SADCU, ô cửa P. ngủ, lan can lô gia không nhận)
+  const faces = [];
   for (const e of walls) {
     const R = ring(e); if (R.length < 3) continue;
     for (const g of info(e).segs) {
-      if (g.k !== 'L' || g.tw) continue; const L = dist(g.a, g.b); if (L < 50 || L > 400) continue;
+      if (g.k !== 'L' || g.tw) continue; const L = dist(g.a, g.b); if (L < 50) continue;
       const v = mul(sub(g.b, g.a), 1 / L), nr = [-v[1], v[0]], m = mid(g.a, g.b), k = Math.min(5, L / 10);
       const iP = G.pointInPoly(add(m, mul(nr, k)), R), iM = G.pointInPoly(add(m, mul(nr, -k)), R); if (iP === iM) continue;
-      caps.push({ e, a: g.a, v, L, o: iP ? mul(nr, -1) : nr }); // o: hướng từ đầu tường ra phía ô
+      faces.push({ e, a: g.a, v, L, cap: L <= 400, o: iP ? mul(nr, -1) : nr }); // o: hướng từ mặt tường ra phía ô
     }
   }
+  // dải ô có tường nào chồng lên không (thử nhiều điểm dọc ô, không chỉ tâm: ô 1030–5420 có 2 vách dọc cắt ngang vẫn bị nhận — Nam 13/12/2026)
+  const blocked = (a, u, n, gw, lo, hi) => {
+    const N = Math.max(4, Math.ceil(gw / 100)), ys = [lo + (hi - lo) * 0.25, (lo + hi) / 2, lo + (hi - lo) * 0.75];
+    for (let i = 1; i < N; i++) for (const y of ys) { const q = add(add(a, mul(u, gw * i / N)), mul(n, y)); if (walls.some((w) => { const b = info(w).bb; return q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3] && G.pointInPoly(q, ring(w)); })) return true; }
+    return false;
+  };
   let best = null;
-  for (const c1 of caps) {
+  for (const c1 of faces) {
+    if (!c1.cap) continue; // ít nhất 1 bên là mặt đầu tường; bề dày ô lấy theo mặt đầu tường này
     const u = c1.o, gx = dot(sub(p, c1.a), u); if (gx < -tol) continue;
     const n = c1.v, s = (P) => dot(sub(P, c1.a), n), y = s(p);
-    for (const c2 of caps) {
+    for (const c2 of faces) {
       if (c2 === c1 || dot(c2.o, u) > -0.9998) continue; // quay mặt vào nhau
       const gw = dot(sub(c2.a, c1.a), u); if (gw < 150 || gw > 6000 || gx > gw + tol) continue;
       const b0 = s(c2.a), b1 = s(add(c2.a, mul(c2.v, c2.L))), lo = Math.max(0, Math.min(b0, b1)), hi = Math.min(c1.L, Math.max(b0, b1));
-      if (hi - lo < 50 || hi - lo < 0.8 * Math.max(c1.L, c2.L) || y < lo - tol || y > hi + tol) continue;
-      const cm = add(add(c1.a, mul(u, gw / 2)), mul(n, (lo + hi) / 2));
-      if (walls.some((w) => G.pointInPoly(cm, ring(w)))) continue;
+      if (hi - lo < 50 || y < lo - tol || y > hi + tol) continue;
+      if (c2.cap ? hi - lo < 0.8 * Math.max(c1.L, c2.L) : hi - lo < 0.8 * c1.L) continue; // mặt dài: phải che hết bề dày mặt đầu tường
+      const a0 = add(c1.a, mul(n, lo)), cm = add(a0, add(mul(u, gw / 2), mul(n, (hi - lo) / 2)));
       if (doc.ents.some((d) => { const H = doorHole(d); return H && G.pointInPoly(cm, H.v); })) continue; // ô đã có cửa
-      if (!best || gw < best.gw - 1e-6) best = { gap: true, gw, a: add(c1.a, mul(n, lo)), u, n, th: hi - lo, tp: gx, x: y - lo, lo: 0, hi: gw, eA: c1.e, eB: c2.e };
+      if (blocked(a0, u, n, gw, 0, hi - lo)) continue;
+      // ưu tiên ô có con trỏ nằm trong (theo bề dày và theo bề rộng), rồi ô hẹp hơn
+      const out = Math.max(0, lo - y, y - hi) + Math.max(0, -gx, gx - gw), sc = out * 10 + gw;
+      if (!best || sc < best.sc - 1e-6) best = { sc, gap: true, gw, a: a0, u, n, th: hi - lo, tp: gx, x: y - lo, lo: 0, hi: gw, eA: c1.e, eB: c2.e };
     }
   }
+  if (best) delete best.sc;
   return best;
 }
 // cửa / cửa sổ đặt vào tường: tự bắt vào tường, dày bằng tường
