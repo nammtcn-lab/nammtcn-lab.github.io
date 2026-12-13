@@ -703,3 +703,16 @@ Nhận xét chung: ae nhanh không phải nhờ vẽ nét nhanh, mà nhờ **kh�
 - Nét in theo bề dày mm giấy (`V.lwmm`), chữ, dim giữ cỡ thật trong bản vẽ.
 - Lưu DXF: lấy hình nằm trong hoặc chạm khung (như kéo chọn phải sang trái); đang chọn mà bấm Lưu DXF thì mặc định là Đang chọn; theo khung bản vẽ thì mỗi khung một file.
 - Tuỳ chọn nhớ ở `sadcu-xuat`. Code ở `xOpen()`, `xUi()`, `xRegions()`, `xLayout()`, `xRender()`, `xFrames()`, `xPdf()`, `xwinTool()` trong `app.js`; `saveDxf(list, name)` lưu một phần bản vẽ.
+
+## Hiệu năng file nặng (Nam chốt 13/12/2026, đo bằng file DT 763 nghìn nét)
+
+Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp tay (một khung dưới ~100ms) với file vài trăm nghìn nét; hiển thị y như vẽ chậm (so ảnh trước/sau từng điểm ảnh).
+
+- **Không quét cả bản vẽ trong mỗi lần vẽ lại hay mỗi lần rê chuột.** Lấy hình trong khung nhìn bằng `viewIdx(x0, y0, x1, y1)` (chỉ mục lưới `sceneIdx()`), tìm hình gần con trỏ bằng `near()` (cũng đi qua chỉ mục). Kết quả theo đúng thứ tự `doc.ents`.
+- **Thứ gì tính theo cả bản vẽ thì nhớ lại theo số đời bản vẽ `docV()`.** `DOCV` tăng ở `afterChange`, `addEnt`, `replaceEnt`, khi đổi mảng `doc.ents` (hoàn tác, mở file) và khi đo lại chữ (font tải xong). Sửa hình tại chỗ mà không qua mấy chỗ đó thì phải tự `DOCV++`, không thì chỉ mục, vùng che hatch còn số cũ.
+- **Vùng che hatch** (đồ đạc, chữ, ký hiệu che hatch): `hvCands()` quét một lượt cho mọi hatch rồi nhớ theo `docV()`; lúc vẽ `hvMasksOk(h, ok)` chỉ lọc món đang hiện. Không gọi `hvMasks()` trong vòng vẽ (mỗi hatch quét cả bản vẽ: 99 hatch × 763 nghìn nét ≈ 7–10 giây một khung). `hvMasks()` chỉ còn cho lưu DXF (`hvBake`) và bảng kê lát sàn.
+- **Gộp nét:** `drawPlain()` gộp các nét trơn liền nhau cùng màu, bề dày, kiểu nét thành một lần `stroke`. Hình có hatch, chữ, dim, block vẫn vẽ riêng bằng `drawEnt`.
+- **Ảnh nền:** vẽ bản vẽ mất trên ~40ms thì `render()` giữ ảnh nền (`SCN`). Lần sau chỉ đổi phần nổi (`renderTop`: chọn, rê chuột, nét lệnh, nút, bắt điểm) thì dán lại ảnh nền. Đang zoom, kéo thì phóng/dời ảnh cũ, ngừng tay 150ms mới vẽ lại nét thật. Khoá `sceneKey()` gồm đời bản vẽ, layer, cài đặt `SET`, cỡ màn hình, ảnh map tải xong (`SCN_BUMP`). Thêm thứ gì mới làm đổi hình nền mà không nằm trong khoá đó (ảnh tải chậm, cài đặt ngoài `SET`…) thì nhớ `SCN_BUMP++`. Đang ẩn, làm mờ hình (xem trước lệnh sửa) hay sửa block thì vẽ thẳng, không dùng ảnh nền.
+- **Lưu tự động:** chỉ zoom, kéo màn hình thì chỉ lưu khung nhìn; bản vẽ không đổi (`docV()` và layer, block) thì không chép lại cả bản vẽ.
+- Số đo (máy thử headless, cùng file DT 763 nghìn nét): mở file 22,5 → 12,8 giây; thu nhỏ hết mỗi khung 9,5–10 giây → vẽ lại nét thật ~0,3–0,7 giây một lần sau khi ngừng tay, còn rê chuột, đang zoom ~1 khung màn hình; zoom vào ~160 → dưới 30ms.
+- Sửa phần vẽ thì đo lại: mở `DT (2).dwg`, đo khung khi thu nhỏ hết, khi zoom vào, rê chuột; so ảnh canvas trước/sau (`toDataURL`) không được mất nét.
