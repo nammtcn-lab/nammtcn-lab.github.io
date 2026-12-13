@@ -1041,7 +1041,7 @@ function feedPoint(pt) {
 }
 function fromNumber(str) {
   const ref = fromSt.ref, hv = lastSp ? sub(toW(lastSp), ref) : null;
-  const v = parseVec(str, kpDir || hv); if (!v) return false;
+  const v = parseVec(str, kpDir || hv, ref); if (!v) return false;
   fromSt = null; feedPoint(add(ref, v.rel)); return true;
 }
 function refreshPrompt() {
@@ -1071,10 +1071,10 @@ const finishBtn = (f) => ({ t: 'Xong ✓', go: true, f });
 const dragRot = (s) => (e) => s.rk ? G.transform(e, 'rot', { c: s.base, t: s.rk * Q90 }) : e; // hình đang kéo đã bấm ↑ mấy lần
 // gõ số khi đang cầm nút kéo / cầm hình (kiểu dynamic input của AutoCAD): một số là khoảng dời theo hướng đang kéo, "x,y" là dời theo X, Y
 function liveApply(st, quiet) {
-  const str = String(st.nb).trim(); if (!str || str === '-') return false;
+  const str = String(st.nb).trim(); if (!str || str === '-' || str === '+') return false;
   const v = splitNums(str); if (!v.length || v.length > 2 || !v.every(isFinite)) { if (!quiet) toast('Số chưa đúng'); return false; }
   const grip = st.mode === 'grip', base = grip ? st.g.p : [0, 0], m = grip ? (st.mcur || st.cur) : (st.md || st.d), dv = m ? sub(m, base) : [0, 0];
-  let rel = v.length > 1 ? [v[0], v[1]] : len(dv) > 1e-9 ? mul(norm(dv), v[0]) : null;
+  let rel = v.length > 1 ? signedXY(str, grip ? quadOf(base, m) : sgOf(dv)) : len(dv) > 1e-9 ? mul(norm(dv), v[0]) : null;
   if (!rel) { if (!quiet) toast('Rê chuột về hướng cần kéo rồi gõ số'); return false; }
   if (grip) { st.cur = add(base, rel); gripApply(st, false); } else st.d = rel;
   return true;
@@ -1254,7 +1254,7 @@ function selTool() {
     // đang cầm nút kéo (grip) hay cầm hình để dời: gõ số bằng bàn phím thật, Enter (hoặc thả chuột) là dời đúng khoảng theo hướng đang kéo, Esc là bỏ số
     liveKey(k) {
       if (!st || !(st.mode === 'grip' || st.mode === 'drag') || !st.moved) return false;
-      if (/^[0-9.,-]$/.test(k)) { st.nb = (st.nb || '') + k; liveApply(st, 1); redraw(); return true; }
+      if (/^[0-9.,+-]$/.test(k)) { st.nb = (st.nb || '') + k; liveApply(st, 1); redraw(); return true; }
       if (k === 'Tab') { if (st.nb && !hasSep(st.nb)) st.nb += ','; redraw(); return true; } // 2000 Tab 140, Tab không nhảy ra khỏi bản vẽ
       if (k === 'Backspace' && st.nb) { st.nb = st.nb.slice(0, -1); if (!liveApply(st, 1)) liveReset(st); redraw(); return true; }
       if (k === 'Escape' && st.nb) { st.nb = ''; liveReset(st); redraw(); return true; }
@@ -1622,7 +1622,7 @@ function lineTool(kind) {
       down = null; refreshPrompt(); redraw();
     },
     number(str) {
-      const v = parseVec(str, pts.length ? kpDir || (cur && sub(cur, T.base)) : null); if (!v) return false;
+      const v = parseVec(str, pts.length ? kpDir || (cur && sub(cur, T.base)) : null, pts.length ? T.base : null); if (!v) return false;
       if (!pts.length) pts.push(v.abs || [0, 0]); else pts.push(add(T.base, v.rel));
       refreshPrompt(); redraw(); return true;
     },
@@ -1664,12 +1664,18 @@ const SEP_RE = /[,.;\s]/;
 const hasSep = (str) => SEP_RE.test(String(str).trim());
 // 2000, (Tab xong Enter luôn) là một số
 const splitNums = (str) => { const t = String(str).trim().replace(/^@/, '').replace(/\s*[,.;]$/, ''); return t ? t.split(/\s*[,.;]\s*|\s+/).map((x) => x === '' ? NaN : Number(x)) : []; };
-// "600" → dài 600 theo hướng; "600,200" hay "600.200" → dời x,y; "600<30" → dài + góc
-function parseVec(str, dirv) {
+// LUẬT DẤU khi gõ x,y tương đối (Nam chốt 13/12/2026): số KHÔNG dấu thì phía theo con trỏ đang đứng so với điểm đầu, xét riêng từng trục
+// (chuột bên trái thì x đi trái, chuột bên dưới thì y đi xuống); gõ dấu - là luôn trái / xuống, dấu + là luôn phải / lên, bất kể con trỏ.
+// sg = [sx, sy] là phía theo con trỏ (1 hoặc -1). Toạ độ tuyệt đối (điểm đầu tiên) thì không áp, gõ sao lấy vậy
+const signedXY = (str, sg) => { const t = String(str).trim().replace(/^@/, '').replace(/\s*[,.;]$/, ''); if (!t) return []; return t.split(/\s*[,.;]\s*|\s+/).map((tk, i) => { const v = tk === '' ? NaN : Number(tk); return !isFinite(v) || /^[+-]/.test(tk) ? v : Math.abs(v) * ((sg && sg[i]) || 1); }); };
+const sgOf = (dv) => dv ? [Math.sign(dv[0]) || 1, Math.sign(dv[1]) || 1] : [1, 1];
+// "600" → dài 600 theo hướng; "600,200" hay "600.200" → dời x,y theo luật dấu trên; "600<30" → dài + góc
+// base: điểm đầu (để lấy phía con trỏ theo chuột thô như quadOf); không có thì lấy phía theo dirv
+function parseVec(str, dirv, base) {
   str = String(str).trim();
   if (!str) return null;
   if (str.includes('<')) { str = str.replace(/\s+/g, ''); const [l, a] = str.split('<').map(Number); if (!isFinite(l) || !isFinite(a)) return null; const v = mul(dir(a * Math.PI / 180), l); return { rel: v, abs: v }; }
-  if (hasSep(str)) { const q = splitNums(str); if (q.length !== 2 || !q.every(isFinite)) return null; const [x, y] = q; return { rel: [x, y], abs: [x, y] }; }
+  if (hasSep(str)) { const q = splitNums(str); if (q.length !== 2 || !q.every(isFinite)) return null; const sg = base ? quadOf(base, dirv ? add(base, dirv) : null) : dirv ? sgOf(dirv) : null; return { rel: sg ? signedXY(str, sg) : q, abs: q }; }
   const l = Number(str); if (!isFinite(l)) return null;
   const d = dirv && len(dirv) > 1e-9 ? norm(dirv) : [1, 0];
   return { rel: mul(d, l), abs: null, len: l };
@@ -1719,10 +1725,9 @@ function rectTool(o = {}) {
     },
     number(str) {
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
-      const parts = pair(str); if (!parts.every(isFinite)) return false;
-      const [sx, sy] = quadOf(a, cur);
-      const w = parts[0], h = parts.length > 1 ? parts[1] : (cur ? Math.abs(cur[1] - a[1]) : parts[0]);
-      T.make(a, [a[0] + sx * w, a[1] + sy * h]); return true;
+      const sg = quadOf(a, cur), parts = signedXY(str, sg); if (!parts.length || !parts.every(isFinite)) return false;
+      const w = parts[0], h = parts.length > 1 ? parts[1] : sg[1] * (cur ? Math.abs(cur[1] - a[1]) : Math.abs(parts[0]));
+      T.make(a, [a[0] + w, a[1] + h]); return true;
     },
     undoStep() { if (!a) return false; a = null; refreshPrompt(); return true; },
     cancel() { a = null; refreshPrompt(); },
@@ -1842,12 +1847,12 @@ function arcTool() {
       if (!n) { const v = parseVec(str); if (!v || !v.abs) return false; pts = [v.abs]; refreshPrompt(); redraw(); return true; }
       const hv = kpDir || (cur && sub(cur, base()));
       if (n === 1) { // R (tâm), hay khoảng tới điểm kế
-        const v = parseVec(str, hv); if (!v || (m === 'ce' && v.len != null && !(v.len > 0))) return false;
+        const v = parseVec(str, hv, base()); if (!v || (m === 'ce' && v.len != null && !(v.len > 0))) return false;
         T.add(add(pts[0], v.rel)); return true;
       }
       if (m === 'ce') { const g = Number(str); if (!isFinite(g) || !g) return false; const a = ceArc(null, g); if (!a) return false; T.make(a); return true; }
       if (m === 'se') { const R = Number(str); if (!isFinite(R) || !R) return false; const a = arcSER(pts[0], pts[1], R, cur || add(mid(pts[0], pts[1]), perp(sub(pts[1], pts[0])))); if (!a) { toast(`R phải từ ${fmtNum(dist(pts[0], pts[1]) / 2)} trở lên`); return true; } T.make(a); return true; }
-      const v = parseVec(str, hv); if (!v) return false; T.add(add(pts[1], v.rel)); return true;
+      const v = parseVec(str, hv, base()); if (!v) return false; T.add(add(pts[1], v.rel)); return true;
     },
     undoStep() { if (!pts.length) return false; pts.pop(); acc = 0; prevT = null; refreshPrompt(); return true; },
     cancelPress() { if (down && down.first) pts = []; down = null; refreshPrompt(); redraw(); },
@@ -2551,7 +2556,7 @@ function stretchTool() {
       if (!win) return false;
       let dv0 = kpDir || (base && cur ? sub(cur, base) : null);
       if (!dv0 && lastSp) { const c = [(win[0] + win[2]) / 2, (win[1] + win[3]) / 2], q = sub(toW(lastSp), c); dv0 = Math.abs(q[0]) >= Math.abs(q[1]) ? [Math.sign(q[0]) || 1, 0] : [0, Math.sign(q[1]) || 1]; }
-      const v = parseVec(str, dv0); if (!v) return false;
+      const v = parseVec(str, dv0, base); if (!v) return false;
       return apply(v.rel);
     },
     undoStep() { if (st) st = null; else if (base) { base = null; cur = null; fade.clear(); } else if (win) reset(); else return false; refreshPrompt(); return true; },
@@ -5144,10 +5149,9 @@ function wallRectTool() {
     number(str) {
       if (pick) return false;
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
-      const parts = pair(str); if (!parts.every(isFinite)) return false;
-      const [sx, sy] = quadOf(a, cur);
-      const w = parts[0], h = parts.length > 1 ? parts[1] : WA.t;
-      T.make(a, [a[0] + sx * w, a[1] + sy * h]); return true;
+      const sg = quadOf(a, cur), parts = signedXY(str, sg); if (!parts.length || !parts.every(isFinite)) return false;
+      const w = parts[0], h = parts.length > 1 ? parts[1] : sg[1] * WA.t;
+      T.make(a, [a[0] + w, a[1] + h]); return true;
     },
     endKey() { if (pick && picks.size) { picks.clear(); preview([]); refreshPrompt(); redraw(); return true; } if (!a) return false; a = null; hide.clear(); pv = null; refreshPrompt(); redraw(); return true; },
     undoStep() { if (pick && picks.size) { picks.delete([...picks].pop()); preview([], pickEnts()); refreshPrompt(); return true; } if (!a) return false; a = null; hide.clear(); pv = null; refreshPrompt(); return true; },
@@ -5379,12 +5383,11 @@ function tcTool() {
     number(str) {
       if (TCS.m === 'doi') return false;
       if (TCS.m === 'cn' && a) {
-        const parts = pair(str); if (!parts.every(isFinite)) return false;
-        const [sx, sy] = quadOf(a, cur);
-        if (parts.length < 2) { const d = kpDir || (cur ? sub(cur, a) : [1, 0]); T.rect(a, lockQ(a, Math.abs(d[0]) >= Math.abs(d[1]) ? [a[0] + sx * parts[0], a[1] + sy] : [a[0] + sx, a[1] + sy * parts[0]])); return true; } // gõ một số: dài theo hướng tay, dày theo chip
-        const w = parts[0], h = parts[1]; T.rect(a, [a[0] + sx * w, a[1] + sy * h]); return true;
+        const [sx, sy] = quadOf(a, cur), parts = signedXY(str, [sx, sy]); if (!parts.length || !parts.every(isFinite)) return false;
+        if (parts.length < 2) { const d = kpDir || (cur ? sub(cur, a) : [1, 0]); T.rect(a, lockQ(a, Math.abs(d[0]) >= Math.abs(d[1]) ? [a[0] + parts[0], a[1] + sy] : [a[0] + sx, a[1] + (/^\s*[+-]/.test(str) ? parts[0] : sy * Math.abs(parts[0]))])); return true; } // gõ một số: dài theo hướng tay, dày theo chip
+        T.rect(a, [a[0] + parts[0], a[1] + parts[1]]); return true;
       }
-      if (path.length) { const v = parseVec(str, kpDir || (cur && sub(cur, last()))); if (!v) return false; path.push(v.rel ? add(last(), v.rel) : v.abs); refreshPrompt(); redraw(); return true; }
+      if (path.length) { const v = parseVec(str, kpDir || (cur && sub(cur, last())), last()); if (!v) return false; path.push(v.rel ? add(last(), v.rel) : v.abs); refreshPrompt(); redraw(); return true; }
       const v = Number(String(str).replace(',', '.')); if (!(v >= 20 && v <= 400)) return false; TCS.t = Math.round(v); saveTC(); refreshPrompt(); redraw(); return true;
     },
     endKey() { if (TCS.m === 'doi' && picks.size) { picks.clear(); refreshPrompt(); redraw(); return true; } if (a) { a = null; pv = null; refreshPrompt(); redraw(); return true; } if (!path.length) return false; finishPath(false); return true; },
@@ -6077,7 +6080,7 @@ function xformTool({ kind, inc: inc0 }) {
         else if (byW || um != null) toast(`Đã scale × ${fmtK(k)}: ${fmtNum(sz[0] * k)} × ${fmtNum(sz[1] * k)}`);
         setTool('sel'); return true;
       }
-      const v = parseVec(str, kpDir || (cur ? sub(cur, base) : null)); if (!v) return false;
+      const v = parseVec(str, kpDir || (cur ? sub(cur, base) : null), base); if (!v) return false;
       T.apply(add(base, v.rel)); return true;
     },
     undoStep() {
@@ -8684,7 +8687,7 @@ document.addEventListener('keydown', (ev) => {
   { const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời
   if (k === 'Tab' && tool && tool.num) { ev.preventDefault(); if (kpBuf && !/[,.;]$/.test(kpBuf)) { kpBuf += ','; updKeypad(); } return; } // 2000 Tab 140 như CAD, Tab không nhảy ra khỏi bản vẽ
   if (tool && tool.num && tool.unitKey && kpBuf && /^[mc]$/i.test(k) && /[0-9.mc]$/i.test(kpBuf)) { kpBuf += k.toLowerCase(); updKeypad(); ev.preventDefault(); return; } // Scale: gõ 3600mm như SketchUp
-  if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*') || (tool.plus && k === '+') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
+  if (tool && tool.num && (/^[0-9.,<+-]$/.test(k) || (tool.star && k === '*') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { if (!kpBuf && !ev.repeat && spaceAct()) return; kpKey('ok'); return; } // Enter khi rảnh tay: lặp lệnh vừa dùng như CAD
   if (k === 'Escape') { escKey(); return; }
