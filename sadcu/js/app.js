@@ -1479,13 +1479,15 @@ function parseVec(str, dirv) {
 const pair = (str) => { let t = String(str).trim().replace(/^@/, '').replace(/\s+/g, ','); if (!t.includes(',') && /^-?\d+\.-?\d+$/.test(t)) t = t.replace('.', ','); return t.split(',').map(Number); };
 
 // ---------- rectang ----------
-function rectTool() {
-  let a = null, cur = null, down = null;
+function rectTool(o = {}) {
+  let a = null, cur = null, down = null, nk = 0; const cut = !!o.cut; // cut: khung khoét tường của Trim
   const mk = (p, q) => ({ t: 'rect', o: [Math.min(p[0], q[0]), Math.min(p[1], q[1])], w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]), a: 0, k: 0, r: 0 });
   const T = {
-    btn: 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y',
+    btn: cut ? 'trim' : 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y', endKeys: cut,
     get base() { return a; },
-    prompt: () => [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Cột', f: () => setTool('col') }]],
+    prompt: () => cut
+      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk ? `Đã khoét ${nk} ô. ` : '') + 'Khung khoét: kéo hoặc chạm 2 góc chữ nhật đè lên tường là khoét ô cửa', a ? [] : [{ t: 'Trim', f: () => setTool('trim') }, finishBtn(() => setTool('sel'))]]
+      : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Cột', f: () => setTool('col') }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; },
     move(sp) { snapRes = snapAt(sp, a); cur = snapRes.p; if (snapRes.guides && a) snapRes.guides = snapRes.guides.filter((g) => g.trk); redraw(); },
     up(sp) {
@@ -1497,6 +1499,7 @@ function rectTool() {
     },
     make(p, q) {
       if (Math.abs(q[0] - p[0]) < 1e-6 || Math.abs(q[1] - p[1]) < 1e-6) { a = null; refreshPrompt(); return; }
+      if (cut) { if (boxCut(mk(p, q))) nk++; a = null; cur = null; down = null; refreshPrompt(); redraw(); return; }
       snapshot(); const e = addEnt(mk(p, q), 'rect'); afterChange(); a = null; cur = null; down = null; refreshPrompt();
       sel.clear(); sel.add(e.id); updCtx(); redraw();
     },
@@ -1512,7 +1515,7 @@ function rectTool() {
     draw(c, V) {
       // đặt bút là bắt đầu: đang kéo chéo cũng hiện hình và số ở cạnh dọc trái, cạnh ngang trên
       const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
-      if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const e = mk(p0, cur); drawEnt(c, V, e, { color: C_PRE(), lwpx: 1.3 }); const C = G.rectCorners(e); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
+      if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const e = mk(p0, cur); drawEnt(c, V, e, { color: cut ? "#ef4444" : C_PRE(), lwpx: 1.3 }); const C = G.rectCorners(e); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
     },
   };
   return T;
@@ -1855,6 +1858,19 @@ function wallCutPlan(wp) {
   }
   return null;
 }
+// khung chữ nhật đè lên tường (Trim, chip "Khung"): khoét phần tường nằm trong khung, tường tách thành các khối riêng, tự có nét bịt đầu
+function boxCut(R) {
+  const rb = info(R).bb, ws = doc.ents.filter((w) => colWallOk(w) && bbHit(info(w).bb, rb, 0) && (() => { try { return overlapArea(R, w) > 1; } catch { return false; } })());
+  if (!ws.length) { toast('Khung chưa đè lên tường nào (tường đã hatch). Tường nét rời thì Hatch cho thành tường trước'); return false; }
+  snapshot(); let np = 0;
+  for (const w of ws) {
+    let r; try { r = boolOp('trim', R, w); } catch { r = null; } if (!r) continue;
+    const i = doc.ents.indexOf(w); if (i < 0) continue; doc.ents.splice(i, 1); sel.delete(w.id);
+    const keep = r.add.filter((p) => { try { return Math.abs(ringArea(flatSegs(G.segsOf(p)).map((s) => [s[0], s[1]]))) > 100; } catch { return true; } });
+    keep.sort((x, y) => bbArea(y) - bbArea(x)).forEach((p, k) => { delete p.wt; if (!k) { p.id = w.id; doc.ents.splice(i, 0, p); } else addEnt(p, 'wall'); }); np += keep.length;
+  }
+  afterChange(); toast(`Đã khoét ${ws.length} tường, còn ${np} khối tường`); return true;
+}
 function wallCutDo(pl) {
   let R; try { R = boolOp('trim', pl.fe, pl.w); } catch { R = null; }
   if (!R) return false;
@@ -1924,7 +1940,7 @@ function trimTool(o) {
       const ex = ext !== shift, m = lastPT === 'mouse';
       const t = ex ? (nx ? `Đã kéo ${nx} nét. Chạm chỗ trống là xong` : `Kéo tới: chạm hoặc vuốt qua gần đầu nét, nét kéo dài tới nét gần nhất${m ? ' (giữ Shift là Trim)' : ''}`)
         : (n || nw ? `Đã cắt ${n + nw} đoạn. Chạm chỗ trống là xong` : `Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao, chạm lòng tường giữa 2 nét ô cửa là khoét${m ? ' (giữ Shift là kéo tới)' : ''}`);
-      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, finishBtn(() => setTool('sel'))]];
+      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, { t: 'Khung', f: () => setTool('tbox') }, finishBtn(() => setTool('sel'))]];
     },
     shiftKey(on) { if (shift === on) return; shift = on; refreshPrompt(); if (!st && lastSp && lastPT === 'mouse') hover(lastSp, null); },
     down(sp, ev) { st = { sp, path: [toW(sp)], moved: false, snap: false, ext: isExt(ev), done: new Set(), hit: false }; prev = pext = prevW = null; redraw(); },
@@ -7230,7 +7246,7 @@ function nlRows(sc, O, labs) {
 const nlM = (a) => (a / 1000).toFixed(2).replace('.', ',');
 
 const TOOLS = {
-  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, tbox: () => rectTool({ cut: 1 }), circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
