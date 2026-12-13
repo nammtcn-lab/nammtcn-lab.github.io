@@ -94,9 +94,9 @@ const GEO = {
     return o;
   },
   // lan can lô gia, ban công (mặt bằng): 2 nét song song tay vịn + nét chặn 2 đầu, nằm giữa bề dày ô tường; d = dày tường
-  // (Nam chốt 13/12/2026 theo ảnh mẫu): 2 nét ngoài là bậu gạch bờ ban công, trùng 2 mặt tường (d = dày tường); giữa là lan can rộng 60 (2 nét mảnh),
-  // e.lm: 0 giữa tường, 1 / -1 ăn mép ngoài phía y dương / âm. Không hatch
-  'lan-can': (w, d, e) => { const x0 = -w / 2, x1 = w / 2, h = d / 2, r = Math.min(30, h), m = (e && e.lm) || 0, c = m ? m * (h - r) : 0;
+  // (Nam chốt 13/12/2026 theo ảnh mẫu): 2 nét ngoài là bậu gạch bờ ban công, trùng 2 mặt tường (d = dày tường); giữa là 2 nét lan can mảnh,
+  // 2 nét lan can cùng vị trí, khoảng cách với 2 nét khung nhôm của cửa sổ (±min(40, d/2 − 10), Nam chốt 13/12/2026); e.lm: 0 giữa tường, 1 / -1 ăn mép ngoài phía y dương / âm. Không hatch
+  'lan-can': (w, d, e) => { const x0 = -w / 2, x1 = w / 2, h = d / 2, r = Math.max(5, Math.min(40, h - 10)), m = (e && e.lm) || 0, c = m ? m * (h - r) : 0;
     return [L(x0, -h, x1, -h), L(x0, h, x1, h), M(L(x0, c - r, x1, c - r)), M(L(x0, c + r, x1, c + r))]; },
   'cay': (w) => { const r = w / 2, o = [C(0, 0, r), C(0, 0, r * 0.22)]; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; o.push(L(r * 0.22 * Math.cos(t), r * 0.22 * Math.sin(t), r * 0.92 * Math.cos(t + 0.25), r * 0.92 * Math.sin(t + 0.25))); } return o; },
   // ký hiệu: u = 1mm giấy theo tỷ lệ bản vẽ, th = cỡ chữ (mm thật)
