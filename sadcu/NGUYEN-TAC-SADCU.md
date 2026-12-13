@@ -162,6 +162,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
     - **Tổng:** một dim từ đầu tới cuối dãy. Chỉ có 2 điểm thì bỏ (trùng hàng chi tiết).
   - Chip "Cách 8mm" đổi khoảng cách hàng 6, 8, 10, 12 mm trên giấy (nhân tỷ lệ bản vẽ). Không bật bàn phím số cho khỏi che bản vẽ trên điện thoại.
   - Dim tạo ra là dim thẳng thường, theo cài đặt dim (đầu dim, số dim, chân dim cách vật). Chân dim đặt ở đầu cạnh tường gần hàng dim, tâm tường đặt ở trung điểm mép đầu tường, nên là dim liên kết: dời tường, kéo grip, Stretch thì dim chạy theo, số đổi. Cạnh xiên, cung thì chân dim nằm đúng chỗ cắt (không liên kết).
+  - Thuộc tính `tf` của dim thẳng (Nam 13/12/2026): `tf: 1` đưa số sang phía bên kia nét dim. Dim lòng phòng kéo ra ngoài nhà: hàng dưới đáy số nằm dưới nét, hàng bên phải số nằm ngoài bên phải, để số luôn quay ra ngoài bản vẽ. Chưa có nút bật trên giao diện, bản vẽ ghi thẳng vào dữ liệu.
   - Mỗi lần đặt là một bước hoàn tác. Đặt xong vẫn ở lệnh, vuốt tiếp dãy khác. Ctrl+Z khi chưa đặt là bỏ nét vuốt.
   - **Theo luật dim của EasyPlan** (`QUY-TAC-DIM.md` trong repo Ve-hien-trang, Nam chốt 13/12/2026; số EasyPlan tính ở 1/50 nên quy ra mm trên giấy rồi nhân tỷ lệ):
     - Chip "Cách" là khoảng từ vật tới hàng đầu (10mm = 500 ở 1/50). Hàng sau (trục, tổng) chỉ xa thêm 5,6mm trên giấy (= 280 ở 1/50), chữ dim to hơn 3,5mm thì giãn theo chữ (1,6 lần cao chữ). Hằng `QD_ROW`.
