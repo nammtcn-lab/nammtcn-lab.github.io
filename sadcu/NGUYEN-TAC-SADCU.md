@@ -484,6 +484,20 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Điện thoại: không tự bật bàn phím số cho khỏi che hình, chạm ô Góc mới bật.
   - Chip "Theo nét": chạm một cạnh lệch của hình là xoay về ngang hoặc đứng gần nhất (quanh điểm quay nếu đã có, không thì quanh chỗ chạm trên cạnh). Rồi chạm một nét khác (không thuộc hình) là xoay tiếp cho cạnh đó song song với nét ấy, quay ít nhất. Mỗi lần là một bước hoàn tác, vẫn ở lệnh.
   - Code ở `xformTool()` (`rotK`, `vis()`, `alTap()`, `rotBy()`), cờ `plainSel` của lệnh bỏ nét đứt chọn trong `render()` của `app.js`.
+- **Scale gõ kích thước kiểu SketchUp** (Nam chốt 13/12/2026: vẽ phác rồi Scale, kéo và gõ số có đuôi mm là ra đúng kích thước):
+  - Trong Scale, gõ số có đuôi `mm`, `cm`, `m` (3600mm, 360cm, 3.6m) là kích thước mới, cả vùng chọn phóng đều theo. Kéo (rê) ngang thì số là rộng mới, kéo đứng thì là cao mới; dòng nhắc, nhãn ô số đổi theo. Gõ số trơn vẫn là hệ số (2, 0.5) như SU.
+  - Chưa chạm điểm gốc mà gõ luôn 3600mm thì gốc là góc dưới trái khung bao, rộng ra đúng 3600.
+  - Điện thoại, iPad (bàn phím số không có chữ): bật chip "Gõ mm" (trước là "Gõ rộng mới") thì số gõ là kích thước mm, theo phương kéo như trên.
+  - Đang gõ 3600mm thì hình xem trước nhảy ngay đúng cỡ sẽ ra (nhãn ô số ghi Rộng mới, Cao mới).
+  - Code ở `unitMm()`, `scAx()` trong `xformTool()`; phím m, c vào ô số nhờ cờ `unitKey` của lệnh.
+- **Scale theo tham chiếu** (chip "Tham chiếu" trong lệnh Scale, như SCALE > Reference của AutoCAD; Nam chốt 13/12/2026): dùng nhiều để chỉnh tỷ lệ file PDF đổi sang DXF.
+  - Không thêm nút. Trong Scale bật chip "Tham chiếu" (nhớ lần trước, `sadcu-scref`); bật thì ẩn chip "Gõ rộng mới".
+  - Bước: chạm điểm gốc (điểm đứng yên), chạm 2 điểm của một đoạn biết chiều dài (2 đầu trục, một bức tường…; có bắt điểm, rê chuột thấy nét đứt hồng ghi "Đang dài …"), rồi gõ chiều dài đúng, Enter hoặc chuột phải. Gốc trùng điểm 1 thì chạm lại đúng điểm gốc. Thay vì chạm 2 điểm có thể gõ luôn dài đang có.
+  - Sau khi có đoạn: rê chuột (hay chạm điểm) cũng được, dài mới tính từ điểm gốc tới con trỏ như AutoCAD; nhãn ghi "Dài đúng … · × hệ số". Chip "Chọn lại đoạn" để chạm lại đoạn. Ctrl+Z khi đang dở là bỏ đoạn, rồi bỏ điểm gốc.
+  - Hình hiện rõ trong lúc chạm điểm (không ẩn như Scale thường), chỉ ẩn khi đang xem trước. Điện thoại: lúc chạm điểm không bật bàn phím số, tới bước gõ dài đúng mới bật.
+  - Chữ, leader: cỡ chữ to nhỏ theo (đúng cho file sai tỷ lệ). Dim tự đo nên ghi số mới; dim có số gõ cứng (file DXF, PDF đổi ra) mà số đó bằng số đo cũ hoặc số đo mới thì bỏ số cứng cho dim tự đo (cả Scale thường). Cỡ chữ dim, mẫu hatch theo tỷ lệ bản vẽ nên giữ như cũ. Block, cửa đổi rộng sâu như Scale thường.
+  - Xong báo "Đã scale × 100: đoạn 36 thành 3600" rồi về lệnh chọn, vùng chọn giữ nguyên. Một lần là một bước hoàn tác. Scale cả file: Ctrl+A (hoặc kéo khung) rồi Scale.
+  - Code ở `xformTool({ kind: 'scale' })` (`rf`, `r1`, `refL`, `rfK()`), `scDim()` trong `app.js`.
 - **Mirror** (nút gương có dấu + bên trái hình đang chọn, phím I khi đang chọn), như MIRROR của AutoCAD:
   - Không thêm nút trên thanh công cụ (điện thoại đã chật). Bên trái hình đang chọn có 2 nút: nút gương thường là **lật nhanh** tại cạnh trái như cũ, nút gương có dấu + là **Mirror 2 điểm**.
   - Mirror 2 điểm: chạm điểm 1 rồi điểm 2 của trục, hoặc ấn ở điểm 1 rồi kéo luôn tới điểm 2. Trục xiên bao nhiêu cũng được. Có bắt điểm (đầu mút, trung điểm, tâm…), chip "Giữa 2 điểm"; khoá phương X, Y (F8) thì trục chỉ ngang hoặc dọc, tắt thì hít góc 15°.
