@@ -7691,7 +7691,7 @@ $('linkGo').onclick = () => { const v = $('linkU').value; if (!v.trim()) { $('li
 $('linkU').addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') $('linkGo').click(); if (ev.key === 'Escape') $('linkM').hidden = true; });
 $('linkCopy').onclick = async () => {
   const v = $('linkU').value; if (!v.trim()) { $('linkU').focus(); return; }
-  const src = linkSrc(v); if (src.err && !src.drive) { toast(src.err); return; }
+  const src = linkSrc(v); if (src.err) { toast(src.err); return; }
   const s = linkShare(v);
   try { await navigator.clipboard.writeText(s); toast('Đã chép link sadcu, dán gửi ae qua Zalo, Gmail…'); }
   catch { $('linkU').value = s; $('linkU').select(); toast('Máy không cho chép tự động, ae chép link trong ô nhé'); }
