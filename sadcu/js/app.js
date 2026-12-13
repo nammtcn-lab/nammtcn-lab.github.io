@@ -7510,7 +7510,7 @@ function clKey(ev) {
   if (CMDL.spec && CMDL.t !== CMDL.spec.k) specUndo(); // số, mũi tên…: đóng ô lệnh, phím chạy như cũ (L rồi gõ số là số của Line)
   clClose(); return false;
 }
-$('bLenh').onclick = () => { closePops(); clList(); };
+if ($('bLenh')) $('bLenh').onclick = () => { closePops(); clList(); };
 document.addEventListener('pointerdown', (ev) => {
   if (!CMDL.on || ev.target.closest('#cmdl')) return;
   if (ev.button === 2) { ev.preventDefault(); ev.stopPropagation(); clGo(); return; } // chuột phải = Enter
