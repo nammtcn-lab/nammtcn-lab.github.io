@@ -3300,6 +3300,28 @@ function dimOffsetSnap(d, q) {
   if (!snapped && SET.step > 0) { const st = SET.step; let r = Math.round(off / st) * st; if (r === 0) r = Math.sign(off || 1) * st; off = r; snapped = 'step'; }
   return { q: add(ref, mul(n, off)), off: Math.abs(off), snapped };
 }
+// tuỳ chọn lệnh Dim (nhớ lần trước): edge = chạm khúc giữa cạnh là dim cả cạnh (tắt thì lấy điểm trên mặt cạnh),
+// lp = chế độ Lòng phòng (chạm 1 điểm trong phòng ra dim thông thuỷ), lpd = phương: 'hv' cả 2, 'h' ngang, 'v' đứng
+const DL = Object.assign({ edge: true, lp: false, lpd: 'hv' }, JSON.parse(LS.getItem('sadcu-dim') || '{}'));
+const saveDL = () => LS.setItem('sadcu-dim', JSON.stringify(DL));
+// nét chặn tia đo lòng phòng: cạnh tường (cả tường hatch không viền, vách TC), cột, lỗ cửa; bỏ đường nối ẩn trong tường
+function lpSegs(bb) {
+  const out = [];
+  for (const e of doc.ents) {
+    if (!visible(e) || e.t === 'dim' || e.t === 'text') continue;
+    let segs = null;
+    if (doorBase(e)) { const h = doorHole(e); if (h) segs = G.segsOf(h); }
+    else if (isWallE(e) || isCol(e)) segs = info(e).segs;
+    if (!segs || !bbHit(info(e).bb, bb, 1)) continue;
+    for (const g of segs) if (!g.tw) out.push(g);
+  }
+  return out;
+}
+// từ điểm p bắn tia theo d và -d tới mặt tường gần nhất: trả về [điểm phía -d, điểm phía d] hoặc null
+function lpPair(p, d, segs) {
+  const far = 1e6, hit = (v) => { const F = { k: 'L', a: p, b: add(p, mul(v, far)) }; let best = null, bt = Infinity; for (const g of segs) for (const x of G.intersect(F, g)) { const t = dot(sub(x, p), v); if (t > 0.5 && t < bt) { bt = t; best = x; } } return best; };
+  const a = hit(mul(d, -1)), b = hit(d); return a && b ? [a, b] : null;
+}
 function dimTool() {
   let pressing = false, p1 = null, p2 = null, cur = null, down = null, mode = 'auto', chain = true, last = null;
   const autoAn = (a, b, q) => {
@@ -3327,6 +3349,9 @@ function dimTool() {
     prompt: () => {
       const chips = [['auto', 'Tự động'], ['h', 'Ngang'], ['v', 'Đứng'], ['al', 'Xiên']].map(([k, t]) => ({ t, on: mode === k, f: () => { mode = k; refreshPrompt(); redraw(); } }));
       chips.push({ t: 'Nối tiếp', on: chain, f: () => { chain = !chain; if (!chain) last = null; refreshPrompt(); } });
+      chips.push({ t: 'Lòng phòng', on: DL.lp, f: () => { DL.lp = !DL.lp; saveDL(); p1 = p2 = null; last = null; toast(DL.lp ? 'Lòng phòng: chạm 1 điểm trong phòng là ra dim thông thuỷ giữa 2 mặt tường' : 'Dim thường'); refreshPrompt(); redraw(); } });
+      if (DL.lp) chips.push({ t: { hv: 'Cả 2 phương', h: 'Chỉ ngang', v: 'Chỉ đứng' }[DL.lpd], f: () => { DL.lpd = { hv: 'h', h: 'v', v: 'hv' }[DL.lpd]; saveDL(); refreshPrompt(); redraw(); } });
+      else chips.push({ t: 'Cả cạnh', on: DL.edge, f: () => { DL.edge = !DL.edge; saveDL(); toast(DL.edge ? 'Chạm khúc giữa cạnh là dim cả cạnh' : 'Chạm mặt cạnh là lấy điểm (đo từ mặt tường này sang mặt tường kia)'); refreshPrompt(); } });
       chips.push(...dimKindChips('lin'));
       chips.push({ t: 'Dãy', f: () => setTool('dimq') });
       chips.push({ t: 'Đo, m²', f: () => setTool('measure') });
@@ -3339,21 +3364,23 @@ function dimTool() {
       chips.push({ t: 'Đếm block', f: () => setTool('tkb') });
       chips.push({ t: 'Kê lát sàn', f: () => setTool('lsb') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
-      const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
+      const t = DL.lp ? 'Lòng phòng: chạm một điểm trong phòng, đường dim đi qua chỗ chạm' : last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? (DL.edge ? 'Chạm điểm đầu (hoặc gõ x,y), hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : 'Chạm điểm đầu (hoặc gõ x,y), chạm mặt cạnh là lấy điểm') : !p2 ? 'Chạm điểm thứ hai, hoặc gõ dài, @dx,dy' : 'Kéo ra chỗ đặt đường dim, hoặc gõ khoảng cách tới vật';
       return [t, chips];
     },
     down(sp) {
       let s0 = snapAt(sp, T.base), seg = null;
-      if (!p1 && !realSnap(s0)) { const h = edgeOrEnd(sp); if (h && h.end) s0 = { p: h.end, k: 'end' }; else if (h && !last) seg = h.seg; }
+      if (!p1 && !realSnap(s0) && !DL.lp) { const h = edgeOrEnd(sp); if (h && h.end) s0 = { p: h.end, k: 'end' }; else if (h && !last && DL.edge) seg = h.seg; }
       down = { sp, s: s0, seg }; pressing = true;
     },
-    move(sp) {
+    move(sp, ev) {
+      if (DL.lp) { cur = ev && ev.pointerType === 'touch' ? null : toW(sp); snapRes = null; redraw(); return; } // lòng phòng: rê chuột là thấy dim xem trước
       if (p1 && p2) { cur = toW(sp); snapRes = null; } else { snapRes = snapAt(sp, T.base); cur = snapRes.p; }
       redraw();
     },
     up(sp) {
       pressing = false;
       const dragged = down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12;
+      if (DL.lp) { T.room(toW(sp)); return; }
       if (last && !p1) { // nối tiếp: chỉ khi chạm vào điểm bắt được, chạm chỗ trống là ngắt
         let s0 = snapAt(sp);
         if (!realSnap(s0)) { const h = edgeOrEnd(sp); if (h && h.end) s0 = { p: h.end, k: 'end' }; }
@@ -3365,7 +3392,8 @@ function dimTool() {
       if (!p1) {
         let s = snapAt(sp);
         if (!realSnap(s)) { const h = edgeOrEnd(sp); if (h && h.end) s = { p: h.end, k: 'end' }; }
-        if (!dragged && (!s.k || s.k === 'nea' || s.k === 'trk')) { // chạm vào khúc giữa cạnh → dim cả cạnh
+        if (!dragged && (!s.k || s.k === 'nea' || s.k === 'trk')) { // chạm vào khúc giữa cạnh → dim cả cạnh (tắt chip Cả cạnh thì lấy điểm trên mặt cạnh)
+          if (!DL.edge && s.k === 'nea') { p1 = s.p; refreshPrompt(); redraw(); return; }
           const h = edgeOrEnd(sp); if (h && h.seg) { p1 = h.seg[0]; p2 = h.seg[1]; refreshPrompt(); redraw(); return; }
           if (!realSnap(s)) { setTool('sel'); return; } // chạm chỗ trống (không bắt điểm, không trúng cạnh): thoát về chọn
         }
@@ -3379,11 +3407,28 @@ function dimTool() {
       const { d } = mkDim(toW(sp));
       T.place(d);
     },
+    // Lòng phòng (góp ý issue 149, 13/12/2026): từ chỗ chạm bắn tia ngang, đứng tới 2 mặt tường gần nhất, ra dim thông thuỷ; đường dim đi qua chỗ chạm
+    room(p) {
+      const R = 1e5, segs = lpSegs([p[0] - R, p[1] - R, p[0] + R, p[1] + R]), ds = [];
+      for (const [k, d, an] of [['h', [1, 0], 0], ['v', [0, 1], Math.PI / 2]]) {
+        if (!DL.lpd.includes(k)) continue; const pr = lpPair(p, d, segs); if (!pr) continue;
+        ds.push({ t: 'dim', p1: pr[0], p2: pr[1], q: [p[0], p[1]], an, sc: SET.sc });
+      }
+      if (!ds.length) { toast('Chạm vào trong lòng phòng, giữa các mặt tường'); return; }
+      snapshot(); for (const d of ds) addEnt(d, 'dim'); afterChange();
+      toast(`Lòng phòng: ${ds.map((d) => fmtNum(Math.abs(dot(sub(d.p2, d.p1), dir(d.an))))).join(' × ')}`); refreshPrompt(); redraw();
+    },
     place(d) {
       snapshot(); addEnt(d, 'dim'); afterChange();
       last = chain ? d : null; p1 = p2 = null; cur = null; refreshPrompt(); redraw();
     },
     number(str) {
+      if (!p1 && !DL.lp) { // gõ toạ độ điểm đầu x,y (Nam báo issue 149: gõ 2015,8300 không ăn); đang nối tiếp thì là điểm tiếp
+        const w = parseVec(str); if (!w || !w.abs || !hasSep(String(str).replace(/^@/, ''))) return false;
+        if (last) { const d = { t: 'dim', p1: last.p2, p2: w.abs, q: last.q, an: last.an, sc: SET.sc }; if (Math.abs(dot(sub(w.abs, last.p2), dir(last.an))) < 1e-6) { last = null; p1 = w.abs; } else { snapshot(); addEnt(d, 'dim'); afterChange(); last = d; } refreshPrompt(); redraw(); return true; }
+        p1 = w.abs; refreshPrompt(); redraw(); return true;
+      }
+      if (p1 && !p2 && hasSep(String(str).replace(/^@/, ''))) { const w = parseVec(String(str).replace(/^@/, '')); if (!w || !w.abs) return false; p2 = add(p1, w.abs); if (dist(p1, p2) < 1e-6) p2 = null; refreshPrompt(); redraw(); return true; } // điểm thứ hai: @dx,dy (hoặc dx,dy) tính từ điểm đầu
       const v = Number(str); if (!isFinite(v)) return false;
       if (p1 && p2 && cur) { const an = autoAn(p1, p2, cur); const u = dir(an), n = perp(u); const sgn = Math.sign(dot(sub(cur, p1), n)) || 1; const ref = sgn * dot(sub(p1, p2), n) > 0 ? p1 : p2; T.place({ t: 'dim', p1, p2, q: add(ref, mul(n, sgn * v)), an, sc: SET.sc }); return true; }
       if (p1 && !p2 && cur) { p2 = add(p1, mul(norm(sub(cur, p1)), v)); refreshPrompt(); redraw(); return true; }
@@ -3392,6 +3437,7 @@ function dimTool() {
     undoStep() { if (p2) { p2 = null; } else if (p1) p1 = null; else if (last) last = null; else return false; refreshPrompt(); return true; },
     cancel() { if (p1 || p2) { p1 = p2 = null; } else last = null; refreshPrompt(); },
     draw(c, V) {
+      if (DL.lp) { if (cur) { const R = 1e5, segs = lpSegs([cur[0] - R, cur[1] - R, cur[0] + R, cur[1] + R]); for (const [k, d, an] of [['h', [1, 0], 0], ['v', [0, 1], Math.PI / 2]]) { if (!DL.lpd.includes(k)) continue; const pr = lpPair(cur, d, segs); if (pr) drawEnt(c, V, { t: 'dim', p1: pr[0], p2: pr[1], q: cur, an, sc: SET.sc }, { color: C_PRE() }); } } return; }
       if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { dimGuide(c, d); const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); } }
       else if (p1 && cur && !p2) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(p1), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, p1, cur, 1); }
       else if (!p1 && pressing && down && down.seg && cur && !realSnap(snapRes) && dist(toS(cur), down.sp) > 12) { p1 = down.seg[0]; p2 = down.seg[1]; const { d } = mkDim(cur); p1 = p2 = null; cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); } // nhấn cạnh kéo ra: thấy dim cả cạnh

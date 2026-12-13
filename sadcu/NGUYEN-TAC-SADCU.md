@@ -150,6 +150,9 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Chạm hai điểm để đo.
   - Hoặc chạm hay kéo từ một cạnh ra thì đo hết cạnh đó.
   - Đo nối tiếp được. Chạm chỗ trống là kết thúc.
+  - Gõ số (góp ý issue 149, 13/12/2026): chưa có điểm đầu thì gõ toạ độ `x,y` (vd `2015,8300`) là điểm đầu (đang nối tiếp thì là điểm tiếp); có điểm đầu thì gõ một số là dài theo hướng con trỏ, gõ `@dx,dy` (hoặc `dx,dy`) là điểm thứ hai tính từ điểm đầu; có đủ 2 điểm thì gõ số là khoảng cách đường dim tới vật.
+  - Chip "Cả cạnh" (bật sẵn, nhớ lần trước, `DL.edge`): chạm khúc giữa cạnh là dim cả cạnh. Tắt chip thì chạm mặt cạnh là lấy đúng điểm trên mặt cạnh (bắt Gần nhất), để đo từ mặt tường này sang mặt tường kia bằng 2 lần chạm.
+  - Chip "Lòng phòng" (`DL.lp`, góp ý issue 149): chạm một điểm trong phòng là tự bắn tia ngang, đứng tới 2 mặt tường gần nhất mỗi phương, ra dim thông thuỷ, đường dim đi qua chỗ chạm. Tia dừng ở cạnh tường (cả vách TC, tường hatch không viền), cột, lỗ cửa; bỏ đường nối ẩn trong tường. Chip phương đổi vòng "Cả 2 phương" → "Chỉ ngang" → "Chỉ đứng" (phòng hẹp như lô gia chỉ cần 1 số). Rê chuột là thấy dim xem trước. Mỗi lần chạm là một bước hoàn tác. Code `lpSegs()`, `lpPair()`, `room()` trong `dimTool()`.
   - Trên máy tính: chuột phải, Space hoặc Esc là kết thúc lệnh (kể cả khi đang gõ số dở). Đang trong lệnh thì chuột phải không bật menu của trình duyệt.
   - Dim liên kết: chân dim nằm đúng điểm bắt của một hình (đầu mút, trung điểm, tâm, góc, điểm của block như cửa) thì hình đổi (kéo grip, gõ số, dời, xoay, đổi rộng cửa…) dim tự chạy theo và đổi số. Dim xiên theo cạnh thì vẫn xiên theo cạnh mới. Cả hình lẫn dim cùng được dời thì dim chỉ dời một lần. Code ở `dimFollow()` trong `app.js`, chạy trong `afterChange()`.
 - **Dim nhanh cả dãy** (chip "Dãy" trên thanh nhắc của Dim, kiểu QDIM của AutoCAD, `ddQ` của YQArch):
