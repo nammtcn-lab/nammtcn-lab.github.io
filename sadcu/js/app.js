@@ -2793,47 +2793,69 @@ function wallAt(p) {
 // Ô TƯỜNG ĐÃ KHOÉT SẴN (Nam chốt 13/12/2026): tường đã Trim / Khung khoét thành 2 khối rời, rê cửa vào giữa là nhận ô.
 // Ô = 2 mặt đầu tường (cạnh dài 50–400 là bề dày) song song, quay mặt vào nhau, chồng nhau theo bề dày, giữa ô trống (không tường, không cửa có sẵn)
 function gapAt(p) {
-  const tol = dist(toW([0, 0]), toW([36, 0])), R0 = 6000 + tol, rings = new Map(), walls = [];
+  const tol = Math.min(200, dist(toW([0, 0]), toW([36, 0]))), R0 = 6000 + tol, rings = new Map(), walls = [];
   for (const e of doc.ents) { const b = info(e).bb; if (p[0] < b[0] - R0 || p[0] > b[2] + R0 || p[1] < b[1] - R0 || p[1] > b[3] + R0) continue; if ((e.t === 'pl' || e.t === 'rect') && cutWallOk(e)) walls.push(e); }
   if (walls.length < 1) return null;
   const ring = (e) => { let r = rings.get(e); if (!r) { r = ringOfE(e); rings.set(e, r); } return r; };
-  const caps = [];
+  // mặt tường: cap = mặt đầu tường (cạnh dài 50–400 là bề dày); mặt dài = mặt bên của tường khác, ô sát chỗ chữ T / góc (Nam 13/12/2026: vẽ thử SADCU, ô cửa P. ngủ, lan can lô gia không nhận)
+  const faces = [];
   for (const e of walls) {
     const R = ring(e); if (R.length < 3) continue;
     for (const g of info(e).segs) {
-      if (g.k !== 'L' || g.tw) continue; const L = dist(g.a, g.b); if (L < 50 || L > 400) continue;
+      if (g.k !== 'L' || g.tw) continue; const L = dist(g.a, g.b); if (L < 50) continue;
       const v = mul(sub(g.b, g.a), 1 / L), nr = [-v[1], v[0]], m = mid(g.a, g.b), k = Math.min(5, L / 10);
       const iP = G.pointInPoly(add(m, mul(nr, k)), R), iM = G.pointInPoly(add(m, mul(nr, -k)), R); if (iP === iM) continue;
-      caps.push({ e, a: g.a, v, L, o: iP ? mul(nr, -1) : nr }); // o: hướng từ đầu tường ra phía ô
+      faces.push({ e, a: g.a, v, L, cap: L <= 400, o: iP ? mul(nr, -1) : nr }); // o: hướng từ mặt tường ra phía ô
     }
   }
+  // dải ô có tường nào chồng lên không (thử nhiều điểm dọc ô, không chỉ tâm: ô 1030–5420 có 2 vách dọc cắt ngang vẫn bị nhận — Nam 13/12/2026)
+  const blocked = (a, u, n, gw, lo, hi) => {
+    const N = Math.max(4, Math.ceil(gw / 100)), ys = [lo + (hi - lo) * 0.25, (lo + hi) / 2, lo + (hi - lo) * 0.75];
+    for (let i = 1; i < N; i++) for (const y of ys) { const q = add(add(a, mul(u, gw * i / N)), mul(n, y)); if (walls.some((w) => { const b = info(w).bb; return q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3] && G.pointInPoly(q, ring(w)); })) return true; }
+    return false;
+  };
   let best = null;
-  for (const c1 of caps) {
+  for (const c1 of faces) {
+    if (!c1.cap) continue; // ít nhất 1 bên là mặt đầu tường; bề dày ô lấy theo mặt đầu tường này
     const u = c1.o, gx = dot(sub(p, c1.a), u); if (gx < -tol) continue;
     const n = c1.v, s = (P) => dot(sub(P, c1.a), n), y = s(p);
-    for (const c2 of caps) {
+    for (const c2 of faces) {
       if (c2 === c1 || dot(c2.o, u) > -0.9998) continue; // quay mặt vào nhau
       const gw = dot(sub(c2.a, c1.a), u); if (gw < 150 || gw > 6000 || gx > gw + tol) continue;
       const b0 = s(c2.a), b1 = s(add(c2.a, mul(c2.v, c2.L))), lo = Math.max(0, Math.min(b0, b1)), hi = Math.min(c1.L, Math.max(b0, b1));
-      if (hi - lo < 50 || hi - lo < 0.8 * Math.max(c1.L, c2.L) || y < lo - tol || y > hi + tol) continue;
-      const cm = add(add(c1.a, mul(u, gw / 2)), mul(n, (lo + hi) / 2));
-      if (walls.some((w) => G.pointInPoly(cm, ring(w)))) continue;
+      if (hi - lo < 50 || y < lo - tol || y > hi + tol) continue;
+      if (c2.cap ? hi - lo < 0.8 * Math.max(c1.L, c2.L) : hi - lo < 0.8 * c1.L) continue; // mặt dài: phải che hết bề dày mặt đầu tường
+      const a0 = add(c1.a, mul(n, lo)), cm = add(a0, add(mul(u, gw / 2), mul(n, (hi - lo) / 2)));
       if (doc.ents.some((d) => { const H = doorHole(d); return H && G.pointInPoly(cm, H.v); })) continue; // ô đã có cửa
-      if (!best || gw < best.gw - 1e-6) best = { gap: true, gw, a: add(c1.a, mul(n, lo)), u, n, th: hi - lo, tp: gx, x: y - lo, lo: 0, hi: gw, eA: c1.e, eB: c2.e };
+      if (blocked(a0, u, n, gw, 0, hi - lo)) continue;
+      // ưu tiên ô có con trỏ nằm trong (theo bề dày và theo bề rộng), rồi ô hẹp hơn
+      const out = Math.max(0, lo - y, y - hi) + Math.max(0, -gx, gx - gw), sc = out * 10 + gw;
+      if (!best || sc < best.sc - 1e-6) best = { sc, gap: true, gw, a: a0, u, n, th: hi - lo, tp: gx, x: y - lo, lo: 0, hi: gw, eA: c1.e, eB: c2.e };
     }
   }
+  if (best) delete best.sc;
   return best;
 }
 // cửa / cửa sổ đặt vào tường: tự bắt vào tường, dày bằng tường
 // cửa: cửa thư viện, hoặc block của Nam sửa ra từ cửa (def.door = cửa gốc) → vẫn bắt tường, khoét tường, lật như cửa
-const itDoor = (it) => !it ? null : it.cat === 'Cửa, thang' && /^cua/.test(it.k) ? it.k : ((doc.blocks && doc.blocks[it.k]) || USERLIB[it.k] || {}).door || null;
+const itDoor = (it) => !it ? null : it.k === 'lan-can' ? 'cua-so' : it.cat === 'Cửa, thang' && /^cua/.test(it.k) ? it.k : ((doc.blocks && doc.blocks[it.k]) || USERLIB[it.k] || {}).door || null;
 const doorBase = (e) => e && e.t === 'blk' ? itDoor(ITEM[e.k] || { k: e.k }) : null;
-function fitWall(it, p, w, exact) {
+// cỡ cửa chọn bằng chip trước khi thả
+const DOOR_CHIP = { 'cua-1': [700, 800, 900, 1000], 'cua-2': [1200, 1400, 1600, 1800], 'cua-so': [800, 1000, 1200, 1400, 1600] };
+const GAP_FIT = 150; // ô chênh với cửa trong khoảng này thì cửa co giãn vừa khít ô
+// auto: cỡ cửa chưa chọn bằng chip (cỡ mặc định thư viện) → ô nhỏ hơn cửa nhiều thì cửa co vừa ô, không khoét thêm tường
+function fitWall(it, p, w, exact, auto) {
   const base = itDoor(it); if (!base) return null; const W = gapAt(p) || wallAt(p); if (!W) return null;
   let tc, cutE = W.e, gap = null;
-  if (W.gap) { // ô khoét sẵn: cửa nhỏ hơn (hay bằng) ô thì giãn vừa khít ô; cửa to hơn ô thì giữ cỡ, áp 1 đầu vào mặt đầu tường gần con trỏ, khoét thêm tường bên kia
-    if (w <= W.gw + 1) { gap = { fit: 1, w0: w, gw: W.gw }; w = W.gw; tc = W.gw / 2; cutE = null; }
-    else { const nA = W.tp <= W.gw / 2; tc = nA ? w / 2 : W.gw - w / 2; cutE = nA ? W.eB : W.eA; gap = { fit: 0, gw: W.gw, ext: w - W.gw }; }
+  if (W.gap) { // ô khoét sẵn (Nam chốt lại 13/12/2026 sau vẽ thử, issue 149)
+    const w0 = w;
+    if (it.k === 'lan-can' || (auto && w > W.gw + GAP_FIT)) w = W.gw; // lan can luôn chạy kín ô; cỡ tự mà ô nhỏ hơn cửa nhiều thì cửa co vừa ô, không khoét thêm tường
+    if (Math.abs(w - W.gw) <= GAP_FIT) { gap = { fit: 1, w0, gw: W.gw }; w = W.gw; tc = W.gw / 2; cutE = null; } // chênh ít: co giãn vừa khít ô
+    else if (w < W.gw) { // ô rộng hơn cửa nhiều (ô 2440, cửa 900): giữ cỡ cửa; gần đầu ô thì áp sát mặt tường đầu đó, gần giữa thì vào giữa, còn lại theo con trỏ; phần còn lại để hở
+      const sn = Math.max(150, W.gw * 0.15), c = Math.min(W.gw - w / 2, Math.max(w / 2, W.tp));
+      tc = W.tp < w / 2 + sn ? w / 2 : W.tp > W.gw - w / 2 - sn ? W.gw - w / 2 : Math.abs(W.tp - W.gw / 2) < sn ? W.gw / 2 : Math.round(c / 10) * 10;
+      cutE = null; gap = { fit: 0, open: W.gw - w, gw: W.gw };
+    } else { const nA = W.tp <= W.gw / 2; tc = nA ? w / 2 : W.gw - w / 2; cutE = nA ? W.eB : W.eA; gap = { fit: 0, gw: W.gw, ext: w - W.gw }; } // cửa to hơn ô nhiều (đã chọn cỡ): giữ cỡ, áp 1 đầu, khoét thêm tường bên kia
   } else { tc = exact ? W.tp : Math.round(W.tp / 10) * 10; if (W.hi - W.lo >= w) tc = Math.min(W.hi - w / 2, Math.max(W.lo + w / 2, tc)); }
   const at = (t, y) => add(add(W.a, mul(W.u, t)), mul(W.n, y)), b = { t: 'blk', k: it.k, w, d: it.d };
   if (base === 'cua-so') Object.assign(b, { p: at(tc, W.th / 2), a: ang(W.u), d: Math.round(W.th) });
@@ -2890,7 +2912,7 @@ function doorsIntoWall(ids, olds = [], exact) {
   }
   if (msg) toast(msg);
 }
-const gapMsg = (f) => f.gap.fit ? `Cửa vừa khít ô ${fmtNum(f.gap.gw)}, tường dày ${f.b.tk || f.b.d}${Math.abs(f.gap.w0 - f.gap.gw) > 1 ? ` (cửa ${fmtNum(f.gap.w0)} giãn theo ô)` : ''}` : `Cửa ${fmtNum(f.b.w)} áp vào mép ô ${fmtNum(f.gap.gw)}, khoét thêm ${fmtNum(f.gap.ext)} tường bên kia`;
+const gapMsg = (f) => f.gap.fit ? `Cửa vừa khít ô ${fmtNum(f.gap.gw)}, tường dày ${f.b.tk || f.b.d}${Math.abs(f.gap.w0 - f.gap.gw) > 1 ? ` (cửa ${fmtNum(f.gap.w0)} ${f.gap.w0 < f.gap.gw ? 'giãn' : 'co'} theo ô)` : ''}` : f.gap.open ? `Cửa ${fmtNum(f.b.w)} đặt trong ô ${fmtNum(f.gap.gw)}, còn hở ${fmtNum(f.gap.open)}` : `Cửa ${fmtNum(f.b.w)} áp vào mép ô ${fmtNum(f.gap.gw)}, khoét thêm ${fmtNum(f.gap.ext)} tường bên kia`;
 // đồ thư viện đang cầm: bắt điểm theo đỉnh, trung điểm cạnh, góc khung bao của chính món đồ (không chỉ điểm chèn), như hít đỉnh khi kéo hình.
 // g: món đồ đặt ở con trỏ c → { d: dời thêm, s: dấu bắt điểm } hoặc null
 function blkPtSnap(g) {
@@ -2915,15 +2937,18 @@ function blkPtSnap(g) {
   }
   return bn && { ...bn, px: bnd * view.z, nea: true };
 }
+const DSZ = (() => { try { return JSON.parse(LS.getItem('sadcu-cocua') || '{}') || {}; } catch { return {}; } })(); // cỡ cửa chọn bằng chip, nhớ theo món
 function placeTool(opts) {
   const it = ITEM[opts && opts.k]; if (!it) return null;
+  const chipsW = DOOR_CHIP[it.k] || null, cw = () => (chipsW && DSZ[it.k]) || it.w, auto = () => !(chipsW && DSZ[it.k]); // cỡ cửa: chip chọn trước khi thả, Tự = cỡ thư viện, ô nhỏ thì tự lấy cỡ vừa ô
+  const setW = (v) => { if (v) DSZ[it.k] = v; else delete DSZ[it.k]; LS.setItem('sadcu-cocua', JSON.stringify(DSZ)); refreshPrompt(); redraw(); };
   let cur = null, fit = null, rk = 0; // rk: số lần bấm ↑ / chip Xoay 90°
   if (/^cad-/.test(it.k) || itDoor(it)) ensureLayer('NET-MANH');
   // tag, bóng mặt cắt có số: đặt liên tiếp, số tự tăng (01, 02… hoặc A, B…), số đầu tiếp theo số của cái đặt gần nhất
   const numK = NUM_KH.test(it.k) && it.k !== 'mc-bon-huong';
   let ns = numK ? tagNext(it.k) : null, placed = 0;
   const no1 = () => (ns || KH_DEF[it.k] || '').split('|')[0];
-  const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: rk * Q90, u: SET.sc, th: SET.txt * SET.sc, ...(ns ? { s: ns } : {}) } : { t: 'blk', k: it.k, p, a: rk * Q90, w: it.w, d: it.d };
+  const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: rk * Q90, u: SET.sc, th: SET.txt * SET.sc, ...(ns ? { s: ns } : {}) } : { t: 'blk', k: it.k, p, a: rk * Q90, w: cw(), d: it.d };
   const fb = (f) => { let b = f.b; if (itDoor(it) !== 'cua-so') for (let i = 0; i < rk; i++) b = doorQuarter(b); return b; }; // cửa vào tường: ↑ là đổi bản lề, đổi phía mở
   // chỗ đặt khi không vào tường: điểm chèn bắt điểm như cũ, hoặc đỉnh / trung điểm cạnh / góc khung của món đồ chạm điểm bắt (cái nào sát con trỏ hơn)
   const pos = (sp) => {
@@ -2936,11 +2961,13 @@ function placeTool(opts) {
   const T = {
     btn: 'sel', idle: () => true, endKeys: numK,
     rot90() { rk = (rk + 1) % 4; },
-    prompt: () => [numK ? `${it.name} số ${no1()}: chạm chỗ đặt${placed ? ', số tự tăng. Chuột phải, Space, Esc là xong' : ''}` : `${it.name}: chạm chỗ đặt${itDoor(it) ? ' (chạm vào tường là tự bắt vào tường)' : ''}`, [{ t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } }, ...(numK ? [finishBtn(() => setTool('sel'))] : [])]],
+    prompt: () => [numK ? `${it.name} số ${no1()}: chạm chỗ đặt${placed ? ', số tự tăng. Chuột phải, Space, Esc là xong' : ''}` : `${it.name}${chipsW ? ' ' + (auto() ? `${fmtNum(it.w)} (tự vừa ô)` : fmtNum(cw())) : ''}: chạm chỗ đặt${itDoor(it) ? ' (rê vào ô tường, vào tường là tự bắt)' : ''}${it.k === 'cua-1' ? '. Cửa WC thường 700–800' : ''}`, [{ t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } },
+      ...(chipsW ? [{ t: 'Cỡ tự', on: auto(), f: () => setW(0) }, ...chipsW.map((v) => ({ t: String(v), on: DSZ[it.k] === v, f: () => setW(DSZ[it.k] === v ? 0 : v) }))] : []),
+      ...(numK ? [finishBtn(() => setTool('sel'))] : [])]],
     down() {},
-    move(sp) { fit = fitWall(it, toW(sp), it.w); if (fit) { snapRes = null; cur = fit.b.p; } else { const q = pos(sp); snapRes = q.s; cur = q.p; } redraw(); },
+    move(sp) { fit = fitWall(it, toW(sp), cw(), false, auto()); if (fit) { snapRes = null; cur = fit.b.p; } else { const q = pos(sp); snapRes = q.s; cur = q.p; } redraw(); },
     up(sp) {
-      const f = fitWall(it, toW(sp), it.w), p = f ? null : pos(sp).p; snapshot();
+      const f = fitWall(it, toW(sp), cw(), false, auto()), p = f ? null : pos(sp).p; snapshot();
       if (it.user && USERLIB[it.k]) { doc.blocks = doc.blocks || {}; if (!doc.blocks[it.k]) doc.blocks[it.k] = structuredClone(USERLIB[it.k]); }
       let cut = 0;
       if (f) { // tường tự ngắt thành các polyline kín độc lập, giữ hatch
@@ -2956,7 +2983,7 @@ function placeTool(opts) {
       if (!cur) return; const g = fit ? fb(fit) : mk(cur);
       if (fit) drawEnt(c, V, fit.hole, { color: C_PRE(), dash: [4, 4], lwpx: 1 });
       for (const k of blkKids(g)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.2 });
-      if (fit && fit.gap) { const s = toS(fit.b.p); label(c, s[0] + 18, s[1] - 22, fit.gap.fit ? `Vừa ô ${fmtNum(fit.gap.gw)}` : `Giữ ${fmtNum(fit.b.w)}, khoét thêm ${fmtNum(fit.gap.ext)}`); }
+      if (fit && fit.gap) { const s = toS(fit.b.p); label(c, s[0] + 18, s[1] - 22, fit.gap.fit ? `Vừa ô ${fmtNum(fit.gap.gw)}` : fit.gap.open ? `Cửa ${fmtNum(fit.b.w)} trong ô ${fmtNum(fit.gap.gw)}, hở ${fmtNum(fit.gap.open)}` : `Giữ ${fmtNum(fit.b.w)}, khoét thêm ${fmtNum(fit.gap.ext)}`); }
     },
   };
   return T;

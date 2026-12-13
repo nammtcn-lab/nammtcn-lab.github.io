@@ -84,6 +84,8 @@ const GEO = {
   // cửa sổ: lỗ tường + 2 khung chữ nhật 40×80 ở 2 đầu + 2 nét mảnh khung nhôm nối giữa 2 khung; d = tường dày
   'cua-so': (w, d) => { const F = Math.min(40, d / 2 - 10), E = Math.min(40, w / 6), x0 = -w / 2, x1 = w / 2;
     return [R(x0, -d / 2, x1, d / 2), R(x0, -F, x0 + E, F), R(x1 - E, -F, x1, F), M(L(x0 + E, F, x1 - E, F)), M(L(x0 + E, -F, x1 - E, -F))]; },
+  // lan can lô gia, ban công (mặt bằng): 2 nét song song tay vịn + nét chặn 2 đầu, nằm giữa bề dày ô tường; d = dày tường
+  'lan-can': (w, d) => { const t = Math.min(30, d / 4), x0 = -w / 2, x1 = w / 2; return [L(x0, -t, x1, -t), L(x0, t, x1, t), L(x0, -d / 2, x0, d / 2), L(x1, -d / 2, x1, d / 2)]; },
   'cay': (w) => { const r = w / 2, o = [C(0, 0, r), C(0, 0, r * 0.22)]; for (let i = 0; i < 10; i++) { const t = i * Math.PI / 5; o.push(L(r * 0.22 * Math.cos(t), r * 0.22 * Math.sin(t), r * 0.92 * Math.cos(t + 0.25), r * 0.92 * Math.sin(t + 0.25))); } return o; },
   // ký hiệu: u = 1mm giấy theo tỷ lệ bản vẽ, th = cỡ chữ (mm thật)
   'hoa-gio': (w, d, e) => { const u = e.u, th = e.th || 3 * u; return [C(0, 0, 7 * u), P([[0, 6.6 * u], [2.6 * u, -4.6 * u], [0, -2.6 * u], [-2.6 * u, -4.6 * u]]), L(0, 6.6 * u, 0, -2.6 * u), T(0, 8 * u, th, 'N', 'bc')]; },
@@ -94,7 +96,7 @@ const GEO = {
 const CATS = ['Phòng ngủ', 'Phòng khách', 'Bếp – ăn', 'Vệ sinh – giặt', 'Trang trí', 'Rèm', 'Gym', 'Xe', 'Người'];
 export const LIB = [
   ...CATS.map((cat) => ({ cat, items: [...Rn.filter((it) => it.nhom === cat && it.kieu !== 'khoi' && cat !== 'Người').map((it) => [it.id, it.ten, it.w, it.d]), ...TBT.filter((it) => it.cat === cat && cat !== 'Người').map((it) => [it.k, it.name, it.w, it.d]), ...CAD.filter((it) => it.cat === cat).map((it) => [it.k, it.n, it.w, it.d])] })).filter((g) => g.items.length),
-  { cat: 'Cửa, thang', items: [['cua-1', 'Cửa 1 cánh', 900, 900], ['cua-2', 'Cửa 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200], ['tam-cap', 'Tam cấp', 0, 0, true], ['thang', 'Cầu thang', 0, 0, true]] },
+  { cat: 'Cửa, thang', items: [['cua-1', 'Cửa 1 cánh', 900, 900], ['cua-2', 'Cửa 2 cánh', 1400, 700], ['cua-so', 'Cửa sổ', 1200, 200], ['lan-can', 'Lan can', 2000, 100], ['tam-cap', 'Tam cấp', 0, 0, true], ['thang', 'Cầu thang', 0, 0, true]] },
   { cat: 'Ký hiệu', items: [['cote', 'Cote cao độ', 0, 0, true], ['bang-tk', 'Bảng thống kê', 0, 0, true], ...KY_HIEU_LIST.map(([k, n]) => [k, n, 0, 0, true])] },
 ];
 /* hình Tập bố trí → đối tượng SADCU, co giãn theo rộng w, sâu d */
