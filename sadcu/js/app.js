@@ -2017,8 +2017,27 @@ function boxCutSel(es) {
   doc.ents = doc.ents.filter((e) => !dead.has(e.id)); for (const id of dead) sel.delete(id);
   afterChange(); refreshPrompt(); toast(n ? `Đã khoét tường theo ${n} hình, xoá hình khoét` : 'Hình chưa đè lên tường nào');
 }
-function boxCut(R, quiet) {
-  const ws = boxWalls(R);
+// mép khung lệch mép tường vài ly (bước lưới 1cm, kéo tay khó trùng): đẩy mép khung ra quá mặt tường 0,5 ly cho tường đứt hẳn, khỏi còn dải mỏng
+function boxSnap(R, ws) {
+  const V = ringOfE(R); if (V.length < 3) return R; const tol = Math.max(15, 6 / view.z);
+  const c = V.reduce((a, q) => [a[0] + q[0] / V.length, a[1] + q[1] / V.length], [0, 0]), W = V.map((q) => [...q]); let moved = false;
+  for (let i = 0; i < V.length; i++) {
+    const a = V[i], b = V[(i + 1) % V.length], L = dist(a, b); if (L < 1e-6) continue;
+    const u = mul(sub(b, a), 1 / L); let nn = [u[1], -u[0]]; if (dot(sub(c, a), nn) > 0) nn = mul(nn, -1); // pháp tuyến ra ngoài khung
+    let best = 0;
+    for (const w of ws) for (const g of info(w).segs) {
+      if (g.k !== 'L' || g.tw) continue; const gu = sub(g.b, g.a), gl = len(gu); if (gl < 1e-6) continue;
+      if (Math.abs(u[0] * gu[1] - u[1] * gu[0]) / gl > 0.01) continue; // không song song
+      const d = dot(sub(g.a, a), nn); if (!(d > 1e-6 && d <= tol)) continue; // mặt tường nằm ngay ngoài mép khung
+      const t0 = dot(sub(g.a, a), u), t1 = dot(sub(g.b, a), u); if (Math.max(t0, t1) < 0 || Math.min(t0, t1) > L) continue;
+      best = Math.max(best, d);
+    }
+    if (best) { const m = mul(nn, best + 0.5); W[i] = add(W[i], m); W[(i + 1) % V.length] = add(W[(i + 1) % V.length], m); moved = true; }
+  }
+  return moved ? { t: 'pl', cl: true, v: W.map((q) => [q[0], q[1], 0, 0]) } : R;
+}
+function boxCut(R0, quiet) {
+  let ws = boxWalls(R0); const R = ws.length ? boxSnap(R0, ws) : R0; if (R !== R0) ws = boxWalls(R);
   if (!ws.length) { if (!quiet) toast('Khung chưa đè lên tường nào (tường đã hatch). Tường nét rời thì Hatch cho thành tường trước'); return false; }
   if (!quiet) snapshot(); let np = 0;
   for (const w of ws) {
