@@ -184,7 +184,14 @@ export function readDxf(txt) {
       case 'HATCH': { // mỗi vòng biên ngoài thành một polyline kín có hatch (đảo bên trong thì bỏ)
         const H = hatchLoops(g); if (!H) break;
         const name = H.solid ? 'SOLID' : PAT[H.name] ? H.name : 'ANSI31';
-        for (const lp of H.loops) out.push({ t: 'pl', ...base, cl: true, hatch: name, hsA: H.sc * k * s, v: lp.map((p) => { const q = P2(p[0], p[1]); return [q[0], q[1], fl ? -p[2] : p[2], 0]; }) });
+        // gốc lát, góc mẫu: đọc lại từ họ đường đầu tiên (SADCU ghi gốc po, góc pa); mẫu không lệch thì bỏ qua
+        let po = null, pa = 0;
+        { const fd = (c) => { const r = g.find((x) => x[0] === c); return r ? +r[1] : null; }, a52 = fd(52), x43 = fd(43), y44 = fd(44), d0 = PAT[name] && PAT[name][0];
+          if (d0 && x43 != null && y44 != null && depth === 0) {
+            pa = (a52 || 0) * Math.PI / 180; const f = H.sc || 1, ca = Math.cos(pa), sa = Math.sin(pa), bx = d0[1] * f, by = d0[2] * f;
+            const q = P2(x43 - (bx * ca - by * sa), y44 - (bx * sa + by * ca)); if (Math.abs(q[0]) > 1e-6 || Math.abs(q[1]) > 1e-6 || Math.abs(pa) > 1e-9) po = q;
+          } }
+        for (const lp of H.loops) out.push({ t: 'pl', ...base, cl: true, hatch: name, hsA: H.sc * k * s, ...(po ? { po, ...(Math.abs(pa) > 1e-9 ? { pa } : {}) } : {}), v: lp.map((p) => { const q = P2(p[0], p[1]); return [q[0], q[1], fl ? -p[2] : p[2], 0]; }) });
         break;
       }
       case 'DIMENSION': {
@@ -332,13 +339,13 @@ export function readDxf(txt) {
     const drop = new Set();
     for (const h of out) {
       if (h.hsA == null) continue; const t = plain.get(keyOf(h)); if (!t) continue;
-      t.hatch = h.hatch; t.hsA = h.hsA; plain.delete(keyOf(h)); drop.add(h);
+      t.hatch = h.hatch; t.hsA = h.hsA; if (h.po) { t.po = h.po; if (h.pa) t.pa = h.pa; } plain.delete(keyOf(h)); drop.add(h);
     }
     // tường bao phòng SADCU lưu ra: hatch 1 vòng có đường nối ẩn, nét là các vòng riêng → ghép lại thành 1 hình như lúc vẽ
     for (const h of out) {
       if (h.hsA == null || h.t !== 'pl' || drop.has(h)) continue; const pts = h.v.map((q) => [q[0], q[1], q[2] || 0]); if (!twinIdx(pts).length) continue;
       const ts = splitRings(pts).map((r) => plain.get(keyOf({ t: 'pl', cl: true, v: r }))); if (!ts.length || ts.some((t) => !t || drop.has(t))) continue;
-      ts[0].v = h.v; ts[0].hatch = h.hatch; ts[0].hsA = h.hsA; drop.add(h); for (const t of ts.slice(1)) drop.add(t);
+      ts[0].v = h.v; ts[0].hatch = h.hatch; ts[0].hsA = h.hsA; if (h.po) { ts[0].po = h.po; if (h.pa) ts[0].pa = h.pa; } drop.add(h); for (const t of ts.slice(1)) drop.add(t);
     }
     if (drop.size) { const keep = out.filter((e) => !drop.has(e)); out.length = 0; for (const e of keep) out.push(e); }
     // hatch không trùng hình kín nào (hatch chạm vùng trong phòng vẽ bằng line rời, hatch đã xoá biên): chỉ có hatch, không vẽ viền như AutoCAD
@@ -525,8 +532,10 @@ export function writeDxf(doc, opts = {}) {
     for (const q of pts) { w(10, q[0]); w(20, q[1]); if (hb) w(42, q[2] || 0); }
     w(97, 0); w(75, 0); w(76, 1);
     if (!solid) {
-      w(52, 0); w(41, f); w(77, 0); w(78, PAT[n].length);
-      for (const l of PAT[n]) { w(53, l[0]); w(43, l[1] * f); w(44, l[2] * f); w(45, l[3] * f); w(46, l[4] * f); w(79, l.length - 5); for (const v of l.slice(5)) w(49, v * f); }
+      // gốc lát po, góc mẫu pa (SADCU): xoay, dời từng họ đường theo đúng cách AutoCAD lưu
+      const pa = e.pa || 0, po = e.po || [0, 0], ca = Math.cos(pa), sa = Math.sin(pa), R = (x, y) => [x * ca - y * sa, x * sa + y * ca];
+      w(52, pa * 180 / Math.PI); w(41, f); w(77, 0); w(78, PAT[n].length);
+      for (const l of PAT[n]) { const B = R(l[1] * f, l[2] * f), O = R(l[3] * f, l[4] * f); w(53, l[0] + pa * 180 / Math.PI); w(43, po[0] + B[0]); w(44, po[1] + B[1]); w(45, O[0]); w(46, O[1]); w(79, l.length - 5); for (const v of l.slice(5)) w(49, v * f); }
     }
     w(98, 0);
   };

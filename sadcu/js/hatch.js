@@ -90,9 +90,18 @@ function spans(P, d, R) {
 
 const MAXSEG = 60000;
 // các nét của mẫu `name` (mã AutoCAD) trong biên `segs`, phóng theo hệ số s. Trả về [[a,b],...]; chấm là đoạn rất ngắn.
-export function patLines(name, segs, s) {
+export function patLines(name, segs, s) { return patLinesR(name, ringOf(segs), s); }
+// điểm gốc po, góc xoay pa của mẫu (Nam chốt 13/12/2026: chọn điểm bắt đầu lát, xoay mẫu): đổi biên sang hệ mẫu, dựng nét rồi đổi lại
+export function patLinesAt(name, segs, s, po, pa) {
+  const R = ringOf(segs); if (!po && !pa) return patLinesR(name, R, s);
+  const o = po || [0, 0], c = Math.cos(pa || 0), sn = Math.sin(pa || 0);
+  const toL = (p) => { const x = p[0] - o[0], y = p[1] - o[1]; return [x * c + y * sn, -x * sn + y * c]; };
+  const toW = (p) => [o[0] + p[0] * c - p[1] * sn, o[1] + p[0] * sn + p[1] * c];
+  return patLinesR(name, R.map(toL), s).map(([a, b]) => [toW(a), toW(b)]);
+}
+function patLinesR(name, R, s) {
   const def = PAT[name]; if (!def || !def.length) return [];
-  const R = ringOf(segs); if (R.length < 3) return [];
+  if (R.length < 3) return [];
   if (HB[name]) { const r = hbLines(HB[name][0], HB[name][1], R, s); if (r) return r; } // xương cá: dựng từng ván
   const out = [], dotL = s * 0.25;
   for (const ln of def) {
@@ -128,3 +137,71 @@ export function patLines(name, segs, s) {
 export function hatchLines(kind, segs, sc, hs) { const n = hatchName(kind); return n ? patLines(n, segs, hatchScale(n, sc, hs)) : []; }
 // cỡ đặc trưng của mẫu (để vẽ ô xem trước cho vừa)
 export function patSize(name) { if (HB[name]) return HB[name][0] * 0.4; let m = 0; for (const l of PAT[name] || []) { m = Math.max(m, Math.hypot(l[3], l[4]), l.slice(5).reduce((t, v) => t + Math.abs(v), 0) / 2); } return m || 1; }
+
+// ---------- Tự canh gốc lát: thử nhiều điểm gốc, chọn chỗ ít mẩu vụn nhất (mẩu < 30% viên) ----------
+// các viên (đa giác, hệ mẫu, đã nhân s) phủ khung bb; null nếu mẫu không phải ván, gạch
+function cellsOf(name, s) {
+  if (HB[name]) {
+    const L = HB[name][0] * s, W = HB[name][1] * s;
+    return { area: L * W, corners: [[0, 0], [L, 0], [L, W], [0, W], [L, W - L], [L + W, W - L], [L + W, W]],
+      gen(bb) {
+        const AB = (X, Y) => [(X + Y) / (2 * W), (X - Y) / (2 * L)]; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+        for (const [X, Y] of [[bb[0], bb[1]], [bb[2], bb[1]], [bb[0], bb[3]], [bb[2], bb[3]]]) { const [a, b] = AB(...rotM45([X, Y])); a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+        const out = [];
+        for (let a = Math.floor(a0) - 2; a <= Math.ceil(a1) + 2; a++) for (let b = Math.floor(b0) - 2; b <= Math.ceil(b1) + 2; b++) {
+          const ox = a * W + b * L, oy = a * W - b * L;
+          out.push([[ox, oy], [ox + L, oy], [ox + L, oy + W], [ox, oy + W]].map(rot45));
+          out.push([[ox + L, oy + W - L], [ox + L + W, oy + W - L], [ox + L + W, oy + W], [ox + L, oy + W]].map(rot45));
+        }
+        return out;
+      } };
+  }
+  const m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(name); if (!m) return null;
+  const W = +m[1] * s, H = +m[2] * s, sl = !!m[3];
+  return { area: W * H, corners: sl ? [[0, 0], [W / 2, 0]] : [[0, 0]],
+    gen(bb) { const out = []; for (let j = Math.floor(bb[1] / H) - 1; j <= Math.ceil(bb[3] / H) + 1; j++) { const sh = sl && (j & 1) ? W / 2 : 0; for (let i = Math.floor((bb[0] - sh) / W) - 1; i <= Math.ceil((bb[2] - sh) / W) + 1; i++) { const x = i * W + sh, y = j * H; out.push([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]); } } return out; } };
+}
+export const canAlign = (name) => !!cellsOf(name, 1);
+const pArea = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
+// cắt đa giác R (lõm cũng được) theo ô lồi C (Sutherland–Hodgman), lấy diện tích phần chung
+function clipArea(R, C) {
+  let P = R;
+  for (let i = 0; i < C.length && P.length; i++) {
+    const a = C[i], b = C[(i + 1) % C.length], side = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), out = [];
+    for (let j = 0; j < P.length; j++) {
+      const p = P[j], q = P[(j + 1) % P.length], sp = side(p), sq = side(q);
+      if (sp >= 0) out.push(p);
+      if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); }
+    }
+    P = out;
+  }
+  return P.length >= 3 ? pArea(P) : 0;
+}
+// R: biên (hệ thật), pa: góc mẫu. Trả về điểm gốc tốt nhất (hệ thật) hoặc null
+export function bestOrigin(name, segs, s, pa = 0) {
+  const C = cellsOf(name, s); if (!C) return null;
+  const R0 = ringOf(segs); if (R0.length < 3) return null;
+  const c = Math.cos(pa), sn = Math.sin(pa), toL = (p) => [p[0] * c + p[1] * sn, -p[0] * sn + p[1] * c], toW = (p) => [p[0] * c - p[1] * sn, p[0] * sn + p[1] * c];
+  const R = R0.map(toL); // hệ mẫu, gốc thật ở 0
+  const bb = [Infinity, Infinity, -Infinity, -Infinity]; for (const p of R) { bb[0] = Math.min(bb[0], p[0]); bb[1] = Math.min(bb[1], p[1]); bb[2] = Math.max(bb[2], p[0]); bb[3] = Math.max(bb[3], p[1]); }
+  const span = Math.max(bb[2] - bb[0], bb[3] - bb[1]); if (span / Math.sqrt(C.area) > 60) return null; // vùng quá to so với viên
+  const inR = (p) => { let k = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const a = R[i], b = R[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) k = !k; } return k; };
+  const score = (o) => { // o: gốc mẫu trong hệ mẫu
+    const B = [bb[0] - o[0], bb[1] - o[1], bb[2] - o[0], bb[3] - o[1]]; let sc = 0;
+    for (const cell of C.gen(B)) {
+      const P = cell.map((q) => [q[0] + o[0], q[1] + o[1]]);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of P) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+      if (x1 < bb[0] || x0 > bb[2] || y1 < bb[1] || y0 > bb[3]) continue;
+      const ins = P.filter(inR).length; if (ins === 4) continue;
+      const f = clipArea(R, P) / C.area; if (f > 1e-6 && f < 0.3) sc += 0.3 - f + 0.05; // mẩu vụn: càng nhỏ càng phạt
+    }
+    return sc;
+  };
+  const cand = [];
+  for (const v of R) for (const k of C.corners) cand.push([v[0] - k[0], v[1] - k[1]]); // một đỉnh viên đặt đúng góc phòng
+  const n = 7, ext = C.gen([0, 0, 0, 0]).slice(0, 2).flat(); let ex0 = Infinity, ey0 = Infinity, ex1 = -Infinity, ey1 = -Infinity; for (const q of ext) { ex0 = Math.min(ex0, q[0]); ey0 = Math.min(ey0, q[1]); ex1 = Math.max(ex1, q[0]); ey1 = Math.max(ey1, q[1]); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) cand.push([bb[0] + (ex1 - ex0) * i / n, bb[1] + (ey1 - ey0) * j / n]);
+  let best = null, bs = Infinity; const t0 = Date.now();
+  for (const o of cand) { const v = score(o); if (v < bs - 1e-9) { bs = v; best = o; } if (Date.now() - t0 > 1500) break; }
+  return best && toW(best);
+}

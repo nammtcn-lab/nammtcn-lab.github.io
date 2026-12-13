@@ -316,6 +316,10 @@ export function transform(e, kind, o) {
       if (n.k) { if (kind === 'scale' && n.r) n.r *= o.k; } else n.an = A(n.an || 0);
       break;
   }
+  if ((n.hatch || n.fill) && (n.po || n.pa)) { // gốc, góc mẫu hatch đi theo hình (dời, xoay, lật; scale giữ cỡ viên thật)
+    if (n.po) n.po = P(n.po);
+    if (kind === 'rot') n.pa = (n.pa || 0) + o.t; else if (kind === 'mir') n.pa = 2 * axis - (n.pa || 0);
+  }
   return n;
 }
 
