@@ -4443,11 +4443,26 @@ function cwLocal(e, chunks) {
 }
 const bbArea = (e) => { const b = info(e).bb; return (b[2] - b[0]) * (b[3] - b[1]); };
 // cắt các tường cột chồng lên: tường thành các đoạn độc lập (đoạn to nhất giữ id cho dim liên kết). Trả về phần tường bị cột chiếm
+// dao cắt: mép cột nằm sát mặt tường (lệch dưới COL_TOL, cột vừa khít tường mà lệch số lẻ, tường dày 225 cột 220…) thì đẩy ra ngoài mặt tường 0,1 ly,
+// cho tường đứt hẳn thành 2 đoạn, không còn dải mỏng dọc mép cột nối 2 đoạn làm một (Nam báo 13/12/2026)
+const COL_TOL = 6;
+function colCutter(e, w) {
+  if (e.t === 'circle') return e;
+  const pts = G.shapeOf(e).pts.map((p) => [p[0], p[1], p[2] || 0]), cc = colCenter(e), segs = info(w).segs.filter((g) => g.k === 'L' && !g.tw && dist(g.a, g.b) > 1);
+  let moved = false;
+  for (const p of pts) for (const g of segs) {
+    const L = dist(g.a, g.b), u = mul(sub(g.b, g.a), 1 / L), n = perp(u), q = sub(p, g.a), t = dot(q, u), sd = dot(q, n);
+    if (t < -COL_TOL || t > L + COL_TOL || Math.abs(sd) >= COL_TOL) continue;
+    const at = add(g.a, mul(u, t)), out = dot(n, sub(at, cc)) >= 0 ? n : mul(n, -1); // ra ngoài mặt tường = phía xa tâm cột
+    const np = add(at, mul(out, 0.1)); p[0] = np[0]; p[1] = np[1]; moved = true;
+  }
+  return moved ? { t: 'pl', cl: true, v: pts } : e;
+}
 function colCut(e) {
   const cb = info(e).bb, out = [];
   for (const w of doc.ents.slice()) {
     if (!colWallOk(w) || !bbHit(info(w).bb, cb, 0) || overlapArea(e, w) < 1) continue;
-    let I, R; try { I = boolOp('intersect', e, w); R = boolOp('trim', e, w); } catch { continue; }
+    const k = colCutter(e, w); let I, R; try { I = boolOp('intersect', k, w); R = boolOp('trim', k, w); } catch { continue; }
     if (!I || !R) continue;
     const i = doc.ents.indexOf(w); if (i < 0) continue;
     out.push(...I.add); doc.ents.splice(i, 1); const was = sel.delete(w.id);
