@@ -2961,12 +2961,24 @@ function hullOf(P) {
   for (let i = Q.length - 1; i >= 0; i--) { const p = Q[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
   lo.pop(); up.pop(); const h = lo.concat(up); return h.length >= 3 ? h : null;
 }
+const HV_NOMASK = new Set(['truc-doc', 'truc-ngang', 'bong-truc', 'net-gay', 'mat-dat', 'cl', 'ucs', 'thuoc-tl', 'dam-may', 'ghi-chu-vung', 'chi-huong', 'mui-ten', 'mui-ten-cham', 'mui-ten-2', 'cham-cham']); // ký hiệu dạng nét: không che
 function hvMaskOf(e) {
   if (HV_MASK.has(e)) return HV_MASK.get(e);
   let m = null;
   const ringE = (x) => { const segs = info(x).segs.filter((g) => !g.tw); const R = flatSegs(segs).map((q) => [q[0], q[1]]); return R.length >= 3 ? R : null; };
-  if (e.ho || e.t === 'text' || e.t === 'dim') m = null;
-  else if (isClosedEnt(e)) m = ringE(e);
+  // nền che quanh chữ: nới khung chữ ra một chút (như background mask của MTEXT, ký hiệu của 5D+)
+  const grow = (R, d) => { let cx0 = 0, cy0 = 0; for (const q of R) { cx0 += q[0]; cy0 += q[1]; } cx0 /= R.length; cy0 /= R.length; return R.map((q) => { const vx = q[0] - cx0, vy = q[1] - cy0, L = Math.hypot(vx, vy) || 1; return [q[0] + vx / L * d, q[1] + vy / L * d]; }); };
+  const boxOf = (x) => { if (x.t !== 'text') return null; const b = textBox(x); const u = norm(sub(b[1], b[0])), v = norm(sub(b[3], b[0])), d = (x.h || 100) * 0.35; return [add(b[0], add(mul(u, -d), mul(v, -d))), add(b[1], add(mul(u, d), mul(v, -d))), add(b[2], add(mul(u, d), mul(v, d))), add(b[3], add(mul(u, -d), mul(v, d)))]; };
+  if (e.ho || e.t === 'dim') m = null;
+  else if (e.t === 'text') { const B = boxOf(e); m = B && [B]; } // chữ, tên phòng, ghi chú, chữ leader: có khung hay không đều có nền che
+  else if (e.t === 'blk' && KY_HIEU[e.k] && !HV_NOMASK.has(e.k) && !isCtK(e) && !isCtV(e) && !isBub(e)) { // ký hiệu: mã cửa, mã sàn, tag hoàn thiện, ô tên phòng, cote…
+    // khung kín của ký hiệu (thoi, lục giác, ô tên phòng) và khung chữ; không có khung kín thì lấy bao lồi. Chân ghim, nét dẫn không che
+    const pts = [], parts = []; let th = 0;
+    for (const k of info(e).kids || []) { if (k.t === 'text') { const B = boxOf(k); if (B) { pts.push(...B); parts.push(B); } th = Math.max(th, k.h || 0); } else if (!k.ho) { for (const q of flatSegs(info(k).segs)) pts.push([q[0], q[1]], [q[2], q[3]]); if (isClosedEnt(k)) { const R = ringE(k); if (R) parts.push(R); } } }
+    if (info(e).kids.some((k) => isClosedEnt(k))) m = parts.map((R) => grow(R, th * 0.15));
+    else { const H = hullOf(pts); m = H ? [grow(H, th * 0.15)] : null; }
+  }
+  else if (isClosedEnt(e)) { const R = ringE(e); m = R && [R]; }
   else if (e.t === 'blk' && !isDoorE(e) && !KY_HIEU[e.k] && !isCtK(e) && !isCtV(e) && !isBub(e)) {
     const ks = (info(e).kids || []).filter((k) => k.t !== 'text' && k.t !== 'dim' && !k.ho);
     const pts = []; for (const k of ks) for (const q of flatSegs(info(k).segs)) pts.push([q[0], q[1]], [q[2], q[3]]);
@@ -2974,7 +2986,7 @@ function hvMaskOf(e) {
     if (H) {
       const hA = Math.abs(ringArea(H)); let best = null, bA = 0;
       for (const k of ks) if (isClosedEnt(k)) { const R = ringE(k); const A = R ? Math.abs(ringArea(R)) : 0; if (A > bA) { bA = A; best = R; } }
-      m = best && bA >= hA * 0.6 ? best : H;
+      m = [best && bA >= hA * 0.6 ? best : H];
     }
   }
   HV_MASK.set(e, m); return m;
@@ -2983,11 +2995,11 @@ function hvMaskOf(e) {
 function hvMasks(h, list = doc.ents) {
   const hb = info(h).bb, out = [];
   for (const e of list) {
-    if (e === h || e.ho || !visible(e) || e.t === 'text' || e.t === 'dim') continue;
-    const b = info(e).bb; if (!(b[0] > hb[0] - 1e-6 && b[1] > hb[1] - 1e-6 && b[2] < hb[2] + 1e-6 && b[3] < hb[3] + 1e-6)) continue;
+    if (e === h || e.ho || !visible(e) || e.t === 'dim' || e.L === 'TUONG' || e.fill === 'wall') continue;
+    const b = info(e).bb; if (b[2] < hb[0] || b[0] > hb[2] || b[3] < hb[1] || b[1] > hb[3]) continue; // thò ra ngoài hatch cũng được: chỉ tô trong lòng hatch
     if (b[2] - b[0] >= hb[2] - hb[0] - 1e-6 && b[3] - b[1] >= hb[3] - hb[1] - 1e-6) continue; // hình bao cả vùng (tường, khung phòng)
     if (!G.pointInPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], h.v)) continue;
-    const m = hvMaskOf(e); if (m) out.push(m);
+    const m = hvMaskOf(e); if (m) out.push(...m);
   }
   return out;
 }
