@@ -1,6 +1,6 @@
 // Tự động sinh khi build
-const CACHE = 'vht-mxle01oo';
-const ASSETS = ["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./assets/nam-chan-dung-uhv4FZw9.png","./assets/qr-ca-phe-CEwEgGZ7.jpg","./assets/bia-sach-DwHrrOvq.jpg","./assets/vn-sans-DJfwRWrj.ttf","./assets/index-BdzIUxuh.css","./assets/index-DZl04W3f.js","./assets/pdf-Bk2WR5zM.js","./assets/pdf.worker-YXtj75XS.js","./assets/qrcode-C2_U8-rg.js","./assets/jspdf.es.min-BlGpDQTb.js","./assets/html2canvas.esm-CBrSDip1.js","./assets/purify.es-BwoZCkIS.js","./assets/index.es-B3tFBC1u.js","./assets/_commonjsHelpers-C4iS2aBk.js"];
+const CACHE = 'vht-mxlyi90q';
+const ASSETS = ["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./assets/qr-ca-phe-CEwEgGZ7.jpg","./assets/bia-sach-DwHrrOvq.jpg","./assets/nam-chan-dung-uhv4FZw9.png","./assets/vn-sans-DJfwRWrj.ttf","./assets/index-onXOLpvR.css","./assets/index-CQMV4bCL.js","./assets/pdf-Bk2WR5zM.js","./assets/pdf.worker-YXtj75XS.js","./assets/qrcode-C2_U8-rg.js","./assets/jspdf.es.min-ABH8-tmp.js","./assets/html2canvas.esm-CBrSDip1.js","./assets/purify.es-BwoZCkIS.js","./assets/index.es-DlCFc3yg.js","./assets/_commonjsHelpers-C4iS2aBk.js"];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
