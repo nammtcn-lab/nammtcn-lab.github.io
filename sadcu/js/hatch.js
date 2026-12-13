@@ -127,7 +127,8 @@ const baseOf = (k) => (MAPS[k] && MAPS[k].base) || k;
 export const patBase = baseOf;
 // tên cũ của SADCU → mã AutoCAD
 const OLD = { cheo: 'ANSI31', betong: 'AR-CONC', da: 'GRAVEL', kinh: 'GOST_GLASS' };
-export const hatchName = (k) => (k ? OLD[k] || (PAT[k] ? k : null) : null);
+// tên map viết thiếu tiền tố MAP_ (VD GACH_KEM_600, issue 149: hatch không hiện gì) vẫn nhận là map ảnh
+export const hatchName = (k) => (k ? OLD[k] || (PAT[k] ? k : PAT['MAP_' + k] ? 'MAP_' + k : null) : null);
 // hệ số phóng mẫu theo tỷ lệ bản vẽ: mẫu AR-* là kích thước thật (gạch, ván…), còn lại tính theo mm trên giấy
 export const hatchScale = (name, sc, hs = 1) => (name.startsWith('AR-') || REAL.has(name) ? 1 : Math.max(sc || 50, 1) * 2 / 3.175) * (hs || 1);
 
