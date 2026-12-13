@@ -113,3 +113,21 @@ export function boolOp(kind, a, b) {
   if (kind === 'split') return { del: [a.id, b.id], add: [...toEnts(P.difference(pa, pb), arcs, a), ...toEnts(P.difference(pb, pa), arcs, b), ...toEnts(P.intersection(pa, pb), arcs, b)] };
   return null;
 }
+
+// Gộp nhiều hình kín một lượt (vẽ tường bằng hình chữ nhật): nét giao bên trong mất, cạnh thẳng hàng nối thành một nét.
+// from: thuộc tính giữ cho hình mới (layer, hatch…). Có hatch thì lỗ (phòng) ghép vào vòng ngoài bằng đường nối ẩn.
+const ringA = (r) => { let s = 0; for (let i = 0; i < r.length - 1; i++) s += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return Math.abs(s) / 2; };
+export function unionAll(es, from) {
+  const rs = es.filter(isClosed).map(toRing); if (!rs.length || !PC()) return [];
+  const arcs = rs.flatMap((r) => r.arcs);
+  // làm tròn 0,01 ly cho các cạnh trùng nhau khít hẳn (khỏi ra mảnh vụn)
+  const ps = rs.map((r) => [[...r.ring.map((p) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]), [Math.round(r.ring[0][0] * 100) / 100, Math.round(r.ring[0][1] * 100) / 100]]]);
+  let mp = PC().union(...ps);
+  mp = mp.filter((pg) => ringA(pg[0]) > 1).map((pg) => [pg[0], ...pg.slice(1).filter((h) => ringA(h) > 1)]);
+  return toEnts(mp, arcs, from || {});
+}
+// diện tích phần chồng nhau của 2 hình kín (0 nếu chỉ chạm cạnh)
+export function overlapArea(a, b) {
+  if (!isClosed(a) || !isClosed(b) || !PC()) return 0;
+  try { return PC().intersection(poly(toRing(a)), poly(toRing(b))).reduce((s, pg) => s + ringA(pg[0]) - pg.slice(1).reduce((t, h) => t + ringA(h), 0), 0); } catch { return 0; }
+}
