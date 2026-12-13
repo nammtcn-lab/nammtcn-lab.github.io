@@ -848,8 +848,9 @@ function refreshPrompt() {
   else if (tool && tool.prompt) { const [t, c] = tool.prompt(); prompt(t, fromOK() ? [...(c || []), { t: 'From', f: startFrom }] : c); } else prompt('');
   updKeypad();
 }
+let toolName = 'sel';
 function setTool(name, opts) {
-  fromSt = null;
+  fromSt = null; toolName = name;
   if (tool && tool.end) tool.end();
   hide.clear(); snapRes = null; kpBuf = ''; hotGrip = null;
   const mk = TOOLS[name];
@@ -3642,6 +3643,7 @@ function stairTool(o) {
       toast(`Đã đặt ${ST_NAME[st.ki].toLowerCase()} ${stSum(st)}`); refreshPrompt(); redraw();
     },
     finish() { T.done(); },
+    enterKey() { T.done(); return true; }, // chuột phải: xong, đang sửa thì giữ chọn cây thang
     done() { const id = ed && ed.id; setTool('sel'); if (id) { sel = new Set([id]); updCtx(); refreshPrompt(); redraw(); } },
     end() { if (forced) { kpForce = false; forced = false; } },
     cancel() { press = null; },
@@ -4448,6 +4450,7 @@ function gridTool() {
       saveGRS(); next(); return true;
     },
     finish() { if (step === 'x' || step === 'y') next(); else if (step === 'cnt') placeBox(); },
+    enterKey() { if ((step === 'x' && !cx) || (step === 'y' && !cx && !cy)) return false; if (step === 'x' || step === 'y' || step === 'cnt') { T.finish(); return true; } return false; }, // chuột phải: nhận bước đang gõ như Enter; chưa gõ gì thì thoát lệnh
     down(sp) { if (step === 'box') dn = { sp, p: snapAt(sp).p }; },
     move(sp) {
       if (step === 'place' || step === 'box') { snapRes = snapAt(sp); cur = snapRes.p; redraw(); }
@@ -6400,8 +6403,7 @@ cv.addEventListener('pointerdown', (ev) => {
   if (ev.button === 1 || ev.button === 2 && false || spaceDown) { spacePanned = spaceDown; panM = { sp, v: { ...view } }; ev.preventDefault(); return; }
   if (ev.button === 2 && (ev.shiftKey || ev.pointerType === 'pen')) { startFrom(); return; }
   if (fromSt && ev.button === 0) { if (!fromSt.ref) { fromSt.ref = snapAt(sp, tool && tool.base ? tool.base : null).p; fromSt.eat = true; refreshPrompt(); redraw(); return; } fromSt = null; refreshPrompt(); }
-  if (ev.button === 2 && tool && tool.endKeys) { ev.preventDefault(); escKey(); return; } // chuột phải trong lệnh dim: kết thúc lệnh
-  if (ev.button === 2) { if (tool && tool.finish) tool.finish(); else if (tool && tool.cancel) tool.cancel(); else setTool('sel'); return; }
+  if (ev.button === 2) { ev.preventDefault(); rightEnd(); return; } // chuột phải = Enter của AutoCAD: xong lệnh (xem rightEnd)
   if (tool && tool.btn !== 'sel' && tool.idle && tool.idle() && sel.size && hitGrip(sp)) { proxy = proxy || selTool(); proxy.down(sp, ev); return; }
   if (tool) tool.down(sp, ev);
 });
@@ -6556,6 +6558,21 @@ document.addEventListener('keydown', (ev) => {
   if (k === 'H') { setTool('hvung'); return; } // Shift+H: hatch chạm vùng (h thường là cầu thang)
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
 });
+// CHUỘT PHẢI = ENTER của AutoCAD, mọi lệnh vẽ và sửa đều theo, lệnh mới không phải tự làm gì thêm:
+// 1) đang cầm nút kéo / cầm hình mà gõ số dở: nhận số đó
+// 2) đang gõ số trên thanh nhập: nhận số (như Enter)
+// 3) lệnh nhiều bước có enterKey() (lưới trục: nhận bước đang gõ): để lệnh tự lo
+// 4) còn lại giống Space: escKey() — có endKey() thì chốt phần đang vẽ và ở lại lệnh, không thì chốt (cancel giữ phần đã vẽ) rồi về lệnh chọn
+// Lệnh chọn trơn: chỉ bỏ thao tác đang dở, không bỏ chọn (như cũ)
+function rightEnd() {
+  tapPrev = null; // chuột phải chen giữa thì hai cú chạm trái không tính là chạm đúp
+  const lt = proxy && proxy.busy() ? proxy : tool;
+  if (lt && lt.liveKey && lt.liveKey('Enter')) { refreshPrompt(); redraw(); return; }
+  if (kpBuf && tool && tool.number) { kpKey('ok'); refreshPrompt(); return; }
+  if (tool && tool.enterKey && tool.enterKey()) { refreshPrompt(); redraw(); return; }
+  if (toolName === 'sel' && tool && tool.btn === 'sel') { if (tool.cancel) tool.cancel(); refreshPrompt(); redraw(); return; }
+  escKey();
+}
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh
 function escKey() { if (kpBuf && !(tool && tool.endKeys)) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.endKey && tool.endKey()) { refreshPrompt(); redraw(); return; } if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
 document.addEventListener('keyup', (ev) => {
