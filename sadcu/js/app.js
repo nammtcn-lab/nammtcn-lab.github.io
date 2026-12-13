@@ -9317,7 +9317,7 @@ function saveDxf(list = doc.ents, name = fileBase() + '.dxf', quiet = false) {
   if (!list.length) return toast('Bản vẽ đang trống');
   /* block thư viện: rã ra nét thường khi xuất DXF */
   const blocks = { SAD_TRUC: { ents: [{ t: 'circle', c: [0, 0], r: 1, ci: 0 }], att: { tag: 'SO_TRUC', prompt: 'So truc', h: 3.4 / 4.5, s: '1' } } };
-  const flat = []; for (const e of list) {
+  const flat = [], bSig = new Map(); for (const e of list) {
     if (isBub(e)) { const r = 4.5 * (e.u || SET.sc), tx = info(e).kids.find((k) => k.t === 'text'); flat.push({ t: 'ins', name: 'SAD_TRUC', p: e.p, sx: r, a: 0, L: e.L, s: e.s || '', h: tx ? tx.h : 3.4 * (e.u || SET.sc), ...(e.ci ? { ci: e.ci } : {}) }); continue; } // bóng số trục: block có chữ thuộc tính
     if (isStair(e)) { // thang: block riêng SAD_THANG_n (nét, chữ, hatch đúng), tham số ghi vào XDATA nên mở lại DXF vẫn là thang sống
       const name = 'SAD_THANG_' + e.id; let ks = stLocal(e); if (e.mx === -1) ks = ks.map((k) => G.transform(k, 'mir', { a: [0, 0], b: [0, 1] }));
@@ -9337,7 +9337,19 @@ function saveDxf(list = doc.ents, name = fileBase() + '.dxf', quiet = false) {
       const { hatch, po, pa, hs, hl, hlL, hlS, ...bd } = e; flat.push(bd);
       const H = { t: 'pl', cl: true, ho: 1, v: R.map((q) => [q[0], q[1], 0, 0]), L: e.L, hatch, ...(po ? { po } : {}), ...(pa ? { pa } : {}), ...(hs ? { hs } : {}) };
       const B = hvBake(H); if (Array.isArray(B)) flat.push(...B); else flat.push(B); continue; } }
-    if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
+    if (e.t !== 'blk') { flat.push(e); continue; }
+    const it = ITEM[e.k];
+    if (it && !it.ann) { // đồ thư viện, cửa, block của tôi: block thật trong CAD (INSERT), cùng hình chung một block (Nam chốt 13/12/2026 theo góp ý so sánh AutoCAD: gửi thợ, đếm block, sửa block trong CAD)
+      const ks = blkKids({ ...e, p: [0, 0], a: 0 }).map(({ m, ...k }) => ({ ...k, L: m ? 'NET-MANH' : (k.L && k.L !== e.L ? k.L : '0') }));
+      if (ks.length) {
+        const sig = JSON.stringify(ks); let name = bSig.get(sig);
+        if (!name) { const b0 = ('SAD_' + (it.name || e.k)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/_+$/, '').slice(0, 40); let nm = b0, i = 2; while (blocks[nm]) nm = b0 + '_' + i++; name = nm; blocks[name] = { ents: ks }; bSig.set(sig, name); if (ks.some((k) => k.L === 'NET-MANH')) ensureLayer('NET-MANH'); }
+        const { t, p, a, id, L, gid, lk, ci, tc, lw, lt, ...rest } = e; void t; void id; void gid; void lk; void tc; void lw; void lt; void L;
+        const xd = it.user ? '' : 'BLK:' + JSON.stringify(rest); // mở lại bằng SADCU: dựng lại món thư viện sống (kéo rộng, lật cửa được)
+        flat.push({ t: 'ins', name, p, a: a || 0, L: e.L, ...(xd.length <= 250 ? { xd } : {}), ...(ci ? { ci } : {}) }); continue;
+      }
+    }
+    for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
   if (Object.keys(blocks).some((n) => n.startsWith('SAD_THANG_'))) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
   const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(list) });
