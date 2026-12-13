@@ -131,8 +131,8 @@ function dimFeet(d, p1, p2) {
   }
   return n;
 }
-function afterChange() { const pre = dimPre; gridLead(pre); wallFollow(pre); ctLead(pre); dimFollow(); stairFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); tkFollow(); ctTail(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
-function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : n === 'GIONG' ? { c: 6, on: true, lw: 0.09 } : n === 'MAT-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'CHI-TIET' ? { c: 7, on: true, lw: 0.25 } : n === 'GHI-CHU' ? { c: 1, on: true, lw: 0.18 } : { c: 7, on: true, lw: 0 })) }; }
+function afterChange() { const pre = dimPre; gridLead(pre); wallFollow(pre); colFollow(pre); ctLead(pre); dimFollow(); stairFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); tkFollow(); ctTail(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'COT' ? { c: 7, on: true, lw: 0.35 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : n === 'GIONG' ? { c: 6, on: true, lw: 0.09 } : n === 'MAT-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'CHI-TIET' ? { c: 7, on: true, lw: 0.25 } : n === 'GHI-CHU' ? { c: 1, on: true, lw: 0.18 } : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
 function addEnt(e, layerKey) {
@@ -754,6 +754,7 @@ function hitEnt(sp) {
     // khung callout chỉ bắt ở viền, leader, bóng số: chạm vào trong khung là chọn vật gốc (cửa, tường…) để sửa
     if (I.box && (e.t === 'text' || e.t === 'dim' || e.t === 'blk') && !isCtK(e)) { if (G.pointInPoly(wp, I.box)) d = 0; }
     for (const g of I.segs) d = Math.min(d, G.distSeg(wp, g));
+    if (d > r * 0.9 && isCol(e) && (e.t === 'circle' ? dist(wp, e.c) <= e.r : G.pointInPoly(wp, G.shapeOf(e).pts))) d = r * 0.9; // cột: chạm vào lòng cột là chọn (cột nhỏ, khó chạm trúng nét)
     if (e.ho) { d += r * 0.05; if (d >= bd && e.t === 'pl' && G.pointInPoly(wp, e.v)) d = r * 0.95; } // hatch chạm vùng: chạm trong lòng là chọn; sát biên thì nhường cho nét
     if (d < bd || (d === bd && best && sel.has(best.id))) { bd = d; best = e; }
   });
@@ -921,9 +922,11 @@ function selTool() {
       const cnt = sel.size > 1 || (sel.size === 1 && !isTk(byId([...sel][0]))) ? (tkHas(selEnts()) ? [{ t: 'Đếm block', f: () => setTool('tkb', { ids: [...sel] }) }] : []) : [];
       const hes = selEnts().filter((e) => !e.lk && isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID');
       const hch = hes.length ? [{ t: 'Xoay mẫu 90°', f: () => hatchRot90(hes) }, ...(hes.some((e) => canAlign(hatchOf(e))) ? [{ t: 'Tự canh', f: () => hatchAuto(hes) }] : []), { t: 'Hướng lát', on: hes.every((e) => e.hl), f: () => hatchArrowToggle(hes) }, ...(hes.some((e) => e.hl) ? [{ t: 'Mũi tên nhỏ', f: () => hatchArrowSize(hes, 0.8) }, { t: 'Mũi tên to', f: () => hatchArrowSize(hes, 1.25) }] : [])] : [];
-      const tail = [...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90), unsel];
+      const cv = selEnts().filter(colConvOk), cvc = cv.length && cv.length <= 200 ? [{ t: cv.length > 1 ? `Thành cột (${cv.length})` : 'Thành cột', f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
+      const tail = [...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90), unsel];
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       const wc = wallSelChips(); if (wc) return [wc[0], [...wc[1], ...tail]];
+      if (one && isCol(one)) return [`Cột ${colSize(one)}${one.cax ? ' ở giao trục, kéo trục là cột chạy theo' : ''}: dời, xoá cột là tường tự liền lại`, tail];
       if (one && !one.lk && !one.ho && (one.t === 'pl' || one.t === 'rect') && !G.isCloud(one)) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
         if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...tail]];
@@ -1334,7 +1337,7 @@ function rectTool() {
   const T = {
     btn: 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y',
     get base() { return a; },
-    prompt: () => [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }]],
+    prompt: () => [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Cột', f: () => setTool('col') }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; },
     move(sp) { snapRes = snapAt(sp, a); cur = snapRes.p; if (snapRes.guides && a) snapRes.guides = snapRes.guides.filter((g) => g.trk); redraw(); },
     up(sp) {
@@ -2129,7 +2132,7 @@ function doJoin() {
 function wallAt(p) {
   const tol = dist(toW([0, 0]), toW([36, 0])); let best = null;
   for (const e of doc.ents) {
-    if (!isClosedEnt(e) || !(e.L === 'TUONG' || hatchOf(e)) || !visible(e) || e.lk) continue; // tường: layer TUONG hoặc hình kín có hatch
+    if (!isClosedEnt(e) || !(e.L === 'TUONG' || hatchOf(e)) || isCol(e) || !visible(e) || e.lk) continue; // tường: layer TUONG hoặc hình kín có hatch
     const S = info(e).segs.filter((g) => g.k === 'L' && dist(g.a, g.b) > 1);
     for (const s1 of S) {
       const L1 = dist(s1.a, s1.b), u = mul(sub(s1.b, s1.a), 1 / L1), nL = [-u[1], u[0]], q = sub(p, s1.a), tp = dot(q, u), sd = dot(q, nL);
@@ -2176,7 +2179,7 @@ function doorHole(e) {
 // lấp lại lỗ cửa cũ: gộp các đoạn tường chạm lỗ thành 1 tường liền
 function healWall(old) {
   const H = doorHole(old); if (!H) return false; let cur = H, n = 0;
-  for (const w of doc.ents.filter((x) => isClosedEnt(x) && (x.L === 'TUONG' || hatchOf(x)) && !x.lk)) {
+  for (const w of doc.ents.filter((x) => isClosedEnt(x) && (x.L === 'TUONG' || hatchOf(x)) && !isCol(x) && !x.lk)) {
     let r = null; try { r = canBool(cur, w) ? boolOp('union', cur, w) : null; } catch { r = null; }
     if (!r || r.add.length !== 1) continue; cur = r.add[0]; delete cur.id; doc.ents = doc.ents.filter((x) => x !== w); n++;
   }
@@ -3823,6 +3826,7 @@ function gridSelChips() {
     afterChange(); refreshPrompt();
   } });
   const labs = ls.map((L) => { const b = doc.ents.find((x) => isBub(x) && x.gb.id === L.id); return b ? b.s : ''; }).filter(Boolean);
+  chips.push({ t: 'Đặt cột', f: () => setTool('col') });
   chips.push({ t: 'Dựng tường', f: () => { const ids = [...new Set(ls.map((L) => L.id))]; setTool('wallax', { ax: 1 }); wallMake(ids.flatMap((id) => waAxisSegs(byId(id)))); } });
   return [labs.length && labs.length <= 4 ? `Trục ${[...new Set(labs)].join(', ')}: kéo trục hay kéo bóng là dim đổi` : 'Lưới trục: kéo trục hay kéo bóng là dim đổi', chips];
 }
@@ -4043,7 +4047,7 @@ function wallAxTool() {
         chips.push({ t: 'Lùi', f: () => T.undoStep() }, finishBtn(() => T.finish()));
         return [`Tường ${fmtNum(WA.t)}: chạm điểm tiếp, chạm lại điểm cuối là dựng`, chips];
       }
-      chips.push({ t: 'Chữ nhật', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }); // vẽ tường bằng hình chữ nhật, tự gộp
+      chips.push({ t: 'Chữ nhật', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Cột', f: () => setTool('col') }); // vẽ tường bằng hình chữ nhật, tự gộp; cột tự chia tường
       chips.push(finishBtn(() => setTool('sel')));
       return [waAxes().length >= 2 ? `Tường ${fmtNum(WA.t)}: kéo khung, chạm trục, hoặc chạm các giao trục` : `Tường ${fmtNum(WA.t)}: chạm lần lượt các điểm theo tâm tường`, chips];
     },
@@ -4151,7 +4155,7 @@ function wallRectTool() {
   sel.clear();
   const mk = (p, q) => ({ t: 'rect', o: [Math.min(p[0], q[0]), Math.min(p[1], q[1])], w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]), a: 0, k: 0, r: 0 });
   const pickEnts = () => [...picks].map(byId).filter(Boolean);
-  const pickable = (e) => isClosedEnt(e) && !e.lk && !e.ho && visible(e) && e.t !== 'blk';
+  const pickable = (e) => isClosedEnt(e) && !e.lk && !e.ho && visible(e) && e.t !== 'blk' && !isCol(e);
   // xem trước: tường bị gộp ẩn đi, vẽ đường bao sau gộp nét đứt
   const preview = (adds, ps = []) => {
     hide.clear(); pv = null; if (!adds.length && !ps.length) return;
@@ -4188,6 +4192,7 @@ function wallRectTool() {
         { t: 'Chữ nhật', on: true, f: () => {} },
         { t: 'Theo trục', f: () => { WA.m = 'truc'; saveWA(); setTool('wallax'); } },
         { t: 'Gộp hình có sẵn', f: () => setPick(true) },
+        { t: 'Cột', f: () => setTool('col') },
       ];
       chips.push(finishBtn(() => setTool('sel')));
       return [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 3000,220)' : 'Tường chữ nhật: kéo hoặc chạm 2 góc, chồng lên tường có sẵn là tự gộp', chips];
@@ -4254,6 +4259,178 @@ function wallRectTool() {
         const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
         if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const C = G.rectCorners(mk(p0, cur)); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
       }
+    },
+  };
+  return T;
+}
+// ================= CỘT (phím O, chip "Cột" trong Rectang, lệnh tường, Lưới trục; chip "Thành cột" khi đang chọn hình kín) =================
+// Cột là hình kín (rect, circle, polyline kín) layer COT hatch BTCT (nét chéo ANSI31 + tam giác, chấm AR-CONC như bản vẽ VN), e.col = 1.
+// Cột chồng lên tường thì tường tự chia thành các đoạn độc lập hai bên cột (như cửa thả vào tường). Phần tường bị cột chiếm nhớ ở e.cw
+// (toạ độ riêng của cột) để dời, xoá cột thì tường liền lại. e.cax = { a, b }: cột đặt ở giao 2 trục, kéo trục là cột chạy theo.
+const CL = Object.assign({ k: 'cn', w: 220, h: 220, d: 300 }, (() => { try { return JSON.parse(LS.getItem('sadcu-cot') || '{}') || {}; } catch { return {}; } })());
+const saveCL = () => LS.setItem('sadcu-cot', JSON.stringify(CL));
+const COL_HS = 0.25; // cột nhỏ: hatch BTCT thu 1/4 cho trong cột thấy đủ vài cặp nét chéo, tam giác, chấm
+const isCol = (e) => !!e && isClosedEnt(e) && !e.ho && (!!e.col || e.L === 'COT');
+const colWallOk = (w) => isClosedEnt(w) && !w.lk && !w.ho && !isCol(w) && visible(w) && (isWallE(w) || hatchOf(w) === 'ANSI31');
+const colSize = (e) => e.t === 'circle' ? `Ø${fmtNum(e.r * 2)}` : e.t === 'rect' ? `${fmtNum(Math.abs(e.w))}x${fmtNum(Math.abs(e.h))}` : 'hình kín';
+function colCenter(e) { if (e.t === 'circle') return e.c; if (e.t === 'rect') { const C = G.rectCorners(e); return mid(C[0], C[2]); } const b = info(e).bb; return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; }
+// hệ toạ độ riêng của cột (dời, xoay, lật cột thì phần tường nhớ theo đi cùng)
+function colFrame(e) {
+  if (e.t === 'circle') return { o: e.c, u: [1, 0], v: [0, 1], s: 1 };
+  if (e.t === 'rect') { const u = dir(e.a || 0), s = e.h < 0 ? -1 : 1; return { o: e.o, u, v: mul(perp(u), s), s }; }
+  const P = G.shapeOf(e).pts, u = norm(sub(P[1], P[0])); let A = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
+  const s = A < 0 ? -1 : 1; return { o: P[0], u, v: mul(perp(u), s), s };
+}
+const cwOut = (F, ch) => { const W = (l) => add(F.o, add(mul(F.u, l[0]), mul(F.v, l[1]))); return ch.c ? { t: 'circle', c: W(ch.c), r: ch.r } : { t: 'pl', cl: true, v: ch.v.map((l) => { const p = W(l); return l[2] ? [p[0], p[1], l[2] * F.s] : [p[0], p[1]]; }) }; };
+const cwWorld = (e) => (e && e.cw ? e.cw.map((ch) => cwOut(colFrame(e), ch)) : []);
+function cwLocal(e, chunks) {
+  const F = colFrame(e), L = (p) => { const d = sub(p, F.o); return [dot(d, F.u), dot(d, F.v)]; };
+  return chunks.map((c) => c.t === 'circle' ? { c: L(c.c), r: c.r } : { v: G.shapeOf(c).pts.map((p) => { const l = L(p); return p[2] ? [l[0], l[1], p[2] * F.s] : l; }) });
+}
+const bbArea = (e) => { const b = info(e).bb; return (b[2] - b[0]) * (b[3] - b[1]); };
+// cắt các tường cột chồng lên: tường thành các đoạn độc lập (đoạn to nhất giữ id cho dim liên kết). Trả về phần tường bị cột chiếm
+function colCut(e) {
+  const cb = info(e).bb, out = [];
+  for (const w of doc.ents.slice()) {
+    if (!colWallOk(w) || !bbHit(info(w).bb, cb, 0) || overlapArea(e, w) < 1) continue;
+    let I, R; try { I = boolOp('intersect', e, w); R = boolOp('trim', e, w); } catch { continue; }
+    if (!I || !R) continue;
+    const i = doc.ents.indexOf(w); if (i < 0) continue;
+    out.push(...I.add); doc.ents.splice(i, 1); const was = sel.delete(w.id);
+    R.add.sort((x, y) => bbArea(y) - bbArea(x)).forEach((p, k) => { if (!k) { p.id = w.id; doc.ents.splice(i, 0, p); } else addEnt(p, 'wall'); if (was) sel.add(p.id); });
+  }
+  return out;
+}
+// dời, xoá cột: trả phần tường cột từng chiếm về cho tường còn chạm vào (chỉ lấp chỗ hở, không đè lên tường khác)
+function colHeal(o) {
+  const ch = cwWorld(o); if (!ch.length) return false;
+  const walls = doc.ents.filter((w) => colWallOk(w) && ch.some((c) => { if (!bbHit(info(w).bb, info(c).bb, 0.5)) return false; try { return canBool(c, w) && overlapArea(c, w) < 1; } catch { return false; } }));
+  if (!walls.length) return false;
+  const base = walls.slice().sort((x, y) => bbArea(y) - bbArea(x))[0];
+  let out; try { out = unionAll([...walls, ...ch], base); } catch { out = null; }
+  if (!out || !out.length) return false;
+  const ids = walls.slice().sort((x, y) => bbArea(y) - bbArea(x)).map((w) => w.id), dead = new Set(ids), at = doc.ents.indexOf(base);
+  doc.ents = doc.ents.filter((w) => !dead.has(w.id));
+  out.sort((x, y) => bbArea(y) - bbArea(x)).forEach((n, k) => { if (k < ids.length) { n.id = ids[k]; doc.ents.splice(Math.min(at, doc.ents.length), 0, n); } else addEnt(n, 'wall'); });
+  return true;
+}
+const colGeo = (e) => JSON.stringify([e.t, e.o, e.w, e.h, e.a, e.k, e.r, e.c, e.v]);
+// cột ở giao trục: trục dời thì cột chạy theo; tự dời cột khỏi giao trục thì thôi bám
+function colAxFollow(pre) {
+  for (const e of doc.ents.slice()) {
+    if (!isCol(e) || !e.cax) continue;
+    const A = byId(e.cax.a), B = byId(e.cax.b), unlink = () => { const { cax, ...r } = e; void cax; replaceEnt(e, r); };
+    if (!isAxL(A) || !isAxL(B)) { unlink(); continue; }
+    const P1 = G.lineX(A.a, A.b, B.a, B.b); if (!P1) { unlink(); continue; }
+    if (pre.m.get(e.id) === e) {
+      const A0 = pre.m.get(e.cax.a), B0 = pre.m.get(e.cax.b), P0 = A0 && B0 ? G.lineX(A0.a, A0.b, B0.a, B0.b) : null;
+      if (P0 && dist(P0, P1) > 1e-6) replaceEnt(e, G.transform(e, 'move', { d: sub(P1, P0) }));
+    } else if (dist(colCenter(e), P1) > 1) unlink();
+  }
+}
+function colFollow(pre) {
+  if (!pre || pre.doc !== doc) return; // mở file, hoàn tác: để nguyên
+  colAxFollow(pre);
+  const ids = new Set(doc.ents.filter(isCol).map((e) => e.id)); for (const [id, o] of pre.m) if (isCol(o)) ids.add(id);
+  for (const id of ids) {
+    const o = pre.m.get(id), e = byId(id); if (o === e) continue;
+    const oc = isCol(o) ? o : null; if (oc && isCol(e) && colGeo(oc) === colGeo(e)) continue; // chỉ đổi màu, hatch…
+    const healed = oc && !oc.lk ? colHeal(oc) : false;
+    const ne = byId(id); if (isCol(ne) && ne.cw && (!oc || healed)) { const { cw, ...r } = ne; void cw; replaceEnt(ne, r); } // cột mới, copy: chưa chiếm tường nào; dời cùng cả tường thì giữ phần nhớ
+  }
+  for (const e of doc.ents.filter(isCol)) { // cột nào đang chồng lên tường (đặt mới, dời tới, tường dựng lại theo trục, tường mới vẽ đè…) thì cắt tường
+    if (e.lk || !visible(e)) continue; const ch = colCut(e); if (!ch.length) continue;
+    const cur = byId(e.id); let all = [...cwWorld(cur), ...ch]; try { all = unionAll(all, {}); } catch { /* giữ nguyên */ }
+    replaceEnt(cur, { ...cur, cw: cwLocal(cur, all) });
+  }
+}
+function colMake(c, a, k = CL.k) {
+  const base = { L: 'COT', hatch: 'BTCT', hs: COL_HS, col: 1 };
+  if (k === 'tr') return { t: 'circle', c: [c[0], c[1]], r: CL.d / 2, ...base };
+  const u = dir(a), v = perp(u), o = sub(c, add(mul(u, CL.w / 2), mul(v, CL.h / 2)));
+  return { t: 'rect', o, w: CL.w, h: CL.h, a, k: 0, r: 0, ...base };
+}
+const colConvOk = (e) => isClosedEnt(e) && !e.lk && !e.ho && !isCol(e) && !isWallE(e) && !G.isCloud(e);
+function colConvert(es) {
+  es = es.filter(colConvOk); if (!es.length) { toast('Chọn hình chữ nhật, hình tròn hay polyline kín để biến thành cột'); return []; }
+  snapshot(); ensureLayer('COT');
+  const out = es.map((e) => { const { fill, sf, po, pa, hl, ...r } = e; void fill; void sf; void po; void pa; void hl; return replaceEnt(e, { ...r, L: 'COT', hatch: 'BTCT', hs: COL_HS, col: 1 }); });
+  const n0 = doc.ents.length; afterChange();
+  toast(`Đã biến ${out.length} hình thành cột${doc.ents.length > n0 ? ', tường chỗ đó đã chia đoạn' : ''}`);
+  return out.map((e) => e.id);
+}
+function colTool(opts = {}) {
+  let rk = 0, cur = null, down = null, box = null, pick = !!opts.pick;
+  sel.clear();
+  const nodes = () => waNodes();
+  const axAng = (r) => { const A = byId(r.a); if (!A) return 0; const t = ang(sub(A.b, A.a)); return ((t % Q90) + Q90) % Q90; };
+  const pos = (sp) => { // chỗ đặt: giao trục gần > giữa tường > điểm bắt
+    let bn = null, bd = tolPx() * 1.3; for (const n of nodes()) { const d = len(sub(toS(n.p), sp)); if (d < bd) { bd = d; bn = n; } }
+    if (bn) return { c: bn.p, a: axAng(bn.r) + rk * Q90, cax: bn.r, how: 'giao trục' };
+    const sr = snapAt(sp), W = wallAt(toW(sp));
+    if (W) { const tp = sr && sr.k ? dot(sub(sr.p, W.a), W.u) : Math.round(W.tp / 10) * 10; return { c: add(add(W.a, mul(W.u, tp)), mul(W.n, W.th / 2)), a: ((ang(W.u) % Q90) + Q90) % Q90 + rk * Q90, how: 'giữa tường' }; }
+    snapRes = sr; return { c: sr.p, a: rk * Q90 };
+  };
+  const place = (ps) => {
+    if (!ps.length) return; snapshot(); ensureLayer('COT'); const n0 = doc.ents.filter(colWallOk).length;
+    const made = ps.map((P) => addEnt({ ...colMake(P.c, P.a), ...(P.cax ? { cax: { a: P.cax.a, b: P.cax.b } } : {}) }, 'rect'));
+    afterChange(); const n1 = doc.ents.filter(colWallOk).length;
+    toast(`Đã đặt ${made.length > 1 ? made.length + ' cột ' : 'cột '}${CL.k === 'tr' ? 'Ø' + fmtNum(CL.d) : fmtNum(CL.w) + 'x' + fmtNum(CL.h)}${n1 > n0 ? ', tường tự chia thành các đoạn riêng' : ''}`);
+  };
+  const setK = (k) => { CL.k = k; saveCL(); refreshPrompt(); redraw(); };
+  const setSz = (w, h) => { if (CL.k === 'tr') CL.d = w; else { CL.w = w; CL.h = h; } saveCL(); refreshPrompt(); redraw(); };
+  const T = {
+    btn: 'rect', num: true, xKey: true, noFrom: true, endKeys: true, grips: false, idle: () => !box,
+    kpQuiet: () => true, // cỡ cột chọn bằng chip, chạm ô số mới bật bàn phím cho khỏi che bản vẽ
+    kpLab: () => (CL.k === 'tr' ? 'Đường kính Ø' : 'Rộng x cao (220x220)'),
+    rot90() { rk = (rk + 1) % 4; },
+    prompt: () => {
+      if (pick) return ['Chạm hình chữ nhật, hình tròn, polyline kín (hoặc kéo khung) để biến thành cột', [{ t: 'Đặt cột mới', f: () => { pick = false; refreshPrompt(); } }, finishBtn(() => setTool('sel'))]];
+      const sz = CL.k === 'tr' ? [250, 300, 400].map((d) => ({ t: 'Ø' + d, on: CL.d === d, f: () => setSz(d) }))
+        : [[220, 220], [220, 300], [300, 300]].map(([w, h]) => ({ t: `${w}x${h}`, on: CL.w === w && CL.h === h, f: () => setSz(w, h) }));
+      const now = CL.k === 'tr' ? 'Ø' + fmtNum(CL.d) : `${fmtNum(CL.w)}x${fmtNum(CL.h)}`;
+      if (!sz.some((c) => c.on)) sz.unshift({ t: now, on: true, f: () => {} });
+      const chips = [{ t: 'Vuông, chữ nhật', on: CL.k !== 'tr', f: () => setK('cn') }, { t: 'Tròn', on: CL.k === 'tr', f: () => setK('tr') }, ...sz,
+        { t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } },
+        { t: 'Biến hình có sẵn', f: () => { pick = true; refreshPrompt(); } }, finishBtn(() => setTool('sel'))];
+      const g = nodes().length;
+      return [`Cột ${now}: chạm chỗ đặt, vào tường là tường tự chia${g ? '. Kéo khung: cột ở mọi giao trục' : ''}. Gõ cỡ vd 220x300`, chips];
+    },
+    number(str) {
+      const t = String(str).trim(); if (!t) return false;
+      const v = /[xX*]/.test(t) ? t.split(/[xX*]/).map(Number) : pair(t);
+      if (!v.length || !v.every((x) => x >= 50 && x <= 5000)) { toast('Cỡ cột từ 50 tới 5000 mm, vd 220x300 hoặc 220.300'); return true; }
+      if (v.length === 1 && CL.k === 'tr') CL.d = v[0]; else { CL.k = 'cn'; CL.w = v[0]; CL.h = v.length > 1 ? v[1] : v[0]; }
+      saveCL(); refreshPrompt(); redraw(); return true;
+    },
+    down(sp) { down = { sp }; box = null; },
+    move(sp, ev) {
+      if (down) { if (box || Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > (ev && ev.pointerType === 'touch' ? 12 : 6)) { box = { sp: down.sp, cur: sp }; cur = null; redraw(); } return; }
+      cur = pick ? null : pos(sp); if (pick) { const h = hitEnt(sp); hover = h && colConvOk(h) ? h : null; } redraw();
+    },
+    up(sp) {
+      const b = box; box = null; const d = down; down = null; if (!d) return;
+      if (b) {
+        const x0 = Math.min(b.sp[0], sp[0]), x1 = Math.max(b.sp[0], sp[0]), y0 = Math.min(b.sp[1], sp[1]), y1 = Math.max(b.sp[1], sp[1]);
+        const inS = (p) => { const s = toS(p); return s[0] >= x0 && s[0] <= x1 && s[1] >= y0 && s[1] <= y1; };
+        if (pick) {
+          const cross = sp[0] < b.sp[0], es = doc.ents.filter((e) => colConvOk(e) && visible(e) && (() => { const bb = info(e).bb, a = inS([bb[0], bb[1]]), z = inS([bb[2], bb[3]]); if (a && z) return true; if (!cross) return false; const w0 = toW([x0, y1]), w1 = toW([x1, y0]); return bbHit(bb, [w0[0], w0[1], w1[0], w1[1]], 0); })());
+          if (es.length) colConvert(es); else toast('Trong khung không có hình kín nào biến thành cột được'); redraw(); return;
+        }
+        const ns = nodes().filter((n) => inS(n.p)), have = doc.ents.filter(isCol);
+        const ps = ns.filter((n) => !have.some((e) => dist(colCenter(e), n.p) < 1)).map((n) => ({ c: n.p, a: axAng(n.r) + rk * Q90, cax: n.r }));
+        if (!ns.length) toast('Trong khung không có giao trục nào (vẽ lưới trục bằng phím G)'); else if (!ps.length) toast('Các giao trục trong khung đã có cột'); else place(ps);
+        redraw(); return;
+      }
+      if (pick) { const h = hitEnt(sp); if (h && colConvOk(h)) colConvert([h]); else if (h && isCol(h)) toast('Hình này đã là cột'); else toast('Chạm vào hình chữ nhật, hình tròn hay polyline kín'); redraw(); return; }
+      place([pos(sp)]); cur = pos(sp); redraw();
+    },
+    cancel() { setTool('sel'); },
+    end() { hover = null; },
+    draw(c, V) {
+      if (!pick && nodes().length) { c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 1; for (const n of nodes()) { const s = toS(n.p); c.beginPath(); c.arc(s[0], s[1], 4, 0, Math.PI * 2); c.stroke(); } c.restore(); }
+      if (box) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash(box.cur[0] < box.sp[0] ? [5, 4] : []); c.strokeRect(Math.min(box.sp[0], box.cur[0]), Math.min(box.sp[1], box.cur[1]), Math.abs(box.cur[0] - box.sp[0]), Math.abs(box.cur[1] - box.sp[1])); c.restore(); return; }
+      if (cur) { const g = colMake(cur.c, cur.a); drawEnt(c, V, g, { color: C_PRE(), lwpx: 1.3 }); if (cur.how) { const s = toS(cur.c); label(c, s[0] + 40, s[1] - 26, cur.how); } }
     },
   };
   return T;
@@ -4459,7 +4636,7 @@ function gridTool() {
     kpLab: () => step === 'cnt' ? 'Số trục' : `${step === 'x' ? 'Trục dọc' : 'Trục ngang'} (mm)`,
     idle: () => (step === 'x' && !cx) || (step === 'box' && !c1),
     prompt: () => {
-      const chips = [{ t: 'Gõ khoảng', on: !GRS.kh && !ad, f: () => setMode(false) }, { t: 'Theo khung', on: !!GRS.kh && !ad, f: () => setMode(true) }, { t: 'Nhận trục cũ', on: ad, f: () => { setMode(GRS.kh); ad = true; step = 'box'; refreshPrompt(); } }];
+      const chips = [{ t: 'Gõ khoảng', on: !GRS.kh && !ad, f: () => setMode(false) }, { t: 'Theo khung', on: !!GRS.kh && !ad, f: () => setMode(true) }, { t: 'Nhận trục cũ', on: ad, f: () => { setMode(GRS.kh); ad = true; step = 'box'; refreshPrompt(); } }, ...(waNodes().length ? [{ t: 'Cột', f: () => setTool('col') }] : [])];
       if (ad) { chips.push({ t: 'Cả bản vẽ', go: true, f: () => adopt(null) }, { t: 'Dim', f: () => setTool('dim') }); return [c1 ? 'Chạm góc thứ hai' : 'Kéo khung qua các trục có sẵn (vòng tròn có số ở đầu line), hoặc Cả bản vẽ', chips]; }
       const last = step === 'x' ? GRS.cx : GRS.cy;
       if ((step === 'x' || step === 'y') && last) chips.push({ t: `Như lần trước ${last.length > 18 ? last.slice(0, 16) + '…' : last}`, f: () => T.number(last) });
@@ -6081,7 +6258,7 @@ function drawTkScope(c) { // chọn bảng: hiện vùng đang đếm
 }
 
 const TOOLS = {
-  wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -6570,7 +6747,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
-const KEYMAP = { u: 'cloud', b: 'callout', y: 'giong', h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wallax', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+const KEYMAP = { u: 'cloud', b: 'callout', y: 'giong', h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wallax', d: 'dim', t: 'leader', q: 'leader', v: 'sel', o: 'col' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
   const k = ev.key;
@@ -6582,7 +6759,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   { const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời
   if (k === 'Tab' && tool && tool.num && kpBuf && !kpBuf.includes(',')) { kpBuf += ','; updKeypad(); ev.preventDefault(); return; } // 2000 Tab 140 như CAD
-  if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*'))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
+  if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
   if (k === 'Enter') { kpKey('ok'); return; }
   if (k === 'Escape') { escKey(); return; }
