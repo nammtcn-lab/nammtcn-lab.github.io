@@ -434,7 +434,7 @@ function hatchArrow(e) {
     for (const [dx, dy, st] of [[1, 0, T.W], [0, 1, T.H], [-1, 0, T.W], [0, -1, T.H]]) if (ins(toW(cl[0] + dx * st, cl[1] + dy * st))) ds.push(pa + Math.atan2(dy, dx));
     if (!ds.length) ds = [pa, pa + Q90];
   } else ds = [pa + (/^XC_/.test(k) ? Q90 : 0)];
-  const L = e.hlL || (T ? Math.min(T.W, T.H) * 0.4 : 22 * u), hd = Math.min(3 * u * ks, L * 0.6), r = 1.1 * u * ks;
+  const L = e.hlL || (T ? Math.min(T.W, T.H) * 0.35 : 7 * u), hd = Math.min(1.5 * u * ks, L * 0.3), r = Math.min(0.55 * u * ks, L * 0.12); // gọn trong viên: đầu mũi tên, chấm theo dài mũi tên
   const lines = [], tris = [];
   for (const t of ds) { const d = dir(t), n = perp(d), tip = add(c, mul(d, L)), b = add(c, mul(d, L - hd));
     lines.push([c, b]); tris.push([tip, add(b, mul(n, hd * 0.4)), add(b, mul(n, -hd * 0.4))]); }
