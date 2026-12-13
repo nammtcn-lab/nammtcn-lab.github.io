@@ -802,6 +802,11 @@ function snapCore(sp, base, extra) {
       // gióng từ điểm đã bắt (chưa có điểm gốc) mà con trỏ nằm trên cạnh có sẵn: chốt đúng chỗ gióng cắt cạnh
       if (!base && SET.snap) { const t = guideOnEdge(sp, A); if (t) return { p: t, k: 'tou', guides }; if (nearOnEdge(p, 0.5 / view.z)) return { p, k: 'nea', guides }; } // gióng chạy dọc ngay trên cạnh: vẫn báo đang nằm trên nét
     }
+    // gióng (chỉ để canh hàng) không được thắng nét thật: con trỏ đang sát cạnh có sẵn mà điểm gióng lệch khỏi cạnh (vd gióng y=1000, tường y=1003.7) thì bám cạnh, không để khe hở
+    if (SET.snap && !(base && guides.some((g) => g.o === base))) {
+      const bn = nearOnEdge(wp, r);
+      if (bn && !nearOnEdge(p, 0.5 / view.z)) { for (const g of guides) { const t = guideOnEdge(sp, g); if (t) return { p: t, k: 'tou', guides: [g] }; } return { p: bn, k: 'nea' }; }
+    }
     return { p, k: 'trk', guides };
   }
   if (SET.snap) { // con trỏ nằm trên cạnh có sẵn (line, polyline, cạnh tường đã hatch…) mà không gần đầu mút, giao…: bắt Gần nhất, đặt đúng lên nét, cả điểm đầu lẫn điểm sau
