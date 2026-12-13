@@ -2892,7 +2892,7 @@ function regionSegs(win, wallOnly, noBlk) {
   for (const e of doc.ents) {
     if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.ho || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue; // ho: hatch chạm vùng, không làm biên
     if (!bbHit(info(e).bb, win)) continue;
-    const h = doorHole(e); if (h) flatSegs(G.segsOf(h), S);
+    const h = doorHole(e); if (h && !(noBlk === true && isSwingDoor(e) && !e.ng)) flatSegs(G.segsOf(h), S); // hatch chạm vùng: cửa đi không có ngạch thì sàn tràn qua ô cửa (noBlk = 2 là vẫn lấy lỗ cửa làm biên)
     if (wallOnly && !(e.L === 'TUONG' || e.fill === 'wall')) continue;
     if (noBlk && e.t === 'blk') continue; // hatch chạm vùng: bỏ qua đồ đạc (block), chỉ dò theo tường, nét phòng; lỗ cửa vẫn làm biên
     flatSegs(info(e).segs, S);
@@ -3204,7 +3204,8 @@ function hvTool(opts) {
         snapshot(); const ne = { ...old, hatch: HV.k }; if (HV.hs !== 1) ne.hs = HV.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
         flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(HV.k)); return;
       }
-      const f = regionAt(wp, false, null, true);
+      let f = regionAt(wp, false, null, true), shut = false;
+      if (!f && doc.ents.some((x) => isSwingDoor(x) && !x.ng)) { f = regionAt(wp, false, null, 2); shut = !!f; } // cửa ra ngoài chưa có gì khép: sàn dừng ở mép cửa như cũ
       if (!f) { toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
       const outer = hvSimplify(f.ring); if (outer.length < 3) return;
       const v = outer.map((p) => [p[0], p[1], 0]); // hatch cả vùng, nằm dưới cùng: đồ đạc đặt lên tự che
@@ -3213,7 +3214,7 @@ function hvTool(opts) {
       const po = hatchAlign(e, HV.k); if (po) e.po = po; else e.po = [outer[0][0], outer[0][1]]; // ván, gạch: tự canh ít mẩu vụn; mẫu khác: gốc ở góc vùng
       snapshot(); addEnt(e); afterChange();
       flash = e.v; n++; refreshPrompt(); redraw();
-      toast(isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`);
+      toast((isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`) + (shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
     },
     endKey() { return false; },
     cancel() {},
@@ -6369,9 +6370,18 @@ function lsCount(sc, O, self) {
     let r = rows.get(key); if (!r) { const t = lsTile(k, hs); r = { k, hs, n: lsName(k), z: lsSize(t), p, a: 0, ta: t ? t.a : 0 }; rows.set(key, r); }
     r.a += a; hit.push(e.id);
   }
+  // ngạch cửa có gán vật liệu: mỗi cỡ ngạch một dòng, số viên là số ngạch (thường một viên đá mỗi cửa)
+  const inB = (e) => { if (!B) return true; const b = info(e).bb, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; return c[0] >= B[0] && c[0] <= B[2] && c[1] >= B[1] && c[1] <= B[3]; };
+  for (const e of doc.ents) {
+    if (e.id === self || !visible(e) || (ids && !ids.has(e.id)) || !inB(e)) continue;
+    const g = ngachOf(e); if (!g || !g.hatch || !(g.area > 1)) continue;
+    const z = `${Math.round(g.w)}×${Math.round(g.tk)}`, key = '\u0002ng' + g.hatch + '\u0001' + g.hs + '\u0001' + z;
+    let r = rows.get(key); if (!r) { r = { k: g.hatch, hs: g.hs, n: 'Ngạch ' + lsName(g.hatch).replace(/\s*\d+\s*[x×]\s*\d+.*$/i, '').replace(/^./, (c) => c.toLowerCase()), z, p: O.gp ? 'Ngạch cửa' : '', a: 0, ta: 0, ng: 0 }; rows.set(key, r); }
+    r.a += g.area; r.ng++; hit.push(e.id);
+  }
   let out = [...rows.values()];
   if (!O.gp) out.sort((a, b) => b.a - a.a);
-  out = out.map(({ ta, ...r }) => ({ ...r, a: Math.round(r.a), v: ta ? Math.ceil(r.a / ta * (1 + hh / 100) - 1e-6) : null }));
+  out = out.map(({ ta, ng, ...r }) => ({ ...r, a: Math.round(r.a), v: ng ? ng : ta ? Math.ceil(r.a / ta * (1 + hh / 100) - 1e-6) : null }));
   if (O.nl !== false) { const n = nlRows(sc, O, O.gp ? labs : []); out.push(...n.rows); hit.push(...n.hit); } // nẹp, len (m dài, số thanh)
   return { rows: out, hit };
 }
@@ -6512,13 +6522,22 @@ function nlBuild() {
         for (const E2 of o.E) {
           if (Math.abs(crs(E.u, E2.u)) > 0.01 || Math.abs(dot(sub(E2.a, E.a), E.n)) > NL_TOL) continue;
           const t0 = dot(sub(E2.a, E.a), E.u), t1 = dot(sub(E2.b, E.a), E.u), lo = Math.max(0, Math.min(t0, t1)), hi = Math.min(E.L, Math.max(t0, t1));
-          if (hi - lo < 5) continue; busy.push([lo, hi]);
+          if (hi - lo < 5) continue;
+          { const m = P(E, (lo + hi) / 2), g = Math.abs(dot(sub(E2.a, E.a), E.n)), nf = G.pointInPoly(add(m, mul(E.n, 30)), f.R) ? E.n : mul(E.n, -1); // hai vùng phải nằm hai phía cạnh (vùng chồng nhau thì bỏ)
+            if (!G.pointInPoly(add(m, mul(nf, -(g + 30))), o.R) || G.pointInPoly(add(m, mul(nf, 30)), o.R)) continue; }
+          busy.push([lo, hi]);
           if (f.e.id < o.e.id) { const k = nepK(f.g, o.g); if (k) put(k, P(E, lo), P(E, hi), f.e.id, o.e.id); }
         }
       }
       // lỗ cửa đi: không len (nẹp cửa sinh riêng bên dưới)
       for (const d of doors) {
-        const ux = dir(d.a || 0), uy = perp(ux); if (Math.abs(dot(E.u, uy)) > 0.02) continue;
+        const ux = dir(d.a || 0), uy = perp(ux);
+        if (Math.abs(dot(E.u, ux)) < 0.02) { // sàn tràn qua cửa không ngạch: hai má lỗ cửa (dài bằng dày tường) không len
+          const xa = dot(sub(E.a, d.p), ux); if (Math.abs(Math.abs(xa) - d.w / 2) > 15) continue;
+          const ya = dot(sub(E.a, d.p), uy), s = dot(E.u, uy), ta = (-d.tk - 5 - ya) / s, tb = (5 - ya) / s;
+          const lo = Math.max(0, Math.min(ta, tb)), hi = Math.min(E.L, Math.max(ta, tb)); if (hi > lo) busy.push([lo, hi]); continue;
+        }
+        if (Math.abs(dot(E.u, uy)) > 0.02) continue;
         const ya = dot(sub(E.a, d.p), uy); if (ya < -d.tk - NL_TOL || ya > NL_TOL) continue;
         const xa = dot(sub(E.a, d.p), ux), s = dot(E.u, ux), x0 = -d.w / 2, x1 = d.w / 2, ta = (x0 - xa) / s, tb = (x1 - xa) / s;
         const lo = Math.max(0, Math.min(ta, tb)), hi = Math.min(E.L, Math.max(ta, tb)); if (hi > lo) busy.push([lo, hi]);
@@ -7538,5 +7557,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, addEnt, ngachOf, nlGen, lsCount, refreshPrompt, doorsIntoWall, regionAt, ITEM: () => ITEM, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf };
+window.__sadcu = { doc: () => doc, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
