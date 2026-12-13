@@ -792,6 +792,7 @@ function gripsOf(e) {
   const out = [];
   const g = (p, kind, data) => out.push({ p, kind, e, ...data });
   if (isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID') { g(hatchGripP(e), 'hp-o'); const A = e.hl && hatchArrow(e); if (A) g(A.tip0, 'hl-t'); } // gốc lát: kéo tới chỗ bắt điểm (góc phòng, giữa cửa, giữa nhà) là viên đầu tiên đặt ở đó
+  if (isRoomTag(e)) { const u = e.u || SET.sc; g(rotP(add(e.p, [e.ow || 9 * u, e.oh || 4.4 * u]), e.p, e.a || 0), 'op-c'); } // ô tên phòng: nút góc kéo to nhỏ ô
   if (e.ho) return out; // hatch chạm vùng: chỉ có nút gốc lát (biên theo vùng đã chạm)
   if (e.t === 'line') { g(e.a, 'ln-a'); g(e.b, 'ln-b'); g(mid(e.a, e.b), 'ln-m'); }
   else if (G.isCloud(e)) { // đám mây: nút kéo trên đường gốc, kéo là cung tự chia lại
@@ -1096,6 +1097,8 @@ function gripApply(st, final) {
   const k = g.kind;
   if (k === 'ln-a') n.a = p; else if (k === 'ln-b') n.b = p;
   else if (k === 'ln-m') { const d = sub(p, g.p); n.a = add(o.a, d); n.b = add(o.b, d); }
+  else if (k === 'op-c') { const u = o.u || SET.sc, d = sub(p, o.p), c0 = Math.cos(-(o.a || 0)), s0 = Math.sin(-(o.a || 0)), lx = Math.abs(d[0] * c0 - d[1] * s0), ly = Math.abs(d[0] * s0 + d[1] * c0);
+    n.ow = Math.max(3 * u, lx); n.oh = Math.max(1.6 * u, ly); lab = (cc) => { const s2 = toS(p); label(cc, s2[0], s2[1] - 26, 'Ô ' + Math.round(2 * n.ow) + ' x ' + Math.round(2 * n.oh) + ' mm'); }; }
   else if (k === 'hl-t') { const A = hatchArrow(o); n.hlL = Math.max(SET.sc, (p[0] - A.c[0]) * A.d0[0] + (p[1] - A.c[1]) * A.d0[1]); lab = (cc) => { const s2 = toS(p); label(cc, s2[0], s2[1] - 26, 'Dài mũi tên ' + Math.round(n.hlL) + ' mm'); }; }
   else if (k === 'hp-o') { n.po = add(o.po || [0, 0], sub(p, g.p)); lab = (cc) => { const s2 = toS(p); label(cc, s2[0], s2[1] - 26, 'Gốc lát: viên đầu tiên đặt ở đây'); }; }
   else if (k === 'pl-v') { n.v[g.i][0] = p[0]; n.v[g.i][1] = p[1]; }
@@ -3085,6 +3088,9 @@ function areaFollow(pre) {
     } else {
       if (!moved && !(ar.bb && bbs.some((b) => bbHit(b, ar.bb, 1)))) continue;
       const f = regionAt(L.p, ar.w, ar.bb); na = f ? f.area : null; nb = f ? f.bb : ar.bb;
+      { let hb = null, hA = Infinity; // phòng ngăn bằng hatch/map sàn khác: lấy vùng hatch nhỏ nhất chứa ô
+        for (const h of doc.ents) { if (!isUnder(h) || !visible(h)) continue; const R = h.ho ? h.v : hvRing(h); if (R.length < 3 || !G.pointInPoly(L.p, R)) continue; const A = Math.abs(ringArea(R)); if (A < hA) { hA = A; hb = h; } }
+        if (hb && (na == null || hA < na - 0.5)) { na = hA; nb = info(hb).bb; } }
     }
     const same = (na == null ? ar.a == null : ar.a != null && Math.abs(na - ar.a) < 0.5) && JSON.stringify(nb) === JSON.stringify(ar.bb);
     if (same || (tag && na == null)) continue; // ô phòng nằm ngoài vùng kín: để nguyên số Nam gõ
@@ -3252,8 +3258,9 @@ function hvMaskOf(e) {
   const ringE = (x) => { const segs = info(x).segs.filter((g) => !g.tw); const R = flatSegs(segs).map((q) => [q[0], q[1]]); return R.length >= 3 ? R : null; };
   // nền che quanh chữ: nới khung chữ ra một chút (như background mask của MTEXT, ký hiệu của 5D+)
   const grow = (R, d) => { let cx0 = 0, cy0 = 0; for (const q of R) { cx0 += q[0]; cy0 += q[1]; } cx0 /= R.length; cy0 /= R.length; return R.map((q) => { const vx = q[0] - cx0, vy = q[1] - cy0, L = Math.hypot(vx, vy) || 1; return [q[0] + vx / L * d, q[1] + vy / L * d]; }); };
-  const boxOf = (x) => { if (x.t !== 'text') return null; const b = textBox(x); const u = norm(sub(b[1], b[0])), v = norm(sub(b[3], b[0])), d = (x.h || 100) * 0.35; return [add(b[0], add(mul(u, -d), mul(v, -d))), add(b[1], add(mul(u, d), mul(v, -d))), add(b[2], add(mul(u, d), mul(v, d))), add(b[3], add(mul(u, -d), mul(v, d)))]; };
-  if (e.ho || e.t === 'dim') m = null;
+  const boxOf = (x) => { if (x.t !== 'text' || !String(x.s ?? '').trim()) return null; const b = textBox(x); if (!b || b.some((q) => !Number.isFinite(q[0]) || !Number.isFinite(q[1]))) return null; const u = dir(x.a || 0), v = perp(u), d = (x.h || 100) * 0.35; return [add(b[0], add(mul(u, -d), mul(v, -d))), add(b[1], add(mul(u, d), mul(v, -d))), add(b[2], add(mul(u, d), mul(v, d))), add(b[3], add(mul(u, -d), mul(v, d)))]; };
+  if (e.ho) m = e.v.length >= 3 ? [e.v.map((q) => [q[0], q[1]])] : null; // hatch nhỏ nằm trong hatch to (vùng gạch trong sàn gỗ): khoét hatch to
+  else if (e.t === 'dim') m = null;
   else if (e.t === 'text') { const B = boxOf(e); m = B && [B]; } // chữ, tên phòng, ghi chú, chữ leader: có khung hay không đều có nền che
   else if (e.t === 'blk' && KY_HIEU[e.k] && !HV_NOMASK.has(e.k) && !isCtK(e) && !isCtV(e) && !isBub(e)) { // ký hiệu: mã cửa, mã sàn, tag hoàn thiện, ô tên phòng, cote…
     // khung kín của ký hiệu (thoi, lục giác, ô tên phòng) và khung chữ; không có khung kín thì lấy bao lồi. Chân ghim, nét dẫn không che
@@ -3264,44 +3271,77 @@ function hvMaskOf(e) {
   }
   else if (isClosedEnt(e)) { const R = ringE(e); m = R && [R]; }
   else if (e.t === 'blk' && !isDoorE(e) && !KY_HIEU[e.k] && !isCtK(e) && !isCtV(e) && !isBub(e)) {
+    // đồ đạc (mọi block thư viện, cả đồ mới thêm thì cũng tự che): vẽ nét món đồ lên lưới, nới 1 ô cho kín khe, loang từ ngoài vào;
+    // chỗ loang không tới là thân món đồ. Ra đúng dáng lõm (sofa L, ghế cong), bộ bàn ghế che từng ghế, khe giữa ghế vẫn thấy sàn.
     const ks = (info(e).kids || []).filter((k) => k.t !== 'text' && k.t !== 'dim' && !k.ho);
-    const pts = []; for (const k of ks) for (const q of flatSegs(info(k).segs)) pts.push([q[0], q[1]], [q[2], q[3]]);
-    const H = hullOf(pts);
-    if (H) {
-      const hA = Math.abs(ringArea(H)); let best = null, bA = 0;
-      for (const k of ks) if (isClosedEnt(k)) { const R = ringE(k); const A = R ? Math.abs(ringArea(R)) : 0; if (A > bA) { bA = A; best = R; } }
-      m = [best && bA >= hA * 0.6 ? best : H];
-    }
+    const S = []; for (const k of ks) for (const q of flatSegs(info(k).segs)) S.push(q);
+    if (S.length) m = furnMask(S);
   }
   HV_MASK.set(e, m); return m;
 }
+// nền che của đồ đạc theo dáng nét: lưới ~120 ô cạnh dài, nét tô ô, nới 1 ô, loang ô ngoài từ mép; ô còn lại là thân đồ → viền thành đa giác
+function furnMask(S) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const q of S) { x0 = Math.min(x0, q[0], q[2]); y0 = Math.min(y0, q[1], q[3]); x1 = Math.max(x1, q[0], q[2]); y1 = Math.max(y1, q[1], q[3]); }
+  const span = Math.max(x1 - x0, y1 - y0); if (!(span > 0)) return null;
+  const c = span / 120, nx = Math.ceil((x1 - x0) / c) + 5, ny = Math.ceil((y1 - y0) / c) + 5, ox = x0 - 2.5 * c, oy = y0 - 2.5 * c;
+  const g = new Uint8Array(nx * ny), id = (i, j) => j * nx + i;
+  for (const q of S) { const L = Math.hypot(q[2] - q[0], q[3] - q[1]), n = Math.max(1, Math.ceil(L / (c * 0.5)));
+    for (let t = 0; t <= n; t++) { const x = q[0] + (q[2] - q[0]) * t / n, y = q[1] + (q[3] - q[1]) * t / n, i = Math.floor((x - ox) / c), j = Math.floor((y - oy) / c);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) g[id(i + di, j + dj)] = 1; } } // nét + nới 1 ô
+  const out = new Uint8Array(nx * ny), st = [];
+  for (let i = 0; i < nx; i++) { st.push(id(i, 0), id(i, ny - 1)); } for (let j = 0; j < ny; j++) { st.push(id(0, j), id(nx - 1, j)); }
+  while (st.length) { const k = st.pop(); if (out[k] || g[k]) continue; out[k] = 1; const i = k % nx, j = (k - i) / nx;
+    if (i > 0) st.push(k - 1); if (i < nx - 1) st.push(k + 1); if (j > 0) st.push(k - nx); if (j < ny - 1) st.push(k + nx); }
+  const ins = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && !out[id(i, j)];
+  // cạnh biên có hướng (thân đồ bên trái), nối thành vòng
+  const nxt = new Map(), key = (i, j) => i + ',' + j, add1 = (a, b) => { const k = key(a[0], a[1]); if (!nxt.has(k)) nxt.set(k, []); nxt.get(k).push(b); };
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { if (!ins(i, j)) continue;
+    if (!ins(i, j - 1)) add1([i, j], [i + 1, j]); if (!ins(i + 1, j)) add1([i + 1, j], [i + 1, j + 1]);
+    if (!ins(i, j + 1)) add1([i + 1, j + 1], [i, j + 1]); if (!ins(i - 1, j)) add1([i, j + 1], [i, j]); }
+  const rings = [];
+  for (const [k0, arr] of nxt) while (arr.length) {
+    let cur = k0.split(',').map(Number), b = arr.pop(); const R = [cur];
+    for (let guard = 0; guard < 200000; guard++) { cur = b; const kk = key(cur[0], cur[1]); if (kk === k0) break; R.push(cur); const nb = nxt.get(kk); if (!nb || !nb.length) break; b = nb.pop(); }
+    // bỏ điểm thẳng hàng
+    const P = R.filter((p, i) => { const a = R[(i - 1 + R.length) % R.length], d = R[(i + 1) % R.length]; return (p[0] - a[0]) * (d[1] - p[1]) - (p[1] - a[1]) * (d[0] - p[0]) !== 0; });
+    if (P.length >= 3) { const W = P.map((p) => [ox + p[0] * c, oy + p[1] * c]); if (ringArea(W) > 0) rings.push(W); } // vòng ngược chiều là lỗ (không có: đã lấp)
+  }
+  return rings.length ? rings : null;
+}
 // các vùng che hatch h: hình nằm lọt trong khung hatch (nhỏ hơn hatch), tâm nằm trong lòng hatch
 function hvMasks(h, list = doc.ents, furn) { // furn: chỉ lấy đồ đạc (bảng kê lát sàn trừ đồ che), bỏ chữ, ký hiệu
-  const hb = info(h).bb, out = [];
+  const hb = info(h).bb, out = [], HR = h.ho ? h.v : hvRing(h);
   for (const e of list) {
-    if (e === h || e.ho || !visible(e) || e.t === 'dim' || e.L === 'TUONG' || e.fill === 'wall') continue;
+    if (e === h || !visible(e) || e.t === 'dim' || e.L === 'TUONG' || e.fill === 'wall') continue;
     if (furn && (e.t === 'text' || e.t === 'leader' || (e.t === 'blk' && (KY_HIEU[e.k] || isTk(e))))) continue;
     const b = info(e).bb; if (b[2] < hb[0] || b[0] > hb[2] || b[3] < hb[1] || b[1] > hb[3]) continue; // thò ra ngoài hatch cũng được: chỉ tô trong lòng hatch
     if (b[2] - b[0] >= hb[2] - hb[0] - 1e-6 && b[3] - b[1] >= hb[3] - hb[1] - 1e-6) continue; // hình bao cả vùng (tường, khung phòng)
-    if (!G.pointInPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], h.v)) continue;
+    if (!G.pointInPoly([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], HR)) continue;
     const m = hvMaskOf(e); if (m) out.push(...m);
   }
   return out;
 }
 // vẽ danh sách hình: hatch chạm vùng trước, rồi tô nền lên chỗ đồ đạc che (chỉ trong lòng hatch), rồi mới tới các hình khác
+// hatch nằm dưới: hatch chạm vùng và mọi hình kín có hatch (trừ tường, cột) - vẽ trước, đồ đạc che lên
+const isUnder = (e) => (e.ho && e.t === 'pl') || (isClosedEnt(e) && !e.col && e.L !== 'TUONG' && e.L !== 'COT' && e.fill !== 'wall' && !!hatchOf(e));
+const HV_RING = new WeakMap();
+function hvRing(h) { let R = HV_RING.get(h); if (!R) { try { R = ringOf(info(h).segs); } catch { R = []; } HV_RING.set(h, R); } return R; }
 function drawList(c, V, list, bg) {
-  const hs = list.filter((e) => e.ho && e.t === 'pl');
+  const hs = list.filter(isUnder);
   if (hs.length) {
-    for (const h of hs) drawEnt(c, V, h);
+    const ar = (h) => { const b = info(h).bb; return (b[2] - b[0]) * (b[3] - b[1]); };
+    hs.sort((a, b) => ar(b) - ar(a)); // to trước nhỏ sau: thảm, bục có hatch nằm trên sàn
     for (const h of hs) {
-      const ms = hvMasks(h, list); if (!ms.length) continue;
-      c.save(); c.beginPath(); h.v.forEach((q, i) => { const s = V.T(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); c.clip('evenodd');
+      drawEnt(c, V, h);
+      const ms = hvMasks(h, list), HR = h.ho ? h.v : hvRing(h); if (!ms.length || HR.length < 3) continue;
+      c.save(); c.beginPath(); HR.forEach((q, i) => { const s = V.T(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); c.clip('evenodd');
       c.fillStyle = bg; c.beginPath();
       for (const R of ms) { R.forEach((q, i) => { const s = V.T(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); }
       c.fill('nonzero'); c.restore();
     }
   }
-  for (const e of list) if (!(e.ho && e.t === 'pl')) drawEnt(c, V, e);
+  for (const e of list) if (!isUnder(e)) drawEnt(c, V, e);
   for (const e of list) { const A = e.hl && hatchArrow(e); if (!A) continue; // mũi tên hướng lát: nằm trên cùng
     const CL = doc.layers.CHU, col = CL ? aci(CL.c || 7) : '#e11d48';
     c.save(); c.strokeStyle = c.fillStyle = col; c.lineWidth = V.lwmm ? 0.25 * V.lwmm : 1.4; c.setLineDash([]);
@@ -5584,12 +5624,13 @@ function posRing() {
   const allLn = es.every((e) => e.t === 'line'); // line: không cần gương
   const allWall = es.every((e) => e.L === 'TUONG' && e.t !== 'blk'); // tường: vật cố định, không cần xoay / gương / copy
   const symm = es.length === 1 && (es[0].t === 'circle' || (es[0].t === 'rect' && !es[0].k)); // tròn, chữ nhật nguyên bản: lật cũng như cũ
-  el.querySelector('[data-r="mir"]').hidden = allTx || allDim || allLn || allWall || symm; // lật nhanh tại cạnh trái
-  el.querySelector('[data-r="mirc"]').hidden = allDim || allWall; // Mirror 2 điểm: trục xiên được, line, chữ, hình tròn lật sang chỗ khác vẫn cần
+  const allTag = es.every(isRoomTag); // ô tên phòng: không cần lật, bôi thuộc tính
+  el.querySelector('[data-r="mir"]').hidden = allTx || allDim || allLn || allWall || symm || allTag; // lật nhanh tại cạnh trái
+  el.querySelector('[data-r="mirc"]').hidden = allDim || allWall || allTag; // Mirror 2 điểm: trục xiên được, line, chữ, hình tròn lật sang chỗ khác vẫn cần
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
   { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
-    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && es.length === 1 && es[0].t !== 'dim'; mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
+    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && es.length === 1 && es[0].t !== 'dim' && !allTag; mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
     if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
@@ -7615,6 +7656,10 @@ function saveDxf(list = doc.ents, name = fileBase() + '.dxf', quiet = false) {
     if (e.t === 'dim' && e.ds && !e.tx) { flat.push({ ...e, tx: dimGeo(e).text.s }); continue; } // dim trên bản trích: ghi số thật
     { const A = e.hl && hatchArrow(e); if (A) { ensureLayer('CHU'); for (const [a, b] of A.lines) flat.push({ t: 'line', a, b, L: 'CHU' }); if (A.r) flat.push({ t: 'circle', c: A.c, r: A.r, L: 'CHU', hatch: 'SOLID' }); for (const v of A.tris) flat.push({ t: 'pl', cl: true, v, L: 'CHU', hatch: 'SOLID' }); } } // mũi tên hướng lát
     if (e.ho && e.t === 'pl') { const B = hvBake(e); if (Array.isArray(B)) flat.push(...B); else flat.push(B); continue; } // hatch chạm vùng: khoét chỗ đồ đạc che
+    if (isUnder(e) && hvMasks(e).length) { const R = hvRing(e); if (R.length >= 3) { // hình kín có hatch thường: viền giữ nguyên, hatch tách ra rồi khoét chỗ đồ che
+      const { hatch, po, pa, hs, hl, hlL, hlS, ...bd } = e; flat.push(bd);
+      const H = { t: 'pl', cl: true, ho: 1, v: R.map((q) => [q[0], q[1], 0, 0]), L: e.L, hatch, ...(po ? { po } : {}), ...(pa ? { pa } : {}), ...(hs ? { hs } : {}) };
+      const B = hvBake(H); if (Array.isArray(B)) flat.push(...B); else flat.push(B); continue; } }
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
   if (Object.keys(blocks).some((n) => n.startsWith('SAD_THANG_'))) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
@@ -7993,5 +8038,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
+window.__sadcu = { doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);

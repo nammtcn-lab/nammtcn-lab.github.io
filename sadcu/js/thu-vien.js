@@ -117,10 +117,13 @@ Object.assign(GEO, KY_HIEU);
 // tam cấp, cầu thang: hình sinh lại từ tham số e.st (tự chia bậc)
 GEO.thang = (w, d, e) => stLocal(e || { k: 'thang' });
 GEO['tam-cap'] = (w, d, e) => stLocal({ ...(e || {}), k: 'tam-cap', st: { ki: 'tc' } });
+// polyline 4 đỉnh vuông góc mà file CAD gốc mất cờ kín (thiếu cạnh thứ 4: tủ bếp, bếp, lavabo…): coi là chữ nhật kín
+const rect4 = (v) => { if (v.length !== 8) return false; const P = [[v[0], v[1]], [v[2], v[3]], [v[4], v[5]], [v[6], v[7]]], d = (a, b) => [b[0] - a[0], b[1] - a[1]], a = d(P[0], P[1]), b = d(P[1], P[2]), c = d(P[2], P[3]), L = (x) => Math.hypot(x[0], x[1]);
+  if (L(a) < 1 || L(b) < 1) return false; return Math.abs((a[0] * b[0] + a[1] * b[1]) / L(a) / L(b)) < 0.02 && Math.abs(a[0] + c[0]) < 0.02 * L(a) + 0.5 && Math.abs(a[1] + c[1]) < 0.02 * L(a) + 0.5; };
 // block từ file CAD: co giãn theo rộng w, sâu d; nét chi tiết (m) vẽ thành nét mảnh
 for (const it of CAD) GEO[it.k] = (w, d) => {
   const kx = w / it.w, ky = d / it.d;
-  return it.p.map((q) => { const v = []; for (let i = 0; i < q.v.length; i += 2) v.push([q.v[i] * kx, q.v[i + 1] * ky, 0, 0]); const o = { t: 'pl', v, cl: !!q.c }; if (q.m) o.m = 1; if (q.d) o.lt = 'dash'; return o; });
+  return it.p.map((q) => { const v = []; for (let i = 0; i < q.v.length; i += 2) v.push([q.v[i] * kx, q.v[i + 1] * ky, 0, 0]); const o = { t: 'pl', v, cl: !!q.c || rect4(q.v) }; if (q.m) o.m = 1; if (q.d) o.lt = 'dash'; return o; });
 };
 // block động: vẽ lại theo đúng luật của Tập bố trí ở kích thước mới (giường đổi mẫu theo bề rộng, tủ áo tự chia cánh…)
 const ONE = (p) => tbtGeo({ w: 1, d: 1, p })(1, 1);

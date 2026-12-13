@@ -113,7 +113,7 @@ export const KY_HIEU = {
     if (q) { const l = Math.hypot(bx - q[0], by - q[1]); if (l > R) o.push(L(q[0], q[1], bx - (bx - q[0]) / l * R, by - (by - q[1]) / l * R)); }
     o.push(...bub2(bx, by, R, a, b, u)); return o;
   },
-  'o-phong': (w, d, e) => { const u = e.u, [a, b, c] = S(e, 'o-phong'), W = 9 * u, h = 4.4 * u; return [Rc(-W, -h, W, h), L(-W, 0, W, 0), L(0, -h, 0, 0), T(0, h / 2, 2.4 * u, a, 'mc', 1), T(-W / 2, -h / 2, 2.2 * u, b, 'mc'), T(W / 2, -h / 2, 2.2 * u, c, 'mc')]; },
+  'o-phong': (w, d, e) => { const u = e.u, [a, b, c] = S(e, 'o-phong'), W = e.ow || 9 * u, h = e.oh || 4.4 * u, f = Math.min(h / (4.4 * u), W / (9 * u) * 1.15); return [Rc(-W, -h, W, h), L(-W, 0, W, 0), L(0, -h, 0, 0), T(0, h / 2, 2.4 * u * f, a, 'mc', 1), T(-W / 2, -h / 2, 2.2 * u * f, b, 'mc'), T(W / 2, -h / 2, 2.2 * u * f, c, 'mc')]; }, // e.ow, e.oh: nửa rộng, nửa cao ô (kéo nút góc ô), chữ to nhỏ theo ô
 };
 
 export const KY_HIEU_LIST = [
