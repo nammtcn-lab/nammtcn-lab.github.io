@@ -1196,8 +1196,9 @@ function selTool() {
         hide.clear(); fade.clear(); smartG = null; smartGap = null;
         if ((s.cp || (ev && ev.ctrlKey)) && ((s.d && len(s.d) > 1e-9) || s.rk)) { // copy: bản gốc đứng yên, chọn các bản mới
           const R = dragRot(s), d = s.d || [0, 0], gm = new Map(), nids = []; snapshot();
-          for (const e of s.ents) { const n = G.transform(R(e), 'move', { d }); delete n.id; delete n.lk; if (n.gid) { if (!gm.has(n.gid)) gm.set(n.gid, (Date.now() % 1e9) + Math.floor(Math.random() * 1e3) + gm.size * 7919); n.gid = gm.get(n.gid); } addEnt(n); nids.push(n.id); }
-          sel = new Set(nids); afterChange(); refreshPrompt(); toast(`Đã copy ${nids.length} đối tượng`);
+          const an = autoNo(s.ents.map((e) => G.transform(R(e), 'move', { d }))); // ký hiệu có số: bản mới lấy số kế tiếp chưa dùng
+          for (const n of an.out) { delete n.id; delete n.lk; if (n.gid) { if (!gm.has(n.gid)) gm.set(n.gid, (Date.now() % 1e9) + Math.floor(Math.random() * 1e3) + gm.size * 7919); n.gid = gm.get(n.gid); } addEnt(n); nids.push(n.id); }
+          sel = new Set(nids); afterChange(); refreshPrompt(); keepNoToast(an.chg, `Đã copy ${nids.length} đối tượng`);
         } else if ((s.d && len(s.d) > 1e-9) || s.rk) { const R = dragRot(s), d = s.d || [0, 0]; snapshot(); for (const e of s.ents) replaceEnt(e, G.transform(R(e), 'move', { d })); doorsIntoWall(s.ents.map((e) => e.id), s.ents); afterChange(); }
         redraw(); return;
       }
@@ -3036,6 +3037,32 @@ function tagNext(k) {
   const parts = String(last ? (last.s != null ? last.s : KH_DEF[k]) : KH_DEF[k] || '').split('|');
   if (last) parts[0] = tagInc(parts[0]);
   return parts.join('|');
+}
+// Nhân bản ký hiệu có số tự đánh (Nam chốt 13/12/2026): Copy, Move bật Copy (Ctrl), Ctrl kéo hình, Nhân đôi, Mảng, Mirror / Xoay giữ bản gốc
+// thì bản mới tự lấy số kế tiếp chưa dùng trong bản vẽ (cùng loại ký hiệu), giống thả từ thư viện. Chỉ số trên (ô đầu); mã tờ A.XX giữ nguyên.
+// Copy tăng số, Mảng bật Tăng số thì theo bước ae chọn, không đụng. Sau khi nhân bản có nút "Giữ số cũ" trên thông báo (vd cùng mặt cắt cần 2 đầu ký hiệu).
+const autoNoK = (e) => !!(e && e.t === 'blk' && NUM_KH.test(e.k) && e.k !== 'mc-bon-huong' && KH_DEF[e.k]);
+const no0 = (e) => String(e.s != null ? e.s : KH_DEF[e.k] || '').split('|')[0];
+function autoNo(ns) { // ns: các hình mới chưa thêm vào bản vẽ → { out: hình đã đánh số, chg: [{ n, old }] }
+  const used = new Map(), U = (k) => { if (!used.has(k)) used.set(k, new Set(doc.ents.filter((e) => e.t === 'blk' && e.k === k).map(no0))); return used.get(k); };
+  const chg = [];
+  const out = ns.map((n) => {
+    if (!autoNoK(n)) return n;
+    const parts = String(n.s != null ? n.s : KH_DEF[n.k]).split('|'), u = U(n.k); let v = parts[0];
+    if (!u.has(v) || !ctrIn(v)) { u.add(v); return n; }
+    for (let i = 0; i < 5000 && u.has(v); i++) v = tagInc(v);
+    u.add(v); parts[0] = v; const m = { ...n, s: parts.join('|') }; chg.push({ n: m, old: n.s }); return m;
+  });
+  return { out, chg };
+}
+function keepNoToast(chg, msg) { // thông báo kèm nút "Giữ số cũ": trả các bản mới về số của bản gốc
+  if (!chg.length) { if (msg) toast(msg); return; }
+  const nos = chg.map((c) => no0(c.n)), lst = nos.length > 3 ? `${nos.slice(0, 3).join(', ')}…` : nos.join(', ');
+  toastAct(`${msg ? msg + ', ký' : 'Ký'} hiệu tự đánh số ${lst}`, 'Giữ số cũ', () => {
+    let n = 0;
+    for (const c of chg) { const e = byId(c.n.id); if (!e || e.s !== c.n.s) continue; const r = { ...e }; if (c.old == null) delete r.s; else r.s = c.old; replaceEnt(e, r); n++; }
+    if (n) { afterChange(); redraw(); toast(`Đã giữ số cũ cho ${n} ký hiệu`); }
+  });
 }
 function thumb(it) {
   const cv = document.createElement('canvas'), S = 50, dpr = Math.min(2, devicePixelRatio || 1); cv.width = cv.height = S * dpr; cv.style.width = cv.style.height = S + 'px';
@@ -5783,6 +5810,8 @@ function xformTool({ kind, inc: inc0 }) {
   const numOK = kind === 'copy' && ents.some((e) => numSlot(e)); let inc = numOK && (inc0 != null ? inc0 : CINC.on), stepEd = false, forced = false;
   const nb = (e, k) => (inc ? numEdit(e, CINC.pref, (x) => ctrAdd(x, k * CINC.step)) : e);
   const nextNo = () => { const e = ents.find((x) => numSlot(x, CINC.pref)); return e ? numShow(nb(e, count + 1)) : ''; };
+  let dupNo = []; // các ký hiệu vừa tự đánh số ở lần nhân bản này (nút Giữ số cũ)
+  const pvNo = (ns) => (!inc && (kind === 'copy' || cpOn() || ((kind === 'mirror' || kind === 'rotate') && keep)) ? autoNo(ns).out : ns); // bản xem trước hiện luôn số mới
   const stepOff = () => { stepEd = false; if (forced) { kpForce = false; forced = false; } };
   let r90n = 0; const rots = []; // Move, Copy: các lần bấm ↑ (xoay 90° quanh điểm gốc, chưa có gốc thì quanh tâm hình), áp trước khi dời
   const pre = (e) => rots.reduce((x, c) => G.transform(x, 'rot', { c, t: Q90 }), e);
@@ -5926,7 +5955,9 @@ function xformTool({ kind, inc: inc0 }) {
       const mc = cpOn(); // Move đang bật Copy
       if (kind === 'copy' || mc || ((kind === 'mirror' || kind === 'rotate') && keep)) {
         const gm = new Map(), ng = (g) => { if (!gm.has(g)) gm.set(g, (Date.now() % 1e9) + Math.floor(Math.random() * 1e3) + gm.size * 7919); return gm.get(g); }; // bản lật, bản xoay copy: nhóm riêng, không dính nhóm cũ
-        const nids = []; for (const e of ents) { const n = k === 'mir' ? mirEnt(e, o) : kind === 'copy' ? nb(G.transform(pre(e), k, o), count + 1) : G.transform(pre(e), k, o); delete n.id; if (kind !== 'copy') { delete n.lk; if (n.gid) n.gid = ng(n.gid); } addEnt(n); nids.push(n.id); }
+        const nids = []; let ns = ents.map((e) => k === 'mir' ? mirEnt(e, o) : kind === 'copy' ? nb(G.transform(pre(e), k, o), count + 1) : G.transform(pre(e), k, o));
+        if (!inc) { const r = autoNo(ns); ns = r.out; dupNo = r.chg; } // ký hiệu có số: bản mới lấy số kế tiếp chưa dùng
+        for (const n of ns) { delete n.id; if (kind !== 'copy') { delete n.lk; if (n.gid) n.gid = ng(n.gid); } addEnt(n); nids.push(n.id); }
         if (kind !== 'copy') { sel = new Set(nids); }
         if (k === 'mir') doorsIntoWall(nids, [], true); // cửa lật sang tường khác thì tự khoét tường đó
       } else {
@@ -5935,11 +5966,12 @@ function xformTool({ kind, inc: inc0 }) {
         if (k === 'mir' || rots.length) doorsIntoWall(ents.map((e) => e.id), ents, true); // lấp lỗ cửa cũ, khoét chỗ mới
       }
       afterChange();
-      if (kind === 'copy') { count++; refreshPrompt(); return; } // bản copy sau vẫn giữ góc xoay đang có
+      const dn = dupNo; dupNo = [];
+      if (kind === 'copy') { count++; refreshPrompt(); keepNoToast(dn); return; } // bản copy sau vẫn giữ góc xoay đang có
       // giữ vùng chọn là đối tượng mới
-      if (mc) toast(`Đã copy ${ents.length} đối tượng`);
-      else if (kind !== 'mirror' && kind !== 'rotate' || !keep) sel = new Set(ents.map((e) => e.id));
+      if (!mc && (kind !== 'mirror' && kind !== 'rotate' || !keep)) sel = new Set(ents.map((e) => e.id));
       setTool('sel');
+      keepNoToast(dn, mc ? `Đã copy ${ents.length} đối tượng` : '');
     },
     number(str) {
       if (stepEd) { const v = Math.round(Number(str)); if (!v) return false; CINC.step = v; saveCinc(); stepOff(); refreshPrompt(); updKeypad(); redraw(); return true; }
@@ -5993,9 +6025,9 @@ function xformTool({ kind, inc: inc0 }) {
         if (!refL) return;
       }
       if (m2p && cur) { const a = toS(m2p), b = toS(cur), m = mid(a, b); c.save(); c.strokeStyle = C_SNAP(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(m[0], m[1] - 8); c.lineTo(m[0] + 8, m[1] + 6); c.lineTo(m[0] - 8, m[1] + 6); c.closePath(); c.stroke(); c.restore(); }
-      if (!base || !cur || dist(base, cur) < 1e-9) { if (rots.length) for (const e of ents) drawEnt(c, V, kind === 'copy' ? nb(pre(e), count + 1) : pre(e), { color: C_PRE() }); return; }
+      if (!base || !cur || dist(base, cur) < 1e-9) { if (rots.length) for (const e of pvNo(ents.map((e) => kind === 'copy' ? nb(pre(e), count + 1) : pre(e)))) drawEnt(c, V, e, { color: C_PRE() }); return; }
       const [k, o] = op(cur);
-      for (const e of ents) drawEnt(c, V, k === 'mir' ? mirEnt(e, o) : kind === 'copy' ? nb(G.transform(pre(e), k, o), count + 1) : G.transform(pre(e), k, o), { color: C_PRE() });
+      for (const e of pvNo(ents.map((e) => k === 'mir' ? mirEnt(e, o) : kind === 'copy' ? nb(G.transform(pre(e), k, o), count + 1) : G.transform(pre(e), k, o)))) drawEnt(c, V, e, { color: C_PRE() });
       if (k === 'mir') { const a = toS(add(o.a, mul(sub(o.b, o.a), -1e6))), b = toS(add(o.a, mul(sub(o.b, o.a), 1e6))); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([6, 5]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); return; }
       const a = toS(base), b = toS(cur);
       c.save(); c.strokeStyle = C_PRE(); c.setLineDash([4, 4]); c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore();
@@ -6066,15 +6098,16 @@ function arrayTool() {
   const commit = () => {
     if (done) return; done = true; fade.clear();
     const pl = places(); if (pl.length < 2 && !(A.mode === 'path' && pl.length)) { toast('Chưa có bản nào, lệnh Mảng không tạo gì'); return; }
-    snapshot(); const gid = (Date.now() % 1e9) + Math.floor(Math.random() * 1e3), ids = [];
+    snapshot(); const gid = (Date.now() % 1e9) + Math.floor(Math.random() * 1e3), ids = [], chg = [];
     pl.forEach((ops, k) => {
-      for (const e of ents) {
-        const n = nb(ops.length ? xf(e, ops) : { ...e }, k); n.gid = gid;
+      let ns = ents.map((e) => nb(ops.length ? xf(e, ops) : { ...e }, k));
+      if (k && !(numOK && A.inc)) { const r = autoNo(ns); ns = r.out; chg.push(...r.chg); } // ký hiệu có số: mỗi bản lấy số kế tiếp chưa dùng
+      ns.forEach((n, i) => { const e = ents[i]; n.gid = gid;
         if (k === 0) { replaceEnt(e, n); ids.push(e.id); } else { delete n.id; delete n.lk; addEnt(n); ids.push(n.id); }
-      }
+      });
     });
     remember(); sel = new Set(ids); afterChange();
-    toast(`Mảng ${pl.length} bản, đã nhóm lại: chạm 1 bản là chọn cả mảng`);
+    keepNoToast(chg, `Mảng ${pl.length} bản, đã nhóm lại: chạm 1 bản là chọn cả mảng`);
   };
   const finish = () => { commit(); setTool('sel'); };
   // nút kéo trên hình: vuông = khoảng cách, tam giác = thêm bớt bản, tâm mảng tròn
@@ -6224,7 +6257,10 @@ function arrayTool() {
       if (A.mode === 'path' && A.pathId) { const pe = byId(A.pathId); if (pe) drawEnt(c, V, pe, { color: C_GUIDE(), extra: 1.5 }); }
       if (A.mode === 'polar' && A.pc) { const s = toS(A.pc); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1.2; c.beginPath(); c.moveTo(s[0] - 9, s[1]); c.lineTo(s[0] + 9, s[1]); c.moveTo(s[0], s[1] - 9); c.lineTo(s[0], s[1] + 9); c.stroke(); c.setLineDash([4, 4]); const r = dist(ctr, A.pc) * view.z; if (r > 2) { c.beginPath(); c.arc(s[0], s[1], r, 0, G.TAU); c.stroke(); } c.restore(); }
       const pl = places();
-      pl.forEach((ops, k) => { if (!ops.length && !(k && A.inc)) return; for (const e of ents) drawEnt(c, V, nb(xf(e, ops), k), { color: k === 0 ? C_SEL() : C_PRE() }); });
+      const fl = []; pl.forEach((ops, k) => { if (!ops.length && !(k && A.inc)) return; for (const e of ents) fl.push([nb(xf(e, ops), k), k]); });
+      const cps = fl.filter((x) => x[1]), an = numOK && A.inc ? null : autoNo(cps.map((x) => x[0])).out; // xem trước số tự đánh (bản gốc giữ số)
+      if (an) cps.forEach((x, i) => { x[0] = an[i]; });
+      for (const [e, k] of fl) drawEnt(c, V, e, { color: k === 0 ? C_SEL() : C_PRE() });
       if (A.mode === 'path' && A.qbase) { const s = toS(A.qbase); c.save(); c.fillStyle = C_GUIDE(); c.beginPath(); c.arc(s[0], s[1], 4, 0, G.TAU); c.fill(); c.restore(); }
       const big = lastPT === 'touch' ? 7 : 5.5;
       for (const g of grips()) {
@@ -8125,10 +8161,11 @@ function dupSel() {
   const bb = es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.max(b[1], x[2])]; }, [Infinity, -Infinity]);
   const dx = Math.round((bb[1] - bb[0] + 100) / 10) * 10; // ra khỏi hình 10cm
   snapshot(); const nids = [];
-  for (const e of es) { const n = G.transform(e, 'move', { d: [dx, 0] }); delete n.id; delete n.lk; addEnt(n); nids.push(n.id); }
+  const an = autoNo(es.map((e) => G.transform(e, 'move', { d: [dx, 0] }))); // ký hiệu có số: bản mới lấy số kế tiếp chưa dùng
+  for (const n of an.out) { delete n.id; delete n.lk; addEnt(n); nids.push(n.id); }
   sel = new Set(nids);
   { const nb = selBB(selEnts()), r = toS([nb[2], nb[3]]); const over = r[0] - (W - 90); if (over > 0) view.cx += over / view.z; } // giữ bản copy trong màn hình
-  afterChange(); refreshPrompt();
+  afterChange(); refreshPrompt(); keepNoToast(an.chg);
 }
 $('ctx').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cmd]'); if (!b) return;
@@ -9334,6 +9371,11 @@ $('hOpen').onclick = () => { $('hello').hidden = true; LS.setItem('sadcu-hello',
 // ---------- thông báo ----------
 let toastT = 0;
 function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2600); }
+function toastAct(s, lab, f) { // thông báo có một nút bấm, để lâu hơn cho kịp bấm
+  const t = $('toast'); t.textContent = s + ' '; const b = document.createElement('button'); b.className = 'toast-act'; b.textContent = lab;
+  b.onclick = (ev) => { ev.stopPropagation(); t.hidden = true; clearTimeout(toastT); f(); }; t.appendChild(b);
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 6000);
+}
 function busyToast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toastT); } // giữ nguyên tới khi xong
 
 // ================= KHỞI ĐỘNG =================
