@@ -6306,9 +6306,46 @@ addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el
 
 // ================= BÀN PHÍM =================
 const KEYMAP = { u: 'cloud', b: 'callout', y: 'giong', h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wallax', d: 'dim', t: 'leader', q: 'leader', v: 'sel' };
+// Bộ gõ tiếng Việt (Unikey, EVKey…) vẫn bắt phím khi không có ô chữ: W ra "ư", A rồi S ra "á" (kèm một Backspace giả để xoá chữ trước).
+// Nên đọc phím vật lý (ev.code) khi bộ gõ đang giữ phím, đổi chữ có dấu về phím vừa bấm, và hoãn Backspace một chút: Backspace giả luôn có chữ theo ngay sau.
+const VN_TONE = { '\u0301': 's1', '\u0300': 'f2', '\u0309': 'r3', '\u0303': 'x4', '\u0323': 'j5' };
+let bsT = 0, vnBs = 0; // bsT: Backspace đang hoãn; vnBs: lúc vừa bỏ một Backspace giả của bộ gõ
+function vnKey(ch) { // chữ có dấu → phím vừa bấm (Telex: chữ cái; VNI khi đang gõ số: chữ số)
+  const comp = performance.now() - vnBs < 80, l = ch.toLowerCase();
+  if (!comp && l === 'ư') { LS.setItem('sadcu-telex', '1'); return 'w'; } // Telex: bấm W một mình ra ư (từ đó biết máy gõ Telex)
+  const dg = comp && tool && tool.num && !LS.getItem('sadcu-telex') ? 1 : 0; // chưa thấy Telex mà đang gõ số: hiểu là VNI (A rồi 1 ra á → số 1)
+  if (l === 'đ') return dg ? '9' : 'd';
+  const d = l.normalize('NFD'), b = d[0], m = d.slice(1);
+  if (!m || !/[a-z]/.test(b)) return null;
+  for (const c of m) if (VN_TONE[c]) return VN_TONE[c][dg];
+  if (m.includes('\u0302')) return dg ? '6' : b; // aa → â
+  if (m.includes('\u031b')) return dg ? '7' : 'w'; // uw → ư, ow → ơ
+  if (m.includes('\u0306')) return dg ? '8' : 'w'; // aw → ă
+  return null;
+}
+function codeKey(ev) { // phím vật lý khi bộ gõ đang giữ phím (key = Process, keyCode 229)
+  const c = ev.code || '', m = /^Key([A-Z])$/.exec(c) || /^(?:Digit|Numpad)([0-9])$/.exec(c);
+  if (!m) return { Space: ' ', Enter: 'Enter', NumpadEnter: 'Enter', Escape: 'Escape', Backspace: 'Backspace', Delete: 'Delete', Period: '.', NumpadDecimal: '.', Comma: ',', Minus: '-', NumpadSubtract: '-', Equal: '=', NumpadAdd: '+' }[c] || null;
+  return /[A-Z]/.test(m[1]) && !ev.shiftKey ? m[1].toLowerCase() : m[1];
+}
+const isVn = (k) => k.length === 1 && k.charCodeAt(0) > 127;
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
-  const k = ev.key;
+  let k = ev.key;
+  if (k === 'Process' || ev.keyCode === 229 || ev.isComposing) { k = codeKey(ev); ev.preventDefault(); if (!k) return; }
+  else if (k === 'Unidentified' || (!k)) return; // để keypress lo (chữ bộ gõ gửi thẳng, chưa có key)
+  if (k.length === 1 && bsT) { clearTimeout(bsT); bsT = 0; vnBs = performance.now(); } // Backspace giả của bộ gõ: bỏ
+  if (isVn(k)) { ev.preventDefault(); k = vnKey(k); if (!k) return; }
+  if (k === 'Backspace' && !(ev.ctrlKey || ev.metaKey || ev.altKey)) { clearTimeout(bsT); bsT = setTimeout(() => { bsT = 0; hotKey({ key: 'Backspace', repeat: false, preventDefault() {} }, 'Backspace'); }, 40); return; }
+  hotKey(ev, k);
+});
+document.addEventListener('keypress', (ev) => { // Chrome trên Windows: chữ bộ gõ gửi bằng VK_PACKET có khi chỉ hiện ở keypress
+  if (ev.target.closest && ev.target.closest('input, textarea')) return;
+  if (!isVn(ev.key)) return;
+  if (bsT) { clearTimeout(bsT); bsT = 0; vnBs = performance.now(); }
+  const k = vnKey(ev.key); if (k) hotKey(ev, k);
+});
+function hotKey(ev, k) {
   if (k === ' ') { ev.preventDefault(); if (!ev.repeat) { spaceDown = true; spacePanned = false; } return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
@@ -6337,7 +6374,7 @@ document.addEventListener('keydown', (ev) => {
   if (lk === 'p') { const es = selEnts(); setTool('tkb', sel.size && tool && tool.btn === 'sel' && tkHas(es) ? { ids: [...sel] } : {}); return; } // P: đếm block (đang chọn thì đếm các món đã chọn)
   if (k === 'H') { setTool('hvung'); return; } // Shift+H: hatch chạm vùng (h thường là cầu thang)
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
-});
+}
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh
 function escKey() { if (kpBuf && !(tool && tool.endKeys)) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.endKey && tool.endKey()) { refreshPrompt(); redraw(); return; } if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
 document.addEventListener('keyup', (ev) => {
