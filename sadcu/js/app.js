@@ -18,7 +18,7 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', kpm: 'an', cl: 'on', rep: 'on', barb: 'auto', tbo: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', kpm: 'an', cl: 'on', rep: 'on', barb: 'auto', tbo: 'auto', dkd: 'ep', dr1: 500, drg: 280, dch: 100, dtp: 'xa', sc: 50, snap: true, ortho: true, v: 4 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
@@ -276,10 +276,29 @@ function radGeo(d) {
 function dimGeo(d) { return d.k === 'ang' ? angGeo(d) : d.k === 'rad' || d.k === 'dia' ? radGeo(d) : linGeo(d); }
 // luật dim EasyPlan (QUY-TAC-DIM.md, Nam chốt): số luôn nằm phía xa vật (dim trái, trên như CAD; dim phải số ra bên phải nét, dim dưới số xuống dưới nét).
 // Phía xa vật = phía đường dim so với chân dim; đường dim đi qua chân (dim lòng phòng) thì để mặc định
+/* Kiểu dim có tên (như Dimension Style của CAD; Nam chốt 13/12/2026 theo góp ý so sánh AutoCAD): gom luật trình bày dim vào Cài đặt, luật mới chỉ cần đổi tuỳ chọn.
+   Số đo nhập theo mm thật ở 1/50 (500 = 10mm giấy), đổi tỷ lệ thì giữ đúng khoảng trên giấy. Thêm kiểu: thêm một dòng vào DIM_KIEU */
+const DIM_KIEU = {
+  ep: { dr1: 500, drg: 280, dch: 100, dtp: 'xa', end: 'tick', exo: 50, txt: 3.5 }, // EasyPlan: số về phía xa tường
+  cad: { dr1: 500, drg: 280, dch: 100, dtp: 'tren', end: 'tick', exo: 50, txt: 3.5 }, // như CAD (DIMTAD 1): số luôn nằm trên nét
+};
+const DIM_K = ['dr1', 'drg', 'dch', 'dtp', 'end', 'exo', 'txt'];
+const dimRow = (S = SET.sc) => ({ r1: (SET.dr1 ?? 500) / 50 * S, rg: (SET.drg ?? 280) / 50 * S, ch: (SET.dch ?? 100) / 50 * S });
+const dimSnapLab = (r) => r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? `Cách hàng trước ${fmtNum(SET.drg ?? 280)} (1/50)` : r.snapped === 'row1' ? `Hàng đầu cách vật ${fmtNum(SET.dr1 ?? 500)} (1/50)` : `Cách vật ${fmtNum(r.off / 10)}cm`;
+// đổi một mục trong Cài đặt: chọn kiểu thì nạp cả bộ; sửa một mục của dim thì thành "Của tôi" (nhớ để chọn lại); đổi vị trí số thì cập nhật mọi dim thẳng trong bản vẽ như đổi Dimension Style
+function dimSetHook(k) {
+  const dtp0 = dimSetHook.dtp ?? SET.dtp;
+  if (k === 'dkd') { const P = SET.dkd === 'tu' ? SET.dimTu : DIM_KIEU[SET.dkd]; if (P) for (const x of DIM_K) if (P[x] != null) SET[x] = P[x]; }
+  else if (DIM_K.includes(k)) { const P = DIM_KIEU[SET.dkd]; if (!P || DIM_K.some((x) => P[x] !== SET[x])) { SET.dkd = 'tu'; SET.dimTu = Object.fromEntries(DIM_K.map((x) => [x, SET[x]])); } }
+  dimSetHook.dtp = SET.dtp;
+  if (SET.dtp !== dtp0) { const ds = doc.ents.filter((e) => e.t === 'dim' && !e.k && e.p1 && e.p2 && e.q); if (ds.length) { snapshot(); for (const d of ds) replaceEnt(d, dimTextOut({ ...d })); afterChange(); } }
+}
+dimSetHook.dtp = SET.dtp;
 function dimTextOut(d) {
   if (!d || d.k || !d.p1 || !d.p2 || !d.q) return d;
   const n = perp(dir(d.an || 0)), side = dot(d.q, n) - (dot(d.p1, n) + dot(d.p2, n)) / 2;
-  delete d.ts; if (Math.abs(side) < 1e-6) return d;
+  delete d.ts; if (SET.dtp === 'tren') return d; if (SET.dtp === 'duoi') { d.ts = -1; return d; } // kiểu dim: số trên nét (như DIMTAD 1), dưới nét (DIMTAD 4)
+  if (Math.abs(side) < 1e-6) return d;
   const g = linGeo(d), up = sub(sub(g.text.p, mid(g.d1, g.d2)), d.to ? mul(dir(d.an || 0), d.to) : [0, 0]);
   if (dot(up, n) * side < 0) d.ts = -1;
   return d;
@@ -1489,7 +1508,7 @@ function gripApply(st, final) {
     lab = (cc) => { const s2 = toS(q); label(cc, s2[0] + 40, s2[1] - 28, fmtNum(Math.abs(dot(sub(n.p2, n.p1), u))), { bg: 'rgba(192,38,211,.92)' }); };
   }
   else if (k === 'dm-q' && o.k) { n.q = p; lab = (cc) => { const s = toS(p); label(cc, s[0] + 50, s[1] - 26, info(n).g.text.s, { bg: 'rgba(192,38,211,.92)' }); }; } // dim góc: kéo qua góc khác là đo góc đó
-  else if (k === 'dm-q') { const r = dimOffsetSnap(o, p); n.q = r.q; dimTextOut(n); /* kéo đường dim sang phía kia: số vẫn về phía xa vật */ lab = (cc) => { dimGuide(cc, n); const s = toS(n.q); label(cc, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); }; }
+  else if (k === 'dm-q') { const r = dimOffsetSnap(o, p); n.q = r.q; dimTextOut(n); /* kéo đường dim sang phía kia: số vẫn về phía xa vật */ lab = (cc) => { dimGuide(cc, n); const s = toS(n.q); label(cc, s[0] + 50, s[1] - 26, dimSnapLab(r), { bg: 'rgba(192,38,211,.92)' }); }; }
   if (!lab && (k === 'ln-a' || k === 'ln-b' || k === 'ln-m')) lab = (cc) => ghostDim(cc, n.a, n.b, 1);
   if (!lab && k === 'pl-v') lab = (cc) => { const L = n.v.length; const i = g.i; if (i > 0 || n.cl) ghostDim(cc, n.v[(i - 1 + L) % L], n.v[i], 1); if (i < L - 1 || n.cl) ghostDim(cc, n.v[i], n.v[(i + 1) % L], 1); };
   st.prev = n; st.lab = lab; cache.delete(n);
@@ -3375,12 +3394,13 @@ function dimOffsetSnap(d, q) {
   const s1 = dot(sub(d.p1, q), n), s2 = dot(sub(d.p2, q), n);
   const ref = Math.abs(s1) < Math.abs(s2) ? d.p1 : d.p2; // điểm gần đường dim nhất
   let off = dot(sub(q, ref), n);
-  const tol = tolPx() / view.z, gap = 3 * S; let snapped = null, best = tol;
+  const tol = tolPx() / view.z, gap = dimRow(S).rg; let snapped = null, best = tol; // hàng sau cách hàng trước theo kiểu dim (280 ở 1/50)
   for (const o of doc.ents) {
     if (o.t !== 'dim' || o.k || o === d || Math.abs(Math.sin((o.an || 0) - (d.an || 0))) > 1e-6) continue;
     const c = dot(sub(o.q, ref), n);
     for (const [v, k] of [[c, 'line'], [c + gap, 'stack'], [c - gap, 'stack']]) { const dd = Math.abs(v - off) - (k === 'line' ? 0.5 * tol : 0); if (dd < best && Math.abs(v) > 1e-6) { best = dd; snapped = k; off = v; } }
   }
+  if (!snapped) { const r1 = dimRow(S).r1; if (Math.abs(Math.abs(off) - r1) < tol) { off = Math.sign(off || 1) * r1; snapped = 'row1'; } } // hàng đầu cách vật theo kiểu dim (500 ở 1/50)
   if (!snapped && SET.step > 0) { const st = SET.step; let r = Math.round(off / st) * st; if (r === 0) r = Math.sign(off || 1) * st; off = r; snapped = 'step'; }
   return { q: add(ref, mul(n, off)), off: Math.abs(off), snapped };
 }
@@ -3522,7 +3542,7 @@ function dimTool() {
     cancel() { if (p1 || p2) { p1 = p2 = null; } else last = null; refreshPrompt(); },
     draw(c, V) {
       if (DL.lp) { if (cur) { const R = 1e5, segs = lpSegs([cur[0] - R, cur[1] - R, cur[0] + R, cur[1] + R]); for (const [k, d, an] of [['h', [1, 0], 0], ['v', [0, 1], Math.PI / 2]]) { if (!DL.lpd.includes(k)) continue; const pr = lpPair(cur, d, segs); if (pr) drawEnt(c, V, { t: 'dim', p1: pr[0], p2: pr[1], q: cur, an, sc: SET.sc }, { color: C_PRE() }); } } return; }
-      if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { dimGuide(c, d); const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, r.snapped === 'line' ? 'Thẳng hàng dim' : r.snapped === 'stack' ? 'Cách dim trước 3mm giấy' : `Cách vật ${fmtNum(r.off / 10)}cm`, { bg: 'rgba(192,38,211,.92)' }); } }
+      if (p1 && p2 && cur) { const { d, r } = mkDim(cur); cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); if (r.snapped) { dimGuide(c, d); const s = toS(d.q); label(c, s[0] + 50, s[1] - 26, dimSnapLab(r), { bg: 'rgba(192,38,211,.92)' }); } }
       else if (p1 && cur && !p2) { c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(p1), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, p1, cur, 1); }
       else if (!p1 && pressing && down && down.seg && cur && !realSnap(snapRes) && dist(toS(cur), down.sp) > 12) { p1 = down.seg[0]; p2 = down.seg[1]; const { d } = mkDim(cur); p1 = p2 = null; cache.delete(d); drawEnt(c, V, d, { color: C_PRE() }); } // nhấn cạnh kéo ra: thấy dim cả cạnh
       else if (!p1 && pressing && down && cur && dist(down.s.p, cur) > 1e-6 && !last) { const a0 = down.s.p; c.save(); c.strokeStyle = C_PRE(); c.setLineDash([5, 4]); const a = toS(a0), b = toS(cur); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.restore(); ghostDim(c, a0, cur, 1); } // đặt bút kéo là thấy nét dim
@@ -3536,7 +3556,7 @@ function dimTool() {
 // hàng chi tiết (mép tường, lỗ cửa), hàng trục (nét trục, không có thì lấy tâm tường), hàng tổng. Chân dim đặt ở đầu mút, trung điểm của hình để dim liên kết chạy theo
 const QD = Object.assign({ ct: true, tr: true, tg: true, gap: 10, tp: false }, JSON.parse(LS.getItem('sadcu-qdim') || '{}'));
 // luật dim của EasyPlan (QUY-TAC-DIM.md, Nam chốt 12/12/2026), quy ra mm trên giấy ở 1/50: hàng sau xa thêm 280 (5.6mm), dim trong phòng cách nét tường 200 (4mm), chân 50 (1mm)
-const QD_ROW = 5.6, QD_IN = 4, QD_INX = 1;
+const QD_IN = 4, QD_INX = 1; // khoảng hàng ngoài tường lấy theo kiểu dim (dimRow)
 const saveQD = () => LS.setItem('sadcu-qdim', JSON.stringify(QD));
 const isWallE = (e) => isWallL(e.L) || e.fill === 'wall' || e.L === 'THACH-CAO' || /tuong|tường|wall/i.test(e.L || '');
 // vách thạch cao: polyline kín layer THACH-CAO (dim nhanh, gióng, cửa, khoét coi như tường; không gộp với tường gạch)
@@ -3600,7 +3620,7 @@ function qdimRows(H, s) {
 // bề dày dãy theo pháp tuyến n (lấy chân dim cả hai phía)
 function qdimExt(H) { const ps = [1, -1].flatMap((s) => qdimRows(H, s).flatMap((r) => r.pts)).map((p) => dot(p, H.n)); return ps.length ? [Math.min(...ps), Math.max(...ps)] : null; }
 function qdimMake(H, pos, s) {
-  const { u, n, an } = H, gap = QD.gap * SET.sc, rgap = Math.max(QD_ROW, (SET.txt || 3.5) * 1.6) * SET.sc; // hàng sau chỉ xa thêm 280 (ở 1/50), chữ to thì giãn cho khỏi đè
+  const { u, n, an } = H, gap = dimRow().r1, rgap = Math.max(dimRow().rg, (SET.txt || 3.5) * 1.6 * SET.sc); // hàng sau chỉ xa thêm 280 (ở 1/50), chữ to thì giãn cho khỏi đè
   let xl = 0;
   if (QD.tp) { // cạnh bị che (vách trong nhà, hốc lõm): ghi trong phòng, đường dim cách mặt tường 200, chân dim cách tường 50
     const ref = pos != null ? pos : dot(H.mid, n), f = qdimFace(H, ref);
@@ -3627,7 +3647,7 @@ function qdimMake(H, pos, s) {
       const p1 = r.pts[j - 1], p2 = r.pts[j]; if (dot(sub(p2, p1), u) < 0.5) continue;
       const d = { t: 'dim', p1: [p1[0], p1[1]], p2: [p2[0], p2[1]], q: add(mul(n, off), mul(u, dot(p1, u))), an, sc: SET.sc };
       if (xl) d.xl = xl;
-      else { const x = s * off - edge - 2 * SET.sc; if (x > 0) d.xl = x; } // chân dim cách mặt ngoài tường 100 (ở 1/50), mọi hàng cắt đều
+      else { const x = s * off - edge - dimRow().ch; if (x > 0) d.xl = x; } // chân dim cách mặt ngoài tường theo kiểu dim (100 ở 1/50), mọi hàng cắt đều
       dimTextOut(d); row.push(d);
     }
     qdimFit(row, u); dims.push(...row);
@@ -3687,7 +3707,7 @@ function dimQTool() {
   const T = {
     btn: 'dim', endKeys: true, ownDbl: true, grips: false, idle: () => !F, // không bật bàn phím số cho khỏi che bản vẽ: khoảng hàng chọn bằng chip
     prompt: () => {
-      const chips = [tog('ct'), tog('tr'), tog('tg'), { t: 'Trong phòng', on: !!QD.tp, f: () => { QD.tp = !QD.tp; saveQD(); toast(QD.tp ? 'Dim trong phòng: cạnh bị che (vách, hốc lõm), cách mặt tường 200, chân 50' : 'Dim ngoài tường như thường'); refreshPrompt(); redraw(); } }, { t: `Cách ${fmtNum(QD.gap)}mm`, f: () => { const L = [6, 8, 10, 12]; QD.gap = L[(L.indexOf(QD.gap) + 1) % L.length] || 8; saveQD(); toast(`Hàng dim cách nhau ${fmtNum(QD.gap)}mm trên giấy`); refreshPrompt(); redraw(); } }];
+      const chips = [tog('ct'), tog('tr'), tog('tg'), { t: 'Trong phòng', on: !!QD.tp, f: () => { QD.tp = !QD.tp; saveQD(); toast(QD.tp ? 'Dim trong phòng: cạnh bị che (vách, hốc lõm), cách mặt tường 200, chân 50' : 'Dim ngoài tường như thường'); refreshPrompt(); redraw(); } }, { t: `Hàng đầu ${fmtNum(SET.dr1)}`, f: () => { const L = [300, 400, 500, 600, 800]; SET.dr1 = L[(L.indexOf(SET.dr1) + 1) % L.length] || 500; dimSetHook('dr1'); saveSet(); toast(`Hàng dim đầu cách tường ${fmtNum(SET.dr1)} (ở 1/50), sửa đủ trong Cài đặt → Kiểu dim`); refreshPrompt(); redraw(); } }];
       chips.push({ t: 'Dim', f: () => setTool('dim') });
       if (F) chips.push(finishBtn(place)); else chips.push(finishBtn(() => setTool('sel')));
       return [F ? 'Chạm chỗ đặt hàng dim (hoặc Xong để đặt như xem trước), vuốt lại để đổi nét' : n ? `Đã dim ${n} dim. Vuốt tiếp qua dãy khác, chạm chỗ trống là xong` : (QD.tp ? 'Dim trong phòng: vuốt qua các vách, hốc lõm sát một mặt tường' : 'Dim nhanh: vuốt một nét cắt ngang qua dãy tường, cửa'), chips];
@@ -9113,14 +9133,14 @@ function renderSet() {
       b.onclick = () => {
         if (seg.classList.contains('multi')) { SET[k] = SET[k].includes(v) ? SET[k].filter((x) => x !== v) : [...SET[k], v]; }
         else SET[k] = isNaN(+v) ? v : +v;
-        saveSet(); applyBg(); cache = new WeakMap(); renderSet(); redraw(); updKeypad();
+        dimSetHook(k); saveSet(); applyBg(); cache = new WeakMap(); renderSet(); redraw(); updKeypad();
       };
     }
   }
   for (const s of document.querySelectorAll('#pCd .stp')) {
     const k = s.dataset.set, st = +s.dataset.step, mn = +s.dataset.min, mx = +s.dataset.max;
     s.querySelector('output').textContent = fmtNum(SET[k]) + (s.dataset.u || '');
-    for (const b of s.querySelectorAll('button')) b.onclick = () => { SET[k] = Math.max(mn, Math.min(mx, Math.round((SET[k] + st * +b.dataset.d) * 100) / 100)); saveSet(); cache = new WeakMap(); renderSet(); redraw(); };
+    for (const b of s.querySelectorAll('button')) b.onclick = () => { SET[k] = Math.max(mn, Math.min(mx, Math.round((SET[k] + st * +b.dataset.d) * 100) / 100)); dimSetHook(k); saveSet(); cache = new WeakMap(); renderSet(); redraw(); };
   }
 }
 function applyBg() { document.documentElement.dataset.barb = SET.barb || 'auto'; if (document.documentElement.dataset.tbo !== (SET.tbo || 'auto')) { document.documentElement.dataset.tbo = SET.tbo || 'auto'; placeTools(); } if (POS.barB && !$('barB').hidden) requestAnimationFrame(() => placeBar($('barB'), POS.barB[0], POS.barB[1])); document.documentElement.dataset.bg = SET.bg; document.querySelector('meta[name=theme-color]').content = SET.bg === 'den' ? '#000000' : '#ffffff'; }
@@ -9340,7 +9360,7 @@ function saveDxf(list = doc.ents, name = fileBase() + '.dxf', quiet = false) {
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
   if (Object.keys(blocks).some((n) => n.startsWith('SAD_THANG_'))) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
-  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(list) });
+  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, tad: SET.dtp === 'duoi' ? 4 : 1, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(list) });
   download(new Blob([txt], { type: 'application/dxf' }), name);
   if (!quiet) toast('Đã lưu DXF, mở bằng AutoCAD, SketchUp, coicad đều được');
 }
