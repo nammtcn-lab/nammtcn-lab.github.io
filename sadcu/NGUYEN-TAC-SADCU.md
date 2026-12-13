@@ -431,6 +431,11 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Điện thoại: không tự bật bàn phím số cho khỏi che hình, chạm ô Góc mới bật.
   - Chip "Theo nét": chạm một cạnh lệch của hình là xoay về ngang hoặc đứng gần nhất (quanh điểm quay nếu đã có, không thì quanh chỗ chạm trên cạnh). Rồi chạm một nét khác (không thuộc hình) là xoay tiếp cho cạnh đó song song với nét ấy, quay ít nhất. Mỗi lần là một bước hoàn tác, vẫn ở lệnh.
   - Code ở `xformTool()` (`rotK`, `vis()`, `alTap()`, `rotBy()`), cờ `plainSel` của lệnh bỏ nét đứt chọn trong `render()` của `app.js`.
+- **Scale gõ kích thước kiểu SketchUp** (Nam chốt 13/12/2026: vẽ phác rồi Scale, kéo và gõ số có đuôi mm là ra đúng kích thước):
+  - Trong Scale, gõ số có đuôi `mm`, `cm`, `m` (3600mm, 360cm, 3.6m) là kích thước mới, cả vùng chọn phóng đều theo. Kéo (rê) ngang thì số là rộng mới, kéo đứng thì là cao mới; dòng nhắc, nhãn ô số đổi theo. Gõ số trơn vẫn là hệ số (2, 0.5) như SU.
+  - Chưa chạm điểm gốc mà gõ luôn 3600mm thì gốc là góc dưới trái khung bao, rộng ra đúng 3600.
+  - Điện thoại, iPad (bàn phím số không có chữ): bật chip "Gõ mm" (trước là "Gõ rộng mới") thì số gõ là kích thước mm, theo phương kéo như trên.
+  - Code ở `unitMm()`, `scAx()` trong `xformTool()`; phím m, c vào ô số nhờ cờ `unitKey` của lệnh.
 - **Scale theo tham chiếu** (chip "Tham chiếu" trong lệnh Scale, như SCALE > Reference của AutoCAD; Nam chốt 13/12/2026): dùng nhiều để chỉnh tỷ lệ file PDF đổi sang DXF.
   - Không thêm nút. Trong Scale bật chip "Tham chiếu" (nhớ lần trước, `sadcu-scref`); bật thì ẩn chip "Gõ rộng mới".
   - Bước: chạm điểm gốc (điểm đứng yên), chạm 2 điểm của một đoạn biết chiều dài (2 đầu trục, một bức tường…; có bắt điểm, rê chuột thấy nét đứt hồng ghi "Đang dài …"), rồi gõ chiều dài đúng, Enter hoặc chuột phải. Gốc trùng điểm 1 thì chạm lại đúng điểm gốc. Thay vì chạm 2 điểm có thể gõ luôn dài đang có.
