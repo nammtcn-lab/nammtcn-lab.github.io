@@ -46,6 +46,45 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 - **Bàn phím số trên máy tính** (Nam chốt 13/12/2026): dùng chuột (có bàn phím thật) thì không hiện bàn phím số ảo, gõ số hiện thẳng trong ô số (có con trỏ nhấp nháy), Enter, mũi tên như cũ. Bấm ô số (có hình bàn phím nhỏ) hoặc nút bàn phím ở nhộng tỷ lệ là bật, tắt bàn phím số ảo, nhớ lần trước (`SET.kpm`: `an`, `hien`, cũng có trong Cài đặt). Chạm ô số của lệnh (thang, gióng, đánh số…) cũng không bật bàn phím ảo. Điện thoại, iPad chạm tay, bút giữ như cũ (`SET.kp`). Nhận máy tính theo lần bấm gần nhất ở bất kỳ đâu (chuột hay ngón tay), nên máy cảm ứng có chuột dùng gì theo nấy. Code ở `wantsKeypad()`, `kpDeskToggle()` trong `app.js`.
 - **Gõ rộng, cao chữ nhật** (Rectang, chip Chữ nhật của tường; Nam chốt 13/12/2026): chạm góc đầu rồi gõ `2000,140` hoặc `2000.140` (nhanh hơn CAD), vẫn nhận `@2000,140` và `2000` Tab `140` cho ae quen CAD. Ở ô hai số này dấu chấm là dấu tách (mm ít khi lẻ); ô một số vẫn giữ số lẻ. Code ở `pair()` trong `app.js`.
 - **Gõ số khi đang cầm nút kéo, cầm hình** (kiểu dynamic input của AutoCAD; Nam chốt 13/12/2026): đang giữ chuột trên nút kéo (grip: cạnh, đỉnh, góc… như Stretch) hoặc giữ chuột kéo hình đi, gõ số trên bàn phím thật là dời đúng khoảng đó theo hướng đang kéo (`x,y` là dời theo X, Y). Số đang gõ hiện trên nhãn hồng cạnh con trỏ ("Gõ: 200▏ ↵"), hình xem trước nhảy theo số. Enter hoặc thả chuột là áp, Esc là bỏ số (về theo chuột), Backspace xoá. Không cần ô số. Lệnh khác có nút kéo (qua proxy) cũng dùng được. Code ở `liveKey()` trong `selTool()`, `liveApply()`, `liveLab()` trong `app.js`.
+- **Ô gõ lệnh tắt kiểu CAD** (Nam chốt 13/12/2026, cho ae quen AutoCAD chuyển dần sang): gõ chữ khi đang ở bản vẽ (không trong ô chữ) là hiện ô lệnh nhỏ cạnh con trỏ (chạm tay thì ở giữa phía dưới), có gợi ý tự hoàn thành. Gõ alias rồi Space, Enter hoặc chuột phải là vào lệnh. ↑↓ chọn gợi ý, Tab điền gợi ý, Backspace xoá, Esc thoát. Phím `?` mở bảng lệnh tắt.
+  - **Chung sống với phím một chữ:** phím một chữ vẫn chạy ngay như cũ (L rồi chạm là vẽ line, O rồi chạm là đặt cột). Gõ tiếp chữ thứ hai thì lệnh vừa chạy bị bỏ (cả Rã, Nối đã sửa bản vẽ cũng trả lại), ô lệnh chờ alias dài (LA, TR, CO…). Gõ một chữ rồi Space là lấy nghĩa CAD của chữ đó. Chữ có nghĩa khác nhau giữa SADCU và CAD: O (Cột / Offset), H (Cầu thang / Hatch), U (Đám mây / Undo), Z (Cao độ / Zoom), B (Callout / Block), X (Trim / Explode), E (Kéo tới, Rã / Erase), F (Vừa màn hình / Fillet), T (Leader / Text), I (Mirror khi chọn / Insert). Ô lệnh ghi rõ "Bấm luôn vào bản vẽ: Cột (phím O)".
+  - Gõ đủ alias dài rồi bấm luôn vào bản vẽ cũng được (TR rồi vuốt là Trim).
+  - **Lệnh cần chọn hình** (Move, Copy, Rotate, Scale, Mirror, Array, Erase, Explode, Join, Fillet, Chamfer, Matchprop, Block…): chọn trước rồi gõ thì chạy luôn; gõ trước thì dòng nhắc "chọn hình rồi Space", chọn xong Space, Enter, chuột phải hoặc nút "Xong chọn" (như CAD).
+  - **Space, Enter khi rảnh tay** (lệnh chọn, không chọn gì, không gõ số): lặp lệnh vừa dùng như CAD, có báo "Lặp lệnh: …". Tắt được trong Cài đặt (`SET.rep`). Đang chọn hình thì Space vẫn bỏ chọn như cũ.
+  - Bắt phím theo `ev.code` cho khỏi vướng Unikey; chữ có dấu Unikey đổi ra (ả, ư, đ…) thì quy ngược về phím Telex (`deTelex()`), nên AR, W vẫn đúng khi quên tắt bộ gõ.
+  - Cài đặt: "Ô gõ lệnh tắt" Bật / Tắt (`SET.cl`; tắt thì phím một chữ chạy như cũ) và nút "Xem, sửa lệnh tắt". Bảng lệnh tắt tìm được, sửa alias từng lệnh (cách nhau dấu cách, lưu ở `sadcu-alias`), alias trùng thì chuyển sang lệnh mới sửa, có nút "Về mặc định".
+  - Không hiện khi đang có bảng nổi (chào, khung tên, xuất…). Điện thoại không có bàn phím thật nên không dùng.
+  - **Lệnh mới phải thêm alias:** một dòng vào `CMD` (tên, hàm chạy, `1` nếu cần chọn hình trước) và alias vào `ALIAS0` trong `app.js`; nếu là công cụ (`setTool`) thì thêm vào `TOOL_CMD` để Space lặp được. Ghi thêm vào bảng dưới.
+  - Code ở `clStart()`, `clKey()`, `clGo()`, `specUndo()`, `runCmd()`, `spaceAct()`, `clList()` trong `app.js`; CSS `.cmdl`, `.lcard` cuối `sadcu.css`.
+  - Bảng alias mặc định:
+
+    | Lệnh | Alias |
+    |---|---|
+    | Line | L, LINE |
+    | Polyline (line tự nối) | PL, PLINE |
+    | Rectang | REC, RECTANG, RECTANGLE, R |
+    | Circle, Arc | C, CIRCLE · A, ARC |
+    | Tường, Cột | W, WALL, TUONG · COL, COT, COLUMN |
+    | Hatch | H, BH, HATCH |
+    | Chữ · Chữ, leader | T, DT, MT, TEXT, MTEXT · Q, LE, QLEADER, MLD |
+    | Dim · dim dãy · dim góc · dim R, Ø | D, DIM, DLI, DAL · QDIM · DAN, DIMANG · DRA, DDI, DIMRAD, DIMDIA |
+    | Cao độ, Lưới trục, Gióng | CD, COTE, LEVEL · G, GRID, AXIS · Y, XL, XLINE |
+    | Callout, Đám mây, Cầu thang | CALLOUT, CT · REVCLOUD, REV, DM · STAIR, THANG |
+    | Đếm block, Đo, m² | P, TKB, BCOUNT · K, DI, DIST, AA, AREA, MEA |
+    | Trim, Kéo tới, Bẻ, Stretch | TR, TRIM · EX, EXTEND · BR, BREAK · S, STRETCH |
+    | Offset | O, OFFSET |
+    | Move, Copy, Rotate, Scale, Mirror | M, MOVE · CO, CP, COPY · RO, ROTATE · SC, SCALE · MI, MIRROR |
+    | Mảng | AR, ARRAY, N |
+    | Xoá, Rã, Nối | E, ERASE, DEL · X, EXPLODE · J, JOIN |
+    | Bo góc, Vát góc | F, FILLET · CHA, CHAMFER |
+    | Cọ lăn sơn | MA, MATCHPROP |
+    | Nhóm, Bỏ nhóm | GROUP · UNGROUP |
+    | Tạo block, Sửa block, Thư viện | B, BLOCK · BE, BEDIT · I, INSERT |
+    | Layer, Cài đặt | LA, LAYER · OP, OPTIONS |
+    | Hoàn tác, Làm lại, Vừa màn hình | U, UNDO · REDO · Z, ZE, ZOOM |
+    | Chọn | V |
+    | Lưu DXF, Xuất ảnh PDF, Mở file | SAVE, QSAVE · PLOT, PRINT · OPEN |
+    | Bảng lệnh tắt | ALIAS, LENH, ? |
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
 - Kéo chọn từ trái sang phải: phải bao kín mới chọn.
