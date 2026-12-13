@@ -302,6 +302,7 @@ function linGeo(d) {
     a = G.normAng(a); if (a > Math.PI / 2 + 1e-6 && a <= 3 * Math.PI / 2 + 1e-6) a -= Math.PI;
     up = mul(perp(dir(a)), gap + h / 2);
   }
+  if (d.tf) up = mul(up, -1); // tf: số nằm phía bên kia nét dim (dim dưới đáy số dưới nét, dim bên phải số ra ngoài bên phải)
   const tp = add(add(mid(d1, d2), up), d.to ? mul(u, d.to) : [0, 0]); // to: số dịch dọc đường dim (đoạn ngắn không đủ chỗ, dim nhanh tự dịch ra cho khỏi đè)
   return { lines, solids, dots, ticks, arcs: [], text: { p: tp, h, a, s }, d1, d2, val };
 }
