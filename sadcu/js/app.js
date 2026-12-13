@@ -4922,6 +4922,17 @@ function gridTool() {
   };
   return T;
 }
+// Scale: dim có số gõ cứng (hay gặp ở file DXF, PDF đổi ra) mà số đó đúng bằng số đo cũ hoặc số đo mới thì bỏ số cứng cho dim tự đo, ghi số mới
+const fmtK = (k) => (k >= 0.01 ? k.toFixed(4) : k.toPrecision(3)).replace(/\.?0+$/, '');
+function scDim(e, o) {
+  const n = G.transform(e, 'scale', o);
+  if (e.t !== 'dim' || !e.tx || e.ds) return n;
+  const v = Number(String(e.tx).replace(/[\s,]/g, '').replace(/^[RØ%c]+/i, '')); if (!(v > 0)) return n;
+  let a = 0, b = 0; try { a = dimGeo(e).val; b = dimGeo(n).val; } catch { return n; }
+  const near = (x) => Math.abs(v - x) <= Math.max(0.51, x * 0.005);
+  if (near(a) || near(b)) delete n.tx;
+  return n;
+}
 function xformTool({ kind, inc: inc0 }) {
   let ents = selEnts().filter((e) => !e.lk); if (!ents.length) return null;
   // Copy tăng số: chữ, tag, ô tên phòng có số thì mỗi bản đặt xuống số tự tăng theo bước
@@ -4932,11 +4943,17 @@ function xformTool({ kind, inc: inc0 }) {
   let r90n = 0; const rots = []; // Move, Copy: các lần bấm ↑ (xoay 90° quanh điểm gốc, chưa có gốc thì quanh tâm hình), áp trước khi dời
   const pre = (e) => rots.reduce((x, c) => G.transform(x, 'rot', { c, t: Q90 }), e);
   let base = null, cur = null, m2p = null, m2pOn = false, keep = kind === 'mirror', byW = false, count = 0, sk = null, dn = null;
+  // Scale chip "Tham chiếu" (như SCALE > Reference của AutoCAD): gốc, 2 điểm đoạn đang có (hoặc gõ dài đang có), rồi gõ dài đúng. Nhớ lần trước (sadcu-scref)
+  let rf = kind === 'scale' && LS.getItem('sadcu-scref') === '1', r1 = null, refL = null;
+  const rfOn = () => kind === 'scale' && rf;
+  const rfSet = (v) => { rf = v; if (v) byW = false; r1 = null; refL = null; cur = null; LS.setItem('sadcu-scref', v ? '1' : '0'); for (const e of ents) hide.add(e.id); vis(); refreshPrompt(); updKeypad(); redraw(); };
+  const rfK = (L) => (refL > 1e-9 ? L / refL : 1);
   // Xoay: hình hiện bình thường (không nét đứt chọn, không nút quanh hình) để chạm điểm quay ngay trên hình; chỉ mờ đi khi đang xoay xem trước
   const rotK = kind === 'rotate'; let al = false, alSrc = null, alHov = null; // al: chip "Theo nét"; alSrc: {d: hướng cạnh nguồn, c: tâm quay}
   if (rotK) base = pivOf();
   const rotBusy = () => rotK && !keep && !al && base && cur && dist(base, cur) > 1e-9;
-  const vis = () => { if (!rotK) return; for (const e of ents) rotBusy() ? hide.add(e.id) : hide.delete(e.id); };
+  const vis = () => { if (rfOn()) { for (const e of ents) refL && cur && dist(base, cur) > 1e-9 ? hide.add(e.id) : hide.delete(e.id); return; } // Tham chiếu: hình hiện rõ để chạm đoạn đang có, chỉ ẩn khi đang xem trước
+    if (!rotK) return; for (const e of ents) rotBusy() ? hide.add(e.id) : hide.delete(e.id); };
   const rotBy = (c, t) => { // xoay luôn vùng chọn một góc t quanh c, vẫn ở lệnh (Theo nét)
     if (Math.abs(t) < 1e-9) return false;
     snapshot(); for (const e of ents) replaceEnt(e, G.transform(e, 'rot', { c, t })); afterChange();
@@ -4967,14 +4984,16 @@ function xformTool({ kind, inc: inc0 }) {
     if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }]; // ents đã qua pre()
     if (kind === 'rotate') { let t = ang(sub(p, base)); if (SET.rstep > 0 && (!sk || sk === 'trk')) { const s = SET.rstep * Math.PI / 180; t = Math.round(t / s) * s; } return ['rot', { c: base, t }]; }
     if (kind === 'mirror') return ['mir', { a: base, b: dist(p, base) > 1e-9 ? p : add(base, [0, 1]) }]; // trục bất kỳ qua 2 điểm (ortho F8 khoá ngang dọc, tự do thì hít góc 15°)
+    if (rfOn() && refL) return ['scale', { c: base, k: Math.max(0.001, rfK(dist(p, base))) }];
     const ref = Math.max(dist(base, [bb0[0], bb0[1]]), dist(base, [bb0[2], bb0[3]]), dist(base, [bb0[0], bb0[3]]), dist(base, [bb0[2], bb0[1]])) || 1;
     return ['scale', { c: base, k: Math.max(0.001, dist(p, base) / ref) }];
   };
   for (const e of ents) if (kind !== 'copy' && !keep && !rotK) hide.add(e.id);
+  vis();
   const T = {
     btn: 'sel', num: true, grips: false, endKeys: kind === 'copy', plainSel: rotK, // Copy: chuột phải, Space, Esc là xong
-    kpQuiet: () => inc || rotK, // Copy tăng số, Xoay: không tự bật bàn phím số cho khỏi che bản vẽ (chạm ô số hay chip Bước mới bật)
-    kpLab: () => stepEd ? 'Số bước tăng' : !base ? 'Điểm gốc x,y' : kind === 'rotate' ? 'Góc (độ)' : kind === 'scale' ? (byW ? 'Rộng mới (mm)' : 'Hệ số') : kind === 'mirror' ? 'Góc trục (độ)' : 'Khoảng dời',
+    kpQuiet: () => inc || rotK || (rfOn() && !refL), // Tham chiếu: đang chạm điểm thì khỏi che bản vẽ, tới bước gõ dài đúng mới bật // Copy tăng số, Xoay: không tự bật bàn phím số cho khỏi che bản vẽ (chạm ô số hay chip Bước mới bật)
+    kpLab: () => stepEd ? 'Số bước tăng' : !base ? 'Điểm gốc x,y' : kind === 'rotate' ? 'Góc (độ)' : kind === 'scale' ? (rfOn() ? (refL ? 'Dài đúng (mm)' : 'Dài đang có (mm)') : byW ? 'Rộng mới (mm)' : 'Hệ số') : kind === 'mirror' ? 'Góc trục (độ)' : 'Khoảng dời',
     get base() { return m2p || base; },
     rot90() {
       const c = base || pivOf() || (() => { const b = selBB(ents.map(pre)); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; })();
@@ -4994,7 +5013,11 @@ function xformTool({ kind, inc: inc0 }) {
         if (!al) chips.push({ t: 'Copy', on: keep, f: () => { keep = !keep; vis(); refreshPrompt(); redraw(); } });
         if (base) chips.push({ t: 'Đổi điểm quay', f: () => { base = null; cur = null; alSrc = null; vis(); refreshPrompt(); redraw(); } });
       }
-      if (kind === 'scale') chips.push({ t: 'Gõ rộng mới', on: byW, f: () => { byW = !byW; refreshPrompt(); } });
+      if (kind === 'scale') {
+        chips.push({ t: 'Tham chiếu', on: rf, f: () => rfSet(!rf) });
+        if (!rf) chips.push({ t: 'Gõ rộng mới', on: byW, f: () => { byW = !byW; refreshPrompt(); } });
+        else if (r1 || refL) chips.push({ t: 'Chọn lại đoạn', f: () => { r1 = null; refL = null; cur = null; vis(); refreshPrompt(); updKeypad(); redraw(); } });
+      }
       if (numOK) {
         chips.push({ t: inc ? `Tăng số ${sgn(CINC.step)}` : 'Tăng số', on: inc, f: () => { inc = !inc; CINC.on = inc; saveCinc(); stepOff(); refreshPrompt(); updKeypad(); redraw(); } });
         if (inc) {
@@ -5008,6 +5031,7 @@ function xformTool({ kind, inc: inc0 }) {
       if (rotK && al) t = alSrc ? 'Theo nét: chạm nét khác để xoay song song với nó, hoặc chạm cạnh khác của hình' : `Theo nét: chạm cạnh lệch của hình để xoay về ngang, đứng${base ? ' (quanh điểm quay)' : ''}`;
       else if (m2pOn) t = m2p ? 'Chạm điểm thứ hai, lấy trung điểm' : 'Giữa 2 điểm: chạm điểm thứ nhất';
       else if (rotK && !base) t = 'Xoay: chạm điểm quay ngay trên hình (đỉnh, cạnh…)';
+      else if (rfOn()) t = !base ? 'Scale tham chiếu: chạm điểm gốc (điểm đứng yên)' : refL ? `Đoạn đang dài ${fmtNum(refL)}. Gõ chiều dài đúng${lastPT === 'mouse' ? ' (hoặc rê chuột, chạm điểm)' : ''}` : r1 ? 'Chạm điểm 2 của đoạn đang có' : 'Chạm điểm 1 của đoạn biết chiều dài (vd 2 đầu một trục, một bức tường), hoặc gõ dài đang có';
       else if (!base) t = kind === 'mirror' ? 'Mirror: chạm điểm 1 của trục' : inc ? `Copy tăng số (bản đầu là ${nextNo()}): chạm điểm gốc` : `${NAMES[kind]}: chạm điểm gốc`;
       else if (inc) t = `Copy tăng số: chạm điểm đến, bản này là ${nextNo()}${count ? ', chuột phải, Space, Esc là xong' : ''}`;
       else t = kind === 'rotate' ? (lastPT === 'mouse' ? 'Rê chuột để xoay, gõ góc, hoặc bấm ↑ xoay 90° quanh điểm quay' : 'Kéo để xoay, gõ góc, hoặc Xoay 90° quanh điểm quay') : kind === 'mirror' ? 'Chạm điểm 2 của trục, hoặc gõ góc' : kind === 'scale' ? 'Kéo để phóng to thu nhỏ, hoặc gõ số' : kind === 'copy' ? 'Chạm điểm đến (copy tiếp được nhiều lần)' : 'Chạm điểm đến';
@@ -5026,6 +5050,12 @@ function xformTool({ kind, inc: inc0 }) {
       const r0 = snapX(sp, T.base); let p = r0.p; sk = r0.k;
       if (m2pOn) { if (!m2p) { m2p = p; refreshPrompt(); redraw(); return; } p = mid(m2p, p); m2p = null; m2pOn = false; }
       if (!base) { base = p; if (rotK) { cur = null; vis(); } refreshPrompt(); redraw(); return; }
+      if (rfOn() && !refL) {
+        if (!r1) { r1 = p; refreshPrompt(); redraw(); return; }
+        if (dist(r1, p) < 1e-6) { toast('Điểm 2 trùng điểm 1, chạm điểm khác'); return; }
+        refL = dist(r1, p); cur = null; vis(); refreshPrompt(); updKeypad(); redraw(); return;
+      }
+      if (rfOn() && dist(p, base) < 1e-6) { toast('Chạm điểm khác điểm gốc, hoặc gõ chiều dài đúng'); return; }
       T.apply(p);
     },
     apply(p) {
@@ -5039,7 +5069,8 @@ function xformTool({ kind, inc: inc0 }) {
         if (kind !== 'copy') { sel = new Set(nids); }
         if (k === 'mir') doorsIntoWall(nids, [], true); // cửa lật sang tường khác thì tự khoét tường đó
       } else {
-        for (const e of ents) replaceEnt(e, k === 'mir' ? mirEnt(e, o) : G.transform(pre(e), k, o));
+        for (const e of ents) replaceEnt(e, k === 'mir' ? mirEnt(e, o) : k === 'scale' ? scDim(e, o) : G.transform(pre(e), k, o));
+        if (k === 'scale' && rfOn()) toast(`Đã scale × ${fmtK(o.k)}: đoạn ${fmtNum(refL)} thành ${fmtNum(refL * o.k)}`);
         if (k === 'mir' || rots.length) doorsIntoWall(ents.map((e) => e.id), ents, true); // lấp lỗ cửa cũ, khoét chỗ mới
       }
       afterChange();
@@ -5058,15 +5089,20 @@ function xformTool({ kind, inc: inc0 }) {
         T.apply(v.abs ? add(base, v.rel) : add(base, dir(n * Math.PI / 180))); return true;
       }
       if (kind === 'scale') {
-        if (!(n > 0)) return false; const w = bb0[2] - bb0[0]; const k = byW ? n / (w || 1) : n;
-        const [, o0] = op(add(base, [1, 0])); void o0;
-        snapshot(); for (const e of ents) replaceEnt(e, G.transform(e, 'scale', { c: base, k })); afterChange(); sel = new Set(ents.map((e) => e.id)); setTool('sel'); return true;
+        if (!(n > 0)) return false;
+        if (rfOn() && !refL) { refL = n; r1 = null; cur = null; vis(); refreshPrompt(); updKeypad(); redraw(); return true; } // gõ luôn dài đang có, khỏi chạm 2 điểm
+        const w = bb0[2] - bb0[0]; const k = rfOn() ? rfK(n) : byW ? n / (w || 1) : n;
+        if (Math.abs(k - 1) < 1e-12) { toast('Dài đúng bằng dài đang có, không cần scale'); return true; }
+        snapshot(); for (const e of ents) replaceEnt(e, scDim(e, { c: base, k })); afterChange(); sel = new Set(ents.map((e) => e.id));
+        if (rfOn()) toast(`Đã scale × ${fmtK(k)}: đoạn ${fmtNum(refL)} thành ${fmtNum(n)}`);
+        setTool('sel'); return true;
       }
       const v = parseVec(str, kpDir || (cur ? sub(cur, base) : null)); if (!v) return false;
       T.apply(add(base, v.rel)); return true;
     },
     undoStep() {
       if (m2p) m2p = null; else if (rots.length) rots.pop();
+      else if (rfOn() && (refL || r1)) { if (refL) refL = null; r1 = null; cur = null; vis(); updKeypad(); }
       else if (r90n && hist.length) { // lệnh Xoay: lùi lần bấm ↑ (hay lần Theo nét) vừa rồi, vẫn giữ vùng chọn và điểm quay để xoay tiếp
         r90n--; const ids = ents.map((e) => e.id); fut.push(JSON.stringify(doc)); doc = JSON.parse(hist.pop()); cache = new WeakMap(); afterChange();
         sel = new Set(ids.filter(byId)); ents = selEnts().filter((e) => !e.lk); alSrc = null; cur = null; if (!rotK) for (const e of ents) hide.add(e.id); vis(); updCtx();
@@ -5084,6 +5120,13 @@ function xformTool({ kind, inc: inc0 }) {
         if (base) { const q = toS(base); c.save(); c.strokeStyle = '#ec4899'; c.lineWidth = 1.5; c.beginPath(); c.arc(q[0], q[1], 7, 0, 2 * Math.PI); c.moveTo(q[0] - 11, q[1]); c.lineTo(q[0] + 11, q[1]); c.moveTo(q[0], q[1] - 11); c.lineTo(q[0], q[1] + 11); c.stroke(); c.restore(); } // điểm quay
         if (al) return;
       }
+      if (rfOn() && base) { // Tham chiếu: dấu gốc hồng, đoạn đang có nét đứt hồng
+        const q = toS(base); c.save(); c.strokeStyle = '#ec4899'; c.lineWidth = 1.5; c.beginPath(); c.rect(q[0] - 6, q[1] - 6, 12, 12); c.stroke();
+        if (r1 && !refL && cur) { const a = toS(r1), b = toS(cur); c.setLineDash([5, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); label(c, b[0] + 50, b[1] - 28, `Đang dài ${fmtNum(dist(r1, cur))}`); }
+        else if (r1 && !refL) { const a = toS(r1); c.beginPath(); c.arc(a[0], a[1], 5, 0, 2 * Math.PI); c.stroke(); }
+        c.restore();
+        if (!refL) return;
+      }
       if (m2p && cur) { const a = toS(m2p), b = toS(cur), m = mid(a, b); c.save(); c.strokeStyle = C_SNAP(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.setLineDash([]); c.beginPath(); c.moveTo(m[0], m[1] - 8); c.lineTo(m[0] + 8, m[1] + 6); c.lineTo(m[0] - 8, m[1] + 6); c.closePath(); c.stroke(); c.restore(); }
       if (!base || !cur || dist(base, cur) < 1e-9) { if (rots.length) for (const e of ents) drawEnt(c, V, kind === 'copy' ? nb(pre(e), count + 1) : pre(e), { color: C_PRE() }); return; }
       const [k, o] = op(cur);
@@ -5094,7 +5137,7 @@ function xformTool({ kind, inc: inc0 }) {
       let txt;
       if (k === 'move') txt = `${fmtNum(len(o.d))} · ${fmtNum(G.normAng(ang(o.d)) * 180 / Math.PI)}°`;
       else if (k === 'rot') txt = `${fmtNum(G.normAng(o.t) * 180 / Math.PI)}°`;
-      else if (k === 'scale') txt = `× ${o.k.toFixed(3).replace(/\.?0+$/, '')} · ${fmtNum((bb0[2] - bb0[0]) * o.k)} × ${fmtNum((bb0[3] - bb0[1]) * o.k)}`;
+      else if (k === 'scale') txt = rfOn() ? `Dài đúng ${fmtNum(refL * o.k)} · × ${fmtK(o.k)}` : `× ${o.k.toFixed(3).replace(/\.?0+$/, '')} · ${fmtNum((bb0[2] - bb0[0]) * o.k)} × ${fmtNum((bb0[3] - bb0[1]) * o.k)}`;
       else txt = `Trục ${fmtNum(G.normAng(ang(sub(cur, base))) * 180 / Math.PI)}°`;
       label(c, b[0] + 50, b[1] - 28, txt);
     },
