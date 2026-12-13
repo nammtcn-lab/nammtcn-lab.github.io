@@ -87,6 +87,13 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Cả một lượt vuốt là một bước hoàn tác.
   - Kết thúc lệnh: chạm chỗ trống, nút Xong, chuột phải, Space hoặc Esc.
   - Code ở `trimTool()` trong `app.js` (cùng `trimPlan`, `pathPiece`).
+- **Bẻ nét** (chip "Bẻ" trong lệnh Trim, như BREAK của AutoCAD; Nam chốt 12/12/2026):
+  - Không thêm nút. Trong Trim có chip "Bẻ"; trong Bẻ có chip "Trim" để quay lại. Nút Trim vẫn sáng.
+  - Chip "1 điểm": chạm một điểm trên nét là tách đôi nét tại đó (vd tách để đổi một đoạn sang nét khuất). Chip "2 điểm" (mặc định): chạm 2 điểm trên cùng một nét, đoạn giữa bị bỏ (vd mở lỗ cửa trên line của file DXF). Nhớ kiểu lần trước (`sadcu-be`).
+  - Có bắt điểm (đầu mút, giao, trung điểm…). Điểm bắt thuộc nét khác thì lấy chỗ gần ngón tay nhất trên nét đang bẻ. Rê chuột thấy nét sáng lên, sau điểm đầu thấy đoạn sắp bỏ nét đứt đỏ.
+  - Sau điểm đầu: chạm lại đúng điểm đầu là tách đôi; chạm nét khác là bắt đầu lại ở nét đó; chạm chỗ trống, Esc, Ctrl+Z là bỏ điểm đầu.
+  - Dùng cho line, polyline (cả cung, góc bo, chữ U), rectang, tròn, cung. Rectang thành polyline hở, tròn thành cung. Hình kín chạm 2 điểm thì bỏ khúc ngắn hơn; chip "Đổi phía bỏ" để bỏ khúc kia. Tròn không tách 1 điểm được (báo). Hình có hatch, hình khoá thì không bẻ, có báo.
+  - Mỗi lần bẻ là một bước hoàn tác. Code ở `breakTool()`, `brkPlan()`, `brkAt()` trong `app.js` (dùng chung `trimPath`, `pathPiece`, `trimPiece` với Trim).
 - **Stretch bằng khung** (nút Stretch cạnh Trim, phím S), như STRETCH của AutoCAD:
   - Kéo khung (tay, bút, chuột, hướng nào cũng được) cắt qua phần cần giãn, ví dụ nửa phải cụm tủ. Không cần chọn hình trước. Hình bị cắt qua tô nét đứt.
   - Điểm nằm trong khung dời theo, điểm ngoài khung đứng yên. Chạm điểm gốc rồi chạm điểm đến (có bắt điểm, khoá phương X, Y), hoặc ấn ở điểm gốc rồi kéo luôn tới điểm đến.
@@ -345,6 +352,9 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Kéo tay thì làm tròn 5 ly. Bắt điểm thì lấy đúng khoảng tới điểm đó. Gõ số cũng được.
   - Hình kín: chạm cạnh để chỉ offset các cạnh đã chọn.
   - Hình kín còn có nút "Ra ngoài" và "Vào trong".
+  - **Ở lại lệnh** (như AutoCAD, làm 12/12/2026): offset xong không thoát, chạm nét khác là offset tiếp cùng khoảng (chip số vẫn đổi được, chip "Kéo tự do" để kéo lại). Bắt đầu không chọn gì cũng được: chạm nét cần offset. Rê chuột lên nét là nét sáng cam. Bàn phím số chỉ tự bật lần đầu cho khỏi che bản vẽ trên điện thoại. Kết thúc: chạm chỗ trống khi đang chờ chọn nét, nút Xong, chuột phải, Space hoặc Esc; các nét vừa tạo được chọn sẵn. Mỗi lần offset là một bước hoàn tác.
+  - **Hai phía** (chip "Hai phía", kiểu LISP offset hai phía, nhớ lần trước ở `sadcu-off2`): mỗi bên cách nét gốc đúng khoảng đã gõ, giữ nét gốc. Đã có khoảng thì chạm nét là ra luôn hai bên (rê chuột thấy xem trước), gõ số rồi ↵ cũng ra luôn cho nét đang chọn, hoặc chip "Offset 2 phía". Kéo tự do thì kéo ra một bên, bên kia đối xứng.
+  - Code ở `offsetTool()`, `offOpp()` (điểm phía bên kia nét) trong `app.js`; khoảng dùng lần trước ở `OFFD`.
 - **Cọ lăn sơn (bôi thuộc tính):**
   - Nút nằm cạnh nút hatch khi chọn một hình.
   - Chép layer, màu, kiểu nét, độ dày. Hai hình đều kín thì chép cả hatch.
@@ -382,7 +392,7 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - ~~Dim: mới có dim thẳng, chưa có dim góc, bán kính.~~ Đã xong (12/12/2026): dim góc, bán kính, đường kính, liên kết sống.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số, lưới trục và bóng số, tam cấp và cầu thang tự chia bậc, gióng dựng mặt cắt, mặt đứng từ mặt bằng, tường theo trục, callout trích chi tiết sống theo bản gốc, copy tăng số và đánh lại số, đám mây ghi chú, đếm block ra bảng thống kê (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số, lưới trục và bóng số, tam cấp và cầu thang tự chia bậc, gióng dựng mặt cắt, mặt đứng từ mặt bằng, tường theo trục, callout trích chi tiết sống theo bản gốc, copy tăng số và đánh lại số, đám mây ghi chú, đếm block ra bảng thống kê, Bẻ nét gộp vào Trim (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 

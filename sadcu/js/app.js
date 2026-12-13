@@ -1574,7 +1574,7 @@ function trimTool() {
   };
   const T = {
     btn: 'trim', endKeys: true, ownDbl: true, idle: () => false, grips: false,
-    prompt: () => [n ? `Đã cắt ${n} đoạn. Chạm chỗ trống là xong` : 'Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao', [finishBtn(() => setTool('sel'))]],
+    prompt: () => [n ? `Đã cắt ${n} đoạn. Chạm chỗ trống là xong` : 'Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao', [{ t: 'Bẻ', f: () => setTool('brk') }, finishBtn(() => setTool('sel'))]],
     down(sp) { st = { sp, path: [toW(sp)], moved: false, snap: false }; prev = null; redraw(); },
     move(sp, ev) {
       if (!st) { if (ev && ev.pointerType === 'mouse') { const h = pickAt(sp); const pl = h && h.e ? trimPlan(h.e, h.x) : null; prev = pl ? pl.gone : null; redraw(); } return; }
@@ -1598,6 +1598,125 @@ function trimTool() {
     draw(c, V) {
       if (prev) { c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, G.segsOfVerts(prev, false)); c.stroke(); c.restore(); }
       if (st && st.moved && st.path.length > 1) { c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); st.path.forEach((p, i) => { const s = toS(p); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.stroke(); c.restore(); }
+    },
+  };
+  return T;
+}
+
+// ---------- Bẻ (BREAK của AutoCAD), chip "Bẻ" trong lệnh Trim: chạm 1 điểm là tách đôi nét, chạm 2 điểm là bỏ đoạn giữa ----------
+// độ dài khúc đường có bulge (cung tính đúng độ dài cung)
+const arcLen = (v) => { let s = 0; for (let i = 1; i < v.length; i++) { const c = dist(v[i - 1], v[i]), b = v[i - 1][2] || 0; if (!b) { s += c; continue; } const th = Math.abs(4 * Math.atan(b)); s += th < 1e-9 ? c : c * th / (2 * Math.sin(th / 2)); } return s; };
+// tham số u (số đoạn + tỉ lệ) và điểm đúng trên nét gần x nhất
+function brkAt(e, x) {
+  const P = trimPath(e); if (!P) return null;
+  const S = G.segsOfVerts(P.pts, P.closed), N = S.length; if (!N) return null;
+  let bi = 0, bd = Infinity; for (let i = 0; i < N; i++) { const d = G.distSeg(x, S[i]); if (d < bd) { bd = d; bi = i; } }
+  const q = G.nearestOnSeg(x, S[bi]), n = P.pts.length;
+  const f = Math.min(1, Math.max(0, bPar(P.pts[bi], P.pts[(bi + 1) % n], P.pts[bi][2] || 0, q)));
+  return { P, N, u: bi + f, p: q, d: bd };
+}
+// phương án bẻ: {keep:[khúc giữ lại], gone: khúc bỏ (null nếu chỉ tách)} hoặc {err}
+function brkPlan(e, x1, x2, flip) {
+  const A = brkAt(e, x1); if (!A) return null;
+  const { P, N } = A, eps = 1e-7;
+  if (!x2) { // tách đôi tại 1 điểm
+    if (e.t === 'circle') return { err: 'Đường tròn: chọn 2 điểm để bỏ một khúc' };
+    if (P.closed) return { keep: [pathPiece(P, A.u, A.u + N)], gone: null, at: [A.p] };
+    if (A.u < eps || A.u > N - eps) return { err: 'Điểm này là đầu nét, không cần tách' };
+    return { keep: [pathPiece(P, 0, A.u), pathPiece(P, A.u, N)], gone: null, at: [A.p] };
+  }
+  const B = brkAt(e, x2); let u1 = A.u, u2 = B.u;
+  if (Math.abs(u1 - u2) < eps) return brkPlan(e, x1, null); // chạm lại đúng điểm đầu: tách đôi
+  if (u1 > u2) [u1, u2] = [u2, u1];
+  if (!P.closed) {
+    const keep = []; if (u1 > eps) keep.push(pathPiece(P, 0, u1)); if (u2 < N - eps) keep.push(pathPiece(P, u2, N));
+    return { keep, gone: pathPiece(P, u1, u2), at: [A.p, B.p] };
+  }
+  // hình kín: bỏ khúc ngắn hơn giữa 2 điểm (chip "Đổi phía bỏ" để bỏ khúc kia)
+  const a = pathPiece(P, u1, u2), b = pathPiece(P, u2, u1 + N);
+  const sh = arcLen(a) <= arcLen(b) ? 0 : 1, gi = flip ? 1 - sh : sh;
+  return { keep: [gi ? a : b], gone: gi ? b : a, at: [A.p, B.p] };
+}
+let BRK2 = LS.getItem('sadcu-be') !== '1'; // nhớ kiểu bẻ lần trước: 2 điểm (mặc định) hay 1 điểm
+function breakTool() {
+  let e1 = null, p1 = null, cur = null, hov = null, n = 0, last = null; // last: lần bẻ hình kín vừa rồi, để đổi phía bỏ
+  sel.clear();
+  // nét có thể bẻ gần điểm màn hình sp (ưu tiên nét gần ngón tay nhất)
+  const pickAt = (sp) => {
+    const wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r, bad = null;
+    near(wp, r, (e) => { if (!TRIM_T.includes(e.t)) return; for (const g of info(e).segs) { const d = G.distSeg(wp, g); if (d < bd) { if (trimOk(e)) { bd = d; best = e; } else bad = e; } } });
+    return best ? { e: best } : bad ? { bad } : null;
+  };
+  // điểm bắt (đầu mút, giao, trung điểm…) kéo về đúng trên nét e
+  const ptOn = (e, sp) => {
+    const s = snapAt(sp, p1), A = brkAt(e, s.p); if (A && A.d * view.z < 0.5) { snapRes = s; return A.p; } // điểm bắt nằm đúng trên nét
+    const B = brkAt(e, toW(sp)); snapRes = null; return B && B.d * view.z <= tolPx() ? B.p : null; // điểm bắt thuộc nét khác: lấy chỗ gần ngón tay nhất trên nét
+  };
+  const apply = (e, plan) => {
+    const keep = plan.keep.filter((v) => arcLen(v) > 1e-6);
+    if (!keep.length) { doc.ents = doc.ents.filter((o) => o !== e); return; }
+    replaceEnt(e, trimPiece(e, keep[0])); for (const v of keep.slice(1)) addEnt(trimPiece(e, v));
+  };
+  const run = (e, a, b, flip) => {
+    const plan = brkPlan(e, a, b, flip); if (!plan) return false;
+    if (plan.err) { toast(plan.err); return false; }
+    const kin = !!(b && trimPath(e).closed);
+    snapshot(); apply(e, plan); n++; afterChange();
+    last = kin ? { id: e.id, a, b, flip: !!flip } : null;
+    toast(plan.gone ? `Đã bỏ đoạn ${fmtNum(arcLen(plan.gone))}` : 'Đã tách đôi nét');
+    return true;
+  };
+  const flipLast = () => { // bỏ khúc phía kia của hình kín: hoàn tác rồi bẻ lại
+    const L = last; if (!L) return; undo(); n--; const e = doc.ents.find((o) => o.id === L.id); if (!e) return;
+    run(e, L.a, L.b, !L.flip); refreshPrompt(); redraw();
+  };
+  const reset = () => { e1 = null; p1 = null; cur = null; snapRes = null; };
+  const setMode = (two) => { BRK2 = two; LS.setItem('sadcu-be', two ? '2' : '1'); reset(); refreshPrompt(); redraw(); };
+  const T = {
+    btn: 'trim', endKeys: true, ownDbl: true, idle: () => !p1, grips: false,
+    prompt: () => {
+      const chips = [{ t: '1 điểm', on: !BRK2, f: () => setMode(false) }, { t: '2 điểm', on: BRK2, f: () => setMode(true) }];
+      if (last && !p1) chips.push({ t: 'Đổi phía bỏ', f: flipLast });
+      chips.push({ t: 'Trim', f: () => setTool('trim') });
+      chips.push(finishBtn(() => { if (p1) { reset(); refreshPrompt(); redraw(); } else setTool('sel'); }));
+      const t = p1 ? 'Chạm điểm cuối đoạn cần bỏ (chạm lại điểm đầu là tách đôi)'
+        : BRK2 ? (n ? `Đã bẻ ${n} lần. Chạm điểm đầu đoạn cần bỏ, chạm chỗ trống là xong` : 'Bẻ: chạm 2 điểm trên nét, đoạn giữa bị bỏ')
+          : (n ? `Đã tách ${n} chỗ. Chạm tiếp, chạm chỗ trống là xong` : 'Bẻ: chạm một điểm trên nét là tách đôi nét tại đó');
+      return [t, chips];
+    },
+    down() {},
+    move(sp) {
+      snapRes = null; cur = null; hov = null;
+      if (p1) { cur = ptOn(e1, sp); if (!cur) snapRes = null; redraw(); return; }
+      const h = pickAt(sp); if (h && h.e) { hov = h.e; cur = ptOn(h.e, sp); }
+      redraw();
+    },
+    up(sp) {
+      if (p1) { // điểm thứ hai: phải nằm trên đúng nét đã chọn
+        const q = ptOn(e1, sp);
+        if (!q) { const h = pickAt(sp); reset(); if (h && h.e) T.up(sp); else { refreshPrompt(); redraw(); } return; } // chạm nét khác: bắt đầu lại ở nét đó; chạm chỗ trống: bỏ điểm đầu
+        const e = e1, a = p1; reset(); run(e, a, q); refreshPrompt(); redraw(); return;
+      }
+      const h = pickAt(sp);
+      if (!h) { setTool('sel'); return; } // chạm chỗ trống: thoát lệnh
+      if (h.bad) { toast(h.bad.lk ? 'Nét này đang khoá' : 'Hình có hatch: bỏ hatch trước rồi mới bẻ được'); return; }
+      const p = ptOn(h.e, sp) || brkAt(h.e, toW(sp)).p;
+      if (!BRK2) { run(h.e, p, null); snapRes = null; refreshPrompt(); redraw(); return; }
+      e1 = h.e; p1 = p; last = null; snapRes = null; refreshPrompt(); redraw();
+    },
+    undoStep() { if (!p1) return false; reset(); refreshPrompt(); return true; },
+    endKey() { if (p1) { reset(); return true; } return false; },
+    cancel() { reset(); },
+    draw(c, V) {
+      const mark = (p, col) => { const s = toS(p); c.save(); c.fillStyle = col; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(s[0], s[1], 4.5, 0, G.TAU); c.fill(); c.stroke(); c.restore(); };
+      const e = p1 ? e1 : hov;
+      if (e) drawEnt(c, V, e, { color: C_PRE(), lwpx: 2 });
+      if (p1 && cur) {
+        const pl = brkPlan(e1, p1, cur);
+        if (pl && pl.gone) { c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, G.segsOfVerts(pl.gone, false)); c.stroke(); c.restore(); }
+      }
+      if (p1) mark(p1, '#ef4444');
+      if (cur && !snapRes) mark(cur, C_PRE());
     },
   };
   return T;
@@ -4420,16 +4539,37 @@ function arrayTool() {
 }
 
 // ---------- offset ----------
+// Offset ở lại lệnh như AutoCAD: offset xong chạm nét khác là offset tiếp cùng khoảng; chip "Hai phía" ra cả hai bên một lần
+let OFFD = 0; // khoảng offset dùng lần trước (nhớ trong phiên)
+let OFF2 = (() => { try { return localStorage.getItem('sadcu-off2') === '1'; } catch { return false; } })();
+const OFF_T = ['line', 'pl', 'rect', 'circle', 'arc'];
+// điểm sát nét ở phía bên kia so với `side` (lấy giữa đoạn gần nhất, lệch một chút theo pháp tuyến)
+function offOpp(e, side) {
+  const segs = G.segsOf(e); if (!segs.length) return null;
+  let s = segs[0], bd = Infinity; for (const g of segs) { const d = G.distSeg(side, g); if (d < bd) { bd = d; s = g; } }
+  const eps = 0.5;
+  if (s.k === 'L') { const nv = perp(norm(sub(s.b, s.a))), m = mid(s.a, s.b), sg = Math.sign(dot(sub(side, m), nv)) || 1; return sub(m, mul(nv, sg * eps)); }
+  const out = dist(side, s.c) > s.r;
+  const t = s.k === 'C' ? ang(sub(side, s.c)) : s.a0 + G.normAng(s.ccw ? s.a1 - s.a0 : s.a0 - s.a1) / 2 * (s.ccw ? 1 : -1);
+  return add(s.c, mul(dir(t), s.r + (out ? -eps : eps)));
+}
 function offsetTool() {
-  const ents = selEnts().filter((e) => ['line', 'pl', 'rect', 'circle', 'arc'].includes(e.t));
-  if (!ents.length) { toast('Offset dùng cho line, polyline, rectang, circle'); return null; }
-  let fixed = null, cur = null, free = true, forceCur = null, sk = null; // luôn bắt đầu kéo tự do
+  let ents = selEnts().filter((e) => OFF_T.includes(e.t));
+  if (sel.size && !ents.length) { toast('Offset dùng cho line, polyline, rectang, circle, arc'); return null; }
+  let fixed = OFFD || null, cur = null, free = true, forceCur = null, sk = null; // luôn bắt đầu kéo tự do
+  let hov = null, n = 0, last = []; // nét đang rê tới (khi chờ chọn nét), số lần đã offset, các nét vừa tạo
   // bắt điểm (đầu mút, trung điểm, giao…) thì lấy đúng khoảng tới điểm đó, không làm tròn
   const exact = () => !!(sk && sk !== 'trk' && sk !== 'grid');
-  const dNow = () => { if (!free && fixed) return fixed; if (!cur) return 0; let d = Math.min(...src().map((e) => G.distEntity(cur, e))); if (exact() && d >= 0.5) return Math.round(d * 10) / 10; return Math.max(5, Math.round(d / 5) * 5); /* bước 5 ly */ };
+  const dNow = () => { if (!free && fixed) return fixed; if (!cur || !ents.length) return 0; let d = Math.min(...src().map((e) => G.distEntity(cur, e))); if (exact() && d >= 0.5) return Math.round(d * 10) / 10; return Math.max(5, Math.round(d / 5) * 5); /* bước 5 ly */ };
   // hình kín (pl / rect): chạm vào cạnh để chỉ offset các cạnh đó (vd nét ốp gạch, chân tường)
-  const E0 = ents.length === 1 && (ents[0].t === 'rect' || (ents[0].t === 'pl' && ents[0].cl)) ? ents[0] : null;
-  const P0 = E0 ? G.shapeOf(E0).pts : null, S0 = E0 ? info(E0).segs : null, pick = new Set();
+  let E0, P0, S0; const pick = new Set();
+  const setSrc = (list) => {
+    ents = list; pick.clear(); cur = null;
+    E0 = ents.length === 1 && (ents[0].t === 'rect' || (ents[0].t === 'pl' && ents[0].cl)) ? ents[0] : null;
+    P0 = E0 ? G.shapeOf(E0).pts : null; S0 = E0 ? info(E0).segs : null;
+    sel = new Set(ents.map((e) => e.id));
+  };
+  setSrc(ents);
   const edgeAt = (w) => { if (!S0) return -1; const tol = dist(toW([0, 0]), toW([14, 0])); let bi = -1, bd = tol; S0.forEach((g, i) => { const d = G.distSeg(w, g); if (d < bd) { bd = d; bi = i; } }); return bi; };
   const chains = () => { // các cạnh đã chọn liền nhau → polyline hở
     const n = P0.length, on = (i) => pick.has(((i % n) + n) % n); let st = 0; while (st < n && on(st - 1) && on(st)) st++; if (st >= n) st = 0;
@@ -4439,31 +4579,65 @@ function offsetTool() {
     return out.map((v) => { v[v.length - 1][2] = 0; return { t: 'pl', v, cl: false, L: 'NET-MANH' }; });
   };
   const src = () => (pick.size ? chains() : ents);
-  const make = (d) => src().map((e) => G.offsetEntity(e, d, cur)).filter(Boolean);
-  const closed = !pick.size && ents.every((e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl));
+  // hai phía: mỗi nét offset ra phía con trỏ và phía đối diện
+  const make = (d, list = src(), c = cur) => list.flatMap((e) => OFF2 ? [G.offsetEntity(e, d, c), G.offsetEntity(e, d, offOpp(e, c) || c)] : [G.offsetEntity(e, d, c)]).filter(Boolean);
+  const closed = () => !pick.size && ents.length && ents.every((e) => e.t === 'rect' || e.t === 'circle' || (e.t === 'pl' && e.cl));
+  const run = (d, list, c) => { // tạo nét, rồi ở lại lệnh chờ chạm nét tiếp
+    const out = make(d, list, c); if (!out.length) { toast('Offset quá lớn, hình bị triệt tiêu'); return false; }
+    snapshot(); last = out.map((o) => { delete o.id; return addEnt(o, null).id; }); afterChange();
+    fixed = OFFD = d; free = false; n++; hov = null; setSrc([]); sel = new Set(last); refreshPrompt(); redraw(); return true;
+  };
   // iPad: gõ số xong bấm Ra ngoài / Vào trong, khỏi chạm chọn phía
   const side = (out) => { const bb = selBB(ents); forceCur = out ? [bb[2] + (bb[2] - bb[0]) + 1000, bb[3] + (bb[3] - bb[1]) + 1000] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]; T.up([0, 0]); };
+  const both = () => { OFF2 = !OFF2; try { localStorage.setItem('sadcu-off2', OFF2 ? '1' : '0'); } catch {} refreshPrompt(); redraw(); };
+  // hai phía + đã có khoảng: phía nào cũng như nhau, nên khỏi chạm chọn phía
+  const FAR = [1.234e9, 1.567e9]; // điểm rất xa, không nằm trên nét nào: offOpp() lấy phía kia
+  const go2 = () => { if (ents.length && fixed) run(fixed, src(), FAR); };
+  const pickable = (e) => e && OFF_T.includes(e.t);
   const T = {
-    btn: 'sel', num: true, grips: false, kpLab: () => 'Khoảng offset',
-    prompt: () => [(E0 && !pick.size ? 'Chạm cạnh để chỉ offset cạnh đó. ' : pick.size ? `Đã chọn ${pick.size} cạnh. ` : '') + (free ? 'Kéo tay hoặc chạm bắt điểm (đầu mút, trung điểm…) ra phía cần offset, hoặc gõ số rồi ↵' : closed ? `Offset ${fmtNum(fixed)}: chạm phía cần offset, hoặc chọn` : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`),
-      [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } },
-        ...(closed && !free && fixed ? [{ t: 'Ra ngoài', go: true, f: () => side(true) }, { t: 'Vào trong', go: true, f: () => side(false) }] : [])]],
+    btn: 'sel', num: true, grips: false, endKeys: true, ownDbl: true, kpLab: () => 'Khoảng offset', kpQuiet: () => !ents.length || n > 0, // đã có khoảng thì khỏi bật bàn phím che bản vẽ
+    prompt: () => {
+      const two = OFF2 ? ' hai phía' : '';
+      let t;
+      if (!ents.length) t = n ? `Đã offset ${n} lần. Chạm nét khác để offset${two} tiếp ${fmtNum(fixed)}; chạm chỗ trống, chuột phải, Space, Esc là xong` : `Offset${two}: chạm nét cần offset`;
+      else t = (E0 && !pick.size ? 'Chạm cạnh để chỉ offset cạnh đó. ' : pick.size ? `Đã chọn ${pick.size} cạnh. ` : '') + (free ? `Kéo tay hoặc chạm bắt điểm (đầu mút, trung điểm…) ra phía cần offset${two}, hoặc gõ số rồi ↵` : OFF2 ? `Offset hai phía ${fmtNum(fixed)}: chạm bất kỳ hoặc bấm Offset 2 phía` : closed() ? `Offset ${fmtNum(fixed)}: chạm phía cần offset, hoặc chọn` : `Offset ${fmtNum(fixed)}: chạm vào phía cần offset`);
+      const chips = [...(fixed ? [{ t: `${fmtNum(fixed)}`, on: !free, f: () => { free = false; refreshPrompt(); redraw(); } }] : []), { t: 'Kéo tự do', on: free, f: () => { free = true; refreshPrompt(); redraw(); } },
+        { t: 'Hai phía', on: OFF2, f: both }];
+      if (ents.length && !free && fixed) { if (OFF2) chips.push({ t: 'Offset 2 phía', go: true, f: go2 }); else if (closed()) chips.push({ t: 'Ra ngoài', go: true, f: () => side(true) }, { t: 'Vào trong', go: true, f: () => side(false) }); }
+      if (n) chips.push(finishBtn(() => setTool('sel')));
+      return [t, chips];
+    },
     down() {},
-    move(sp) { if (free) { snapRes = snapAt(sp, null); cur = snapRes.p; sk = snapRes.k; } else { cur = toW(sp); snapRes = null; sk = null; } redraw(); },
+    move(sp) {
+      if (!ents.length) { hov = hitEnt(sp); if (!pickable(hov)) hov = null; cur = null; redraw(); return; }
+      if (free) { snapRes = snapAt(sp, null); cur = snapRes.p; sk = snapRes.k; } else { cur = toW(sp); snapRes = null; sk = null; } redraw();
+    },
     up(sp) {
+      if (!ents.length) { // chờ chọn nét: chạm nét là lấy nét đó, chạm chỗ trống là xong
+        const e = hitEnt(sp);
+        if (!e) { setTool('sel'); return; }
+        if (!pickable(e)) { toast('Offset dùng cho line, polyline, rectang, circle, arc'); return; }
+        setSrc([e]); hov = null;
+        if (OFF2 && !free && fixed) { run(fixed, [e], FAR); return; } // hai phía: chạm nét là xong luôn
+        T.move(sp); refreshPrompt(); return;
+      }
       if (!forceCur && E0) { const i = edgeAt(toW(sp)); if (i >= 0) { if (pick.has(i)) pick.delete(i); else pick.add(i); refreshPrompt(); redraw(); return; } }
       if (forceCur) { cur = forceCur; sk = null; } else if (free) { const r = snapAt(sp, null); cur = r.p; sk = r.k; } else { cur = toW(sp); sk = null; } forceCur = null; const d = dNow(); if (!(d > 0)) return;
-      const out = make(d); if (!out.length) return toast('Offset quá lớn, hình bị triệt tiêu');
-      snapshot(); const ids = out.map((n) => { delete n.id; return addEnt(n, null).id; }); afterChange();
-      sel = new Set(ids); setTool('sel');
+      run(d, src(), cur);
     },
-    number(str) { const n = Number(str); if (!(n > 0)) return false; fixed = n; free = false; refreshPrompt(); redraw(); return true; },
-    cancel() { setTool('sel'); },
+    number(str) { const v = Number(str); if (!(v > 0)) return false; fixed = OFFD = v; free = false; if (OFF2 && ents.length) go2(); refreshPrompt(); redraw(); return true; },
+    cancel() {},
+    end() { if (n) sel = new Set(last.filter((id) => byId(id))); },
     draw(c, V) {
+      if (!ents.length) {
+        if (!hov) return; drawEnt(c, V, hov, { color: '#f59e0b', lwpx: 3 });
+        if (OFF2 && fixed && !free) for (const o of make(fixed, [hov], FAR)) drawEnt(c, V, o, { color: C_PRE() }); // hai phía: chạm là ra luôn, xem trước
+        return;
+      }
       if (pick.size) for (const i of pick) { const g = S0[i]; drawEnt(c, V, { t: 'line', a: g.a, b: g.b }, { color: '#f59e0b', lwpx: 4 }); }
       if (!cur) return; const d = dNow(); if (!(d > 0)) return;
-      for (const n of make(d)) drawEnt(c, V, n, { color: C_PRE() });
-      const s = toS(cur); label(c, s[0] + 40, s[1] - 28, `Offset ${fmtNum(d)}`);
+      for (const o of make(d)) drawEnt(c, V, o, { color: C_PRE() });
+      const s = toS(cur); label(c, s[0] + 40, s[1] - 28, `Offset${OFF2 ? ' 2 phía' : ''} ${fmtNum(d)}`);
     },
   };
   return T;
@@ -5413,7 +5587,7 @@ function drawTkScope(c) { // chọn bảng: hiện vùng đang đếm
 
 const TOOLS = {
   wallax: wallAxTool, mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
-  xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, stretch: stretchTool, array: arrayTool,
+  xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
