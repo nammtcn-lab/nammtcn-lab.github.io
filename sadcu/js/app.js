@@ -999,7 +999,7 @@ const dragRot = (s) => (e) => s.rk ? G.transform(e, 'rot', { c: s.base, t: s.rk 
 // gõ số khi đang cầm nút kéo / cầm hình (kiểu dynamic input của AutoCAD): một số là khoảng dời theo hướng đang kéo, "x,y" là dời theo X, Y
 function liveApply(st, quiet) {
   const str = String(st.nb).trim(); if (!str || str === '-') return false;
-  const v = str.includes(',') ? str.split(',').map(Number) : [Number(str)]; if (!v.every(isFinite)) { if (!quiet) toast('Số chưa đúng'); return false; }
+  const v = splitNums(str); if (!v.length || v.length > 2 || !v.every(isFinite)) { if (!quiet) toast('Số chưa đúng'); return false; }
   const grip = st.mode === 'grip', base = grip ? st.g.p : [0, 0], m = grip ? (st.mcur || st.cur) : (st.md || st.d), dv = m ? sub(m, base) : [0, 0];
   let rel = v.length > 1 ? [v[0], v[1]] : len(dv) > 1e-9 ? mul(norm(dv), v[0]) : null;
   if (!rel) { if (!quiet) toast('Rê chuột về hướng cần kéo rồi gõ số'); return false; }
@@ -1170,7 +1170,7 @@ function selTool() {
     liveKey(k) {
       if (!st || !(st.mode === 'grip' || st.mode === 'drag') || !st.moved) return false;
       if (/^[0-9.,-]$/.test(k)) { st.nb = (st.nb || '') + k; liveApply(st, 1); redraw(); return true; }
-      if (k === 'Tab' && st.nb && !st.nb.includes(',')) { st.nb += ','; redraw(); return true; }
+      if (k === 'Tab') { if (st.nb && !hasSep(st.nb)) st.nb += ','; redraw(); return true; } // 2000 Tab 140, Tab không nhảy ra khỏi bản vẽ
       if (k === 'Backspace' && st.nb) { st.nb = st.nb.slice(0, -1); if (!liveApply(st, 1)) liveReset(st); redraw(); return true; }
       if (k === 'Escape' && st.nb) { st.nb = ''; liveReset(st); redraw(); return true; }
       if (k === 'Enter' && st.nb) { if (liveApply(st)) { const s = st; s.done = true; T.up(null, { shiftKey: false }); } return true; }
@@ -1572,19 +1572,25 @@ function lineTool(kind) {
   };
   return T;
 }
-// "600" → dài 600 theo hướng; "600,200" → dời x,y; "600<30" → dài + góc
+// TÁCH SỐ DÙNG CHUNG: dấu phẩy, dấu chấm, Tab (thành phẩy), dấu cách, chấm phẩy đều là tách 2 số (dài,rộng / dx,dy).
+// Vẽ mm không ai gõ số lẻ nên 2000.140 = 2000,140. Ô chỉ nhận một số (hệ số Scale, góc, cote mét, độ dốc) và số có đuôi đơn vị (3.6m) thì chấm vẫn là thập phân
+const SEP_RE = /[,.;\s]/;
+const hasSep = (str) => SEP_RE.test(String(str).trim());
+// 2000, (Tab xong Enter luôn) là một số
+const splitNums = (str) => { const t = String(str).trim().replace(/^@/, '').replace(/\s*[,.;]$/, ''); return t ? t.split(/\s*[,.;]\s*|\s+/).map((x) => x === '' ? NaN : Number(x)) : []; };
+// "600" → dài 600 theo hướng; "600,200" hay "600.200" → dời x,y; "600<30" → dài + góc
 function parseVec(str, dirv) {
-  str = str.trim().replace(/\s+/g, '');
+  str = String(str).trim();
   if (!str) return null;
-  if (str.includes('<')) { const [l, a] = str.split('<').map(Number); if (!isFinite(l) || !isFinite(a)) return null; const v = mul(dir(a * Math.PI / 180), l); return { rel: v, abs: v }; }
-  if (str.includes(',')) { const [x, y] = str.split(',').map(Number); if (!isFinite(x) || !isFinite(y)) return null; return { rel: [x, y], abs: [x, y] }; }
+  if (str.includes('<')) { str = str.replace(/\s+/g, ''); const [l, a] = str.split('<').map(Number); if (!isFinite(l) || !isFinite(a)) return null; const v = mul(dir(a * Math.PI / 180), l); return { rel: v, abs: v }; }
+  if (hasSep(str)) { const q = splitNums(str); if (q.length !== 2 || !q.every(isFinite)) return null; const [x, y] = q; return { rel: [x, y], abs: [x, y] }; }
   const l = Number(str); if (!isFinite(l)) return null;
   const d = dirv && len(dirv) > 1e-9 ? norm(dirv) : [1, 0];
   return { rel: mul(d, l), abs: null, len: l };
 }
 
-// Ô hai số (rộng, cao): 2000,140 hay 2000.140 hay @2000,140 đều là 2000 × 140 (mm ít khi lẻ nên dấu chấm là dấu tách)
-const pair = (str) => { let t = String(str).trim().replace(/^@/, '').replace(/\s+/g, ','); if (!t.includes(',') && /^-?\d+\.-?\d+$/.test(t)) t = t.replace('.', ','); return t.split(',').map(Number); };
+// Ô hai số (rộng, cao): 2000,140 hay 2000.140 hay 2000 Tab 140 hay @2000,140 đều là 2000 × 140
+const pair = splitNums;
 
 // ---------- rectang ----------
 function rectTool(o = {}) {
@@ -4210,7 +4216,7 @@ function stairTool(o) {
     number(str) {
       sync(); const s = String(str).trim();
       if (field === 'z0') { if (/^tự|^-$/i.test(s)) st.z0 = null; else { const v = parseLv(s); if (v == null) return false; st.z0 = v; } ok1(); return true; }
-      if (field === 'H' && s.includes(',')) { const [h, b] = s.split(',').map(Number); if (!(h > 0) || !(b > 0)) return false; st.H = h; st.b = b; ok1(); return true; } // 770,350 = chênh cao, rộng bậc
+      if (field === 'H' && hasSep(s)) { const [h, b] = splitNums(s); if (!(h > 0) || !(b > 0)) return false; st.H = h; st.b = b; ok1(); return true; } // 770,350 = chênh cao, rộng bậc
       const v = Number(s.replace(',', '.')); if (!isFinite(v) || v < 0) return false;
       if (field === 'H') { if (!(v > 0)) return false; st.H = v; }
       else if (field === 'b') { if (!(v >= 100)) return false; st.b = v; }
@@ -4220,7 +4226,7 @@ function stairTool(o) {
       else if (field === 'lp') { if (!(v >= 300)) return false; st.lp = v; }
       else if (field === 'n1') st.n1 = Math.round(v);
       else if (field === 't') { if (!(v >= 60)) return false; st.t = v; }
-      else if (field === 'ft') { if (s.includes(',')) { const [a, r, f] = s.split(',').map(Number); if (!(a >= 0) || !(r >= 0)) return false; st.ft = a; st.fr = r; if (f >= 0) st.fv = f; } else { if (v > 100) return false; st.ft = v; } }
+      else if (field === 'ft') { if (hasSep(s)) { const [a, r, f] = splitNums(s); if (!(a >= 0) || !(r >= 0)) return false; st.ft = a; st.fr = r; if (f >= 0) st.fv = f; } else { if (v > 100) return false; st.ft = v; } }
       ok1(); return true;
     },
     down(sp) { if (ed) { press = { sp, p: toW(sp) }; return; } const p = snapAt(sp).p; press = { sp, p }; cur = p; redraw(); },
@@ -5112,8 +5118,8 @@ function gridAdopt(bx) {
 // dựng lưới: o là giao trục 1 với trục A (đầu tiên mỗi chuỗi). Trả về các hình (chưa có id) để xem trước và để tạo
 function gridParse(str) {
   const out = [];
-  for (const raw of String(str).split(/[,;\s]+/)) {
-    if (!raw) continue; const m = raw.match(/^([\d.]+)[*x×]([\d.]+)$/i);
+  for (const raw of String(str).split(/[,.;\s]+/)) { // 3000.3600 cũng là 2 nhịp như 3000,3600
+    if (!raw) continue; const m = raw.match(/^(\d+)[*x×](\d+)$/i);
     if (m) { let [a, b] = [Number(m[1]), Number(m[2])]; if (!(a > 0 && b > 0)) return null; if (Number.isInteger(a) && a <= 50 && b > a) [a, b] = [b, a]; if (!Number.isInteger(b) || b > 50) return null; for (let i = 0; i < b; i++) out.push(a); continue; } // 3600*3 hay 3*3600: 3 nhịp 3600
     const v = Number(raw); if (!(v > 0)) return null; out.push(v);
   }
@@ -5246,7 +5252,7 @@ function gridTool() {
     },
     number(str) {
       if (step === 'cnt') {
-        const m = String(str).split(',').map((x) => x.trim() === '' ? NaN : Number(x)); const nx = m[0], ny = m.length > 1 ? m[1] : m[0];
+        const m = splitNums(str); const nx = m[0], ny = m.length > 1 ? m[1] : m[0];
         if (!(Number.isInteger(nx) && Number.isInteger(ny) && nx >= 0 && ny >= 0 && nx + ny > 0 && nx <= 200 && ny <= 200)) return false;
         nxy = [nx, ny]; refreshPrompt(); redraw(); return true;
       }
@@ -5699,7 +5705,7 @@ function arrayTool() {
       refreshPrompt(); redraw();
     },
     number(str) {
-      const parts = String(str).split(',').map((s) => Number(s.trim()));
+      const parts = splitNums(str);
       if (!parts.length || parts.some((v) => !isFinite(v))) return false;
       const int = (v) => Math.round(v);
       if (A.mode === 'rect') {
@@ -6008,7 +6014,7 @@ function filletTool({ e, i, is }) {
     },
     down() {}, move() {}, up() { setTool('sel'); },
     number(str) {
-      const q = String(str).split(',').map((x) => Number(x.trim()));
+      const q = splitNums(str);
       if (!q.length || q.some((x) => !(x >= 0))) return false;
       if (FILMODE === 'bo') apply(q[0]); else apply(q[0], q.length > 1 ? q[1] : q[0]); return true;
     },
@@ -8082,7 +8088,7 @@ document.addEventListener('keydown', (ev) => {
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.ents.filter(visible).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   { const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời
-  if (k === 'Tab' && tool && tool.num && kpBuf && !kpBuf.includes(',')) { kpBuf += ','; updKeypad(); ev.preventDefault(); return; } // 2000 Tab 140 như CAD
+  if (k === 'Tab' && tool && tool.num) { ev.preventDefault(); if (kpBuf && !/[,.;]$/.test(kpBuf)) { kpBuf += ','; updKeypad(); } return; } // 2000 Tab 140 như CAD, Tab không nhảy ra khỏi bản vẽ
   if (tool && tool.num && tool.unitKey && kpBuf && /^[mc]$/i.test(k) && /[0-9.mc]$/i.test(kpBuf)) { kpBuf += k.toLowerCase(); updKeypad(); ev.preventDefault(); return; } // Scale: gõ 3600mm như SketchUp
   if (tool && tool.num && (/^[0-9.,<-]$/.test(k) || (tool.star && k === '*') || (tool.plus && k === '+') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (k === 'Backspace' && kpBuf) { kpBuf = kpBuf.slice(0, -1); updKeypad(); return; }
