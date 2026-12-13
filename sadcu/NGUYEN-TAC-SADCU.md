@@ -107,6 +107,14 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Ấn rồi kéo một phát (Rectang, Khung, Move…): điểm bắt lúc đặt bút giữ dấu mờ (`pinSnap`) tới khi nhấc bút, nên kéo xong vẫn thấy góc đầu chốt ở đâu. Cảm ứng không rê được thì đặt ngón là thấy dấu ngay.
   - Góc đối của chữ nhật (Rectang, Khung khoét, tường chữ nhật, kéo khung xuất) không ép trục X/Y từ góc đầu (ép trục thì chạm 2 góc ra hình dẹt, không tạo được), chỉ gióng ngang dọc từ góc đầu: dùng `cornerSnap()`.
   - Code: một chỗ dùng chung. `snapAt()` (bọc `snapCore()`) trả `{p, k, guides}`; lệnh chỉ cần gán `snapRes = snapAt(...)` trong `move()` là có dấu, `drawSnap()` / `snapMark()` vẽ. Lệnh mới phải gọi `snapAt()` ở `down()`/`move()`/`up()` chứ không tự tính điểm, để có dấu và `pinSnap`. Lệnh cần chọn "điểm thật" thì lọc `k` khác `nea`, `trk`.
+- **Thả cửa, cửa sổ, đồ thư viện: bắt điểm theo cả món đồ, nhận ô tường đã khoét** (Nam chốt 13/12/2026, sau khi Trim / Khung khoét tường trước rồi thả cửa sổ vào thì chỉ bắt được tim cửa):
+  - Đang cầm đồ thư viện (cửa, cửa sổ, bàn ghế, block của tôi) chưa vào tường: ngoài điểm chèn, các đỉnh, trung điểm cạnh của nét trong món đồ và 4 góc, 4 trung điểm cạnh, tâm khung bao món đồ đều bắt được vào điểm bắt của hình khác (đầu mút, góc tường, trung điểm…). Cái nào sát con trỏ hơn thì thắng, có dấu bắt điểm như mọi lệnh. Code ở `blkPtSnap()`, `pos()` trong `placeTool()`.
+  - **Ô tường khoét sẵn:** rê cửa, cửa sổ vào giữa 2 đầu tường (2 khối tường rời, mặt đầu là cạnh dài 50–400 song song, quay vào nhau, giữa trống, chưa có cửa) là tự nhận ô, lấy bề dày tường, đúng hướng tường, có nhãn xem trước:
+    - Cửa nhỏ hơn hay bằng ô: cửa giãn vừa khít ô, đặt giữa ô (nhãn "Vừa ô 730"). Không khoét gì thêm.
+    - Cửa to hơn ô (cửa thư viện 1000, ô phá có 730): cửa giữ nguyên cỡ, một đầu áp vào mặt đầu tường gần con trỏ hơn, tự khoét thêm phần tường bên kia cho vừa (nhãn "Giữ 1000, khoét thêm 270").
+    - Ô thắng tường đặc: con trỏ trong ô (lấn ra mép ô chừng 36px) là lấy ô. Move, kéo cửa vào ô cũng vậy (`doorsIntoWall()` dùng chung `fitWall()`).
+  - **Cửa luôn chặt tường** (Nam báo 13/12/2026 cửa sổ nhân bản ra nằm đè tường mà hatch vẫn chạy qua): sau mọi thay đổi (copy, dán, mảng, copy tăng số, co kéo, move), cửa, cửa sổ nào nằm đè lòng tường thật (layer tường, vách TC, hatch ANSI31; không lấy hatch sàn, đá ngạch) mà tường chưa khoét thì tự bắt vào tường, khoét, giữ đúng chỗ. Code ở `doorFollow()` chạy trong `afterChange()`.
+  - Code: `gapAt()` (tìm ô, trả giống `wallAt()` thêm `gap`, `gw`, `eA`, `eB`), `fitWall()` (ô thắng tường, trả `gap: { fit, gw, ext }`), `gapMsg()`.
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
 - Kéo chọn từ trái sang phải: phải bao kín mới chọn.
 
