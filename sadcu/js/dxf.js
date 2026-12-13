@@ -237,6 +237,10 @@ export function readDxf(txt) {
               out.push(ce); break;
             }
           }
+          if (xs && /^BLK:/.test(String(xs[1]).trim())) { // đồ thư viện SADCU lưu ra: dựng lại món đồ sống (kéo rộng, lật cửa được)
+            let o = null; try { o = JSON.parse(String(xs[1]).trim().slice(4)); } catch { o = null; }
+            if (o && o.k) { const fl = (sx < 0) !== (sy < 0), a = ((r + (sy < 0 ? Math.PI : 0)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI); const be = { t: 'blk', ...o, ...base, p: P2(ip[0], ip[1]), a: Math.abs(a) < 1e-9 || Math.abs(a - 2 * Math.PI) < 1e-9 ? 0 : a }; if (fl) { if (be.mx === -1) delete be.mx; else be.mx = -1; } out.push(be); break; }
+          }
           if (S) { const fl = (sx < 0) !== (sy < 0); out.push({ t: 'blk', k: 'thang', ...base, p: P2(ip[0], ip[1]), a: ((r + (sy < 0 ? Math.PI : 0)) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI), mx: fl ? -S.mx : S.mx, u: S.u, th: S.th, st: S.st }); break; }
         }
         const c = Math.cos(r), sn = Math.sin(r);
