@@ -1688,24 +1688,37 @@ function doTrim(e, x) {
   for (const v of keep.slice(1)) addEnt(trimPiece(e, v));
   return true;
 }
-function trimTool() {
-  let st = null, prev = null, n = 0;
+function trimTool(o) {
+  let st = null, prev = null, pext = null, n = 0, nx = 0, ext = !!o.ext, shift = false; // ext: chip "Kéo tới"; giữ Shift là đảo (Trim ↔ Kéo tới) như AutoCAD
   sel.clear();
-  // hình có thể cắt nằm dưới điểm màn hình sp
-  const pickAt = (sp) => {
-    const wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r, hat = null;
-    near(wp, r, (e) => { if (!TRIM_T.includes(e.t)) return; for (const g of info(e).segs) { const d = G.distSeg(wp, g); if (d < bd) { if (trimOk(e)) { bd = d; best = e; } else hat = e; } } });
+  const isExt = (ev) => ext !== !!((ev && ev.shiftKey) || shift);
+  // hình có thể cắt (hoặc kéo dài) nằm dưới điểm màn hình sp
+  const pickAt = (sp, ex) => {
+    const ok = ex ? extOk : trimOk, wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r, hat = null;
+    near(wp, r, (e) => { if (!TRIM_T.includes(e.t)) return; for (const g of info(e).segs) { const d = G.distSeg(wp, g); if (d < bd) { if (ok(e)) { bd = d; best = e; } else hat = e; } } });
     return best ? { e: best, x: wp } : hat ? { bad: hat } : null;
   };
+  const badMsg = (e, ex) => e.lk ? 'Nét này đang khoá' : hatchOf(e) ? `Hình có hatch: bỏ hatch trước rồi mới ${ex ? 'kéo' : 'cắt'} được` : ex ? 'Kéo tới dùng cho line, polyline hở, cung. Hình kín không kéo dài được' : 'Nét này không cắt được';
   const start = () => { if (!st.snap) { snapshot(); st.snap = true; } };
-  // đoạn vuốt a→b (toạ độ thật) cắt qua nét nào thì cắt nét đó
+  // đoạn vuốt a→b (toạ độ thật) cắt qua nét nào thì cắt (hoặc kéo dài) nét đó
   const fence = (a, b) => {
     const F = { k: 'L', a, b }, lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])], xs = [];
+    const ok = st.ext ? extOk : trimOk;
     for (const e of doc.ents) {
-      if (!trimOk(e)) continue; const bb = info(e).bb; if (bb[0] > hi[0] || bb[2] < lo[0] || bb[1] > hi[1] || bb[3] < lo[1]) continue;
+      if (!ok(e)) continue; const bb = info(e).bb; if (bb[0] > hi[0] || bb[2] < lo[0] || bb[1] > hi[1] || bb[3] < lo[1]) continue;
+      if (st.ext) { if (st.done.has(e.id)) continue; for (const s of info(e).segs) for (const x of G.intersect(F, s)) xs.push([e.id, x]); continue; }
       const P = trimPath(e); for (const s of G.segsOfVerts(P.pts, P.closed)) for (const x of G.intersect(F, s)) xs.push(x);
     }
     let any = false;
+    if (st.ext) { // mỗi nét chỉ kéo một lần trong một lượt vuốt
+      for (const [id, x] of xs) {
+        if (st.done.has(id)) continue; const e = byId(id); if (!e) continue;
+        st.hit = true; st.done.add(id); const pl = extPlan(e, x); if (!pl || pl.err) continue;
+        start(); replaceEnt(e, pl.ne); any = true; nx++;
+      }
+      if (any) afterChange();
+      return;
+    }
     for (const x of xs) { // sau mỗi lần cắt hình đã đổi, tìm lại hình đang nằm đúng chỗ x
       let best = null, bd = 1e-4;
       for (const e of doc.ents) { if (!trimOk(e)) continue; const bb = info(e).bb; if (x[0] < bb[0] - bd || x[0] > bb[2] + bd || x[1] < bb[1] - bd || x[1] > bb[3] + bd) continue; for (const g of info(e).segs) { const d = G.distSeg(x, g); if (d <= bd) { bd = d; best = e; } } }
@@ -1713,35 +1726,108 @@ function trimTool() {
     }
     if (any) { afterChange(); }
   };
+  // xem trước khi rê chuột: đoạn sắp cắt (đỏ đứt) hoặc đoạn sắp kéo thêm
+  const hover = (sp, ev) => {
+    prev = pext = null; const ex = isExt(ev), h = pickAt(sp, ex);
+    if (h && h.e) { if (ex) { const pl = extPlan(h.e, h.x); pext = pl && !pl.err ? pl.seg : null; } else { const pl = trimPlan(h.e, h.x); prev = pl ? pl.gone : null; } }
+    redraw();
+  };
+  const setExt = (v) => { ext = v; prev = pext = null; refreshPrompt(); redraw(); };
   const T = {
     btn: 'trim', endKeys: true, ownDbl: true, idle: () => false, grips: false,
-    prompt: () => [n ? `Đã cắt ${n} đoạn. Chạm chỗ trống là xong` : 'Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao', [{ t: 'Bẻ', f: () => setTool('brk') }, finishBtn(() => setTool('sel'))]],
-    down(sp) { st = { sp, path: [toW(sp)], moved: false, snap: false }; prev = null; redraw(); },
+    prompt: () => {
+      const ex = ext !== shift, m = lastPT === 'mouse';
+      const t = ex ? (nx ? `Đã kéo ${nx} nét. Chạm chỗ trống là xong` : `Kéo tới: chạm hoặc vuốt qua gần đầu nét, nét kéo dài tới nét gần nhất${m ? ' (giữ Shift là Trim)' : ''}`)
+        : (n ? `Đã cắt ${n} đoạn. Chạm chỗ trống là xong` : `Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao${m ? ' (giữ Shift là kéo tới)' : ''}`);
+      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, finishBtn(() => setTool('sel'))]];
+    },
+    shiftKey(on) { if (shift === on) return; shift = on; refreshPrompt(); if (!st && lastSp && lastPT === 'mouse') hover(lastSp, null); },
+    down(sp, ev) { st = { sp, path: [toW(sp)], moved: false, snap: false, ext: isExt(ev), done: new Set(), hit: false }; prev = pext = null; redraw(); },
     move(sp, ev) {
-      if (!st) { if (ev && ev.pointerType === 'mouse') { const h = pickAt(sp); const pl = h && h.e ? trimPlan(h.e, h.x) : null; prev = pl ? pl.gone : null; redraw(); } return; }
+      if (!st) { if (ev && ev.pointerType === 'mouse') hover(sp, ev); return; }
       if (!st.moved && Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) < (ev && ev.pointerType === 'touch' ? 9 : 4)) return;
-      st.moved = true; prev = null;
+      st.moved = true; prev = pext = null;
       const w = toW(sp), a = st.path[st.path.length - 1]; st.path.push(w); fence(a, w); refreshPrompt(); redraw();
     },
     up(sp) {
       const s = st; st = null; if (!s) return;
       if (!s.moved) {
-        const h = pickAt(sp);
+        const h = pickAt(sp, s.ext);
         if (!h) { setTool('sel'); return; } // chạm chỗ trống: thoát lệnh
-        if (h.bad) { toast(h.bad.lk ? 'Nét này đang khoá' : 'Hình có hatch: bỏ hatch trước rồi mới cắt được'); return; }
-        snapshot(); doTrim(h.e, h.x); n++; afterChange();
-        prev = null; refreshPrompt();
-      }
+        if (h.bad) { toast(badMsg(h.bad, s.ext)); return; }
+        if (s.ext) { const pl = extPlan(h.e, h.x); if (!pl) return; if (pl.err) { toast(pl.err); return; } snapshot(); replaceEnt(h.e, pl.ne); nx++; afterChange(); }
+        else { snapshot(); doTrim(h.e, h.x); n++; afterChange(); }
+        prev = pext = null; refreshPrompt();
+      } else if (s.ext && s.hit && !s.snap) toast('Không có nét nào để kéo tới');
       redraw();
     },
-    cancelPress() { st = null; prev = null; redraw(); },
-    cancel() { st = null; prev = null; },
+    cancelPress() { st = null; prev = pext = null; redraw(); },
+    cancel() { st = null; prev = pext = null; },
     draw(c, V) {
       if (prev) { c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, G.segsOfVerts(prev, false)); c.stroke(); c.restore(); }
+      if (pext) { c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, pext); c.stroke(); c.restore(); }
       if (st && st.moved && st.path.length > 1) { c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); st.path.forEach((p, i) => { const s = toS(p); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.stroke(); c.restore(); }
     },
   };
   return T;
+}
+
+// ---------- Kéo tới (EXTEND của AutoCAD), chip "Kéo tới" trong lệnh Trim, phím E, giữ Shift trong Trim ----------
+// line, polyline hở, arc: đầu gần chỗ chạm kéo dài theo phương của nó (đoạn cung thì theo vòng tròn) tới nét gần nhất gặp được
+const extOk = (e) => (e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl)) && !e.lk && visible(e) && !hatchOf(e) && !e.sf;
+// phương án kéo: {ne: hình mới, seg: đoạn kéo thêm (để vẽ xem trước), len} | {err} | null
+function extPlan(e, x) {
+  const TAU = G.TAU; let E, st, d = null, C = null; // st: kéo đầu đầu (true) hay đầu cuối
+  if (e.t === 'line') {
+    const v = sub(e.b, e.a), L2 = dot(v, v); if (L2 < 1e-12) return null;
+    st = dot(sub(x, e.a), v) / L2 < 0.5; E = st ? e.a : e.b; d = G.norm(st ? mul(v, -1) : v);
+  } else if (e.t === 'arc') {
+    const sw = G.normAng(e.a1 - e.a0) || TAU; st = G.normAng(ang(sub(x, e.c)) - e.a0) < sw / 2;
+    if (G.normAng(ang(sub(x, e.c)) - e.a0) > sw) st = G.normAng(e.a0 - ang(sub(x, e.c))) < G.normAng(ang(sub(x, e.c)) - e.a1);
+    C = { c: e.c, r: e.r, aE: st ? e.a0 : e.a1, ccw: !st, max: TAU - sw }; E = add(e.c, mul(dir(C.aE), e.r));
+  } else {
+    const v = e.v, n = v.length; if (n < 2) return null;
+    const P = trimPath(e), S = G.segsOfVerts(P.pts, false), N = S.length; if (!N) return null;
+    let bi = 0, bd = Infinity; for (let i = 0; i < N; i++) { const dd = G.distSeg(x, S[i]); if (dd < bd) { bd = dd; bi = i; } }
+    const u = bi + Math.min(1, Math.max(0, bPar(P.pts[bi], P.pts[bi + 1], P.pts[bi][2] || 0, G.nearestOnSeg(x, S[bi]))));
+    st = arcLen(pathPiece(P, 0, Math.max(u, 1e-9))) < arcLen(P.pts) / 2;
+    const p = st ? v[0] : v[n - 2], q = st ? v[1] : v[n - 1], b = p[2] || 0; E = st ? [v[0][0], v[0][1]] : [v[n - 1][0], v[n - 1][1]];
+    if (Math.abs(b) < 1e-9) { if (G.dist(p, q) < 1e-9) return null; d = G.norm(st ? sub(p, q) : sub(q, p)); }
+    else { const A = G.bulgeArc(p, q, b); C = { c: A.c, r: A.r, aE: st ? A.a0 : A.a1, ccw: st ? b < 0 : b > 0, max: TAU - Math.abs(4 * Math.atan(b)), b }; }
+  }
+  // biên: mọi nét đang hiện (như Trim); polyline thì các đoạn khác của chính nó cũng là biên
+  let bb = [E[0], E[1], E[0], E[1]];
+  for (const o of doc.ents) { if (!visible(o)) continue; const ob = info(o).bb; if (!(ob[0] <= ob[2])) continue; bb = [Math.min(bb[0], ob[0]), Math.min(bb[1], ob[1]), Math.max(bb[2], ob[2]), Math.max(bb[3], ob[3])]; }
+  const R = d ? { k: 'L', a: E, b: add(E, mul(d, Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) * 2 + 1)) } : { k: 'C', c: C.c, r: C.r };
+  const rb = d ? [Math.min(R.a[0], R.b[0]), Math.min(R.a[1], R.b[1]), Math.max(R.a[0], R.b[0]), Math.max(R.a[1], R.b[1])] : [C.c[0] - C.r, C.c[1] - C.r, C.c[0] + C.r, C.c[1] + C.r];
+  let best = Infinity, Q = null;
+  const endSeg = e.t === 'pl' ? (st ? 0 : info(e).segs.length - 1) : -1;
+  for (const o of doc.ents) {
+    if ((o === e && e.t !== 'pl') || !visible(o) || o.t === 'dim' || o.t === 'text' || o.ho) continue;
+    const ob = info(o).bb; if (ob[0] > rb[2] + 1e-6 || ob[2] < rb[0] - 1e-6 || ob[1] > rb[3] + 1e-6 || ob[3] < rb[1] - 1e-6) continue;
+    info(o).segs.forEach((g, gi) => {
+      if (o === e && gi === endSeg) return;
+      for (const y of G.intersect(R, g)) {
+        let k;
+        if (d) k = dot(sub(y, E), d);
+        else { const t = ang(sub(y, C.c)), dl = C.ccw ? G.normAng(t - C.aE) : G.normAng(C.aE - t); if (dl > TAU - 1e-9) continue; if (dl >= C.max - 1e-9) continue; k = dl * C.r; }
+        if (k > 1e-6 && k < best) { best = k; Q = y; }
+      }
+    });
+  }
+  if (!Q) return { err: 'Không có nét nào để kéo tới' };
+  let seg, ne;
+  if (d) seg = G.segsOfVerts([[E[0], E[1], 0], [Q[0], Q[1], 0]], false);
+  else { const dl = best / C.r; seg = G.segsOfVerts([[E[0], E[1], (C.ccw ? 1 : -1) * Math.tan(dl / 4)], [Q[0], Q[1], 0]], false); C.dl = dl; }
+  if (e.t === 'line') ne = st ? { ...e, a: [Q[0], Q[1]] } : { ...e, b: [Q[0], Q[1]] };
+  else if (e.t === 'arc') ne = st ? { ...e, a0: G.normAng(e.a0 - C.dl) } : { ...e, a1: G.normAng(e.a1 + C.dl) };
+  else {
+    const v = e.v.map((p) => [...p]), n = v.length, i = st ? 0 : n - 1;
+    v[i][0] = Q[0]; v[i][1] = Q[1];
+    if (C) { const bi = st ? 0 : n - 2, sw = Math.abs(4 * Math.atan(C.b)) + C.dl; v[bi][2] = Math.sign(C.b) * Math.tan(sw / 4); }
+    ne = { ...e, v }; delete ne.rv; // đám mây sửa nét thì thành polyline thường
+  }
+  return { ne, seg, len: best };
 }
 
 // ---------- Bẻ (BREAK của AutoCAD), chip "Bẻ" trong lệnh Trim: chạm 1 điểm là tách đôi nét, chạm 2 điểm là bỏ đoạn giữa ----------
@@ -7197,6 +7283,7 @@ for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
     rz.addEventListener('pointermove', mv); rz.addEventListener('pointerup', up); rz.addEventListener('pointercancel', up);
   });
 }
+addEventListener('blur', () => { if (tool && tool.shiftKey) tool.shiftKey(false); });
 addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el = $(id); if (el && !el.hidden) placeBar(el, POS[id][0], POS[id][1]); } });
 
 // ================= BÀN PHÍM =================
@@ -7210,6 +7297,7 @@ document.addEventListener('keydown', (ev) => {
     return;
   }
   const k = ev.key;
+  if (k === 'Shift') { if (tool && tool.shiftKey) tool.shiftKey(true); return; } // Trim: giữ Shift là kéo tới (và ngược lại)
   if (k === ' ') { ev.preventDefault(); if (!ev.repeat) { spaceDown = true; spacePanned = false; } return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
@@ -7237,7 +7325,8 @@ document.addEventListener('keydown', (ev) => {
   if ((k === '+' || k === '=') && sel.size && tool && tool.btn === 'sel' && !tool.number && selEnts().some((e) => !e.lk && numSlot(e))) { setTool('xf', { kind: 'copy', inc: true }); return; } // phím +: Copy tăng số
   if (sel.size && tool && tool.btn === 'sel') { const m = { m: 'move', o: 'offset', e: 'explode', j: 'join', n: 'array', i: 'mirror' }[lk]; if (m) { $('ctx').querySelector(`[data-cmd="${m}"]`).click(); return; } }
   if (lk === 'p') { const es = selEnts(); setTool('tkb', sel.size && tool && tool.btn === 'sel' && tkHas(es) ? { ids: [...sel] } : {}); return; } // P: đếm block (đang chọn thì đếm các món đã chọn)
-  if (k === 'H') { setTool('hvung'); return; } // Shift+H: hatch chạm vùng (h thường là cầu thang)
+  if (k === 'H') { setTool('hvung'); return; }
+  if (ev.code === 'KeyE' && !ev.shiftKey) { setTool('trim', { ext: true }); return; } // E (không chọn gì): Kéo tới (EXTEND), theo ev.code cho khỏi vướng Unikey // Shift+H: hatch chạm vùng (h thường là cầu thang)
   if (KEYMAP[lk]) setTool(KEYMAP[lk]);
 });
 // CHUỘT PHẢI = ENTER của AutoCAD, mọi lệnh vẽ và sửa đều theo, lệnh mới không phải tự làm gì thêm:
@@ -7258,6 +7347,7 @@ function rightEnd() {
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh
 function escKey() { if (kpBuf && !(tool && tool.endKeys)) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.endKey && tool.endKey()) { refreshPrompt(); redraw(); return; } if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
 document.addEventListener('keyup', (ev) => {
+  if (ev.key === 'Shift' && tool && tool.shiftKey) { tool.shiftKey(false); return; }
   if (ev.key !== ' ') return; const was = spaceDown; spaceDown = false;
   if (was && !spacePanned && !(ev.target.closest && ev.target.closest('input, textarea'))) escKey();
 });

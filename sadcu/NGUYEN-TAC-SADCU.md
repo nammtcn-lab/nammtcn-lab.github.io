@@ -92,7 +92,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Lưu DXF ra đúng loại DIMENSION của AutoCAD: góc 2 nét (kiểu 2), góc 3 điểm (kiểu 5), đường kính (kiểu 3), bán kính (kiểu 4), kèm block hình dim để CAD nào cũng thấy. Mở DXF, DWG có các loại dim này thì giữ là dim, số tự đo.
   - Vẽ xong vẫn ở lệnh, dim tiếp được. Ctrl+Z khi đang dở là lùi một bước. Kết thúc: chạm chỗ trống, chuột phải, Space hoặc Esc.
   - Code ở `dimAngTool()`, `dimRadTool()`, `angSector()`, `angRefit()`, `angGeo()`, `radGeo()`, `radFollow()` trong `app.js`; dim góc có `k: 'ang'` (nét 1 là `p1→p2`, nét 2 là `p3→p4`, kiểu 3 điểm thì `p1 = p3` là đỉnh, `ka: 1` là góc của cung), dim bán kính `k: 'rad'`, đường kính `k: 'dia'` (tâm `c`, bán kính `r`). `q` là chỗ đặt cung hoặc chữ. Ghi DXF ở `writeDxf()`, đọc ở `readDxf()` trong `dxf.js`.
-- **Trim** (nút kéo, phím X):
+- **Trim** (nút kéo, phím X; chip "Kéo tới" là Extend, xem dưới):
   - Không cần chọn nét làm biên trước: mọi nét đang hiện (kể cả nét trong block) đều là biên cắt, như Trim nhanh của AutoCAD.
   - Vuốt ngón tay, bút hoặc kéo chuột qua đoạn thừa: nét nào bị đường vuốt cắt qua thì cắt luôn tới chỗ giao gần nhất hai bên. Vuốt một đường cắt được nhiều nét.
   - Bấm hay chạm vào đoạn thừa cũng cắt. Trên máy tính, rê chuột tới đâu đoạn sắp cắt hiện nét đứt đỏ tới đó.
@@ -103,6 +103,14 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Cả một lượt vuốt là một bước hoàn tác.
   - Kết thúc lệnh: chạm chỗ trống, nút Xong, chuột phải, Space hoặc Esc.
   - Code ở `trimTool()` trong `app.js` (cùng `trimPlan`, `pathPiece`).
+- **Kéo tới** (Extend, chip "Kéo tới" trong lệnh Trim, phím E khi không chọn gì; Nam yêu cầu 13/12/2026):
+  - Không thêm nút. Trong Trim bật chip "Kéo tới" (nút Trim vẫn sáng). Phím E (khi không chọn gì; đang chọn thì E vẫn là Rã) vào thẳng Trim ở kiểu kéo tới, phím X vào Trim cắt. Phím E bắt theo `ev.code === 'KeyE'` cho khỏi vướng Unikey.
+  - Giữ Shift trong Trim là kéo tới, giữ Shift trong kéo tới là Trim, như AutoCAD. Dòng nhắc đổi theo khi nhấn, nhả Shift.
+  - Không cần chọn biên trước: chạm gần đầu nào thì đầu đó kéo dài theo phương của nó tới nét gần nhất gặp được (mọi nét đang hiện, kể cả nét trong block; không tính dim, chữ). Line theo phương thẳng, cung theo vòng tròn (không quá một vòng), polyline hở theo đoạn đầu hoặc đoạn cuối (đoạn cung thì kéo cung). Đầu nào gần thì tính theo nửa chiều dài nét.
+  - Vuốt qua nhiều nét là kéo cả loạt (mỗi nét kéo một lần trong một lượt vuốt), cả lượt là một bước hoàn tác.
+  - Không có gì để kéo tới thì báo nhẹ "Không có nét nào để kéo tới". Hình kín, hình có hatch, hình khoá thì không kéo, có báo.
+  - Máy tính: rê chuột thấy đoạn sắp kéo thêm nét đứt tím. Kết thúc: chạm chỗ trống, Xong, chuột phải, Space, Esc.
+  - Code ở `extPlan()`, `extOk` trong `app.js`, chung `trimTool()` (biến `ext`, `shiftKey()`). Polyline đám mây sửa nét thì thành polyline thường.
 - **Bẻ nét** (chip "Bẻ" trong lệnh Trim, như BREAK của AutoCAD; Nam chốt 12/12/2026):
   - Không thêm nút. Trong Trim có chip "Bẻ"; trong Bẻ có chip "Trim" để quay lại. Nút Trim vẫn sáng.
   - Chip "1 điểm": chạm một điểm trên nét là tách đôi nét tại đó (vd tách để đổi một đoạn sang nét khuất). Chip "2 điểm" (mặc định): chạm 2 điểm trên cùng một nét, đoạn giữa bị bỏ (vd mở lỗ cửa trên line của file DXF). Nhớ kiểu lần trước (`sadcu-be`).
@@ -492,13 +500,13 @@ Mục tiêu: khoảng 30 lệnh 2D là đủ vẽ 90% bản vẽ kiến trúc, n
 - ~~Dim: mới có dim thẳng, chưa có dim góc, bán kính.~~ Đã xong (12/12/2026): dim góc, bán kính, đường kính, liên kết sống.
 - Sửa block (kích đúp vào block) và dim liên kết (dời hình thì dim chạy theo): **đã xong.**
 
-**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số, lưới trục và bóng số, tam cấp và cầu thang tự chia bậc, gióng dựng mặt cắt, mặt đứng từ mặt bằng, tường theo trục, callout trích chi tiết sống theo bản gốc, copy tăng số và đánh lại số, đám mây ghi chú, đếm block ra bảng thống kê, bảng kê lát sàn (13/12/2026), Bẻ nét gộp vào Trim (12/12/2026). Nam chốt Extend và Fillet coi như đã có. Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
+**Đã làm thêm:** Trim, Stretch bằng khung, Explode và Join nhiều nét, vẽ Arc, Array lưới, tròn, theo đường, Đo nhanh và diện tích, mở thẳng DWG, Mirror trục bất kỳ, dim góc và dim bán kính, đường kính, dim nhanh cả dãy, cao độ tự đọc số, lưới trục và bóng số, tam cấp và cầu thang tự chia bậc, gióng dựng mặt cắt, mặt đứng từ mặt bằng, tường theo trục, callout trích chi tiết sống theo bản gốc, copy tăng số và đánh lại số, đám mây ghi chú, đếm block ra bảng thống kê, bảng kê lát sàn (13/12/2026), Bẻ nét gộp vào Trim (12/12/2026). Nam chốt Fillet coi như đã có. Extend làm thành chip "Kéo tới" trong Trim, phím E (13/12/2026). Chamfer gộp vào nút hồng bo góc, bo hoặc vát nhiều góc một lúc (12/12/2026).
 
 **Chưa có:** ~~mở file DWG~~ đã xong (12/12/2026).
 
 **Thứ tự làm tiếp:**
 1. ~~**Trim.**~~ Đã xong. Lệnh dùng nhiều nhất sau line. Trên iPad, điện thoại cho vuốt ngón tay qua đoạn thừa là cắt tới chỗ giao, nhanh hơn cả CAD.
-2. ~~**Extend.**~~ Nam chốt coi như đã có.
+2. ~~**Extend.**~~ Đã xong: chip "Kéo tới" trong Trim, phím E, giữ Shift trong Trim (13/12/2026).
 3. ~~**Fillet.**~~ Nam chốt coi như đã có. ~~Chamfer (vát)~~ đã xong, gộp vào nút hồng bo góc.
 4. ~~**Stretch bằng khung.**~~ Đã xong. Kéo khung cắt qua cụm rồi kéo dài: tủ bếp, tủ áo đổi kích thước mà giữ nguyên cánh, tay nắm. Đây là việc ae nội thất làm nhiều nhất.
 5. ~~**Explode và Join nhiều nét.**~~ Đã xong. Cần ngay khi mở file DXF người khác gửi: phá block, phá polyline để sửa, rồi nối lại.
