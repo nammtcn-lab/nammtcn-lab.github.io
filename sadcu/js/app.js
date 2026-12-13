@@ -1129,6 +1129,7 @@ function selTool() {
       const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...tail]];
       const cc = ctSelChips(); if (cc) return [cc[0], [...cc[1], ...tail]];
       const tc = tkSelChips(); if (tc) return [tc[0], [...tc[1], ...tail]];
+      const lcc = lcSelChips(); if (lcc) return [lcc[0], [...lcc[1], ...tail]];
       const nc = ngSelChips(); if (nc) return [nc[0], [...nc[1], ...tail]];
       const lc = nlSelChips(); if (lc) return [lc[0], [...lc[1], ...tail]];
       if (one && !one.lk && (one.t === 'line' || one.t === 'arc')) return [one.t === 'line' ? `Line dài ${fmtNum(dist(one.a, one.b))} · chạm nút đầu: gõ dài mới, +200, -200 · ${lastPT === 'mouse' ? 'giữ lâu hay Ctrl+bấm' : 'giữ lâu'} nút giữa: thêm đỉnh, thành cung` : `Cung dài ${fmtNum(lenInfo(one).L)} · chạm nút đầu cung: gõ dài mới, +200, -200`, tail];
@@ -2907,7 +2908,8 @@ function doorsIntoWall(ids, olds = [], exact) {
   }
   if (msg) toast(msg);
 }
-const gapMsg = (f) => f.gap.fit ? `Cửa vừa khít ô ${fmtNum(f.gap.gw)}, tường dày ${f.b.tk || f.b.d}${Math.abs(f.gap.w0 - f.gap.gw) > 1 ? ` (cửa ${fmtNum(f.gap.w0)} ${f.gap.w0 < f.gap.gw ? 'giãn' : 'co'} theo ô)` : ''}` : f.gap.open ? `Cửa ${fmtNum(f.b.w)} đặt trong ô ${fmtNum(f.gap.gw)}, còn hở ${fmtNum(f.gap.open)}` : `Cửa ${fmtNum(f.b.w)} áp vào mép ô ${fmtNum(f.gap.gw)}, khoét thêm ${fmtNum(f.gap.ext)} tường bên kia`;
+const gapMsg = (f) => { const t = gapMsg0(f), nm = { 'lan-can': 'Lan can', 'cua-so': 'Cửa sổ', 'cua-xep': 'Cửa xếp' }[f.b.k]; return nm ? t.replace(/^Cửa/, nm).replace('(cửa ', '(' + nm.toLowerCase() + ' ') : t; };
+const gapMsg0 = (f) => f.gap.fit ? `Cửa vừa khít ô ${fmtNum(f.gap.gw)}, tường dày ${f.b.tk || f.b.d}${Math.abs(f.gap.w0 - f.gap.gw) > 1 ? ` (cửa ${fmtNum(f.gap.w0)} ${f.gap.w0 < f.gap.gw ? 'giãn' : 'co'} theo ô)` : ''}` : f.gap.open ? `Cửa ${fmtNum(f.b.w)} đặt trong ô ${fmtNum(f.gap.gw)}, còn hở ${fmtNum(f.gap.open)}` : `Cửa ${fmtNum(f.b.w)} áp vào mép ô ${fmtNum(f.gap.gw)}, khoét thêm ${fmtNum(f.gap.ext)} tường bên kia`;
 // đồ thư viện đang cầm: bắt điểm theo đỉnh, trung điểm cạnh, góc khung bao của chính món đồ (không chỉ điểm chèn), như hít đỉnh khi kéo hình.
 // g: món đồ đặt ở con trỏ c → { d: dời thêm, s: dấu bắt điểm } hoặc null
 function blkPtSnap(g) {
@@ -6839,6 +6841,12 @@ function ngPat(ds) { // bảng hatch, map ảnh của SADCU, áp vào ngạch c�
     },
   };
   hatchPick(tm);
+}
+// lan can: chip đổi lan can nằm giữa tường hay ăn mép (chạm Ăn mép lần nữa là sang mép bên kia)
+function lcSelChips() {
+  const es = selEnts().filter((e) => e.t === 'blk' && e.k === 'lan-can' && !e.lk); if (!es.length || es.length !== sel.size) return null;
+  const m = es[0].lm || 0, set = (v) => { snapshot(); for (const e of es) replaceEnt(e, { ...e, lm: v || undefined }); afterChange(); refreshPrompt(); };
+  return [`Lan can ${fmtNum(es[0].w)} · bậu dày ${fmtNum(es[0].d)}, lan can rộng 60`, [{ t: 'Giữa tường', on: !m, f: () => set(0) }, { t: m ? 'Ăn mép (chạm lần nữa đổi phía)' : 'Ăn mép', on: !!m, f: () => set(m === 1 ? -1 : 1) }]];
 }
 function ngSelChips() {
   const ds = ngDoors(); if (!ds || !ds.length) return null;
