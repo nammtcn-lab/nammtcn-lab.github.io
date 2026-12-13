@@ -2027,7 +2027,39 @@ function wallCutPlan(wp) {
   return null;
 }
 // khung chữ nhật đè lên tường (Trim, chip "Khung"): khoét phần tường nằm trong khung, tường tách thành các khối riêng, tự có nét bịt đầu
-const boxWalls = (R) => { const rb = info(R).bb; return doc.ents.filter((w) => w !== R && colWallOk(w) && bbHit(info(w).bb, rb, 0) && (() => { try { return overlapArea(R, w) > 1; } catch { return false; } })()); };
+const ringOfE = (e) => flatSegs(info(e).segs).map((q) => [q[0], q[1]]);
+// tường để khoét: tường thật (TUONG, ANSI31…), hoặc dải mỏng có hatch bất kỳ (Nam hatch tường bằng mẫu khác, hatch chạm vùng không viền)
+const cutWallOk = (w) => colWallOk(w) || (isClosedEnt(w) && w.t !== 'circle' && !w.lk && !isCol(w) && visible(w) && !!hatchOf(w) && stripLike(ringOfE(w)));
+// cắt bỏ phần nét e nằm trong hình kín R (giữ phần ngoài). Trả về true nếu có đổi
+function clipOut(e, R) {
+  const P = trimPath(e); if (!P) return false; const S = G.segsOfVerts(P.pts, P.closed), N = S.length; if (!N) return false;
+  const n = P.pts.length, RR = ringOfE(R), cuts = [];
+  for (let i = 0; i < N; i++) for (const g of info(R).segs) for (const x of G.intersect(S[i], g)) cuts.push(i + Math.min(1, Math.max(0, bPar(P.pts[i], P.pts[(i + 1) % n], P.pts[i][2] || 0, x))));
+  cuts.sort((a, b) => a - b); const cs = []; for (const c of cuts) if (!cs.length || c - cs[cs.length - 1] > 1e-7) cs.push(c);
+  const bnd = P.closed ? (cs.length ? [...cs, cs[0] + N] : [0, N]) : [0, ...cs.filter((c) => c > 1e-7 && c < N - 1e-7), N];
+  const out = []; let drop = false;
+  for (let k = 0; k + 1 < bnd.length; k++) {
+    const u0 = bnd[k], u1 = bnd[k + 1]; if (u1 - u0 < 1e-9) continue;
+    const um = (u0 + u1) / 2, im = Math.floor(um) % N, mp = bPt(P.pts[im], P.pts[(im + 1) % n], P.pts[im][2] || 0, um - Math.floor(um));
+    if (inRing(mp, RR)) { drop = true; continue; } out.push(pathPiece(P, u0, u1));
+  }
+  if (!drop) return false;
+  // nét kín: nối khúc cuối với khúc đầu nếu liền nhau
+  if (P.closed && out.length > 1 && dist(out[out.length - 1][out[out.length - 1].length - 1], out[0][0]) < 1e-6) { const l = out.pop(); out[0] = [...l.slice(0, -1), ...out[0]]; }
+  const keep = out.filter((v) => pieceLen(v) > 1e-6);
+  if (!keep.length) { doc.ents = doc.ents.filter((o) => o !== e); return true; }
+  const base = e.t === 'circle' ? { ...e, t: 'arc' } : e; replaceEnt(e, trimPiece(base, keep[0])); for (const v of keep.slice(1)) addEnt(trimPiece(base, v)); return true;
+}
+// nét bịt đầu tường chỗ khoét (tường hatch không viền): các khúc cạnh của R nằm trong lòng vòng W0
+function boxCaps(R, W0, st) {
+  for (const g of info(R).segs) {
+    if (g.k !== 'L') continue; const ts = [0, 1], d = sub(g.b, g.a), L2 = dot(d, d) || 1;
+    for (let i = 0; i < W0.length; i++) for (const x of G.intersect(g, { k: 'L', a: W0[i], b: W0[(i + 1) % W0.length] })) ts.push(dot(sub(x, g.a), d) / L2);
+    ts.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < ts.length; k++) { if (ts[k + 1] - ts[k] < 1e-6) continue; const a = add(g.a, mul(d, ts[k])), b = add(g.a, mul(d, ts[k + 1])); if (inRing(G.lerp(a, b, 0.5), W0)) addEnt({ t: 'line', ...st, a, b }); }
+  }
+}
+const boxWalls = (R) => { const rb = info(R).bb; return doc.ents.filter((w) => w !== R && cutWallOk(w) && bbHit(info(w).bb, rb, 0) && (() => { try { return overlapArea(R, w) > 1; } catch { return false; } })()); };
 // chọn hình kín vẽ sẵn (rectang…) đè lên tường: chip "Khoét tường" trừ hình khỏi tường rồi xoá hình, như Solid Tools trừ khối
 function boxCutSel(es) {
   snapshot(); let n = 0; const dead = new Set();
@@ -2035,13 +2067,35 @@ function boxCutSel(es) {
   doc.ents = doc.ents.filter((e) => !dead.has(e.id)); for (const id of dead) sel.delete(id);
   afterChange(); refreshPrompt(); toast(n ? `Đã khoét tường theo ${n} hình, xoá hình khoét` : 'Hình chưa đè lên tường nào');
 }
-function boxCut(R, quiet) {
-  const ws = boxWalls(R);
+// mép khung lệch mép tường vài ly (bước lưới 1cm, kéo tay khó trùng): đẩy mép khung ra quá mặt tường 0,5 ly cho tường đứt hẳn, khỏi còn dải mỏng
+function boxSnap(R, ws) {
+  const V = ringOfE(R); if (V.length < 3) return R; const tol = Math.max(15, 6 / view.z);
+  const c = V.reduce((a, q) => [a[0] + q[0] / V.length, a[1] + q[1] / V.length], [0, 0]), W = V.map((q) => [...q]); let moved = false;
+  for (let i = 0; i < V.length; i++) {
+    const a = V[i], b = V[(i + 1) % V.length], L = dist(a, b); if (L < 1e-6) continue;
+    const u = mul(sub(b, a), 1 / L); let nn = [u[1], -u[0]]; if (dot(sub(c, a), nn) > 0) nn = mul(nn, -1); // pháp tuyến ra ngoài khung
+    let best = 0;
+    for (const w of ws) for (const g of info(w).segs) {
+      if (g.k !== 'L' || g.tw) continue; const gu = sub(g.b, g.a), gl = len(gu); if (gl < 1e-6) continue;
+      if (Math.abs(u[0] * gu[1] - u[1] * gu[0]) / gl > 0.01) continue; // không song song
+      const d = dot(sub(g.a, a), nn); if (!(d > 1e-6 && d <= tol)) continue; // mặt tường nằm ngay ngoài mép khung
+      const t0 = dot(sub(g.a, a), u), t1 = dot(sub(g.b, a), u); if (Math.max(t0, t1) < 0 || Math.min(t0, t1) > L) continue;
+      best = Math.max(best, d);
+    }
+    if (best) { const m = mul(nn, best + 0.5); W[i] = add(W[i], m); W[(i + 1) % V.length] = add(W[(i + 1) % V.length], m); moved = true; }
+  }
+  return moved ? { t: 'pl', cl: true, v: W.map((q) => [q[0], q[1], 0, 0]) } : R;
+}
+function boxCut(R0, quiet) {
+  let ws = boxWalls(R0); const R = ws.length ? boxSnap(R0, ws) : R0; if (R !== R0) ws = boxWalls(R);
   if (!ws.length) { if (!quiet) toast('Khung chưa đè lên tường nào (tường đã hatch). Tường nét rời thì Hatch cho thành tường trước'); return false; }
   if (!quiet) snapshot(); let np = 0;
   for (const w of ws) {
+    const W0 = ringOfE(w), lines = doc.ents.filter((o) => o !== R && o !== w && TRIM_T.includes(o.t) && !o.lk && visible(o) && !hatchOf(o) && bbHit(info(o).bb, info(R).bb, 1) && onRing(o, W0, 1)); // nét viền rời của tường hatch
     let r; try { r = boolOp('trim', R, w); } catch { r = null; } if (!r) continue;
     const i = doc.ents.indexOf(w); if (i < 0) continue; doc.ents.splice(i, 1); sel.delete(w.id);
+    for (const o of lines) clipOut(o, R);
+    if (w.ho) boxCaps(R, W0, lines.length ? styleOf(lines[0]) : { L: w.L === 'HATCH' ? 'TUONG' : w.L });
     const keep = r.add.filter((p) => { try { return Math.abs(ringArea(flatSegs(G.segsOf(p)).map((s) => [s[0], s[1]]))) > 100; } catch { return true; } });
     keep.sort((x, y) => bbArea(y) - bbArea(x)).forEach((p, k) => { delete p.wt; if (!k) { p.id = w.id; doc.ents.splice(i, 0, p); } else addEnt(p, 'wall'); }); np += keep.length;
   }
