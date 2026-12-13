@@ -32,7 +32,11 @@ for (const [W, H] of GACH) {
   PAT[n + '_SL'] = [[0, 0, 0, 0, H], [90, 0, 0, -W / 2, H, H, -H]]; // so le: mỗi hàng lệch nửa viên
   GACH_K.push(n, n + '_SL');
 }
-const REAL = new Set([...Object.keys(HB), ...GACH_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
+// ván sàn gỗ (Nam thêm 13/12/2026): lát so le, mỗi hàng lệch 1/3 ván (lặp lại sau 3 hàng), cạnh dài nằm ngang
+export const SAN = [[1220, 167], [1291, 193], [1845, 188], [1380, 193], [1200, 191]];
+const SAN_K = [];
+for (const [W, H] of SAN) { const n = 'SAN_' + W + 'X' + H; PAT[n] = [[0, 0, 0, 0, H], [90, 0, 0, -W / 3, H, H, -2 * H]]; SAN_K.push(n); }
+const REAL = new Set([...Object.keys(HB), ...GACH_K, ...SAN_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
 // vẽ trên SADCU: dựng từng ván trong khung rồi cắt theo biên (nhanh hơn chạy hàng nghìn đường PAT)
 function hbLines(L, W, R, s) {
   L *= s; W *= s; const Rp = R.map(rotM45);
@@ -53,7 +57,7 @@ function hbLines(L, W, R, s) {
   }
   return out;
 }
-export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...GACH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
+export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...SAN_K, ...GACH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
 // tên cũ của SADCU → mã AutoCAD
 const OLD = { cheo: 'ANSI31', betong: 'AR-CONC', da: 'GRAVEL', kinh: 'GOST_GLASS' };
 export const hatchName = (k) => (k ? OLD[k] || (PAT[k] ? k : null) : null);
@@ -156,6 +160,9 @@ function cellsOf(name, s) {
         return out;
       } };
   }
+  const ms = /^SAN_(\d+)X(\d+)$/.exec(name);
+  if (ms) { const W = +ms[1] * s, H = +ms[2] * s; return { area: W * H, corners: [[0, 0], [W / 3, 0], [2 * W / 3, 0]],
+    gen(bb) { const out = []; for (let j = Math.floor(bb[1] / H) - 1; j <= Math.ceil(bb[3] / H) + 1; j++) { const sh = -(((j % 3) + 3) % 3) * W / 3; for (let i = Math.floor((bb[0] - sh) / W) - 1; i <= Math.ceil((bb[2] - sh) / W) + 1; i++) { const x = i * W + sh, y = j * H; out.push([[x, y], [x + W, y], [x + W, y + H], [x, y + H]]); } } return out; } }; }
   const m = /^GACH_(\d+)X(\d+)(_SL)?$/.exec(name); if (!m) return null;
   const W = +m[1] * s, H = +m[2] * s, sl = !!m[3];
   return { area: W * H, corners: sl ? [[0, 0], [W / 2, 0]] : [[0, 0]],
