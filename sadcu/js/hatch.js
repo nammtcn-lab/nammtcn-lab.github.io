@@ -47,6 +47,8 @@ const BH_K = [];
 for (const [S, d] of BH) { const r = d / 2, t = r * Math.SQRT2, g = S * Math.SQRT2 - t, n = 'GACH_BH_' + S + 'X' + S;
   PAT[n] = [[0, r, 0, 0, S, S - 2 * r, -2 * r], [90, 0, r, -S, 0, S - 2 * r, -2 * r],
     [45, 0, -r, S, 0, t, -g], [45, -r, 0, S, 0, t, -g], [135, r, 0, S, 0, t, -g], [135, 0, -r, S, 0, t, -g]]; BH_K.push(n); }
+// bê tông cốt thép kiểu CAD: nét chéo ANSI31 + tam giác, chấm AR-CONC thu nhỏ theo khoảng nét (cùng tỷ lệ bản vẽ như ANSI31)
+PAT.BTCT = [...PAT.ANSI31, ...PAT['AR-CONC'].map((l) => [l[0], ...l.slice(1).map((v) => v * 0.12)])];
 const REAL = new Set([...Object.keys(HB), ...GACH_K, ...SAN_K, ...LG_K, ...BH_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
 // vẽ trên SADCU: dựng từng ván trong khung rồi cắt theo biên (nhanh hơn chạy hàng nghìn đường PAT)
 function hbLines(L, W, R, s) {
@@ -68,7 +70,7 @@ function hbLines(L, W, R, s) {
   }
   return out;
 }
-export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...SAN_K, ...GACH_K, ...LG_K, ...BH_K, ...Object.keys(PAT).filter((k) => k !== 'SOLID' && !REAL.has(k))];
+export const HATCH_NAMES = ['SOLID', ...Object.keys(HB), ...SAN_K, ...GACH_K, ...LG_K, ...BH_K, 'BTCT', ...Object.keys(PAT).filter((k) => k !== 'SOLID' && k !== 'BTCT' && !REAL.has(k))];
 // ---------- Map ảnh vật liệu (Nam thêm 13/12/2026, kiểu mặt bằng màu 5D+): tô ảnh thật vào vùng, đúng kích thước thật ----------
 // Mỗi map là một mẫu hatch MAP_… (dùng chung chạm vùng, gốc lát, xoay ↑, tự canh, hướng lát, DXF) có thêm ảnh lặp liền mạch.
 // Ảnh tự sinh bằng anh/map/sinh-map.py (không lấy ảnh của ai). tw, th: ảnh phủ bao nhiêu mm thật. Ảnh khớp đúng với nét PAT:
