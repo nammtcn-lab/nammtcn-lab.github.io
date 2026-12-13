@@ -18,7 +18,7 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', barb: 'auto', tbo: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', kpm: 'an', barb: 'auto', tbo: 'auto', sc: 50, snap: true, ortho: true, v: 4 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
@@ -5959,10 +5959,16 @@ $('ctx').addEventListener('click', (ev) => {
 
 // ================= BÀN PHÍM SỐ =================
 let kpBuf = '', kpForce = false, kpHide = false, kpDir = null;
-function wantsKeypad() { return tool && tool.num && !kpHide && ((SET.kp === 'auto' && lastPT !== 'mouse' && !(tool.kpQuiet && tool.kpQuiet())) || kpForce); } // kpQuiet: lệnh ít khi cần gõ số, không tự bật bàn phím
+function wantsKeypad() {
+  if (!tool || !tool.num) return false;
+  if (lastPT === 'mouse') return SET.kpm === 'hien'; // máy tính có bàn phím thật: gõ thẳng vào ô số, bàn phím số ảo ẩn (bật bằng nút bàn phím, nhớ lần trước)
+  return !kpHide && ((SET.kp === 'auto' && !(tool.kpQuiet && tool.kpQuiet())) || kpForce); // kpQuiet: lệnh ít khi cần gõ số, không tự bật bàn phím
+}
+function kpDeskToggle() { SET.kpm = SET.kpm === 'hien' ? 'an' : 'hien'; saveSet(); renderSet(); toast(SET.kpm === 'hien' ? 'Đã hiện bàn phím số, bấm nút bàn phím lần nữa để ẩn' : 'Đã ẩn bàn phím số, gõ số bằng bàn phím thật'); updKeypad(); }
 function updKeypad() {
   const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
-  $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on);
+  $('numbar').hidden = !nb; $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on); $('numbar').classList.toggle('desk', lastPT === 'mouse');
+  $('kpField').title = lastPT === 'mouse' ? (on ? 'Bấm để ẩn bàn phím số' : 'Gõ số bằng bàn phím, bấm để hiện bàn phím số') : 'Bấm để hiện bàn phím số';
   if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ|m)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : m[2]) : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) ? '' : 'mm'; }
 }
 function kpKey(k) {
@@ -5975,9 +5981,11 @@ function kpKey(k) {
   updKeypad(); redraw();
 }
 $('nbAr').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k); });
-$('kpField').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (wantsKeypad()) { kpHide = true; kpForce = false; } else { kpHide = false; kpForce = true; } updKeypad(); });
+$('kpField').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (lastPT === 'mouse') { kpDeskToggle(); return; } if (wantsKeypad()) { kpHide = true; kpForce = false; } else { kpHide = false; kpForce = true; } updKeypad(); });
 $('kpKeys').addEventListener('pointerdown', (ev) => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); ev.stopPropagation(); kpKey(b.dataset.k || b.textContent); });
-$('bKey').onclick = () => { kpForce = !kpForce; kpHide = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
+$('bKey').onclick = () => { if (lastPT === 'mouse') { kpDeskToggle(); return; } kpForce = !kpForce; kpHide = !kpForce; if (kpForce && (!tool || !tool.num)) toast('Chọn lệnh vẽ trước rồi gõ số nhé'); updKeypad(); };
+
+document.addEventListener('pointerdown', (ev) => { if (ev.isTrusted && ev.pointerType && ev.pointerType !== lastPT) { lastPT = ev.pointerType; updKeypad(); } }, true); // máy cảm ứng có chuột: dùng gì thì theo nấy
 
 // ================= SỰ KIỆN CON TRỎ =================
 const ptrs = new Map(); let gest = null; let spaceDown = false, spacePanned = false; let panM = null;

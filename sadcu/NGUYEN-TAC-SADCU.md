@@ -36,6 +36,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Code ở `posKey()`, `placeTools()`, `applyBg()` trong `app.js`; CSS `[data-tbo]` cuối `sadcu.css`; chỗ kéo lưu trong `sadcu-pos` với khoá `tools` (chiều mặc định của máy) và `toolsX` (chiều đã xoay).
 - Thanh lệnh khi chọn (Offset, Scale, Mảng, Rã…) cũng phải vừa một hàng trên máy 375 khi chọn một hình: nút rộng 37 trong `@media (max-width: 430px)`.
 - Chạm chỗ trống khi đang trong lệnh (dim…) thì thoát về lệnh chọn.
+- **Bàn phím số trên máy tính** (Nam chốt 13/12/2026): dùng chuột (có bàn phím thật) thì không hiện bàn phím số ảo, gõ số hiện thẳng trong ô số (có con trỏ nhấp nháy), Enter, mũi tên như cũ. Bấm ô số (có hình bàn phím nhỏ) hoặc nút bàn phím ở nhộng tỷ lệ là bật, tắt bàn phím số ảo, nhớ lần trước (`SET.kpm`: `an`, `hien`, cũng có trong Cài đặt). Chạm ô số của lệnh (thang, gióng, đánh số…) cũng không bật bàn phím ảo. Điện thoại, iPad chạm tay, bút giữ như cũ (`SET.kp`). Nhận máy tính theo lần bấm gần nhất ở bất kỳ đâu (chuột hay ngón tay), nên máy cảm ứng có chuột dùng gì theo nấy. Code ở `wantsKeypad()`, `kpDeskToggle()` trong `app.js`.
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
 - Kéo chọn từ trái sang phải: phải bao kín mới chọn.
