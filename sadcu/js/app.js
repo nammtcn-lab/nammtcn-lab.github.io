@@ -3156,8 +3156,11 @@ function renderLib() {
   }
   CAT.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.cat; b.className = i === libCat ? 'on' : ''; b.onclick = () => { libCat = i; renderLib(); }; tabs.appendChild(b); });
   if (!CAT[libCat].items.length) { const n = document.createElement('p'); n.className = 'lib-empty'; n.textContent = 'Chưa có block nào. Chọn các nét rồi bấm "Tạo block" ở thanh dưới để lưu vào đây.'; grid.appendChild(n); }
+  let loai = null;
   for (const [k] of CAT[libCat].items) {
-    const it = ITEM[k], b = document.createElement('button'); b.type = 'button'; b.className = 'lib-it'; b.title = it.name;
+    const it = ITEM[k];
+    if (it.loai && it.loai !== loai) { loai = it.loai; const h = document.createElement('div'); h.className = 'lib-sub'; h.textContent = loai; grid.appendChild(h); } // tiêu đề loại: món cùng loại liền nhau
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lib-it'; b.title = it.name;
     b.append(thumb(it)); const n = document.createElement('span'); n.textContent = it.name; b.append(n);
     if (!it.ann) { const z = document.createElement('i'); z.textContent = `${it.w}×${it.d}`; b.append(z); }
     b.onclick = () => { closePops(); setTool(k === 'bang-tk' ? 'tkb' : k === 'cote' ? 'level' : k === 'ct-khung' ? 'callout' : k === 'dam-may' ? 'cloud' : k === 'huong-doc' ? 'slope' : k === 'thang' || k === 'tam-cap' ? 'stair' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
