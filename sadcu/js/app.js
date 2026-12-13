@@ -431,10 +431,12 @@ function hatchArrow(e) {
     const ins = (p) => !R || R.length < 3 || inRing(p, R);
     if (T.ctr) c = o; else { c = null; for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const q = toW(sx * T.W / 2, sy * T.H / 2); if (ins(q)) { c = q; break; } } if (!c) c = toW(T.W / 2, T.H / 2); }
     const cl = [(c[0] - o[0]) * Math.cos(pa) + (c[1] - o[1]) * Math.sin(pa), -(c[0] - o[0]) * Math.sin(pa) + (c[1] - o[1]) * Math.cos(pa)];
-    for (const [dx, dy, st] of [[1, 0, T.W], [0, 1, T.H], [-1, 0, T.W], [0, -1, T.H]]) if (ins(toW(cl[0] + dx * st, cl[1] + dy * st))) ds.push(pa + Math.atan2(dy, dx));
+    let sx = 0, sy = 0; // phía nào hết gạch (tường) thì dời gốc mũi tên sát về phía đó 0.3 viên
+    for (const [dx, dy, st] of [[1, 0, T.W], [0, 1, T.H], [-1, 0, T.W], [0, -1, T.H]]) { if (ins(toW(cl[0] + dx * st, cl[1] + dy * st))) ds.push(pa + Math.atan2(dy, dx)); else { sx += dx * 0.3 * T.W; sy += dy * 0.3 * T.H; } }
     if (!ds.length) ds = [pa, pa + Q90];
+    else { if (ds.length === 3) { sx *= 0.25 / 0.3; sy *= 0.25 / 0.3; } c = toW(cl[0] + sx, cl[1] + sy); } // áp tường: gốc cách tường 0.25 viên; góc: 0.2 viên (Nam chỉnh)
   } else ds = [pa + (/^XC_/.test(k) ? Q90 : 0)];
-  const L = e.hlL || (T ? Math.min(T.W, T.H) * 0.4 : 22 * u), hd = Math.min(3 * u * ks, L * 0.6), r = 1.1 * u * ks;
+  const L = e.hlL || (T ? Math.min(T.W, T.H) * 0.45 * (ds.length === 2 ? 1.2 : 1) : 7 * u), hd = Math.min(1.5 * u * ks, L * 0.3), r = Math.min(0.55 * u * ks, L * 0.12); // gọn trong viên: đầu mũi tên, chấm theo dài mũi tên
   const lines = [], tris = [];
   for (const t of ds) { const d = dir(t), n = perp(d), tip = add(c, mul(d, L)), b = add(c, mul(d, L - hd));
     lines.push([c, b]); tris.push([tip, add(b, mul(n, hd * 0.4)), add(b, mul(n, -hd * 0.4))]); }
@@ -3150,7 +3152,7 @@ function drawList(c, V, list, bg) {
     c.save(); c.strokeStyle = c.fillStyle = col; c.lineWidth = V.lwmm ? 0.25 * V.lwmm : 1.4; c.setLineDash([]);
     c.beginPath(); for (const [a, b] of A.lines) { const p = V.T(a), q = V.T(b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.stroke();
     c.beginPath(); for (const tr of A.tris) tr.forEach((a, i) => { const p = V.T(a); i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); }); c.fill();
-    const cc = V.T(A.c), rr = Math.abs(V.T([A.c[0] + A.r, A.c[1]])[0] - cc[0]); c.beginPath(); c.arc(cc[0], cc[1], Math.max(1.5, rr), 0, G.TAU); c.fill();
+    const cc = V.T(A.c), rr = Math.abs(V.T([A.c[0] + A.r, A.c[1]])[0] - cc[0]); if (A.r) { c.beginPath(); c.arc(cc[0], cc[1], Math.max(1.5, rr), 0, G.TAU); c.fill(); }
     c.restore();
   }
 }
@@ -6884,7 +6886,7 @@ function saveDxf() {
     }
     if (isCtV(e)) { for (const k of info(e).kids) { const { ctb, ca, ...q } = k; void ctb; void ca; if (q.t === 'dim' && q.ds && !q.tx) q.tx = dimGeo(q).text.s; if (q.t === 'blk') { for (const kk of info(k).kids) flat.push({ ...kk, L: q.L || e.L }); continue; } flat.push({ ...q, L: q.L || e.L }); } continue; } // bản trích: nét theo layer gốc, hatch cắt theo khung
     if (e.t === 'dim' && e.ds && !e.tx) { flat.push({ ...e, tx: dimGeo(e).text.s }); continue; } // dim trên bản trích: ghi số thật
-    { const A = e.hl && hatchArrow(e); if (A) { ensureLayer('CHU'); for (const [a, b] of A.lines) flat.push({ t: 'line', a, b, L: 'CHU' }); flat.push({ t: 'circle', c: A.c, r: A.r, L: 'CHU', hatch: 'SOLID' }); for (const v of A.tris) flat.push({ t: 'pl', cl: true, v, L: 'CHU', hatch: 'SOLID' }); } } // mũi tên hướng lát
+    { const A = e.hl && hatchArrow(e); if (A) { ensureLayer('CHU'); for (const [a, b] of A.lines) flat.push({ t: 'line', a, b, L: 'CHU' }); if (A.r) flat.push({ t: 'circle', c: A.c, r: A.r, L: 'CHU', hatch: 'SOLID' }); for (const v of A.tris) flat.push({ t: 'pl', cl: true, v, L: 'CHU', hatch: 'SOLID' }); } } // mũi tên hướng lát
     if (e.ho && e.t === 'pl') { const B = hvBake(e); if (Array.isArray(B)) flat.push(...B); else flat.push(B); continue; } // hatch chạm vùng: khoét chỗ đồ đạc che
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
