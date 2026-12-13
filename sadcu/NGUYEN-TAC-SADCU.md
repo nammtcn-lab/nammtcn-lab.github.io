@@ -85,6 +85,10 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
     | Chọn | V |
     | Lưu DXF, Xuất ảnh PDF, Mở file | SAVE, QSAVE · PLOT, PRINT · OPEN |
     | Bảng lệnh tắt | ALIAS, LENH, ? |
+- **Lệnh sửa luôn hiện hình** (Nam chốt 13/12/2026, sau lỗi gõ M thì hình biến mất): mọi lệnh sửa (Move, Copy, Xoay, Scale, Mirror, Stretch, Mảng, copy tăng số, kéo hình, nút Kéo, Xoay trên vòng nút…) không bao giờ ẩn hình đang sửa.
+  - Lúc chọn điểm gốc (điểm cầm, điểm quay, điểm 1 trục, điểm gốc mảng theo đường…): hình hiện bình thường như ngoài lệnh (không nét đứt chọn, không nút kéo che), bắt điểm được ngay trên hình (đầu mút, giao, trung điểm…), như AutoCAD.
+  - Lúc kéo tới điểm đến: bản xem trước màu tím đi theo con trỏ, hình gốc vẫn ở chỗ cũ nhưng mờ đi (vẫn bắt điểm được). Copy, Mirror hay Xoay có Giữ bản gốc thì hình gốc không mờ.
+  - Code: dùng tập `fade` (vẽ mờ 0.3 trong `render()`, vẫn bắt điểm, không hiện nút kéo), không dùng `hide` (mất hẳn, không bắt điểm) cho hình đang sửa. `setTool()` xoá cả hai. Lệnh sửa mới đặt `plainSel: true` và chỉ thêm vào `fade` khi đã có bản xem trước (xem `busy()`, `vis()` trong `xformTool()`, `vis()` trong `stretchTool()`, `setHide()` của Mảng).
 - Bắt điểm gồm đầu mút, trung điểm, tâm, giao, vuông góc, gần nhất. Lệnh nào cần khoảng cách thì cho bắt điểm, khỏi phải gõ số (copy, offset…).
 - Kéo chọn từ phải sang trái: chạm vào vật là chọn, không cần bao kín (kể cả chữ, dim, block).
 - Kéo chọn từ trái sang phải: phải bao kín mới chọn.
