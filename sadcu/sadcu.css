@@ -429,3 +429,6 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 .lcard .ln-bar button.go { background: var(--pri); border-color: var(--pri); color: #fff; font-weight: 600; }
 #pCd .lnk { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--pri); font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .toast .toast-act { margin-left: 8px; padding: 4px 12px; border: 0; border-radius: 999px; background: #fff; color: #16202c; font: inherit; font-weight: 600; cursor: pointer; }
+/* khoá layer (như Lock layer của CAD) */
+.lrow .eye.lk { color: #b4bcc6; } .lrow .eye.lk.on { color: #d97706; }
+.lrow.lkd .ln { font-style: italic; }

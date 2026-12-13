@@ -359,6 +359,8 @@ export function readDxf(txt) {
   for (const n of usedLayers) {
     const l = layers[n] || { name: n, c: 7 };
     lay[n] = { c: Math.abs(l.c ?? 7) || 7, on: (l.c ?? 7) >= 0, lw: l.lw > 0 ? l.lw / 100 : 0, lt: /DASH|HIDDEN/i.test(l.lt || '') ? 'dash' : /CENTER|DOT/i.test(l.lt || '') ? 'dashdot' : '' };
+    if (l.fl & 4) lay[n].lk = 1; // layer khoá (Lock) của CAD: SADCU giữ khoá
+    if (l.fl & 1) lay[n].on = false; // layer đóng băng (Freeze): SADCU coi như tắt
   }
   return { ents: out, layers: lay, units: k };
 }
@@ -436,7 +438,7 @@ export function writeDxf(doc, opts = {}) {
   rec('LAYER', '28', '1', 'AcDbLayerTableRecord'); w(2, 'Defpoints'); w(70, 0); w(62, 7); w(6, 'Continuous'); w(290, 0); w(370, -3); w(390, 'F');
   for (const n of lnames) {
     const l = doc.layers[n];
-    rec('LAYER', hnd(), '1', 'AcDbLayerTableRecord'); w(2, encode(n)); w(70, 0); w(62, (l.on === false ? -1 : 1) * (l.c || 7));
+    rec('LAYER', hnd(), '1', 'AcDbLayerTableRecord'); w(2, encode(n)); w(70, l.lk ? 4 : 0); w(62, (l.on === false ? -1 : 1) * (l.c || 7)); // 70 = 4: layer khoá, AutoCAD mở ra vẫn khoá
     w(6, l.lt ? LTYPES[l.lt].name : 'Continuous'); w(370, l.lw ? Math.round(l.lw * 100) : -3); w(390, 'F');
   }
   w(0, 'ENDTAB');
