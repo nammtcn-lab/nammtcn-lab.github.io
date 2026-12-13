@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=119">
+<link rel="stylesheet" href="sadcu.css?v=120">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -143,8 +143,8 @@
 <div class="pop" id="pMenu" hidden>
   <button data-act="new"><svg viewBox="0 0 24 24"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4M12 11v6M9 14h6"/></svg>Bản vẽ mới</button>
   <button data-act="open"><svg viewBox="0 0 24 24"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17z"/></svg>Mở file DWG, DXF</button>
-  <button data-act="dxf"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>Lưu DXF (CAD, SU mở tiếp)</button>
-  <button data-act="png"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>Xuất ảnh có khung tên</button>
+  <button data-act="dxf"><svg viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg>Lưu DXF (cả bản vẽ hay một vùng)</button>
+  <button data-act="png"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>Xuất ảnh, PDF (chọn vùng, xem trước)</button>
   <button data-act="khung"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M12 14.5h8.5M12 14.5v4M16 14.5v4"/></svg>Sửa khung tên</button>
   <hr>
   <button data-act="donate" class="dn"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Đô nết động viên tác giả</button>
@@ -192,6 +192,30 @@
   <div class="row"><span>Bàn phím số khi dùng chuột (máy tính gõ thẳng bằng bàn phím thật)</span><div class="seg" data-set="kpm"><button data-v="an">Ẩn</button><button data-v="hien">Hiện</button></div></div>
 </div>
 
+<!-- Xuất ảnh, PDF, DXF: chọn vùng, khổ, tỷ lệ, xem trước -->
+<div class="modal" id="mXuat" hidden>
+  <div class="mcard xcard" role="dialog" aria-label="Xuất bản vẽ">
+    <div class="xpv" id="xPv">
+      <canvas id="xCv"></canvas>
+      <button id="xBig" class="xbig" type="button" aria-label="Xem to"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <div class="xnav" id="xNav" hidden><button id="xPrev" type="button" aria-label="Trang trước">‹</button><span id="xPgN"></span><button id="xNext" type="button" aria-label="Trang sau">›</button></div>
+    </div>
+    <div class="xopt">
+      <p class="xinfo" id="xInfo"></p>
+      <div class="xrow" data-x="fmt"><span>Định dạng</span><div class="seg"></div></div>
+      <div class="xrow" data-x="reg"><span>Vùng xuất</span><div class="seg"></div></div>
+      <div class="xrow" data-x="pap"><span>Khổ giấy</span><div class="seg"></div></div>
+      <div class="xrow" data-x="ori"><span>Hướng giấy</span><div class="seg"></div></div>
+      <div class="xrow" data-x="sc"><span>Tỷ lệ</span><div class="seg"></div></div>
+      <div class="xrow" data-x="kt"><span>Khung tên SADCU</span><div class="seg"></div></div>
+      <div class="xrow" data-x="bg"><span>Nền</span><div class="seg"></div></div>
+      <div class="xrow" data-x="mono"><span>Màu nét</span><div class="seg"></div></div>
+      <div class="xrow" data-x="dpi"><span>Độ nét</span><div class="seg"></div></div>
+      <div class="mbtn"><button id="xHuy" type="button">Đóng</button><button id="xGo" class="pri" type="button">Xuất</button></div>
+    </div>
+  </div>
+</div>
+
 <!-- Khung tên -->
 <div class="modal" id="mKhung" hidden>
   <div class="mcard">
@@ -237,6 +261,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf,.dwg" hidden>
-<script type="module" src="js/app.js?v=119"></script>
+<script type="module" src="js/app.js?v=120"></script>
 </body>
 </html>

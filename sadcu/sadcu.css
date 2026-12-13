@@ -369,3 +369,28 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 .hp-grid button.hp-map canvas { border-radius: 7px; }
 .hp-grid .hp-x { position: absolute; top: -2px; right: -2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid #d0d5dd; font: 700 11px/14px sans-serif; color: #667085; }
 .hp-grid button.hp-add { font: 600 11px/1.1 "Be Vietnam Pro", sans-serif; color: var(--pri); border: 1.5px dashed var(--pri); min-height: 40px; }
+
+/* ---------- hộp xuất ảnh, PDF, DXF ---------- */
+.xcard { width: min(1080px, 100%); height: min(720px, calc(100dvh - 32px)); padding: 0; display: grid; grid-template-columns: 1fr 360px; overflow: hidden; }
+.xpv { position: relative; min-height: 0; display: grid; place-items: center; padding: 8px; background: radial-gradient(circle, rgba(120,132,150,.25) .9px, transparent 1.2px) 0 0 / 16px 16px, #eef1f5; overflow: hidden; }
+.xpv canvas { display: block; box-shadow: 0 6px 22px rgba(0,0,0,.22); background: #fff; }
+.xbig { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); display: grid; place-items: center; }
+.xbig svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.xnav { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 3px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13px; }
+.xnav button { width: 34px; height: 34px; border: 0; border-radius: 999px; background: transparent; font-size: 20px; color: var(--pri); }
+.xnav span { min-width: 78px; text-align: center; }
+.xopt { min-height: 0; overflow: auto; padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+.xinfo { margin: 0; padding: 8px 12px; border-radius: 14px; background: var(--pri-soft); color: #4b2a9e; font-size: 12.5px; line-height: 1.45; }
+.xrow { display: grid; gap: 5px; } .xrow[hidden] { display: none; }
+.xrow > span { font-size: 12px; color: var(--muted); }
+.xrow .seg button { flex: 0 1 auto; min-width: 52px; height: 32px; padding: 0 12px; font-size: 12.5px; }
+.xopt .mbtn { position: sticky; bottom: -14px; margin-top: auto; padding: 10px 0 2px; background: #fff; }
+#mXuat.big .xcard { width: 100%; height: calc(100dvh - 32px); grid-template-columns: 1fr; }
+#mXuat.big .xopt { display: none; }
+@media (max-width: 760px) {
+  #mXuat { padding: 8px; }
+  .xcard { height: calc(100dvh - 16px); max-height: none; grid-template-columns: 1fr; grid-template-rows: 42% 1fr; border-radius: 22px; }
+  #mXuat.big .xcard { height: calc(100dvh - 16px); grid-template-rows: 1fr; }
+  .xopt { padding: 12px 12px 10px; gap: 8px; }
+  .xopt .mbtn { bottom: -10px; }
+}

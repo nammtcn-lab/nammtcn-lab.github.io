@@ -502,3 +502,14 @@ Nhận xét chung: ae nhanh không phải nhờ vẽ nét nhanh, mà nhờ **kh�
 10. **Để sau:** dựng mặt đứng cửa từ cửa mặt bằng (`adE`, `wdE`), hatch mái ngói và đất có sẵn mẫu, khung tên theo khổ và tỷ lệ (đi cùng việc in theo tỷ lệ), gom chữ, dim ra bảng.
 
 **Cách làm hợp với điện thoại, iPad:** mỗi món phải xong bằng một lần vuốt hoặc vài lần chạm, số gõ trên thanh nhập số có sẵn. Ưu tiên "tự đọc từ bản vẽ" (dim, cao độ, m² tự đổi) hơn là hộp thoại nhiều ô như YQArch, vì gõ nhiều ô trên điện thoại rất mệt.
+
+## Xuất ảnh, PDF, lưu DXF (Nam chốt 13/12/2026)
+
+- Menu "Xuất ảnh, PDF" và "Lưu DXF" (cả Ctrl+S, Ctrl+P) mở chung một hộp: bên trái xem trước, bên phải tuỳ chọn. Xem trước vẽ bằng đúng hàm vẽ ra file (`xRender`), chỉ khác độ nét. Điện thoại: xem trước ở trên, tuỳ chọn cuộn ở dưới. Nút ⤢ là xem to. Enter là xuất, Esc, chuột phải ngoài hộp là đóng.
+- Định dạng: PNG, JPG, PDF (ảnh nét căng nén không mất nét, nhiều trang trong một file), DXF.
+- Vùng xuất: Cả bản vẽ (bỏ nét lạc ở rất xa như phím Vừa màn hình), Đang nhìn, Đang chọn (khi có chọn), Kéo khung (lệnh `xwin`: kéo hoặc chạm 2 góc, có bắt điểm; chuột phải, Esc là quay lại hộp; cắt gọn như PLOT Window), Theo khung bản vẽ (tự tìm khung A4…A0 vẽ bằng rectang, polyline kín 4 đỉnh, hoặc block tên có khung/frame/border/title/A3… của file DWG; khung trong nằm trong khung ngoài thì bỏ; nhiều khung là nhiều trang, đọc từ trên xuống, trái sang phải).
+- Khổ giấy: Tự chọn, A4, A3, A2, A1, A0. Hướng: Tự động, Ngang, Dọc. Tỷ lệ: Vừa khổ, 1/20 … 1/200 và tỷ lệ đang dùng; khung bản vẽ có thêm "Theo khung" (khung đúng khổ A ở tỷ lệ chuẩn thì in đúng khổ, đúng tỷ lệ đó, trùng nhiều cách như A3 1/50 = A1 1/25 thì ưu tiên tỷ lệ đang dùng rồi A3). Tự chọn khổ mà không khổ nào vừa ở tỷ lệ đó thì thu vừa A1 và báo; chọn khổ cố định mà vượt khổ thì báo phần ngoài bị cắt.
+- Khung tên SADCU: Có, Không (theo khung bản vẽ thì mặc định Không vì khung đã có khung tên, giấy sát khung). Nền Trắng, Đen. Màu nét: Màu, Trắng đen (như monochrome.ctb: nét màu nào cũng ra đen). Độ nét 100, 150, 200, 300 dpi (điện thoại, iPad tối đa 16 triệu điểm ảnh một trang, máy tính 36 triệu, tự hạ dpi và báo).
+- Nét in theo bề dày mm giấy (`V.lwmm`), chữ, dim giữ cỡ thật trong bản vẽ.
+- Lưu DXF: lấy hình nằm trong hoặc chạm khung (như kéo chọn phải sang trái); đang chọn mà bấm Lưu DXF thì mặc định là Đang chọn; theo khung bản vẽ thì mỗi khung một file.
+- Tuỳ chọn nhớ ở `sadcu-xuat`. Code ở `xOpen()`, `xUi()`, `xRegions()`, `xLayout()`, `xRender()`, `xFrames()`, `xPdf()`, `xwinTool()` trong `app.js`; `saveDxf(list, name)` lưu một phần bản vẽ.

@@ -6391,7 +6391,7 @@ function lsSelChips(e) {
 }
 
 const TOOLS = {
-  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  col: colTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -6883,11 +6883,18 @@ addEventListener('resize', () => { for (const id of Object.keys(POS)) { const el
 const KEYMAP = { u: 'cloud', b: 'callout', y: 'giong', h: 'stair', g: 'axis', z: 'level', k: 'measure', a: 'arc', x: 'trim', s: 'stretch', l: 'line', r: 'rect', c: 'circle', w: 'wallax', d: 'dim', t: 'leader', q: 'leader', v: 'sel', o: 'col' };
 document.addEventListener('keydown', (ev) => {
   if (ev.target.closest && ev.target.closest('input, textarea')) return;
+  if (!$('mXuat').hidden) { // hộp xuất đang mở: Enter là xuất, Esc là đóng, phím khác không chạy lệnh
+    if (ev.key === 'Enter') { ev.preventDefault(); xGo(); } else if (ev.key === 'Escape') xClose();
+    else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') $(ev.key === 'ArrowRight' ? 'xNext' : 'xPrev').click();
+    if (ev.ctrlKey || ev.metaKey) ev.preventDefault();
+    return;
+  }
   const k = ev.key;
   if (k === ' ') { ev.preventDefault(); if (!ev.repeat) { spaceDown = true; spacePanned = false; } return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'z') { ev.preventDefault(); ev.shiftKey ? redo() : undo(); return; }
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'y') { ev.preventDefault(); redo(); return; }
-  if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 's') { ev.preventDefault(); saveDxf(); return; }
+  if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 's') { ev.preventDefault(); xOpen('dxf'); return; } // Ctrl+S: hộp lưu DXF, Enter là lưu
+  if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'p') { ev.preventDefault(); xOpen(XO.fmt === 'dxf' ? 'pdf' : null); return; } // Ctrl+P: hộp xuất (như PLOT)
   if ((ev.ctrlKey || ev.metaKey) && k.toLowerCase() === 'a') { ev.preventDefault(); sel = new Set(doc.ents.filter(visible).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
   { const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời
@@ -7080,8 +7087,8 @@ $('pMenu').addEventListener('click', (ev) => {
   if ((a === 'new' || a === 'open' || a === 'dxf' || a === 'png') && beBusy()) return;
   if (a === 'new') { const had = doc.ents.length; snapshot(); doc = { ents: [], layers: DEF_LAYERS() }; sel.clear(); cache = new WeakMap(); afterChange(); fit(); if (had) toast('Đã sang bản mới, bấm Hoàn tác nếu nhầm'); }
   if (a === 'open') $('file').click();
-  if (a === 'dxf') saveDxf();
-  if (a === 'png') exportPng();
+  if (a === 'dxf') xOpen('dxf');
+  if (a === 'png') xOpen(XO.fmt === 'dxf' ? 'png' : null);
   if (a === 'khung') openKhung();
   if (a === 'donate') openDonate();
 });
@@ -7177,12 +7184,12 @@ async function download(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 function docBbox(list) { const bb = [Infinity, Infinity, -Infinity, -Infinity]; for (const e of list) { const b = info(e).bb; bb[0] = Math.min(bb[0], b[0]); bb[1] = Math.min(bb[1], b[1]); bb[2] = Math.max(bb[2], b[2]); bb[3] = Math.max(bb[3], b[3]); } return bb; }
-function saveDxf() {
+function saveDxf(list = doc.ents, name = fileBase() + '.dxf', quiet = false) {
   if (beBusy()) return;
-  if (!doc.ents.length) return toast('Bản vẽ đang trống');
+  if (!list.length) return toast('Bản vẽ đang trống');
   /* block thư viện: rã ra nét thường khi xuất DXF */
   const blocks = { SAD_TRUC: { ents: [{ t: 'circle', c: [0, 0], r: 1, ci: 0 }], att: { tag: 'SO_TRUC', prompt: 'So truc', h: 3.4 / 4.5, s: '1' } } };
-  const flat = []; for (const e of doc.ents) {
+  const flat = []; for (const e of list) {
     if (isBub(e)) { const r = 4.5 * (e.u || SET.sc), tx = info(e).kids.find((k) => k.t === 'text'); flat.push({ t: 'ins', name: 'SAD_TRUC', p: e.p, sx: r, a: 0, L: e.L, s: e.s || '', h: tx ? tx.h : 3.4 * (e.u || SET.sc), ...(e.ci ? { ci: e.ci } : {}) }); continue; } // bóng số trục: block có chữ thuộc tính
     if (isStair(e)) { // thang: block riêng SAD_THANG_n (nét, chữ, hatch đúng), tham số ghi vào XDATA nên mở lại DXF vẫn là thang sống
       const name = 'SAD_THANG_' + e.id; let ks = stLocal(e); if (e.mx === -1) ks = ks.map((k) => G.transform(k, 'mir', { a: [0, 0], b: [0, 1] }));
@@ -7201,65 +7208,328 @@ function saveDxf() {
     if (e.t !== 'blk') { flat.push(e); continue; } for (const k of info(e).kids) flat.push({ ...k, L: e.L, ...(e.ci ? { ci: e.ci } : {}) });
   }
   if (Object.keys(blocks).some((n) => n.startsWith('SAD_THANG_'))) { ensureLayer('NET-MANH'); ensureLayer('HATCH'); }
-  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(doc.ents) });
-  download(new Blob([txt], { type: 'application/dxf' }), fileBase() + '.dxf');
-  toast('Đã lưu DXF, mở bằng AutoCAD, SketchUp, coicad đều được');
+  const txt = writeDxf({ ...doc, ents: flat }, { sc: SET.sc, blocks, dim: { end: SET.end, exo: SET.exo, txt: SET.txt, asz: SET.end === 'arrow' ? 2.2 : 1.6, gap: 0.8, exe: 1.5 }, dimGeo: (d) => { const g = dimGeo(d); return { ...g, lines: [...g.lines, ...g.ticks] }; }, bbox: docBbox(list) });
+  download(new Blob([txt], { type: 'application/dxf' }), name);
+  if (!quiet) toast('Đã lưu DXF, mở bằng AutoCAD, SketchUp, coicad đều được');
 }
 
-// ---------- xuất ảnh có khung tên ----------
-const PAPERS = [['A4', 297, 210], ['A3', 420, 297], ['A2', 594, 420], ['A1', 841, 594]];
-function exportPng() {
-  const list = doc.ents.filter(visible); if (!list.length) return toast('Bản vẽ đang trống');
-  const bb = docBbox(list), S = SET.sc;
-  const dw = (bb[2] - bb[0]) / S, dh = (bb[3] - bb[1]) / S;
-  const ML = 20, MO = 8, TB = 26; // lề trái, lề khác, cao khung tên (mm giấy)
-  let pick = null, k = 1 / S, note = '';
-  for (const [n, pw, ph] of PAPERS) for (const [w, h] of [[pw, ph], [ph, pw]]) { if (!pick && dw + ML + MO + 12 <= w && dh + 2 * MO + TB + 12 <= h) pick = [n, w, h]; }
-  if (!pick) { pick = ['A3', 420, 297]; k = Math.min((420 - ML - MO - 12) / (bb[2] - bb[0]), (297 - 2 * MO - TB - 12) / (bb[3] - bb[1])); note = ' (thu cho vừa khổ)'; }
-  const [pn, pw, ph] = pick;
-  const dpi = Math.min(200, Math.sqrt(15e6 / (pw * ph)) * 25.4);
-  const px = dpi / 25.4; // px mỗi mm giấy
-  const c2 = document.createElement('canvas'); c2.width = Math.round(pw * px); c2.height = Math.round(ph * px);
-  const g = c2.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c2.width, c2.height);
-  // vùng vẽ: giữa khung, trên khung tên
-  const ax0 = ML, ax1 = pw - MO, ay0 = MO, ay1 = ph - MO - TB;
-  const cxp = (ax0 + ax1) / 2, cyp = (ay0 + ay1) / 2;
-  const V = makeV((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, k * px, cxp * px, cyp * px);
-  V.lwmm = px;
-  const old = SET.bg; SET.bg = 'trang';
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  drawList(g, V, list, '#fff');
-  SET.bg = old;
-  // khung
-  g.strokeStyle = '#000'; g.lineWidth = 0.5 * px; g.strokeRect(ML * px, MO * px, (pw - ML - MO) * px, (ph - 2 * MO) * px);
-  // khung tên
+// ================= XUẤT ẢNH, PDF, DXF: chọn vùng, khổ, tỷ lệ, xem trước =================
+// Một hộp cho cả xuất ảnh lẫn lưu DXF. Xem trước vẽ bằng đúng hàm vẽ ra file (xRender), chỉ khác độ nét.
+const PAPERS = [['A4', 297, 210], ['A3', 420, 297], ['A2', 594, 420], ['A1', 841, 594], ['A0', 1189, 841]];
+const X_SC = [20, 25, 50, 100, 200];
+const XO = Object.assign({ fmt: 'png', reg: 'all', pap: 'auto', ori: 'auto', sc: 0, scK: 'kh', kt: 1, ktK: 0, bg: 'trang', mono: 0, dpi: 200 }, JSON.parse(LS.getItem('sadcu-xuat') || '{}'));
+let xWin = null, xFr = null, xPg = 0, xBusy = false, xRet = null; // xWin: vùng kéo khung; xFr: các khung bản vẽ tìm được
+const xSave = () => { const { ...o } = XO; LS.setItem('sadcu-xuat', JSON.stringify(o)); };
+const xSc = () => XO.reg === 'frame' ? XO.scK : (XO.sc || SET.sc); // số (1/S), 'fit' (vừa khổ), 'kh' (theo khung)
+const xKt = () => XO.reg === 'frame' ? XO.ktK : XO.kt;
+// ---------- tìm khung bản vẽ có sẵn (khung A3, A1… vẽ bằng rectang, polyline kín, hoặc block khung tên của file DWG) ----------
+const X_STDS = [1, 2, 5, 10, 20, 25, 30, 40, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 1000];
+function xStd(w, h) { // khổ A nào ở tỷ lệ chuẩn nào; trùng nhiều cách (A3 1/50 = A1 1/25) thì ưu tiên tỷ lệ đang dùng, rồi A3, A1
+  const L = Math.max(w, h), s = Math.min(w, h), hit = [], PR = ['A3', 'A1', 'A2', 'A4', 'A0'];
+  for (const S of X_STDS) for (const [n, pw, ph] of PAPERS) if (Math.abs(L / S - pw) / pw < 0.015 && Math.abs(s / S - ph) / ph < 0.015) hit.push({ s: S, n });
+  hit.sort((a, b) => (a.s !== SET.sc) - (b.s !== SET.sc) || PR.indexOf(a.n) - PR.indexOf(b.n));
+  return hit[0] || null;
+}
+function xFrames() {
+  const ents = doc.ents.filter(visible); if (!ents.length) return [];
+  const cand = [];
+  const add = (bb, named) => {
+    const w = bb[2] - bb[0], h = bb[3] - bb[1]; if (!(w > 0 && h > 0)) return;
+    const r = Math.max(w, h) / Math.min(w, h), std = xStd(w, h);
+    if (std || (named && r > 1.2 && r < 1.65)) cand.push({ bb, std });
+  };
+  const axis = (v) => v.length >= 4 && v.length <= 5 && v.every((q) => !q[2]) && (() => { const vs = v.length === 5 ? v.slice(0, 4) : v; if (v.length === 5 && dist(v[0], v[4]) > 1e-6) return false; for (let i = 0; i < 4; i++) { const a = vs[i], b = vs[(i + 1) % 4]; if (Math.abs(a[0] - b[0]) > 1e-6 && Math.abs(a[1] - b[1]) > 1e-6) return false; } return true; })();
+  const groups = new Map();
+  for (const e of ents) {
+    if (e.t === 'rect' && !e.a) add(info(e).bb, /khung|frame|border/i.test(e.L || ''));
+    else if (e.t === 'pl' && (e.cl || (e.v.length === 5)) && !e.ho && axis(e.v)) add(info(e).bb, /khung|frame|border/i.test(e.L || ''));
+    if (e.bi != null) { const b = info(e).bb, g = groups.get(e.bi); if (g) { g.bb = [Math.min(g.bb[0], b[0]), Math.min(g.bb[1], b[1]), Math.max(g.bb[2], b[2]), Math.max(g.bb[3], b[3])]; } else groups.set(e.bi, { bb: [...b], bn: e.bn }); }
+  }
+  for (const g of groups.values()) add(g.bb, /khung|frame|border|title|tieu.?de|ban.?ve|^a[0-4]([^0-9]|$)|ktn/i.test(g.bn || ''));
+  // khung phải chứa hình vẽ (tối thiểu vài nét) và là khung ngoài cùng (khung trong, viền lề nằm trong khung ngoài thì bỏ)
+  cand.sort((a, b) => (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]) - (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]));
+  const out = [];
+  for (const c of cand.slice(0, 300)) {
+    const t = Math.max(c.bb[2] - c.bb[0], c.bb[3] - c.bb[1]) * 0.003;
+    if (out.some((o) => c.bb[0] >= o.bb[0] - t && c.bb[1] >= o.bb[1] - t && c.bb[2] <= o.bb[2] + t && c.bb[3] <= o.bb[3] + t)) continue;
+    let n = 0; for (const e of ents) { const b = info(e).bb; if (b[0] > c.bb[0] + t && b[1] > c.bb[1] + t && b[2] < c.bb[2] - t && b[3] < c.bb[3] - t && ++n >= 8) break; }
+    if (n >= 8) out.push(c);
+  }
+  // đọc như trang sách: hàng trên xuống, trái sang phải
+  out.sort((a, b) => { const hy = Math.min(a.bb[3] - a.bb[1], b.bb[3] - b.bb[1]) / 2; return Math.abs(a.bb[3] - b.bb[3]) > hy ? b.bb[3] - a.bb[3] : a.bb[0] - b.bb[0]; });
+  return out.slice(0, 60);
+}
+const xViewBB = () => { const a = toW([0, 0]), b = toW([W, H]); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; };
+// các trang (vùng) cần xuất. dxf: lấy đúng các hình nằm trong hoặc chạm khung (như kéo chọn phải sang trái)
+function xRegions(dxf) {
+  const vis = doc.ents.filter(visible);
+  const pick = (bb) => vis.filter((e) => { const b = info(e).bb; if (!bbHit(b, bb)) return false; if (!dxf) return true; return (b[0] >= bb[0] && b[2] <= bb[2] && b[1] >= bb[1] && b[3] <= bb[3]) || crossHit(e, bb[0], bb[1], bb[2], bb[3]); });
+  if (XO.reg === 'sel') { const es = selEnts().filter(visible); return es.length ? [{ bb: docBbox(es), ents: es }] : []; }
+  if (XO.reg === 'view') { const bb = xViewBB(); return [{ bb, ents: pick(bb), clip: 1 }]; }
+  if (XO.reg === 'win' && xWin) return [{ bb: xWin, ents: pick(xWin), clip: 1 }];
+  if (XO.reg === 'frame' && xFr && xFr.length) return xFr.map((f) => ({ bb: f.bb, std: f.std, ents: pick(f.bb), clip: 1 }));
+  if (!vis.length) return [];
+  const core = fitCore(vis); if (core.length === vis.length) return [{ bb: docBbox(vis), ents: vis }];
+  const bb = docBbox(core); return [{ bb, ents: pick(bb), clip: 1, lost: vis.length - core.length }]; // file người khác có nét lạc rất xa: bỏ, như phím Vừa màn hình
+}
+// dàn trang: khổ, hướng, tỷ lệ, chỗ đặt hình trên giấy (mm giấy)
+const X_ML = 20, X_MO = 8, X_TB = 26; // lề trái, lề khác, cao khung tên
+function xLayout(R) {
+  const kt = xKt(), fr = XO.reg === 'frame';
+  const mg = kt ? [X_ML, X_MO, X_MO, X_MO + X_TB] : fr ? [0, 0, 0, 0] : [6, 6, 6, 6]; // khung bản vẽ: đúng khổ giấy // trái, trên, phải, dưới
+  const pad = kt ? 12 : 0;
+  const rw = Math.max(R.bb[2] - R.bb[0], 1e-6), rh = Math.max(R.bb[3] - R.bb[1], 1e-6);
+  let sc = xSc(); if (sc === 'kh') sc = R.std ? R.std.s : 'fit';
+  const land = rw >= rh;
+  const oris = XO.ori === 'ngang' ? [true] : XO.ori === 'doc' ? [false] : [land, !land];
+  const dims = (p, ln) => ln ? [p[1], p[2]] : [p[2], p[1]];
+  const avail = (w, h) => [w - mg[0] - mg[2] - pad, h - mg[1] - mg[3] - pad];
+  const papers = XO.pap !== 'auto' ? PAPERS.filter((p) => p[0] === XO.pap) : (xSc() === 'kh' && R.std ? PAPERS.filter((p) => p[0] === R.std.n) : PAPERS);
+  let P = null, k = 0, note = '';
+  if (sc === 'fit') {
+    const p = XO.pap !== 'auto' || (xSc() === 'kh' && R.std) ? papers[0] : PAPERS[1];
+    let best = null; for (const o of oris) { const [w, h] = dims(p, o), [aw, ah] = avail(w, h), kk = Math.min(aw / rw, ah / rh); if (!best || kk > best.k + 1e-12) best = { w, h, k: kk }; }
+    P = [p[0], best.w, best.h]; k = best.k;
+  } else {
+    k = 1 / sc;
+    for (const p of papers) { for (const o of oris) { const [w, h] = dims(p, o), [aw, ah] = avail(w, h); if (rw * k <= aw + 1e-6 && rh * k <= ah + 1e-6) { P = [p[0], w, h]; break; } } if (P) break; }
+    if (!P && XO.pap === 'auto') { // không khổ nào vừa ở tỷ lệ này: thu vừa A1 như trước
+      const p = PAPERS[3]; let best = null; for (const o of [land, !land]) { const [w, h] = dims(p, o), [aw, ah] = avail(w, h), kk = Math.min(aw / rw, ah / rh); if (!best || kk > best.k) best = { w, h, k: kk }; }
+      P = [p[0], best.w, best.h]; k = best.k; note = `không vừa A1 ở 1/${sc}, đã thu vừa khổ`; sc = 'fit';
+    } else if (!P) { const p = papers[0], [w, h] = dims(p, oris[0]); P = [p[0], w, h]; note = `vùng vượt khổ ${p[0]} ở 1/${sc}, phần ngoài bị cắt`; }
+  }
+  const [pn, pw, ph] = P;
+  const area = [mg[0], mg[1], pw - mg[2], ph - mg[3]];
+  return { pn, pw, ph, k, S: sc === 'fit' ? null : sc, note, area, kt, ori: pw >= ph ? 'ngang' : 'dọc' };
+}
+const xMaxPx = () => (/iP(hone|ad|od)|Android/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? 16e6 : 36e6;
+const xDpi = (L) => Math.min(XO.dpi, Math.floor(Math.sqrt(xMaxPx() / (L.pw * L.ph)) * 25.4));
+// vẽ một trang ra canvas, px = số điểm ảnh mỗi mm giấy
+function xRender(R, L, px) {
+  const c2 = document.createElement('canvas'); c2.width = Math.max(1, Math.round(L.pw * px)); c2.height = Math.max(1, Math.round(L.ph * px));
+  const g = c2.getContext('2d'), dark = XO.bg === 'den', bgc = dark ? '#000' : '#fff', fg = dark ? '#fff' : '#000';
+  g.fillStyle = bgc; g.fillRect(0, 0, c2.width, c2.height);
+  const [ax0, ay0, ax1, ay1] = L.area, cx = (ax0 + ax1) / 2, cy = (ay0 + ay1) / 2;
+  const V = makeV((R.bb[0] + R.bb[2]) / 2, (R.bb[1] + R.bb[3]) / 2, L.k * px, cx * px, cy * px); V.lwmm = px;
+  const old = SET.bg; SET.bg = dark ? 'den' : 'trang';
+  try {
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.rect(ax0 * px, ay0 * px, (ax1 - ax0) * px, (ay1 - ay0) * px); g.clip(); // ngoài vùng vẽ (lề, khung tên) không lem
+    if (R.clip) { const a = V.T([R.bb[0], R.bb[3]]), b = V.T([R.bb[2], R.bb[1]]), e = 0.4 * px; g.beginPath(); g.rect(a[0] - e, a[1] - e, b[0] - a[0] + 2 * e, b[1] - a[1] + 2 * e); g.clip(); } // vùng kéo khung: cắt gọn như PLOT Window
+    drawList(g, V, R.ents, bgc);
+    g.restore();
+  } finally { SET.bg = old; }
+  if (L.kt) xTitle(g, px, L, fg, dark);
+  if (XO.mono) { // trắng đen như monochrome.ctb: nét màu nào cũng ra đen (nền đen thì ra trắng), độ đậm nhạt giữ theo nét
+    const im = g.getImageData(0, 0, c2.width, c2.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const r = d[i], gg = d[i + 1], b = d[i + 2], v = dark ? Math.max(r, gg, b) : Math.min(r, gg, b); d[i] = d[i + 1] = d[i + 2] = v; }
+    g.putImageData(im, 0, 0);
+  }
+  return c2;
+}
+function xTitle(g, px, L, fg, dark) {
+  const { pw, ph, pn } = L, ML = X_ML, MO = X_MO, TB = X_TB;
+  g.save(); g.strokeStyle = fg;
+  g.lineWidth = 0.5 * px; g.strokeRect(ML * px, MO * px, (pw - ML - MO) * px, (ph - 2 * MO) * px);
   const tx0 = ML, ty0 = ph - MO - TB, tw = pw - ML - MO;
   g.lineWidth = 0.35 * px; g.strokeRect(tx0 * px, ty0 * px, tw * px, TB * px);
   const cols = [[0, 46], [46, tw - 46 - 150], [tw - 150, 50], [tw - 100, 50], [tw - 50, 50]];
   g.lineWidth = 0.18 * px; g.beginPath();
   for (const [x] of cols.slice(1)) { g.moveTo((tx0 + x) * px, ty0 * px); g.lineTo((tx0 + x) * px, (ty0 + TB) * px); }
   g.moveTo((tx0 + cols[1][0]) * px, (ty0 + TB / 2) * px); g.lineTo((tx0 + tw) * px, (ty0 + TB / 2) * px); g.stroke();
-  const T = (s, x, y, size, o = {}) => { g.fillStyle = o.c || '#111'; g.font = `${o.w || 500} ${size * px}px "Be Vietnam Pro", Arial`; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(s, x * px, y * px); };
-  // logo
+  const ink = dark ? '#eee' : '#111', soft = dark ? '#aaa' : '#777', mid = dark ? '#bbb' : '#555';
+  const T = (s, x, y, size, o = {}) => { g.fillStyle = o.c || ink; g.font = `${o.w || 500} ${size * px}px "Be Vietnam Pro", Arial`; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(s, x * px, y * px); };
   const lx = tx0 + 15; if (LOGO.complete && LOGO.naturalWidth) g.drawImage(LOGO, (tx0 + 2.5) * px, (ty0 + 3.5) * px, 12 * px, 12 * px);
-  g.save(); g.font = `500 ${10 * px}px Outfit, Arial`; g.textBaseline = 'middle'; g.fillStyle = 'rgba(0,0,0,.62)'; g.fillText('sad', lx * px, (ty0 + 10) * px);
+  g.save(); g.font = `500 ${10 * px}px Outfit, Arial`; g.textBaseline = 'middle'; g.fillStyle = dark ? 'rgba(255,255,255,.75)' : 'rgba(0,0,0,.62)'; g.fillText('sad', lx * px, (ty0 + 10) * px);
   const wsad = g.measureText('sad').width; const gr = g.createLinearGradient(lx * px + wsad, 0, lx * px + wsad + 16 * px, 0); gr.addColorStop(0, '#7F7DFC'); gr.addColorStop(0.55, '#F44BCC'); gr.addColorStop(1, '#FF6118');
   g.fillStyle = gr; g.fillText('cu', lx * px + wsad, (ty0 + 10) * px); g.restore();
-  T('hocnghenoithat.vn', tx0 + 3, ty0 + 20.5, 3, { c: '#555' });
-  const lab = (s, x, y) => T(s, x + 2.5, y + 3.2, 2.2, { c: '#777' });
+  T('hocnghenoithat.vn', tx0 + 3, ty0 + 20.5, 3, { c: mid });
+  const lab = (s, x, y) => T(s, x + 2.5, y + 3.2, 2.2, { c: soft });
   const val = (s, x, y, sz = 3.6) => T(s, x + 2.5, y + 8.5, sz, { w: 600 });
   const x1 = tx0 + cols[1][0];
   lab('CÔNG TRÌNH', x1, ty0); val(KHUNG.ct || '—', x1, ty0);
   lab('TÊN BẢN VẼ', x1, ty0 + TB / 2); val(KHUNG.ten || '—', x1, ty0 + TB / 2, 4.2);
   const xs = tx0 + cols[2][0], xn = tx0 + cols[3][0], xd = tx0 + cols[4][0];
-  lab('TỶ LỆ', xs, ty0); val(note ? 'Không TL' : '1/' + S, xs, ty0);
+  lab('TỶ LỆ', xs, ty0); val(L.S ? '1/' + L.S : 'Không TL', xs, ty0);
   lab('KHỔ GIẤY', xn, ty0); val(pn, xn, ty0);
-  lab('SỐ BẢN VẼ', xd, ty0); val(KHUNG.so || '—', xd, ty0);
+  lab('SỐ BẢN VẼ', xd, ty0); val(KHUNG.so ? KHUNG.so + (L.pg ? '.' + L.pg : '') : '—', xd, ty0);
   lab('NGƯỜI VẼ', xs, ty0 + TB / 2); val(KHUNG.nv || '—', xs, ty0 + TB / 2);
   const dt = new Date(); lab('NGÀY', xd, ty0 + TB / 2); val(`${dt.getDate()}/${dt.getMonth() + 1}/${dt.getFullYear()}`, xd, ty0 + TB / 2, 3.2);
-  void xn;
-  c2.toBlob((b) => { download(b, fileBase() + '.png'); toast(`Đã xuất ảnh khổ ${pn}, tỷ lệ 1/${S}${note}`); }, 'image/png');
+  g.restore();
+}
+// ---------- PDF (ảnh nét căng, mỗi trang một khổ) ----------
+async function xPdf(pages) { // pages: [{ cv, pw, ph }] (mm)
+  const enc = new TextEncoder(), parts = [], offs = []; let pos = 0;
+  const put = (x) => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); pos += b.length; };
+  const obj = (n, body, stream) => { offs[n] = pos; put(`${n} 0 obj\n${body}\n`); if (stream) { put('stream\n'); put(stream); put('\nendstream\n'); } put('endobj\n'); };
+  const deflate = typeof CompressionStream === 'function';
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const n = pages.length, kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
+  for (let i = 0; i < n; i++) {
+    const { cv, pw, ph } = pages[i], W2 = cv.width, H2 = cv.height, wpt = (pw * 72 / 25.4).toFixed(2), hpt = (ph * 72 / 25.4).toFixed(2), b = 3 + i * 3;
+    let data, filt;
+    if (deflate) {
+      const src = cv.getContext('2d').getImageData(0, 0, W2, H2).data, rgb = new Uint8Array(W2 * H2 * 3);
+      for (let j = 0, o = 0; j < src.length; j += 4) { rgb[o++] = src[j]; rgb[o++] = src[j + 1]; rgb[o++] = src[j + 2]; }
+      data = new Uint8Array(await new Response(new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); filt = '/FlateDecode';
+    } else { data = new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92))).arrayBuffer()); filt = '/DCTDecode'; }
+    const cs = `q ${wpt} 0 0 ${hpt} 0 0 cm /Im0 Do Q`;
+    obj(b, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wpt} ${hpt}] /Resources << /XObject << /Im0 ${b + 2} 0 R >> >> /Contents ${b + 1} 0 R >>`);
+    obj(b + 1, `<< /Length ${cs.length} >>`, enc.encode(cs));
+    obj(b + 2, `<< /Type /XObject /Subtype /Image /Width ${W2} /Height ${H2} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter ${filt} /Length ${data.length} >>`, data);
+  }
+  const xref = pos, cnt = 3 + n * 3;
+  let x = `xref\n0 ${cnt}\n0000000000 65535 f \n`; for (let i = 1; i < cnt; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  put(x + `trailer\n<< /Size ${cnt} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+// ---------- hộp xuất ----------
+function xOpen(fmt) {
+  if (beBusy()) return;
+  if (!doc.ents.some(visible)) return toast('Bản vẽ đang trống');
+  if (fmt) XO.fmt = fmt;
+  xFr = xFrames();
+  if (XO.reg === 'sel' && !sel.size) XO.reg = 'all';
+  if (XO.reg === 'win' && !xWin) XO.reg = 'all';
+  if (XO.reg === 'frame' && !xFr.length) XO.reg = 'all';
+  if (sel.size && fmt === 'dxf' && xRet !== 'win') XO.reg = 'sel'; // đang chọn mà bấm Lưu DXF: hay là muốn lưu riêng mấy món đó
+  xRet = null; xPg = 0;
+  $('mXuat').hidden = false; xUi();
+}
+function xClose() { $('mXuat').hidden = true; $('mXuat').classList.remove('big'); }
+function xUi() {
+  const dxf = XO.fmt === 'dxf', fr = XO.reg === 'frame';
+  const segs = {
+    fmt: [['png', 'PNG'], ['jpg', 'JPG'], ['pdf', 'PDF'], ['dxf', 'DXF']],
+    reg: [['all', 'Cả bản vẽ'], ['view', 'Đang nhìn'], ...(sel.size ? [['sel', `Đang chọn (${sel.size})`]] : []), ['win', xWin ? 'Khung đã kéo' : 'Kéo khung…'], ...(xFr && xFr.length ? [['frame', `Theo khung bản vẽ (${xFr.length})`]] : [])],
+    pap: [['auto', 'Tự chọn'], ...PAPERS.map((p) => [p[0], p[0]])],
+    ori: [['auto', 'Tự động'], ['ngang', 'Ngang'], ['doc', 'Dọc']],
+    sc: [...(fr ? [['kh', 'Theo khung']] : []), ['fit', 'Vừa khổ'], ...[...new Set([...X_SC, SET.sc])].sort((a, b) => a - b).map((s) => [s, '1/' + s])],
+    kt: [[1, 'Có'], [0, 'Không']],
+    bg: [['trang', 'Trắng'], ['den', 'Đen']],
+    mono: [[0, 'Màu'], [1, 'Trắng đen']],
+    dpi: [[100, '100'], [150, '150'], [200, '200'], [300, '300 dpi']],
+  };
+  const cur = { ...XO, sc: xSc(), kt: xKt() };
+  for (const row of $('mXuat').querySelectorAll('[data-x]')) {
+    const k = row.dataset.x, seg = row.querySelector('.seg');
+    row.hidden = dxf && !['fmt', 'reg'].includes(k);
+    seg.innerHTML = '';
+    for (const [v, t] of segs[k]) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.classList.toggle('on', String(cur[k]) === String(v));
+      b.onclick = () => xSet(k, v); seg.appendChild(b);
+    }
+  }
+  $('xGo').textContent = dxf ? 'Lưu DXF' : 'Xuất ' + XO.fmt.toUpperCase();
+  xPreview();
+}
+function xSet(k, v) {
+  if (k === 'reg' && v === 'win') { XO.reg = 'win'; xSave(); xPickWin(); return; } // chạm lại là kéo khung khác
+  if (k === 'sc') { if (XO.reg === 'frame') XO.scK = v; else XO.sc = v; }
+  else if (k === 'kt') { if (XO.reg === 'frame') XO.ktK = v; else XO.kt = v; }
+  else XO[k] = v;
+  if (k === 'reg') xPg = 0;
+  xSave(); xUi();
+}
+function xPickWin() { xClose(); setTool('xwin'); }
+let xPvT = 0;
+function xPreview() {
+  cancelAnimationFrame(xPvT);
+  xPvT = requestAnimationFrame(() => {
+    const box = $('xPv'), cv = $('xCv'), dxf = XO.fmt === 'dxf';
+    const Rs = xRegions(dxf); xPg = Math.min(xPg, Math.max(0, Rs.length - 1));
+    $('xNav').hidden = Rs.length < 2; $('xPgN').textContent = `Trang ${xPg + 1}/${Rs.length}`;
+    const bw = box.clientWidth - 16, bh = box.clientHeight - 16, dpr = Math.min(devicePixelRatio || 1, 2);
+    const g0 = cv.getContext('2d');
+    if (!Rs.length || !Rs[xPg].ents.length) { cv.width = bw * dpr; cv.height = 40 * dpr; cv.style.width = bw + 'px'; cv.style.height = '40px'; g0.clearRect(0, 0, cv.width, cv.height); $('xInfo').textContent = 'Vùng này không có hình nào'; $('xGo').disabled = true; return; }
+    $('xGo').disabled = false;
+    const R = Rs[xPg];
+    let src, info2;
+    if (dxf) { // DXF: không có khổ giấy, xem trước đúng các hình sẽ lưu
+      const eb = docBbox(R.ents), pw = Math.max(eb[2] - eb[0], 1e-6), ph = Math.max(eb[3] - eb[1], 1e-6), kk = 400 / Math.max(pw, ph), Lx = { pw: pw * kk * 1.04, ph: ph * kk * 1.04, k: kk, area: [0, 0, pw * kk * 1.04, ph * kk * 1.04], kt: 0 }, s = Math.min(bw / Lx.pw, bh / Lx.ph) * dpr; // giấy ảo 400 mm cho nét có độ dày như xem trước ảnh
+      const keep = { bg: XO.bg, mono: XO.mono }; XO.bg = 'trang'; XO.mono = 0;
+      try { src = xRender({ ...R, bb: eb, clip: 0 }, Lx, s); } finally { Object.assign(XO, keep); }
+      const n = Rs.reduce((a, r) => a + r.ents.length, 0);
+      info2 = `${n.toLocaleString('vi-VN')} đối tượng${XO.reg === 'all' || XO.reg === 'sel' ? '' : ' (nằm trong hoặc chạm khung)'}` + (Rs.length > 1 ? `, ${Rs.length} file DXF (mỗi khung một file)` : '') + ` · rộng ${fmtNum(Math.round(pw))} × cao ${fmtNum(Math.round(ph))} mm`;
+    } else {
+      const L = xLayout(R), s = Math.min(bw / L.pw, bh / L.ph) * dpr;
+      src = xRender(R, L, s);
+      const dpi = xDpi(L), wpx = Math.round(L.pw * dpi / 25.4), hpx = Math.round(L.ph * dpi / 25.4);
+      info2 = `${L.pn} ${L.ori} · ${L.S ? 'tỷ lệ 1/' + L.S : 'vừa khổ (không theo tỷ lệ)'} · ${wpx}×${hpx} px${dpi < XO.dpi ? ` (máy này tối đa ${dpi} dpi)` : ''}` + (Rs.length > 1 ? ` · ${Rs.length} trang` + (XO.fmt === 'pdf' ? ' trong 1 file PDF' : `, ${Rs.length} file`) : '') + (L.note ? ` · ${L.note}` : '') + (R.lost ? ` · bỏ ${R.lost.toLocaleString('vi-VN')} nét lạc ở xa` : '');
+    }
+    cv.width = src.width; cv.height = src.height; cv.style.width = src.width / dpr + 'px'; cv.style.height = src.height / dpr + 'px';
+    g0.drawImage(src, 0, 0);
+    $('xInfo').textContent = info2;
+  });
+}
+async function xGo() {
+  if (xBusy) return;
+  const dxf = XO.fmt === 'dxf', Rs = xRegions(dxf).filter((r) => r.ents.length); if (!Rs.length) return toast('Vùng này không có hình nào');
+  const base = fileBase(), nm = (i, ext) => base + (Rs.length > 1 ? '-' + String(i + 1).padStart(2, '0') : '') + '.' + ext;
+  if (dxf) {
+    for (let i = 0; i < Rs.length; i++) { saveDxf(Rs[i].ents, nm(i, 'dxf'), true); if (Rs.length > 1) await new Promise((r) => setTimeout(r, 350)); }
+    xClose(); toast(Rs.length > 1 ? `Đã lưu ${Rs.length} file DXF, mỗi khung một file` : `Đã lưu DXF${XO.reg === 'all' ? '' : ` (${Rs[0].ents.length.toLocaleString('vi-VN')} đối tượng trong vùng)`}, mở bằng AutoCAD, SketchUp, coicad đều được`);
+    return;
+  }
+  xBusy = true; $('xGo').disabled = true; busyToast('Đang xuất…');
+  try {
+    await new Promise((r) => setTimeout(r, 30));
+    const pdf = [];
+    let L0 = null, dmin = Infinity;
+    for (let i = 0; i < Rs.length; i++) {
+      const L = xLayout(Rs[i]); if (Rs.length > 1) L.pg = i + 1; L0 = L0 || L;
+      const dpi = xDpi(L); dmin = Math.min(dmin, dpi);
+      const cv = xRender(Rs[i], L, dpi / 25.4);
+      if (XO.fmt === 'pdf') { pdf.push({ cv, pw: L.pw, ph: L.ph }); continue; }
+      const jpg = XO.fmt === 'jpg';
+      if (jpg && XO.bg !== 'den') { /* jpg không trong suốt: nền đã tô sẵn */ }
+      const b = await new Promise((r) => cv.toBlob(r, jpg ? 'image/jpeg' : 'image/png', 0.92));
+      if (!b) throw new Error('máy không đủ bộ nhớ cho ảnh to này, thử giảm dpi');
+      await download(b, nm(i, jpg ? 'jpg' : 'png'));
+      if (Rs.length > 1) await new Promise((r) => setTimeout(r, 350));
+    }
+    if (pdf.length) await download(await xPdf(pdf), base + '.pdf');
+    xClose();
+    toast(`Đã xuất ${Rs.length > 1 ? Rs.length + ' trang ' : ''}${XO.fmt.toUpperCase()} khổ ${L0.pn}, ${L0.S ? 'tỷ lệ 1/' + L0.S : 'vừa khổ'}, ${dmin} dpi${L0.note ? ' (' + L0.note + ')' : ''}`);
+  } catch (e) { console.error(e); toast('Chưa xuất được: ' + (e.message || e)); }
+  finally { xBusy = false; $('xGo').disabled = false; }
+}
+$('xHuy').onclick = xClose; $('xGo').onclick = xGo;
+$('xBig').onclick = () => { $('mXuat').classList.toggle('big'); xPreview(); };
+$('xPrev').onclick = () => { xPg--; if (xPg < 0) xPg = xRegions(XO.fmt === 'dxf').length - 1; xPreview(); };
+$('xNext').onclick = () => { xPg++; if (xPg >= xRegions(XO.fmt === 'dxf').length) xPg = 0; xPreview(); };
+$('mXuat').addEventListener('click', (e) => { if (e.target.id === 'mXuat') xClose(); });
+$('mXuat').addEventListener('contextmenu', (e) => { e.preventDefault(); xClose(); }); // chuột phải ngoài nút: đóng như Esc
+addEventListener('resize', () => { if (!$('mXuat').hidden) xPreview(); });
+// ---------- lệnh kéo khung vùng xuất (có bắt điểm), xong là quay lại hộp xuất ----------
+function xwinTool() {
+  let a = null, cur = null, down = null;
+  const T = {
+    btn: 'xwin', idle: () => !a, noFrom: true,
+    prompt: () => [a ? 'Chạm góc đối diện của vùng xuất' : 'Kéo khung vùng cần xuất, hoặc chạm 2 góc (có bắt điểm). Chuột phải, Esc là quay lại', [{ t: 'Cả bản vẽ', f: () => { XO.reg = 'all'; xSave(); setTool('sel'); } }, { t: 'Quay lại', f: () => setTool('sel') }]],
+    down(sp) { down = { sp, p: snapAt(sp).p }; },
+    move(sp) { snapRes = snapAt(sp, a); cur = snapRes.p; redraw(); },
+    up(sp) {
+      const p = snapAt(sp, a).p;
+      if (!a && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { T.make(down.p, p); return; }
+      if (!a) { a = p; refreshPrompt(); redraw(); return; }
+      { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) return; }
+      T.make(a, p);
+    },
+    make(p, q) { if (Math.abs(q[0] - p[0]) < 1e-6 || Math.abs(q[1] - p[1]) < 1e-6) return; xWin = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; XO.reg = 'win'; xSave(); xRet = 'win'; setTool('sel'); },
+    cancel() { a = null; },
+    end() { if (!xWin && XO.reg === 'win') XO.reg = 'all'; xRet = 'win'; xOpen(); },
+    draw(c, V) {
+      const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
+      if (!p0 || !cur) return;
+      const s1 = toS(p0), s2 = toS(cur);
+      c.save(); c.fillStyle = 'rgba(236,72,153,.08)'; c.strokeStyle = '#ec4899'; c.lineWidth = 1.5; c.setLineDash([7, 5]);
+      c.beginPath(); c.rect(s1[0], s1[1], s2[0] - s1[0], s2[1] - s1[1]); c.fill(); c.stroke(); c.restore();
+      label(c, (s1[0] + s2[0]) / 2, Math.min(s1[1], s2[1]) - 16, `${fmtNum(Math.abs(cur[0] - p0[0]))} × ${fmtNum(Math.abs(cur[1] - p0[1]))}`); void V;
+    },
+  };
+  return T;
 }
 
 // khung tên
@@ -7313,5 +7583,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, addEnt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf };
+window.__sadcu = { doc: () => doc, addEnt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
