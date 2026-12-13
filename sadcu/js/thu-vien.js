@@ -142,6 +142,12 @@ for (const it of CAD) GEO[it.k] = (w, d) => {
 // block động: vẽ lại theo đúng luật của Tập bố trí ở kích thước mới (giường đổi mẫu theo bề rộng, tủ áo tự chia cánh…)
 const ONE = (p) => tbtGeo({ w: 1, d: 1, p })(1, 1);
 for (const it of Rn) GEO[it.id] = (w, d) => ONE(veDo({ kieu: it.kieu, mau: it.id, w, d, lua: it.lua }));
+// sofa chữ L: ô góc thiếu tựa lưng phía ngoài (Nam báo 13/12/2026) → kéo nét tựa lưng của nhánh dọc lên tới tựa lưng nhánh ngang
+{ const f = GEO.sofaL; GEO.sofaL = (w, d) => { const o = f(w, d), r = o.find((e) => e.t === 'rect'); if (!r) return o;
+  const y0 = r.o[1], yS = o.filter((e) => e.t === 'line' && e.a[1] === e.b[1] && Math.abs(e.b[0] - e.a[0]) > r.w * 0.9).map((e) => e.a[1])[0];
+  const v = o.find((e) => e.t === 'line' && e.a[0] === e.b[0] && Math.abs(e.a[1] - y0) < 1 && e.b[1] < y0 && e.a[0] > r.o[0] + r.w / 2);
+  if (yS != null && v) o.push({ t: 'line', a: [v.a[0], yS], b: [v.a[0], y0] });
+  return o; }; }
 // tên ngắn cho ô thư viện (nhìn hình đã hiểu, chữ gọn để hiện được nhiều ô)
 const SHORT = { 'Tủ bếp chữ I': 'Bếp chữ I', 'Tủ bếp có chậu': 'Tủ chậu', 'Tủ bếp có bếp nấu': 'Tủ bếp nấu', 'Tủ bếp rời': 'Tủ bếp', 'Tủ lạnh 2 cánh': 'Tủ lạnh đôi', 'Đảo bếp có chậu': 'Đảo chậu',
   'Tab đầu giường': 'Tab', 'Tủ áo cánh mở': 'Tủ áo mở', 'Tủ áo cửa lùa': 'Tủ áo lùa', 'Bàn trang điểm': 'Bàn phấn', 'Ghế đuôi giường': 'Ghế đuôi', 'Tủ đảo phụ kiện': 'Tủ đảo', 'Kệ / tủ trang trí': 'Kệ trang trí',
@@ -155,26 +161,32 @@ const SHORT = { 'Tủ bếp chữ I': 'Bếp chữ I', 'Tủ bếp có chậu': 
 const SHORT_K = { 'cad-bon-cau-1': 'Bồn cầu 2', 'cad-bon-cau-2': 'Bồn cầu 3', 'cad-ghe-don': 'Ghế đơn 2' };
 for (const g of LIB) g.items = g.items.map(([k, n, ...r]) => [k, SHORT_K[k] || SHORT[n] || n.replace(/^Tủ bếp dưới /, 'Tủ dưới ').replace(/^Lavabo mặt đứng/, 'Lavabo đứng'), ...r]);
 // món bỏ khỏi bảng thư viện (lỗi hoặc trùng), vẫn giữ trong ITEM để bản vẽ cũ hiện đúng tên, đếm đúng
-const AN = new Set(['cad-cua-di-1']); // "Cửa đi" trong nhóm Vệ sinh: lỗi, đã có cửa ở nhóm Cửa, thang (Nam chốt 13/12/2026)
+const AN = new Set(['cad-cua-di-1', // "Cửa đi" trong nhóm Vệ sinh: lỗi, đã có cửa ở nhóm Cửa, thang (Nam chốt 13/12/2026)
+  'bontam-roi', 'cad-bon-tam-2', 'cad-bon-tam-4', 'cad-bon-tam-5', 'cad-bon-tam-6', 'cad-bon-tam-oval',
+  'cad-ghe-vong']); // ghế vòng: hình hỏng (Nam bỏ 13/12/2026) // bồn tắm Nam bỏ bớt cho gọn (13/12/2026)
+// lavabo tròn, oval (theo hình): xếp liền nhau, sau lavabo vuông, chữ nhật
+const LAV_TRON = new Set(['lavabo-tron', 'lavabo-banam-tron', 'lavabo-doi', 'cad-lavabo-tron-3voi', 'cad-lavabo-oval', 'cad-lavabo-tron-365', 'cad-may-dia', 'cad-lavabo-oval-2']);
 // loại trong từng nhóm (Nam chốt 13/12/2026): món cùng loại xếp liền nhau, có tiêu đề nhỏ. Thử theo thứ tự, không khớp thì vào loại cuối
 const LOAI = {
   'Phòng ngủ': [['Giường', /giường/i], ['Tủ áo', /^tủ áo/i], ['Bàn, tab', /^(bàn|tab)/i], ['Ghế', /^ghế/i], ['Tủ, kệ, tivi', /./]],
   'Phòng khách': [['Sofa', /^sofa/i], ['Ghế, đôn', /^(ghế|bành|bộ đôn)/i], ['Bàn', /^bàn/i], ['Tủ, kệ, tivi', /^(tủ|kệ|tivi)/i], ['Khác', /./]],
   'Bếp – ăn': [['Tủ bếp, đảo', /^(bếp chữ|tủ (chậu|bếp|dưới)|đảo)/i], ['Bếp nấu', /^bếp/i], ['Chậu rửa', /^chậu/i], ['Tủ lạnh', /^tủ lạnh/i], ['Bàn ăn', /^bàn/i], ['Khác', /./]],
-  'Vệ sinh – giặt': [['Bồn cầu', /bồn cầu/i], ['Lavabo mặt đứng', /^lavabo đứng/i], ['Lavabo', /(lavabo|chậu|bán âm)/i], ['Bồn tắm', /^bồn/i], ['Sen, vòi, thoát sàn', /(sen|vòi|thoát sàn)/i], ['Vách kính', /kính/i], ['Máy giặt, sấy', /^máy/i], ['Khác', /./]],
+  'Vệ sinh – giặt': [['Bồn cầu', /bồn cầu/i], ['Tiểu nam', /tiểu/i], ['Lavabo tròn, oval', LAV_TRON], ['Lavabo vuông, chữ nhật', /(lavabo|chậu|bán âm)/i], ['Bồn tắm', /^bồn/i], ['Sen, vòi, thoát sàn', /(sen|vòi|thoát sàn)/i], ['Vách kính', /kính/i], ['Máy giặt, sấy', /^máy/i], ['Phụ kiện', /./]],
   'Trang trí': [['Cây', /^(cây|chậu cây)/i], ['Khác', /./]],
   'Gym': [['Máy tập', /^máy/i], ['Ghế tập', /^ghế/i], ['Tạ', /(tạ|đòn)/i], ['Khác', /./]],
   'Người': [['Mặt đứng', /đứng/i], ['Mặt bằng', /./]],
 };
+const ITEM_AN = []; // món ẩn: vẫn giữ tên, nhóm cho bản vẽ cũ
 for (const g of LIB) {
+  for (const x of g.items) if (AN.has(x[0])) ITEM_AN.push([g.cat, ...x]);
   g.items = g.items.filter(([k]) => !AN.has(k));
   const L = LOAI[g.cat]; if (!L) continue;
-  const li = (n) => L.findIndex(([, re]) => re.test(n));
-  g.items = g.items.map((x, i) => ({ x, i, l: li(x[1]) })).sort((a, b) => a.l - b.l || a.i - b.i).map(({ x, l }) => (x.loai = L[l][0], x));
+  const li = (k, n) => L.findIndex(([, re]) => (re instanceof Set ? re.has(k) : re.test(n)));
+  g.items = g.items.map((x, i) => ({ x, i, l: li(x[0], x[1]) })).sort((a, b) => a.l - b.l || a.i - b.i).map(({ x, l }) => (x.loai = L[l][0], x));
   if (new Set(g.items.map((x) => x.loai)).size < 2) for (const x of g.items) delete x.loai; // nhóm chỉ có 1 loại: khỏi tiêu đề
 }
 export const ITEM = {}; for (const g of LIB) for (const it of g.items) { const [k, name, w, d, ann] = it; ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat, loai: it.loai }; }
-for (const it of CAD) if (AN.has(it.k)) ITEM[it.k] = { k: it.k, name: it.n, w: it.w, d: it.d, ann: false, cat: it.cat };
+for (const [cat, k, name, w, d] of ITEM_AN) ITEM[k] = { k, name, w, d, ann: false, cat };
 for (const it of Rn) if (it.nhom === 'Người' && !ITEM[it.id]) ITEM[it.id] = { k: it.id, name: it.ten, w: it.w, d: it.d, ann: false, cat: 'Người' };
 for (const it of TBT) if (it.cat === 'Người' && !ITEM[it.k]) ITEM[it.k] = { k: it.k, name: it.name, w: it.w, d: it.d, ann: false, cat: 'Người' };
 ITEM['hoa-gio'] = { k: 'hoa-gio', name: 'Hoa gió', w: 0, d: 0, ann: true, cat: 'Ký hiệu' }; // bỏ khỏi thư viện, vẫn giữ để bản vẽ cũ hiện đúng

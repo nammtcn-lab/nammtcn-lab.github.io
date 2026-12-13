@@ -635,6 +635,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
 - **Xếp theo loại** (Nam chốt 13/12/2026): trong mỗi nhóm, món cùng loại nằm liền nhau, có tiêu đề nhỏ (Bồn cầu, Lavabo, Bồn tắm…). Luật xếp ở `LOAI` trong `thu-vien.js` (thử regex theo tên, theo thứ tự); nhóm chỉ có 1 loại thì không hiện tiêu đề. Thêm món mới thì xem nó rơi vào loại nào.
 - **Đổi tên, đổi nhóm, bỏ món:** giữ nguyên khoá `k` để bản vẽ cũ mở bình thường. Món bỏ khỏi bảng thì cho vào `AN` trong `thu-vien.js` (vẫn giữ trong `ITEM`, bản vẽ cũ hiện và đếm đúng).
   - 13/12/2026: `cad-ke-nan` "Kệ nan tròn" → "Ghế daybed" (Phòng khách); `cad-may-dia` "Máy đĩa than" → "Lavabo tròn bàn đá" (Vệ sinh); `cad-ghe-thu-gian-don` → "Ghế + đôn", nét ngoài ghế bị mất nửa đã mirror lại theo trục đối xứng; bỏ `cad-cua-di-1` "Cửa đi" khỏi nhóm Vệ sinh (lỗi, đã có cửa ở Cửa, thang).
+  - 13/12/2026 (đợt 2): "Lavabo mặt đứng", "…2" là **Tiểu nam**, **Tiểu nam 2** (bồn tiểu đứng); "Lavabo mặt đứng 3" là **Lô giấy vệ sinh** (mặt bằng, cạnh trên bắt vào tường); "Lavabo tròn vòi tường" là **Sen gắn trần**; "Sofa góc ghép" là **Bàn mặt đá**; `cad-giuong-1500` là **Giường tầng**. Lavabo chia 2 loại: tròn, oval (danh sách `LAV_TRON`) và vuông, chữ nhật. Bỏ bớt bồn tắm (`bontam-roi`, `cad-bon-tam-2/4/5/6`, `cad-bon-tam-oval`), đánh số lại Bồn tắm 1–3; bỏ `cad-ghe-vong` (hình hỏng). Sofa chữ L: ô góc thêm tựa lưng phía ngoài.
 
 ## Lộ trình lệnh (rà ngày 12/12/2026)
 
