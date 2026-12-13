@@ -755,6 +755,7 @@ function gripsOf(e) {
   else if (isStair(e)) { g(e.p, 'bk-p'); for (const h of stGrips(e)) g(h.p, h.kind, h); }
   else if (isCtK(e)) { g(e.p, 'bk-p'); const hw = e.ct.w / 2, hh = e.ct.h / 2; for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) g(blkL2W(e, [sx * hw, sy * hh]), 'ctk-c', { sx, sy }); g(blkL2W(e, e.ct.b), 'ctk-b', { round: true }); }
   else if (isCtV(e)) g(e.p, 'bk-p');
+  else if (isHd(e)) { const b = hdEnd(e); g(e.p, 'hd-a'); g(b, 'hd-b'); g(mid(e.p, b), 'hd-m', { round: true }); } // mũi tên hướng, dốc: 2 đầu + giữa (dời)
   else if (e.t === 'blk') { g(e.p, 'bk-p'); if (e.w && e.d) { const ux = dir(e.a || 0), uy = perp(ux); for (const sg of [1, -1]) { g(add(e.p, mul(ux, sg * e.w / 2)), 'bk-w', { sg }); g(add(e.p, mul(uy, sg * e.d / 2)), 'bk-d', { sg }); } } }
   else if (e.t === 'text') {
     g(e.p, 'tx-p'); if (e.ld) { g(e.ld[0], 'ld-t'); g(e.ld[1], 'ld-e'); }
@@ -869,6 +870,7 @@ function selTool() {
       }
       const rc = cloudSelChips(); if (rc) return [rc[0], [...rc[1], ...tail]];
       const sc = stSelChips(); if (sc) return [sc[0], [...sc[1], ...tail]];
+      const hc = hdSelChips(); if (hc) return [hc[0], [...hc[1], ...tail]];
       const gc = gridSelChips(); if (gc) return [gc[0], [...gc[1], ...tail]];
       const cc = ctSelChips(); if (cc) return [cc[0], [...cc[1], ...tail]];
       const tc = tkSelChips(); if (tc) return [tc[0], [...tc[1], ...tail]];
@@ -1093,6 +1095,11 @@ function gripApply(st, final) {
     const nc = [opp[0] + g.sx * w / 2, opp[1] + g.sy * h / 2]; n.p = blkL2W(o, nc); n.ct = { ...o.ct, w, h, b: sub(o.ct.b, nc) };
     lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, o.ct.sh === 'c' ? `R ${fmtNum(w / 2)}` : `${fmtNum(w)} × ${fmtNum(h)}`); };
   } else if (k === 'ctk-b') n.ct = { ...o.ct, b: blkW2L(o, p) };
+  else if (k === 'hd-a' || k === 'hd-b' || k === 'hd-m') { // kéo đầu mũi tên hướng, dốc: đầu kia đứng yên
+    const A = o.p, B = hdEnd(o); let a = A, b = B;
+    if (k === 'hd-a') a = p; else if (k === 'hd-b') b = p; else { const d = sub(p, mid(A, B)); a = add(A, d); b = add(B, d); }
+    n = hdMake(o, a, b) || o; lab = (cc) => { const s2 = toS(p); label(cc, s2[0], s2[1] - 30, `Dài ${fmtNum(dist(a, b))}`); };
+  }
   else if (/^st-/.test(k)) { n = stGripApply(g, o, p); const c = stCalc(n.st); lab = (cc) => { const s2 = toS(p); label(cc, s2[0], s2[1] - 30, k === 'st-n1' ? `Vế 1: ${c.n1} bậc · vế 2: ${c.n2} bậc` : k === 'st-w' ? `Rộng vế ${fx(c.w)}` : k === 'st-lp' ? `Chiếu nghỉ ${fx(c.lp)}` : (k === 'st-H' ? `Chênh ${fx(c.H)} · ` : '') + stSum(n.st)); }; }
   else if (k === 'bk-w' || k === 'bk-d') { // kéo 1 cạnh, cạnh đối diện đứng yên; hình vẽ lại theo luật của món đồ, tròn 10mm
     const ux = dir(o.a || 0), u = mul(k === 'bk-w' ? ux : perp(ux), g.sg || 1), L0 = k === 'bk-w' ? o.w : o.d;
@@ -2179,7 +2186,7 @@ function ctrAdd(x, d) { // giữ số 0 đứng đầu (01 → 02, 009 → 010)
   let o = ''; while (i > 0) { i--; o = A[i % A.length] + o; i = Math.floor(i / A.length); } return o;
 }
 const CINC_F = { 'o-phong': 1 }; // ký hiệu nhiều ô: ô đem tăng (ô tên phòng: ô 2 là số phòng)
-const CINC_SKIP = /^(cao-do|cote|moc|ct-khung|mc-bon-huong|ten-ban-ve)/; // cao độ, khung callout tự có số riêng
+const CINC_SKIP = /^(cao-do|cote|moc|ct-khung|mc-bon-huong|ten-ban-ve|huong-doc)/; // cao độ, khung callout tự có số riêng
 function numSlot(e, pref) {
   if (!e) return null;
   if (e.t === 'text') { if (e.ar || /^\s*[±+-]?\d+[.,]\d{3}\s*$/.test(e.s)) return null; const x = ctrIn(e.s, pref); return x ? { i: -1, x, src: String(e.s) } : null; }
@@ -2289,7 +2296,7 @@ function renderLib() {
     const it = ITEM[k], b = document.createElement('button'); b.type = 'button'; b.className = 'lib-it'; b.title = it.name;
     b.append(thumb(it)); const n = document.createElement('span'); n.textContent = it.name; b.append(n);
     if (!it.ann) { const z = document.createElement('i'); z.textContent = `${it.w}×${it.d}`; b.append(z); }
-    b.onclick = () => { closePops(); setTool(k === 'bang-tk' ? 'tkb' : k === 'cote' ? 'level' : k === 'ct-khung' ? 'callout' : k === 'dam-may' ? 'cloud' : k === 'thang' || k === 'tam-cap' ? 'stair' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
+    b.onclick = () => { closePops(); setTool(k === 'bang-tk' ? 'tkb' : k === 'cote' ? 'level' : k === 'ct-khung' ? 'callout' : k === 'dam-may' ? 'cloud' : k === 'huong-doc' ? 'slope' : k === 'thang' || k === 'tam-cap' ? 'stair' : 'place', { k }); }; // cote cao độ: vào lệnh cao độ tự đọc số
     if (it.user) { const x = document.createElement('b'); x.className = 'lib-x'; x.textContent = '×'; x.title = 'Xoá khỏi thư viện'; x.onclick = (ev) => { ev.stopPropagation(); delete USERLIB[k]; saveUserLib(); renderLib(); toast('Đã xoá khỏi thư viện (bản vẽ vẫn giữ)'); }; b.append(x); }
     grid.appendChild(b);
   }
@@ -2461,6 +2468,7 @@ function dimTool() {
       chips.push({ t: 'Gióng', f: () => setTool('giong') });
       chips.push({ t: 'Chi tiết', f: () => setTool('callout') });
       chips.push({ t: 'Đám mây', f: () => setTool('cloud') });
+      chips.push({ t: 'Hướng, dốc', f: () => setTool('slope') });
       chips.push({ t: 'Đếm block', f: () => setTool('tkb') });
       if (last) chips.push(finishBtn(() => { last = null; refreshPrompt(); redraw(); }));
       const t = last ? 'Chạm điểm tiếp để dim nối tiếp, chạm chỗ trống là ngắt' : !p1 ? 'Chạm điểm đầu, hoặc chạm / kéo từ một cạnh ra (chạm chỗ trống là thoát)' : !p2 ? 'Chạm điểm thứ hai' : 'Kéo ra chỗ đặt đường dim';
@@ -3434,9 +3442,9 @@ function giongTool() {
 const isStair = (e) => e && e.t === 'blk' && e.k === 'thang' && e.st;
 const STS = (() => { const d = { ki: 'tc', kt: 'i', v: 'mb', dim: true, p: {} }; try { const o = Object.assign(d, JSON.parse(LS.getItem('sadcu-thang') || '{}')); if (!ST_DEF[o.ki]) o.ki = 'tc'; return o; } catch { return d; } })();
 const saveSTS = () => LS.setItem('sadcu-thang', JSON.stringify(STS));
-const ST_KEEP = ['H', 'b', 'w', 'lp', 'g', 't', 'op', 'ft', 'fr', 'fv', 'nose', 'cut'];
+const ST_KEEP = ['H', 'b', 'w', 'lp', 'g', 't', 'op', 'ft', 'fr', 'fv', 'nose', 'cut', 'ar'];
 const stMem = (st) => { const m = {}; for (const k of ST_KEEP) if (st[k] != null) m[k] = st[k]; STS.p[st.ki] = m; if (st.ki !== 'tc') STS.kt = st.ki; STS.ki = st.ki; saveSTS(); };
-const stNew = (ki) => ({ ...stFull({ ki }), ...(STS.p[ki] || {}), ki, v: STS.v === 'mc' ? 'mc' : 'mb', nf: 0, hw: 0, n1: 0, z0: null });
+const stNew = (ki) => ({ ...stFull({ ki }), ar: 'r', ...(STS.p[ki] || {}), ki, v: STS.v === 'mc' ? 'mc' : 'mb', nf: 0, hw: 0, n1: 0, z0: null });
 const ST_NAME = Object.fromEntries(ST_KINDS);
 const ST_LAB = { H: 'Chênh cao (mm)', b: 'Rộng bậc (mm)', hw: 'Cao bậc (mm)', nf: 'Số bậc', w: 'Rộng vế (mm)', lp: 'Chiếu nghỉ (mm)', n1: 'Số bậc vế 1', z0: 'Cao độ đáy (m)', t: 'Dày bản thang (mm)', ft: 'Ốp mặt,cổ,vữa (mm)' };
 const r10 = (v) => Math.round(v / 10) * 10;
@@ -3521,6 +3529,7 @@ function stSelChips() {
   const chips = [{ t: 'Sửa số', f: () => setTool('stair', { edit: e.id }) },
     { t: 'Mặt cắt', on: s.v === 'mc', f: () => set((x) => ({ ...x, st: { ...x.st, v: s.v === 'mc' ? 'mb' : 'mc' } })) }];
   if (s.ki === 'l' || s.ki === 'u') chips.push({ t: 'Đổi bên', f: () => set((x) => ({ ...x, mx: x.mx === -1 ? 1 : -1 })) });
+  if (s.v !== 'mc') chips.push({ t: 'Xuống', on: !!s.dn, f: () => set((x) => ({ ...x, st: { ...x.st, dn: s.dn ? 0 : 1 } })) }, { t: 'Mũi rỗng', on: s.ar === 'r', f: () => set((x) => ({ ...x, st: { ...x.st, ar: s.ar === 'r' ? 'd' : 'r' } })) });
   return [`${ST_NAME[s.ki]} ${fx(c.H)}: ${stSum(e.st)}${c.ok ? '' : ' · ' + c.warn.join(', ')}. Kéo nút để chia lại`, chips];
 }
 function stairTool(o) {
@@ -3553,6 +3562,7 @@ function stairTool(o) {
       if (st.v === 'mc') { if (st.ki !== 'tc') chips.push(F('t', `Bản ${fx(st.t)}`)); for (const [k, t, d] of ST_OP) chips.push({ t, on: (st.op || 'g') === k, f: () => { if ((st.op || 'g') === k) return; st.op = k; Object.assign(st, d); apply(); } }); chips.push(F('ft', `Ốp ${fx(st.ft)}/${fx(st.fr)}/${fx(st.fv)}`)); } // kiểu ốp: chạm là đổi luôn dày ốp mặt, cổ theo kiểu
       chips.push(F('z0', `Đáy ${fmtLv(c.z0)}`));
       if (two) chips.push({ t: 'Đổi bên', f: () => { mx = mx === -1 ? 1 : -1; apply(); } });
+      if (st.v !== 'mc') chips.push({ t: 'Xuống', on: !!st.dn, f: () => { st.dn = st.dn ? 0 : 1; apply(); } }, { t: 'Mũi rỗng', on: st.ar === 'r', f: () => { st.ar = st.ar === 'r' ? 'd' : 'r'; apply(); } }); // mũi tên hướng đi: đổi chiều lên / xuống, đầu rỗng như 5D hay chấm + mũi đặc
       if (!ed) { if (st.v !== 'mc') chips.push({ t: 'Xoay 90°', f: () => { a = (a + Math.PI / 2) % (2 * Math.PI); redraw(); } }); chips.push({ t: 'Kèm dim', on: STS.dim, f: () => { STS.dim = !STS.dim; saveSTS(); refreshPrompt(); } }); }
       chips.push(finishBtn(() => T.done()));
       const head = `${ST_NAME[st.ki]} ${fx(c.H)}: ${c.n} bậc × ${fx(c.h)}, rộng ${fx(c.b)}, 2h+b ${fx(c.f)}${c.ok ? ' ✓' : ' · ' + c.warn.join(', ')} (${fmtLv(c.z0)} → ${fmtLv(c.z1)})`;
@@ -5628,6 +5638,92 @@ function clDelta(cl, no) {
   return { t: 'blk', k: 'tag-rev', p: q, a: 0, u, th: SET.txt * u, s: String(no), L: cl.L };
 }
 function clNearest(cl, p) { let bd = Infinity, bq = null; for (const s of G.segsOf(cl)) { const q = G.nearestOnSeg(p, s); const d = q ? dist(p, q) : Infinity; if (d < bd) { bd = d; bq = q; } } return bq; }
+// ---------- Mũi tên hướng đi bậc thang, chiều dốc (ram dốc, sàn thoát nước, mái), đầu tam giác rỗng như 5D ----------
+// block { t: 'blk', k: 'huong-doc', p: gốc, a: hướng, u, th, hd: { l: dài, f: 1 nếu đầu đặc }, s: chữ (LÊN, XUỐNG, i=2%, trống) }
+const isHd = (e) => !!(e && e.t === 'blk' && e.k === 'huong-doc');
+const hdEnd = (e) => add(e.p, mul(dir(e.a || 0), (e.hd && e.hd.l) || 30 * (e.u || SET.sc)));
+const HDS = (() => { const d = { m: 'len', i: '2', f: 0 }; try { return Object.assign(d, JSON.parse(LS.getItem('sadcu-hd') || '{}')); } catch { return d; } })();
+const saveHDS = () => LS.setItem('sadcu-hd', JSON.stringify(HDS));
+const HD_M = [['len', 'LÊN'], ['xuong', 'XUỐNG'], ['doc', 'Dốc i=%'], ['', 'Không chữ']];
+const hdPct = (v) => String(v).trim().replace(/%$/, '').replace('.', ',');
+const hdText = (m = HDS.m) => m === 'len' ? 'LÊN' : m === 'xuong' ? 'XUỐNG' : m === 'doc' ? `i=${hdPct(HDS.i)}%` : '';
+function hdMake(base, a, b) { // mũi tên từ a tới b (giữ chữ, kiểu đầu của base)
+  const l = dist(a, b); if (l < 1e-6) return null;
+  let t = ang(sub(b, a)); t = ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); if (Math.abs(t - 2 * Math.PI) < 1e-9) t = 0;
+  const { mx, ...o } = base; void mx; return { ...o, t: 'blk', k: 'huong-doc', p: [a[0], a[1]], a: t, hd: { ...(base.hd || {}), l } };
+}
+function hdTool() {
+  let p0 = null, cur = null, press = null, n = 0, field = null, forced = false;
+  const mk = (a, b) => hdMake({ u: SET.sc, th: SET.txt * SET.sc, hd: { f: HDS.f ? 1 : 0 }, s: hdText() }, a, b);
+  const kpOff = () => { if (forced) { kpForce = false; forced = false; } };
+  const pickI = () => { field = field === 'i' ? null : 'i'; kpBuf = ''; kpHide = false; if (field && !kpForce) { kpForce = true; forced = true; } if (!field) kpOff(); refreshPrompt(); updKeypad(); };
+  const put = (a, b) => {
+    p0 = null; if (dist(a, b) * view.z < 8) { toast('Mũi tên ngắn quá, kéo dài hơn nhé'); refreshPrompt(); redraw(); return; }
+    snapshot(); addEnt(mk(a, b), 'ann'); afterChange(); n++; refreshPrompt(); redraw();
+  };
+  const T = {
+    btn: 'dim', num: true, endKeys: true, ownDbl: true, grips: false, noFrom: true, idle: () => !press && !p0,
+    kpQuiet: () => true,
+    kpLab: () => (field === 'i' ? 'Độ dốc i (%)' : 'Dài mũi tên (mm)'),
+    get base() { return p0; },
+    number(str) {
+      const s2 = String(str).trim();
+      if (field === 'i' || (!p0 && HDS.m === 'doc')) { // gõ độ dốc: 2 là i=2%
+        const v = Number(s2.replace(/%$/, '').replace(',', '.')); if (!isFinite(v) || v < 0) return false;
+        HDS.i = String(v); HDS.m = 'doc'; saveHDS(); field = null; kpOff(); refreshPrompt(); redraw(); return true;
+      }
+      if (!p0) return false;
+      const v = Number(s2.replace(',', '.')); if (!(v > 0)) return false; // gõ dài: theo hướng con trỏ
+      const d = cur && dist(cur, p0) > 1e-6 ? norm(sub(cur, p0)) : [1, 0]; put(p0, add(p0, mul(d, v))); return true;
+    },
+    prompt: () => {
+      const chips = HD_M.map(([k, t]) => k === 'doc'
+        ? { t: HDS.m === 'doc' ? `i=${hdPct(HDS.i)}%` : t, on: HDS.m === 'doc', f: () => { if (HDS.m === 'doc') pickI(); else { HDS.m = 'doc'; saveHDS(); refreshPrompt(); redraw(); } } }
+        : { t, on: HDS.m === k, f: () => { HDS.m = k; field = null; kpOff(); saveHDS(); refreshPrompt(); redraw(); } });
+      chips.push({ t: 'Mũi đặc', on: !!HDS.f, f: () => { HDS.f = HDS.f ? 0 : 1; saveHDS(); refreshPrompt(); redraw(); } });
+      chips.push({ t: 'Dim', f: () => setTool('dim') }, finishBtn(() => setTool('sel')));
+      const done = n ? `Đã đặt ${n} mũi tên. ` : '';
+      const t = field === 'i' ? 'Gõ độ dốc (2 là i=2%), ↵' : p0 ? 'Chạm điểm cuối (đầu mũi tên chỉ về đó), hoặc gõ dài' : 'Hướng lên, dốc: kéo từ chân bậc (chỗ thấp) tới chỗ mũi tên chỉ, hoặc chạm 2 điểm. Dốc thì kéo theo chiều nước chảy';
+      return [done + t, chips];
+    },
+    down(sp) { press = { sp, s: snapAt(sp, p0).p }; },
+    move(sp, ev) {
+      if (press && !press.drag && !p0 && Math.hypot(sp[0] - press.sp[0], sp[1] - press.sp[1]) > (ev && ev.pointerType === 'touch' ? 9 : 5)) press.drag = true;
+      snapRes = snapAt(sp, press && press.drag ? press.s : p0); cur = snapRes.p; redraw();
+    },
+    up(sp) {
+      const pr = press; press = null; if (!pr) return; const p = snapAt(sp, pr.drag ? pr.s : p0).p; snapRes = null;
+      if (pr.drag) { put(pr.s, p); return; }
+      if (!p0) { p0 = pr.s; cur = p0; refreshPrompt(); redraw(); return; }
+      put(p0, p);
+    },
+    endKey() { if (p0 || field) { p0 = null; field = null; kpOff(); refreshPrompt(); redraw(); return true; } return false; },
+    undoStep() { if (!p0) return false; p0 = null; refreshPrompt(); redraw(); return true; },
+    cancelPress() { press = null; redraw(); },
+    cancel() { kpOff(); p0 = null; press = null; snapRes = null; },
+    end() { kpOff(); },
+    draw(c, V) {
+      const a = press && press.drag ? press.s : p0; if (!a || !cur || dist(a, cur) < 1e-6) return;
+      const g = mk(a, cur); for (const k of blkKids(g)) drawEnt(c, V, k, { color: C_PRE(), lwpx: 1.3 });
+      const s2 = toS(cur); label(c, s2[0], s2[1] - 30, `Dài ${fmtNum(dist(a, cur))}`);
+    },
+  };
+  return T;
+}
+// chọn một mũi tên hướng, dốc: đổi chữ, đổi chiều, đầu rỗng / đặc
+function hdSelChips() {
+  if (sel.size !== 1) return null; const e = byId([...sel][0]); if (!isHd(e) || e.lk) return null;
+  const set = (f) => { snapshot(); replaceEnt(e, f(e)); afterChange(); refreshPrompt(); redraw(); };
+  const s0 = e.s != null ? String(e.s) : 'LÊN', isI = /^i\s*=/i.test(s0);
+  const chips = ['LÊN', 'XUỐNG'].map((v) => ({ t: v, on: s0 === v, f: () => set((x) => ({ ...x, s: v })) }));
+  chips.push({ t: isI ? s0 : 'Dốc i=%', on: isI, f: () => askText(toS(mid(e.p, hdEnd(e))), isI ? s0.replace(/^i\s*=\s*/i, '').replace(/%$/, '') : hdPct(HDS.i), (v) => {
+    const t = v.trim().replace(/^i\s*=\s*/i, '').replace(/%$/, '').trim(); if (!t) return; HDS.i = t.replace(',', '.'); saveHDS(); set((x) => ({ ...x, s: `i=${t.replace('.', ',')}%` }));
+  }) });
+  chips.push({ t: 'Không chữ', on: s0 === '', f: () => set((x) => ({ ...x, s: '' })) });
+  chips.push({ t: 'Đổi chiều', f: () => set((x) => hdMake(x, hdEnd(x), x.p) || x) });
+  chips.push({ t: 'Mũi đặc', on: !!(e.hd && e.hd.f), f: () => set((x) => ({ ...x, hd: { ...x.hd, f: x.hd && x.hd.f ? 0 : 1 } })) });
+  return [`Mũi tên ${s0 || 'hướng'}, dài ${fmtNum(e.hd ? e.hd.l : 0)}: kéo 2 đầu để đổi, chạm đúp để sửa chữ`, chips];
+}
 function cloudTool() {
   let st = null, c0 = null, cur = null, note = null, n = 0;
   const H = () => SET.txt * SET.sc;
@@ -5902,7 +5998,7 @@ function drawTkScope(c) { // chọn bảng: hiện vùng đang đếm
 }
 
 const TOOLS = {
-  wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
   xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 

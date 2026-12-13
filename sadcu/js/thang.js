@@ -17,7 +17,7 @@ const F0 = 600, F1 = 640, FC = 620; // 2h + b
 
 export function stFull(st, k) {
   const ki = (st && st.ki) || (k === 'tam-cap' ? 'tc' : 'i');
-  return { v: 'mb', nf: 0, hw: 0, n1: 0, t: ki === 'tc' ? 0 : 100, op: 'g', ft: 30, fr: 15, fv: 15, nose: 15, z0: null, cut: ki !== 'tc', lp: ST_DEF[ki].lp || ST_DEF[ki].w, g: 100, ...ST_DEF[ki], ...(st || {}), ki };
+  return { v: 'mb', ar: 'd', dn: 0, nf: 0, hw: 0, n1: 0, t: ki === 'tc' ? 0 : 100, op: 'g', ft: 30, fr: 15, fv: 15, nose: 15, z0: null, cut: ki !== 'tc', lp: ST_DEF[ki].lp || ST_DEF[ki].w, g: 100, ...ST_DEF[ki], ...(st || {}), ki };
 }
 // chọn số bậc: gõ số bậc thì theo số đó; gõ cao bậc thì chia gần cao đó; tự thì lấy 2h + b gần 620 nhất mà bậc không cao quá 180
 export function stPickN(H, b, nf, hw) {
@@ -55,12 +55,14 @@ export function stLocal(e) {
   const c = stCalc(e.st || { ki: e.k === 'tam-cap' ? 'tc' : 'i' }), s = c.s, u = e.u || 10, th = e.th || 3.5 * u;
   return s.v === 'mc' ? secGeo(c, s, u) : planGeo(c, s, u, th);
 }
-function arrow(pts, u) { // đường đi lên: chấm ở đầu, mũi tên đặc ở cuối
+// đường đi lên: chấm ở đầu, mũi tên đặc ở cuối; ar = 'r' là đầu tam giác rỗng như 5D (không chấm). Xuống (dn) thì đi ngược lại
+function arrow(pts, u, ar) {
   const out = [], n = pts.length; if (n < 2) return out;
-  const a = pts[n - 2], b = pts[n - 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, AL = 3 * u, AW = 0.9 * u;
+  const rz = ar === 'r', a = pts[n - 2], b = pts[n - 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, AL = rz ? 3.6 * u : 3 * u, AW = rz ? 1.3 * u : 0.9 * u;
   const bx = b[0] - ux * Math.min(AL, l * 0.8), by = b[1] - uy * Math.min(AL, l * 0.8);
   out.push(P([...pts.slice(0, -1), [bx, by]], false, { m: 1 }));
-  out.push(P([b, [bx - uy * AW, by + ux * AW], [bx + uy * AW, by - ux * AW]], true, { m: 1, sf: 1, hatch: 'SOLID' }));
+  out.push(P([b, [bx - uy * AW, by + ux * AW], [bx + uy * AW, by - ux * AW]], true, rz ? { m: 1 } : { m: 1, sf: 1, hatch: 'SOLID' }));
+  if (rz) return out;
   const r = 0.7 * u, [sx, sy] = pts[0];
   out.push({ t: 'circle', c: [sx, sy], r, m: 1, sf: 1, hatch: 'SOLID' });
   return out;
@@ -72,7 +74,12 @@ function cutLine(x0, x1, y, u) {
 }
 function planGeo(c, s, u, th) {
   const { b, w, n1, n2, run1, run2 } = c, hw = w / 2, o = [];
-  const lab = (x, y) => ({ t: 'text', p: [x, y], h: th, a: 0, s: 'LÊN', at: 'ml' });
+  const lab = (x, y) => ({ t: 'text', p: [x, y], h: th, a: 0, s: s.dn ? 'XUỐNG' : 'LÊN', at: 'ml' });
+  const way = (pts) => { // đường đi + chữ: lên thì chữ cạnh đầu dưới, xuống thì mũi tên chỉ xuống, chữ cạnh đầu trên
+    if (!s.dn) return [...arrow(pts, u, s.ar), lab(pts[0][0] + 1.4 * u, pts[0][1])];
+    const q = pts.slice().reverse(), [x, y] = q[0], [x1, y1] = q[1], v = Math.abs(x1 - x) < 1e-6;
+    return [...arrow(q, u, s.ar), v ? lab(x + 1.4 * u, y) : { ...lab(x, y + 1.2 * u), at: x1 > x ? 'bl' : 'br' }];
+  };
   const s0 = Math.min(b * 0.5, Math.max(b * 0.25, 2 * u));
   const cutK = (nn) => { if (!s.cut || nn < 3) return -1; const k = Math.ceil(1200 / c.h); return k >= 1 && k < nn - 0 ? k : -1; };
   if (s.ki === 'tc' || s.ki === 'i') {
@@ -81,7 +88,7 @@ function planGeo(c, s, u, th) {
     if (run > 0) o.push(L(-hw, 0, -hw, run), L(hw, 0, hw, run));
     const k = s.ki === 'i' ? cutK(c.n) : -1; if (k > 0) o.push(cutLine(-hw, hw, (k - 0.5) * b, u));
     const y1 = run > 0 ? run - Math.min(b * 0.3, 1.5 * u) : 4 * u;
-    o.push(...arrow([[0, s0], [0, Math.max(y1, s0 + 3.5 * u)]], u), lab(1.4 * u, s0));
+    o.push(...way([[0, s0], [0, Math.max(y1, s0 + 3.5 * u)]]));
     return o;
   }
   if (s.ki === 'l') {
@@ -91,7 +98,7 @@ function planGeo(c, s, u, th) {
     o.push(L(-hw, 0, -hw, yt), L(-hw, yt, xs + run2, yt), L(hw, 0, hw, run1), L(hw, run1, xs + run2, run1));
     const k = cutK(n1); if (k > 0) o.push(cutLine(-hw, hw, (k - 0.5) * b, u));
     const ym = run1 + hw, xe = xs + Math.max(run2 - Math.min(b * 0.3, 1.5 * u), 3 * u);
-    o.push(...arrow([[0, s0], [0, ym], [xe, ym]], u), lab(1.4 * u, s0));
+    o.push(...way([[0, s0], [0, ym], [xe, ym]]));
     return o;
   }
   // chữ U: vế 1 đi lên, chiếu nghỉ, vế 2 đi xuống phía bên phải, cách khe g
@@ -102,7 +109,7 @@ function planGeo(c, s, u, th) {
   if (g > 0) o.push(L(hw, run1, x2, run1));
   const k = cutK(n1); if (k > 0) o.push(cutLine(-hw, hw, (k - 0.5) * b, u));
   const ym = run1 + lp / 2, xc = x2 + hw, ye = yb2 + Math.min(b * 0.3, 1.5 * u);
-  o.push(...arrow([[0, s0], [0, ym], [xc, ym], [xc, Math.min(ye, run1 - 3 * u)]], u), lab(1.4 * u, s0));
+  o.push(...way([[0, s0], [0, ym], [xc, ym], [xc, Math.min(ye, run1 - 3 * u)]]));
   return o;
 }
 // răng cưa bậc từ (x0, y0), đi theo hướng dx (1 hoặc -1), nn cổ bậc
@@ -199,7 +206,7 @@ export function stToW(e, q) { let x = q[0], y = q[1]; if (e.mx === -1) x = -x; c
 export function stToL(e, p) { const a = e.a || 0, c = Math.cos(a), s = Math.sin(a), dx = p[0] - e.p[0], dy = p[1] - e.p[1]; let x = dx * c + dy * s; const y = -dx * s + dy * c; if (e.mx === -1) x = -x; return [x, y]; }
 export const stAnchors = (e) => stAnchorsLocal(e).map((q) => stToW(e, q));
 // lưu gọn vào DXF (XDATA của INSERT)
-const KEYS = ['ki', 'v', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'z0', 'cut', 'op'];
+const KEYS = ['ki', 'v', 'ar', 'dn', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'z0', 'cut', 'op'];
 export function stPack(e) { const s = stFull(e.st), o = {}; for (const k of KEYS) if (s[k] != null) o[k] = typeof s[k] === 'boolean' ? (s[k] ? 1 : 0) : s[k]; o.mx = e.mx === -1 ? 1 : 0; o.u = e.u; o.th = e.th; return 'THANG:' + JSON.stringify(o); }
 export function stUnpack(str) {
   if (!/^THANG:/.test(str || '')) return null;
