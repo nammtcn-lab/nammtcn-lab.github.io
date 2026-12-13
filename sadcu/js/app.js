@@ -64,6 +64,8 @@ const redraw = () => { dirty = true; };
 
 // ---------- lịch sử ----------
 const hist = [], fut = [];
+const lnames = (ls) => ls.length <= 3 ? ls.join(', ') : `${ls.slice(0, 3).join(', ')} và ${ls.length - 3} layer khác`;
+let lofLast = null; // layer vừa tắt bằng Dọn › Tắt layer: chưa chọn gì thì thanh nhắc có chip "Bật lại"
 function snapshot() { dimPre = { doc, m: new Map(doc.ents.map((e) => [e.id, e])) }; hist.push(JSON.stringify(doc)); if (hist.length > 80) hist.shift(); fut.length = 0; }
 function undo() {
   if (tool && tool.undoStep && tool.undoStep()) { redraw(); return; }
@@ -559,7 +561,7 @@ function render() {
   }
   drawList(cx, V, vis, bgCol()); // hatch chạm vùng nằm dưới cùng
   // đang chọn
-  if (!(tool && tool.plainSel)) for (const e of selEnts()) { if (hide.has(e.id)) continue; drawEnt(cx, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); } // lệnh Xoay: hình hiện bình thường
+  if (!(tool && tool.plainSel) && sel.size) for (const e of sel.size > 2000 ? vis.filter((x) => sel.has(x.id)) : selEnts()) { if (hide.has(e.id)) continue; drawEnt(cx, V, e, { color: C_SEL(), extra: 1.5, dash: [7, 4] }); } // lệnh Xoay: hình hiện bình thường
   if (hover && !sel.has(hover.id)) drawEnt(cx, V, hover, { color: C_SEL(), extra: 1 });
   drawTkScope(cx);
   if (tool && tool.draw) tool.draw(cx, V);
@@ -906,7 +908,7 @@ function liveApply(st, quiet) {
 function liveReset(st) { if (st.mode === 'grip') { if (st.mcur) { st.cur = st.mcur; gripApply(st, false); } } else if (st.md) st.d = st.md; } // bỏ số: về theo chuột
 function liveLab(c, p, nb) { label(c, p[0] + 110, p[1] - 4, `Gõ: ${nb}▏ ↵`, { bg: 'rgba(236,72,153,.95)' }); }
 function selTool() {
-  let st = null, pickPiv = false; // {mode:'grip'|'drag'|'box'|'pan', ...}
+  let st = null, pickPiv = false, don = false; // {mode:'grip'|'drag'|'box'|'pan', ...}; don: đang mở các chip Dọn
   let lastTap = { t: 0, id: null };
   const T = {
     btn: 'sel', grips: true,
@@ -915,8 +917,23 @@ function selTool() {
       if (sel.size) { const es = selEnts(); if (es.every((e) => e.ho)) hatchRot90(es); else rotSel90(); }
     },
     prompt: () => {
-      if (!sel.size) return ['', []];
+      if (!sel.size) { // vừa cô lập, vừa tắt layer bằng Dọn: chip bật lại
+        don = false; const ch = [];
+        if (lofLast && lofLast.doc === doc && lofLast.ls.some((n) => doc.layers[n] && doc.layers[n].on === false)) ch.push({ t: 'Bật lại layer', f: donOn }); else lofLast = null;
+        if (doc.iso && doc.iso.length) ch.push({ t: 'Bỏ cô lập', go: true, f: donUnIso });
+        return ch.length ? [doc.iso && doc.iso.length ? `Đang cô lập layer, ${doc.iso.length} layer khác đang tắt` : `Vừa tắt layer ${lnames(lofLast.ls)}`, ch] : ['', []];
+      }
+      lofLast = null;
       const unsel = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
+      if (don) { // Dọn file người khác gửi: chọn giống, cô lập, tắt layer, xoá nét trùng
+        const es = selEnts(), hasB = es.some(donBlk), one = sel.size <= 1;
+        const back = { t: '‹ Lệnh khác', f: () => { don = false; refreshPrompt(); } };
+        return [`Dọn: ${sel.size} đối tượng, layer ${lnames([...new Set(es.map((e) => e.L))])}`, [
+          { t: 'Chọn giống', f: () => donSimilar('giong') }, { t: 'Cùng layer', f: () => donSimilar('layer') }, ...(hasB ? [{ t: 'Cùng block', f: () => donSimilar('block') }] : []),
+          doc.iso && doc.iso.length ? { t: 'Bỏ cô lập', on: true, f: donUnIso } : { t: 'Cô lập layer', f: donIso }, { t: 'Tắt layer', f: donOff },
+          { t: one ? 'Xoá nét trùng cả bản vẽ' : 'Xoá nét trùng', f: donOverkill }, back]];
+      }
+      const donC = { t: 'Dọn…', f: () => { don = true; refreshPrompt(); } };
       if (pickPiv) return ['Chạm điểm quay (có bắt điểm), Esc là thôi', [{ t: 'Thôi', f: () => { pickPiv = false; refreshPrompt(); redraw(); } }]];
       const pv = pivOf();
       const r90 = selEnts().some((e) => !e.lk) ? [{ t: 'Xoay 90°', f: () => { rotSel90(); redraw(); } }, // như phím ↑ trên máy tính
@@ -927,7 +944,7 @@ function selTool() {
       const hes = selEnts().filter((e) => !e.lk && isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID');
       const hch = hes.length ? [{ t: 'Xoay mẫu 90°', f: () => hatchRot90(hes) }, ...(hes.some((e) => canAlign(hatchOf(e))) ? [{ t: 'Tự canh', f: () => hatchAuto(hes) }] : []), { t: 'Hướng lát', on: hes.every((e) => e.hl), f: () => hatchArrowToggle(hes) }, ...(hes.some((e) => e.hl) ? [{ t: 'Mũi tên nhỏ', f: () => hatchArrowSize(hes, 0.8) }, { t: 'Mũi tên to', f: () => hatchArrowSize(hes, 1.25) }] : [])] : [];
       const cv = selEnts().filter(colConvOk), cvc = cv.length && cv.length <= 200 ? [{ t: cv.length > 1 ? `Thành cột (${cv.length})` : 'Thành cột', f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
-      const tail = [...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90), unsel];
+      const tail = [...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90), donC, unsel];
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       const wc = wallSelChips(); if (wc) return [wc[0], [...wc[1], ...tail]];
       if (one && isCol(one)) return [`Cột ${colSize(one)}${one.cax ? ' ở giao trục, kéo trục là cột chạy theo' : ''}: dời, xoá cột là tường tự liền lại`, tail];
@@ -2260,6 +2277,7 @@ function joinPlan(es, opt = {}) {
 }
 let joinMemo = null;
 function canJoin(es) {
+  if (es.length > 2000) return false; // chọn cả trăm nghìn nét (Dọn › Chọn giống, Ctrl+A file DWG lớn): bỏ dò nối cho khỏi đứng máy
   const k = selKey() + '|' + doc.ents.length + '|' + Math.round(Math.log2(joinTol()));
   if (joinMemo && joinMemo.k === k && joinMemo.es.length === es.length && joinMemo.es.every((e, i) => e === es[i])) return joinMemo.r;
   const r = es.some(canJoinEnt) && joinPlan(es).some((c) => c.parts.length > 1);
@@ -5651,7 +5669,7 @@ function posRing() {
     if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
-  { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
+  { const em = new Map(es.map((e) => [e.id, e])), ord = [...sel].map((id) => em.get(id)).filter(Boolean); const uOk = !ringDrag && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
     const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk;
     const jOk = !ringDrag && !uOk && canJoin(es); el.querySelector('[data-r="join"]').hidden = !jOk; // gộp: ngay trên hình; nối (Join): nét rời chạm đầu, khác Gộp (hình kín)
     // nhóm / bỏ nhóm: nút tròn ngay trên hình
@@ -6912,7 +6930,7 @@ function updCtx() {
     $('ctx').classList.toggle('locked', lk);
     const lb = $('ctx').querySelector('[data-cmd="lock"]'); lb.classList.toggle('on', lk); lb.title = lk ? 'Mở khoá' : 'Khoá (chống chạm nhầm)'; 
     lb.querySelector('svg').innerHTML = lk ? '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' : '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.8"/>';
-    const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean);
+    const em = new Map(es.map((e) => [e.id, e])), ord = [...sel].map((id) => em.get(id)).filter(Boolean);
     const bOk = ord.length === 2 && !lk && canBool(ord[0], ord[1]), mOk = !lk && !bOk && multiUnionOk(ord);
     for (const n of $('ctx').querySelectorAll('.bool')) n.hidden = !(bOk || (mOk && n.dataset.cmd === 'b-union'));
     $('ctx').querySelector('[data-cmd="offset"]').hidden = es.length !== 1; // nhiều vật: bỏ offset
@@ -7137,6 +7155,161 @@ function dupSel() {
   sel = new Set(nids);
   { const nb = selBB(selEnts()), r = toS([nb[2], nb[3]]); const over = r[0] - (W - 90); if (over > 0) view.cx += over / view.z; } // giữ bản copy trong màn hình
   afterChange(); refreshPrompt();
+}
+// ================= DỌN FILE NGƯỜI KHÁC GỬI (chip "Dọn" khi đang chọn: chọn giống, cô lập layer, tắt layer, xoá nét trùng) =================
+const donBlk = (e) => e.t === 'blk' ? 'b\u0001' + e.k : e.bn ? 'n\u0001' + e.bn : null; // block thư viện, block của file DWG (nét rã ra mang tên block)
+const donKey = (mode) => mode === 'layer' ? (e) => e.L : mode === 'block' ? donBlk : (e) => (donBlk(e) || e.t + (e.ho ? 'h' : '') + (e.t === 'dim' ? (e.k || '') : '')) + '\u0002' + e.L;
+function donSimilar(mode) { // giong: cùng loại + cùng layer (như SELECTSIMILAR), layer: cùng layer, block: cùng tên block
+  const kf = donKey(mode), keys = new Set(selEnts().map(kf)); keys.delete(null);
+  if (!keys.size) { toast('Vùng chọn không có block nào'); return; }
+  const ids = []; for (const e of doc.ents) if (visible(e) && !hide.has(e.id) && keys.has(kf(e))) ids.push(e.id);
+  sel = new Set(ids); plPick = null; updCtx(); refreshPrompt(); redraw();
+  const ls = [...new Set(selEnts().map((e) => e.L))];
+  toast(`Đã chọn ${ids.length} đối tượng ${mode === 'layer' ? 'layer ' + lnames(ls) : mode === 'block' ? 'cùng block' : 'cùng loại, cùng layer'}`);
+}
+function donIso() { // LAYISO: chỉ để bật layer của vùng chọn
+  const keep = new Set(selEnts().map((e) => e.L));
+  const off = Object.keys(doc.layers).filter((n) => !keep.has(n) && doc.layers[n].on !== false);
+  if (!off.length) { toast('Các layer khác đã tắt hết rồi'); return; }
+  snapshot(); for (const n of off) doc.layers[n].on = false;
+  doc.iso = [...new Set([...(doc.iso || []), ...off])];
+  afterChange(); refreshPrompt();
+  toast(`Cô lập layer ${lnames([...keep])}, tắt ${off.length} layer khác. Bỏ chọn là thấy chip "Bỏ cô lập"`);
+}
+function donUnIso() {
+  const ls = (doc.iso || []).filter((n) => doc.layers[n]);
+  snapshot(); for (const n of ls) doc.layers[n].on = true; delete doc.iso;
+  afterChange(); refreshPrompt(); toast(`Đã bỏ cô lập, bật lại ${ls.length} layer`);
+}
+function donOff() { // LAYOFF: tắt layer của vật đang chọn
+  const ls = [...new Set(selEnts().map((e) => e.L))];
+  snapshot(); for (const n of ls) { ensureLayer(n); doc.layers[n].on = false; }
+  sel.clear(); plPick = null; lofLast = { doc, ls }; afterChange(); refreshPrompt();
+  toast(`Đã tắt layer ${lnames(ls)}`);
+}
+function donOn() {
+  if (!lofLast) return; const ls = lofLast.ls.filter((n) => doc.layers[n]);
+  snapshot(); for (const n of ls) doc.layers[n].on = true; lofLast = null; afterChange(); refreshPrompt(); toast(`Đã bật lại layer ${lnames(ls)}`);
+}
+/* OVERKILL: nét trùng hệt nhau, nét thẳng hàng chồng lên nhau (gộp thành một), nét dài 0, cung nằm trong cung, tròn cùng tâm cùng R.
+   Chỉ so nét cùng layer, màu, kiểu nét, độ dày. Hình khoá, layer tắt không đụng. Trả về { del: Set id, mod: Map id → hình mới, z, d, o } */
+const OK_TOL = 0.01;
+const OK_GEO = new Set(['t', 'id', 'gid', 'lk', 'bi', 'bn', 'bk', 'a', 'b', 'v', 'cl', 'c', 'r', 'a0', 'a1']);
+function okProps(e) { let s = ''; for (const k of Object.keys(e).sort()) if (!OK_GEO.has(k)) s += k + '=' + JSON.stringify(e[k]) + ';'; return s; }
+function overkillPlan(list) {
+  const R = (v) => Math.round(v / OK_TOL), TAU = Math.PI * 2;
+  const del = new Set(), mod = new Map(); let z = 0, d = 0, o = 0;
+  const live = list.filter((e) => visible(e) && !hide.has(e.id));
+  const kill = (e, why) => { if (e.lk || del.has(e.id)) return false; del.add(e.id); if (why === 'z') z++; else if (why === 'd') d++; else o++; return true; };
+  // 1. nét dài 0
+  for (const e of live) {
+    if (e.t === 'line' ? dist(e.a, e.b) < OK_TOL : e.t === 'pl' ? !e.hatch && !e.ho && !e.fill && e.v.every((p) => dist(p, e.v[0]) < OK_TOL) : (e.t === 'circle' || e.t === 'arc') ? e.r < OK_TOL || (e.t === 'arc' && Math.abs(e.a1 - e.a0) < 1e-7) : false) kill(e, 'z');
+  }
+  // 2. trùng hệt nhau (cả hình kín, chữ, block, dim): khoá giữ lại
+  const pt = (p) => R(p[0]) + ',' + R(p[1]);
+  const plKey = (e) => {
+    const v = e.v.filter((p, i) => i === 0 || dist(p, e.v[i - 1]) >= OK_TOL); if (e.cl && v.length > 1 && dist(v[0], v[v.length - 1]) < OK_TOL) v.pop();
+    const n = v.length, bl = (b) => Math.round((b || 0) * 1e4), fw = v.map((p) => pt(p) + ':' + bl(p[2]));
+    const rv = v.map((_, i) => { const j = n - 1 - i, b = e.cl ? -(v[(j - 1 + n) % n][2] || 0) : (j > 0 ? -(v[j - 1][2] || 0) : 0); return pt(v[j]) + ':' + bl(b); });
+    if (!e.cl) { const a = fw.join(' '), b = rv.join(' '); return (a < b ? a : b) + '|o'; }
+    let m = 0; for (let i = 1; i < n; i++) if (pt(v[i]) < pt(v[m])) m = i; // hình kín: bắt đầu từ đỉnh nhỏ nhất, xét cả hai chiều
+    const rot = (a, k) => a.slice(k).concat(a.slice(0, k)).join(' ');
+    const a = rot(fw, m), b = rot(rv, n - 1 - m); return (a < b ? a : b) + '|c';
+  };
+  const dupKey = (e) => {
+    if (e.t === 'line') { const a = pt(e.a), b = pt(e.b); return 'L' + (a < b ? a + ' ' + b : b + ' ' + a); }
+    if (e.t === 'pl') return 'P' + plKey(e);
+    if (e.t === 'circle') return 'C' + pt(e.c) + ',' + R(e.r);
+    if (e.t === 'arc') { const a0 = G.normAng(e.a0); return 'A' + pt(e.c) + ',' + R(e.r) + ',' + Math.round(a0 * 1e5) % Math.round(TAU * 1e5) + ',' + Math.round(G.normAng(e.a1 - e.a0) * 1e5); }
+    const { id, gid, lk, bi, bk, ...q } = e; void id; void gid; void lk; void bi; void bk;
+    return 'X' + JSON.stringify(q, (k, x) => typeof x === 'number' ? Math.round(x / OK_TOL) : x);
+  };
+  const seen = new Map();
+  for (const e of live) {
+    if (del.has(e.id)) continue;
+    const k = okProps(e) + '#' + dupKey(e), f = seen.get(k);
+    if (!f) { seen.set(k, e); continue; }
+    if (f.lk && e.lk) continue;
+    if (!f.lk && e.lk) { kill(f, 'd'); seen.set(k, e); } else kill(e, 'd');
+  }
+  // 3. nét thẳng chồng lên nhau trên cùng một đường: gộp thành một line; line nằm trên cạnh polyline, rectang thì bỏ phần trùng
+  const grp = new Map();
+  const addSeg = (e, a, b, fixed) => {
+    const v = sub(b, a), L = len(v); if (L < OK_TOL) return;
+    let t = Math.atan2(v[1], v[0]); if (t < 0) t += Math.PI; if (t >= Math.PI - 1e-7) t = 0;
+    const u = [Math.cos(t), Math.sin(t)], c = -u[1] * a[0] + u[0] * a[1];
+    const k = okProps(e) + '|' + Math.round(t * 1e5) + '|' + R(c);
+    let g = grp.get(k); if (!g) { g = []; grp.set(k, g); }
+    let t0 = dot(u, a), t1 = dot(u, b), p0 = a, p1 = b; if (t0 > t1) { [t0, t1] = [t1, t0]; [p0, p1] = [p1, p0]; }
+    g.push({ e, t0, t1, p0, p1, fixed });
+  };
+  live.forEach((e, i) => {
+    if (del.has(e.id)) return;
+    if (e.t === 'line') { addSeg(e, e.a, e.b, !!e.lk); return; }
+    if ((e.t === 'pl' || e.t === 'rect') && !e.ho && !e.hatch && !e.fill) for (const s of info(e).segs) if (s.k === 'L' && !s.tw) addSeg(e, s.a, s.b, true);
+    void i;
+  });
+  const order = new Map(live.map((e, i) => [e.id, i]));
+  for (const g of grp.values()) {
+    if (g.length < 2) continue;
+    const fx = g.filter((s) => s.fixed).sort((p, q) => p.t0 - q.t0), mv = g.filter((s) => !s.fixed);
+    if (!mv.length) continue;
+    const cov = []; for (const s of fx) { const l = cov[cov.length - 1]; if (l && s.t0 <= l.t1 + OK_TOL) { if (s.t1 > l.t1) { l.t1 = s.t1; l.p1 = s.p1; } } else cov.push({ ...s }); }
+    const rest = [];
+    for (const s of mv) { // bỏ phần nằm trên cạnh polyline, rectang, line khoá
+      let a = s.t0, b = s.t1, pa = s.p0, pb = s.p1, split = false;
+      for (const c of cov) {
+        if (c.t1 <= a + OK_TOL || c.t0 >= b - OK_TOL) continue;
+        if (c.t0 <= a + OK_TOL && c.t1 >= b - OK_TOL) { a = b; break; }
+        if (c.t0 <= a + OK_TOL) { a = c.t1; pa = c.p1; } else if (c.t1 >= b - OK_TOL) { b = c.t0; pb = c.p0; } else { split = true; break; }
+      }
+      if (split) { rest.push(s); continue; }
+      if (b - a < OK_TOL) { kill(s.e, 'o'); continue; }
+      if (a !== s.t0 || b !== s.t1) { const n = { ...s.e, a: [pa[0], pa[1]], b: [pb[0], pb[1]] }; mod.set(s.e.id, n); o++; rest.push({ ...s, e: n, t0: a, t1: b, p0: pa, p1: pb, cut: 1 }); } else rest.push(s);
+    }
+    rest.sort((p, q) => p.t0 - q.t0);
+    for (let i = 0; i < rest.length;) { // các line chồng nhau (phần chung dài hơn sai số) gộp thành một
+      let j = i + 1, hi = rest[i].t1, p1 = rest[i].p1;
+      while (j < rest.length && rest[j].t0 < hi - OK_TOL) { if (rest[j].t1 > hi) { hi = rest[j].t1; p1 = rest[j].p1; } j++; }
+      if (j - i > 1) {
+        const cl = rest.slice(i, j), keep = cl.reduce((m, s) => order.get(s.e.id) < order.get(m.e.id) ? s : m);
+        const base = mod.get(keep.e.id) || keep.e;
+        if (cl[0].t0 < keep.t0 - 1e-9 || hi > keep.t1 + 1e-9) mod.set(keep.e.id, { ...base, a: [cl[0].p0[0], cl[0].p0[1]], b: [p1[0], p1[1]] }); // line giữ lại dài ra cho phủ hết cả cụm
+        for (const s of cl) if (s !== keep) { if (s.cut) o--; mod.delete(s.e.id); kill(s.e, 'o'); }
+      }
+      i = j;
+    }
+  }
+  // 4. cung nằm trong tròn hoặc trong cung lớn hơn cùng tâm, cùng R
+  const ag = new Map();
+  for (const e of live) {
+    if (del.has(e.id) || (e.t !== 'arc' && e.t !== 'circle') || e.ho || e.hatch || e.fill) continue;
+    const k = okProps(e) + '|' + pt(e.c) + '|' + R(e.r); let g = ag.get(k); if (!g) { g = []; ag.set(k, g); } g.push(e);
+  }
+  for (const g of ag.values()) {
+    if (g.length < 2) continue;
+    const full = g.some((e) => e.t === 'circle'), arcs = g.filter((e) => e.t === 'arc').map((e) => ({ e, a0: G.normAng(e.a0), s: G.normAng(e.a1 - e.a0) || TAU })).sort((p, q) => q.s - p.s);
+    const kept = [];
+    for (const A of arcs) {
+      const eps = OK_TOL / A.e.r;
+      if (full || kept.some((B) => G.normAng(A.a0 - B.a0 + eps) - eps + A.s <= B.s + eps)) { if (kill(A.e, 'o')) continue; }
+      kept.push(A);
+    }
+  }
+  for (const id of del) mod.delete(id);
+  return { del, mod, z, d, o };
+}
+function donOverkill() {
+  const all = sel.size <= 1, list = all ? doc.ents : selEnts(), t0 = performance.now();
+  const P = overkillPlan(list), n = P.del.size;
+  if (!n && !P.mod.size) { toast(all ? 'Bản vẽ không có nét trùng nào' : 'Vùng chọn không có nét trùng nào'); return; }
+  snapshot();
+  doc.ents = doc.ents.filter((e) => !P.del.has(e.id)).map((e) => { const m = P.mod.get(e.id); if (m) { m.id = e.id; return m; } return e; });
+  for (const id of P.del) sel.delete(id);
+  dimPre = null; afterChange(); refreshPrompt(); // chỉ bỏ nét thừa, hình không đổi: khỏi kéo dim theo
+  const parts = [P.d && `${P.d} trùng`, P.o && `${P.o} chồng thẳng hàng`, P.z && `${P.z} dài 0`].filter(Boolean).join(', ');
+  toast(`Đã xoá ${n} nét thừa${all ? ' trong cả bản vẽ' : ''}${parts ? ' (' + parts + ')' : ''}. Ctrl+Z để lùi`);
+  console.log(`[SADCU] overkill ${list.length} hình, ${Math.round(performance.now() - t0)} ms`);
 }
 $('ctx').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-cmd]'); if (!b) return;
@@ -8055,5 +8228,5 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); redraw(); });
 requestAnimationFrame(loop);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
+window.__sadcu = { doc: () => doc, updCtx, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; } };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
