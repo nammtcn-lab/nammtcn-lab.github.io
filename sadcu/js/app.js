@@ -1652,7 +1652,7 @@ function rectTool(o = {}) {
     btn: cut ? 'trim' : 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y', endKeys: cut,
     get base() { return a; },
     prompt: () => cut
-      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk ? `Đã khoét ${nk} ô. ` : '') + 'Khung khoét: kéo hoặc chạm 2 góc chữ nhật đè lên tường là khoét ô cửa, chạm vào chữ nhật vẽ sẵn là khoét theo nó', a ? [] : [{ t: 'Trim', f: () => setTool('trim') }, finishBtn(() => setTool('sel'))]]
+      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk ? `Đã khoét ${nk} ô. ` : '') + 'Trim khung: kéo chữ nhật đè lên tường là khoét, chạm chữ nhật vẽ sẵn là khoét theo nó', a ? [] : [{ t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Kéo tới', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
       : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Vách TC', f: () => { TCS.m = 'cn'; saveTC(); setTool('tc'); } }, { t: 'Cột', f: () => setTool('col') }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; },
     move(sp) { snapRes = cornerSnap(sp, a); cur = snapRes.p; redraw(); },
@@ -2172,7 +2172,7 @@ function trimTool(o) {
       const ex = ext !== shift, m = lastPT === 'mouse';
       const t = ex ? (nx ? `Đã kéo ${nx} nét. Chạm chỗ trống là xong` : `Kéo tới: chạm hoặc vuốt qua gần đầu nét, nét kéo dài tới nét gần nhất${m ? ' (giữ Shift là Trim)' : ''}`)
         : (n || nw ? `Đã cắt ${n + nw} đoạn. Chạm chỗ trống là xong` : `Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao, chạm lòng tường giữa 2 nét ô cửa là khoét${m ? ' (giữ Shift là kéo tới)' : ''}`);
-      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, { t: 'Khung', f: () => setTool('tbox') }, finishBtn(() => setTool('sel'))]];
+      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, { t: 'Khung', f: () => setTool('trim') }, finishBtn(() => setTool('sel'))]];
     },
     shiftKey(on) { if (shift === on) return; shift = on; refreshPrompt(); if (!st && lastSp && lastPT === 'mouse') hover(lastSp, null); },
     down(sp, ev) { st = { sp, path: [toW(sp)], moved: false, snap: false, ext: isExt(ev), done: new Set(), hit: false }; prev = pext = prevW = null; redraw(); },
@@ -2207,7 +2207,6 @@ function trimTool(o) {
       if (prevW) { c.save(); c.strokeStyle = '#ef4444'; c.fillStyle = 'rgba(239,68,68,.18)'; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); prevW.forEach((q, i) => { const s = toS(q); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.closePath(); c.fill(); c.stroke(); c.restore(); }
       if (prev) { c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, G.segsOfVerts(prev, false)); c.stroke(); c.restore(); }
       if (pext) { c.save(); c.strokeStyle = C_PRE(); c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, pext); c.stroke(); c.restore(); }
-      if (st && st.moved && st.path.length > 1) { c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 2; c.globalAlpha = 0.8; c.beginPath(); st.path.forEach((p, i) => { const s = toS(p); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); }); c.stroke(); c.restore(); }
     },
   };
   return T;
@@ -2345,7 +2344,7 @@ function breakTool() {
     prompt: () => {
       const chips = [{ t: '1 điểm', on: !BRK2, f: () => setMode(false) }, { t: '2 điểm', on: BRK2, f: () => setMode(true) }];
       if (last && !p1) chips.push({ t: 'Đổi phía bỏ', f: flipLast });
-      chips.push({ t: 'Trim', f: () => setTool('trim') });
+      chips.push({ t: 'Trim', f: () => setTool('trim', { tap: 1 }) });
       chips.push(finishBtn(() => { if (p1) { reset(); refreshPrompt(); redraw(); } else setTool('sel'); }));
       const t = p1 ? 'Chạm điểm cuối đoạn cần bỏ (chạm lại điểm đầu là tách đôi)'
         : BRK2 ? (n ? `Đã bẻ ${n} lần. Chạm điểm đầu đoạn cần bỏ, chạm chỗ trống là xong` : 'Bẻ: chạm 2 điểm trên nét, đoạn giữa bị bỏ')
@@ -7711,7 +7710,7 @@ const nlM = (a) => (a / 1000).toFixed(2).replace('.', ',');
 
 const TOOLS = {
   col: colTool, tc: tcTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, tbox: () => rectTool({ cut: 1 }), circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
-  xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: trimTool, brk: breakTool, stretch: stretchTool, array: arrayTool,
+  xf: xformTool, renum: renumTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: (o) => o.ext || o.tap ? trimTool(o) : rectTool({ cut: 1 }), brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
