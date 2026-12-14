@@ -3892,7 +3892,7 @@ function qdimMake(H, pos, s) {
       const p1 = r.pts[j - 1], p2 = r.pts[j]; if (dot(sub(p2, p1), u) < 0.5) continue;
       const d = { t: 'dim', p1: [p1[0], p1[1]], p2: [p2[0], p2[1]], q: add(mul(n, off), mul(u, dot(p1, u))), an, sc: SET.sc };
       if (xl) d.xl = xl;
-      else { const x = s * off - edge - dimRow().ch; if (x > 0) d.xl = x; } // chân dim cách mặt ngoài tường theo kiểu dim (100 ở 1/50), mọi hàng cắt đều
+      else { const x = s * off - edge - (SET.exo ?? 50); if (x > 0) d.xl = x; } // chân dim cách mặt ngoài tường = Chân dim cách vật (Nam chốt: một mục chung), mọi hàng cắt đều
       dimTextOut(d); row.push(d);
     }
     qdimFit(row, u); dims.push(...row);

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=265">
+<link rel="stylesheet" href="sadcu.css?v=274">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -205,21 +205,20 @@
   <div class="row"><span data-s="Vị trí số">Vị trí số dim</span><div class="seg" data-set="dtp"><button data-v="xa" data-s="Xa tường">Phía xa tường</button><button data-v="tren" data-s="Trên">Trên nét</button><button data-v="duoi" data-s="Dưới">Dưới nét</button></div></div>
   <div class="row"><span data-s="Hàng dim 1">Hàng dim đầu cách tường (mm ở 1/50)</span><div class="stp" data-set="dr1" data-step="50" data-min="100" data-max="2000"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div>
   <div class="row"><span data-s="Hàng dim 2">Hàng sau cách hàng trước (mm ở 1/50)</span><div class="stp" data-set="drg" data-step="20" data-min="100" data-max="1000"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div>
-  <div class="row"><span data-s="Chân dim nhanh">Chân dim cách tường, dim nhanh (mm ở 1/50)</span><div class="stp" data-set="dch" data-step="25" data-min="0" data-max="500"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div>
   <div class="row"><span>Đầu dim</span><div class="seg" data-set="end"><button data-v="tick">Gạch chéo</button><button data-v="dot">Chấm</button><button data-v="arrow">Mũi tên</button></div></div>
   <div class="row"><span>Số dim</span><div class="seg" data-set="tdir"><button data-v="al" data-s="Theo dim">Theo đường dim</button><button data-v="scr" data-s="Ngang">Luôn nằm ngang</button></div></div>
-  <div class="row"><span data-s="Chân dim vật">Chân dim cách vật (mm)</span><div class="sr"><div class="seg" data-set="exo"><button data-v="10">10</button><button data-v="20">20</button><button data-v="50">50</button></div><div class="stp" data-set="exo" data-step="5" data-min="0" data-max="500" data-u="mm"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div></div>
+  <div class="row"><span data-s="Chân dim">Chân dim cách vật, tường (mm)</span><div class="sr"><div class="seg" data-set="exo"><button data-v="10">10</button><button data-v="20">20</button><button data-v="50">50</button></div><div class="stp" data-set="exo" data-step="5" data-min="0" data-max="500" data-u="mm"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div></div>
   <div class="row"><span data-s="Nấc kéo">Nấc kéo dim</span><div class="seg" data-set="step"><button data-v="50">5cm</button><button data-v="100">10cm</button><button data-v="0">Tự do</button></div></div>
   <div class="row"><span data-s="Bước nét">Bước nét (vẽ, dời, sửa)</span><div class="seg" data-set="grid"><button data-v="10">1cm</button><button data-v="5">5mm</button><button data-v="1">1mm</button><button data-v="0">Tự do</button></div></div>
   <div class="row"><span>Bước xoay</span><div class="seg" data-set="rstep"><button data-v="15">15°</button><button data-v="5">5°</button><button data-v="0">Tự do</button></div></div>
   <div class="row"><span data-s="Cỡ chữ">Cỡ chữ (mm giấy)</span><div class="sr"><div class="seg" data-set="txt"><button data-v="2.5">2.5</button><button data-v="3">3</button><button data-v="3.5">3.5</button></div><div class="stp" data-set="txt" data-step="0.5" data-min="1" data-max="10"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div></div>
   <div class="row"><span>Bắt điểm</span><div class="seg multi" data-set="osnap"><button data-v="end">Đầu</button><button data-v="mid">Giữa</button><button data-v="cen">Tâm</button><button data-v="int">Giao</button><button data-v="per">Vuông</button><button data-v="nea">Gần</button></div></div>
-  <div class="row"><span data-s="Thanh công cụ">Thanh công cụ (giữ tay trên chấm kéo để xoay)</span><div class="seg" data-set="tbo"><button data-v="auto">Tự động</button><button data-v="doc">Dọc</button><button data-v="ngang">Ngang</button></div></div>
-  <div class="row"><span data-s="Đổi chỗ nút">Máy tính: giữ nút trên thanh chính rồi kéo để đổi chỗ</span><div class="sr"><div class="seg" data-set="bsort"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div><button type="button" class="lnk" id="bSortReset" data-s="Đặt lại">Đặt lại chỗ nút</button></div></div>
+  <div class="row"><span data-s="Thanh công cụ">Thanh công cụ (giữ chấm kéo để xoay)</span><div class="seg" data-set="tbo"><button data-v="auto">Tự động</button><button data-v="doc">Dọc</button><button data-v="ngang">Ngang</button></div></div>
+  <div class="row chuot"><span data-s="Đổi chỗ nút">Máy tính: giữ nút trên thanh chính, kéo đổi chỗ</span><div class="sr"><div class="seg" data-set="bsort"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div><button type="button" class="lnk" id="bSortReset" data-s="Đặt lại">Đặt lại chỗ nút</button></div></div>
   <div class="row"><span data-s="Nhộng tỷ lệ">Nhộng tỷ lệ (1/50, vừa màn hình)</span><div class="seg" data-set="barb"><button data-v="auto">Tự động</button><button data-v="doc">Dọc</button><button data-v="ngang">Ngang</button><button data-v="an">Ẩn</button></div></div>
-  <div class="row"><span data-s="Phím số (chuột)">Bàn phím số khi dùng chuột (máy tính gõ thẳng bằng bàn phím thật)</span><div class="seg" data-set="kpm"><button data-v="an">Ẩn</button><button data-v="hien">Hiện</button></div></div>
-  <div class="row"><span data-s="Lệnh tắt">Ô gõ lệnh tắt kiểu CAD (gõ L, PL, TR, CO… rồi Space)</span><div class="sr"><div class="seg" data-set="cl"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div><button type="button" class="lnk" id="bLenh" data-s="Sửa lệnh">Xem, sửa lệnh tắt</button></div></div>
-  <div class="row"><span data-s="Space lặp lệnh">Space, Enter khi rảnh tay: lặp lệnh vừa dùng</span><div class="seg" data-set="rep"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div></div>
+  <div class="row chuot"><span data-s="Phím số (chuột)">Bàn phím số trên màn hình khi dùng chuột</span><div class="seg" data-set="kpm"><button data-v="an">Ẩn</button><button data-v="hien">Hiện</button></div></div>
+  <div class="row chuot"><span data-s="Lệnh tắt">Lệnh tắt kiểu CAD (gõ L, PL, TR, CO… rồi Space)</span><div class="sr"><div class="seg" data-set="cl"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div><button type="button" class="lnk" id="bLenh" data-s="Sửa lệnh">Xem, sửa lệnh tắt</button></div></div>
+  <div class="row chuot"><span data-s="Space lặp lệnh">Space, Enter khi rảnh tay: lặp lệnh vừa dùng</span><div class="seg" data-set="rep"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div></div>
 </div>
 
 <!-- Xuất ảnh, PDF, DXF: chọn vùng, khổ, tỷ lệ, xem trước -->
@@ -291,6 +290,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf,.dwg" hidden>
-<script type="module" src="js/app.js?v=265"></script>
+<script type="module" src="js/app.js?v=274"></script>
 </body>
 </html>
