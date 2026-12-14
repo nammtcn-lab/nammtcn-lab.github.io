@@ -635,5 +635,5 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 #pCd::-webkit-scrollbar-button { display: none; height: 0; }
 @supports not selector(::-webkit-scrollbar) { #pCd { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.22) transparent; } }
 
-/* điện thoại: ẩn các mục chỉ dùng khi có chuột (bàn phím số khi dùng chuột, đổi chỗ nút) */
-@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { #pCd .row.chuot { display: none; } }
+/* iPhone, iPad cảm ứng: ẩn các mục chỉ dùng với chuột, bàn phím (phím số khi dùng chuột, đổi chỗ nút, lệnh tắt, Space lặp lệnh) */
+@media (hover: none) and (pointer: coarse) { #pCd .row.chuot { display: none; } }
