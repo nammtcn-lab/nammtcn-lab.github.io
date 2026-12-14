@@ -115,6 +115,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tinput button.fmt { width: 32px; padding: 0; background: #f2f3f6; color: #333; font-size: 15px; }
 .tinput button.fmt.on { background: #7632F7; color: #fff; }
 .tinput button[hidden] { display: none; }
+.tinput button.fmt i { font-family: Georgia, "Times New Roman", serif; font-size: 16px; }
+.tinput button.fmt svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; display: block; margin: auto; }
+.tinput textarea.khung { box-shadow: inset 0 0 0 1.5px #7632F7; }
+.tinput.hai { flex-wrap: wrap; justify-content: flex-end; }
+.tinput.hai textarea { max-width: none; }
 .tinput button.mic { width: 38px; padding: 0; display: grid; place-items: center; background: #f2eefe; color: #7632F7; }
 .tinput button.mic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
 .tinput button.mic.on { background: #ef4444; color: #fff; animation: micp 1.2s ease-in-out infinite; }
