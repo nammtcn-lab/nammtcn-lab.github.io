@@ -9404,23 +9404,23 @@ $('bFit').onclick = () => fit();
     }
   };
   $('bSortReset').onclick = () => { LS.removeItem('sadcu-order'); placeBars(); toast('Đã đặt lại chỗ các nút'); };
-  // giữ một nút trên thanh chính khoảng 0,4 giây rồi kéo để đổi chỗ
+  // máy tính: chạm vào một nút trên thanh chính rồi kéo ngang (chuột, bút hay cảm ứng) là đổi chỗ nút
   T.addEventListener('pointerdown', (ev) => {
-    const b = ev.target.closest('button'); if (!b || !T.contains(b) || ev.button !== 0 || ev.pointerType !== 'mouse' || !document.documentElement.hasAttribute('data-gop') || SET.bsort === 'off') return;
+    const b = ev.target.closest('button'); if (!b || !T.contains(b) || ev.button !== 0 || !document.documentElement.hasAttribute('data-gop') || SET.bsort === 'off') return;
     const x0 = ev.clientX, y0 = ev.clientY; let on = false;
-    const tm = setTimeout(() => { on = true; b.classList.add('sortdrag'); document.body.style.cursor = 'grabbing'; }, 400);
     const mv = (e) => {
-      if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 6) clearTimeout(tm), end(false); return; }
+      if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 7) return; on = true; b.classList.add('sortdrag'); document.body.style.cursor = 'grabbing'; }
+      e.preventDefault();
       const bs = [...T.children].filter((c) => c !== b && c.tagName === 'BUTTON' && !c.hidden);
       const nx = bs.find((c) => { const r = c.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
       if (nx) { if (b.nextElementSibling !== nx) nx.before(b); } else bs[bs.length - 1].after(b);
     };
     const end = (save) => {
-      clearTimeout(tm); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-      if (on) { b.classList.remove('sortdrag'); document.body.style.cursor = ''; if (save) saveOrder(); const kill = (c) => { c.stopImmediatePropagation(); c.preventDefault(); }; addEventListener('click', kill, true); setTimeout(() => removeEventListener('click', kill, true), 60); }
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', cx);
+      if (on) { b.classList.remove('sortdrag'); document.body.style.cursor = ''; if (save) saveOrder(); const kill = (c) => { c.stopImmediatePropagation(); c.preventDefault(); }; addEventListener('click', kill, true); setTimeout(() => removeEventListener('click', kill, true), 80); }
     };
-    const up = () => end(true);
-    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    const up = () => end(true), cx = () => end(true);
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', cx);
   });
   placeBars.ready = true;
   placeBars(); mqPh.addEventListener('change', placeBars); mqDk.addEventListener('change', placeBars);

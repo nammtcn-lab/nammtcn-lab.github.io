@@ -599,3 +599,4 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 .tools button.sortdrag { background: var(--pri-soft) !important; transform: scale(1.15); box-shadow: 0 4px 14px rgba(0,0,0,.28) !important; z-index: 2; cursor: grabbing; }
 /* Đổ vật liệu, Hatch: thanh gợi ý trải hết bề ngang cho phép để chip gọn 2 hàng (Nam 14/12/2026) */
 @media (max-width: 1180px) { .prompt.wide { width: max-content; max-width: calc(100vw - 20px); } .prompt.wide #pText { flex: 1 1 100%; } }
+@media (pointer: fine) and (min-width: 1024px) { #tools button { touch-action: none; -webkit-touch-callout: none; } }
