@@ -7189,6 +7189,13 @@ function posRing() {
   const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
   let ly = small ? a[1] - m : cym; if (!small && allGrips().some((g) => { const q = toS(g.p); return Math.abs(q[0] - cxm) < 48 && Math.abs(q[1] - ly) < 22; })) ly += 34; // chữ layer đè nút kéo (giữa line, cạnh) thì lùi xuống cho bấm, giữ lâu được nút
   put('lay', cxm, ly);
+  // nét trục: chỉ còn Xoá, Dời và dấu cộng 4 phía (copy trục sang trái, phải, trên, dưới); mọi tuỳ chọn khác ẩn
+  const axOnly = es.every((e) => e.t === 'line' && isAxisE(e));
+  if (axOnly) {
+    for (const bt of el.children) { const r = bt.dataset.r; if (r !== 'del' && r !== 'move' && r !== 'lay') bt.hidden = true; }
+    const ok = !ringDrag, mm = m + 8;
+    for (const [k, x, y] of [['axl', a[0] - mm, cym], ['axr', b[0] + mm, cym], ['axu', cxm, a[1] - mm], ['axd', cxm, b[1] + mm]]) { el.querySelector(`[data-r="${k}"]`).hidden = !ok; if (ok) put(k, x, y); }
+  } else for (const k of ['axl', 'axr', 'axu', 'axd']) el.querySelector(`[data-r="${k}"]`).hidden = true;
 }
 // cửa đã nằm trong tường (có tk): lật = đổi bản lề trái / phải tại chỗ; xoay = cánh mở sang phía tường bên kia
 const wallDoor = (es) => es.length === 1 && doorBase(es[0]) && (es[0].tk || (doorBase(es[0]) === 'cua-so' && wallAt(es[0].p))) ? es[0] : null; // cửa sổ chỉ khoá xoay khi đang nằm trong tường
@@ -7287,6 +7294,7 @@ function ringAct(k) {
   const es = selEnts().filter((e) => !lkd(e)); if (!es.length) return;
   if (k === 'del') { snapshot(); for (const e of es) healWall(e); const ids = new Set(es.map((e) => e.id)); doc.ents = doc.ents.filter((e) => !ids.has(e.id)); sel.clear(); plPick = null; afterChange(); refreshPrompt(); return; }
   if (k === 'copy') { dupSel(); return; }
+  if (k === 'axl' || k === 'axr' || k === 'axu' || k === 'axd') { axisCopy(k === 'axl' ? [-1, 0] : k === 'axr' ? [1, 0] : k === 'axu' ? [0, 1] : [0, -1]); return; }
   if (k === 'mir') { const bb = selBB(es), x = bb[0]; snapshot(); for (const e of es) replaceEnt(e, mirEnt(e, { a: [x, 0], b: [x, 1] })); doorsIntoWall(es.map((e) => e.id), es, true); afterChange(); return; }
   if (k === 'lay') { layQuick(); return; }
   if (k === 'move') { setTool('xf', { kind: 'move' }); return; }
@@ -8652,6 +8660,18 @@ function blockEditEnd(save) {
   if (save) toast(b.lib ? `Đã lưu thành block "${b.newName}" trong Thư viện › Của tôi, cập nhật ${b.saved} bản` : `Đã lưu block "${b.name}", cập nhật ${b.saved} bản trong bản vẽ`);
 }
 const beBusy = () => { if (!BE) return false; toast('Đang sửa block, bấm Lưu hoặc Huỷ trước'); return true; };
+// nét trục: dấu cộng 4 phía copy trục sang phía đó, bản mới được chọn sẵn nên bấm tiếp là copy tiếp (hoặc kéo mũi tên dời cho đúng chỗ)
+const AX_STEP = 3000;
+function axisCopy(dir) {
+  const es = selEnts().filter((e) => !lkd(e) && e.t === 'line' && isAxisE(e)); if (!es.length) return;
+  snapshot(); const nids = [];
+  for (const e of es) { const n = G.transform(e, 'move', { d: mul(dir, AX_STEP) }); delete n.id; delete n.lk; addEnt(n); nids.push(n.id); }
+  sel = new Set(nids);
+  { const nb = selBB(selEnts()), p0 = toS([nb[0], nb[3]]), p1 = toS([nb[2], nb[1]]); // giữ bản copy trong màn hình
+    if (p1[0] > W - 90) view.cx += (p1[0] - (W - 90)) / view.z; else if (p0[0] < 60) view.cx -= (60 - p0[0]) / view.z;
+    if (p0[1] < 150) view.cy += (150 - p0[1]) / view.z; else if (p1[1] > H - 120) view.cy -= (p1[1] - (H - 120)) / view.z; }
+  afterChange(); refreshPrompt(); toast('Đã copy trục cách ' + AX_STEP + ', bấm + tiếp hoặc giữ mũi tên để dời cho đúng chỗ');
+}
 function dupSel() {
   const es = selEnts(); if (!es.length) return;
   const bb = es.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.max(b[1], x[2])]; }, [Infinity, -Infinity]);
