@@ -391,12 +391,12 @@ function drawLeader(c, V, e, color, lw) {
   const S = A.map((q) => V.T(q)); c.beginPath(); c.moveTo(S[0][0], S[0][1]); c.lineTo(S[1][0], S[1][1]); c.lineTo(S[2][0], S[2][1]); c.closePath(); c.fill();
   c.restore();
 }
-function drawText(c, V, p, h, a, s, at, color, bold, under) {
+function drawText(c, V, p, h, a, s, at, color, bold, under, ital) {
   const hp = h * V.k; if (hp < 1.2) return;
   const lines = String(s).split('\n');
   const q = V.T(p);
   c.save(); c.translate(q[0], q[1]); c.rotate(-(a || 0));
-  c.fillStyle = color; c.font = `${bold ? '700 ' : ''}${hp}px "Be Vietnam Pro", Arial`; c.textBaseline = 'alphabetic';
+  c.fillStyle = color; c.font = `${ital ? 'italic ' : ''}${bold ? '700 ' : ''}${hp}px "Be Vietnam Pro", Arial`; c.textBaseline = 'alphabetic';
   const hz = (at || 'bl')[1], vt = (at || 'bl')[0];
   c.textAlign = hz === 'c' ? 'center' : hz === 'r' ? 'right' : 'left';
   const th = hp * (1 + (lines.length - 1) * 1.45);
@@ -549,7 +549,7 @@ function drawEnt(c, V, e, o = {}) {
     }
     return;
   }
-  if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, shown(e), e.at, color, e.b, e.u); return; }
+  if (e.t === 'text') { if (e.ld) drawLeader(c, V, e, color, lw); drawText(c, V, e.p, e.h, e.a, shown(e), e.at, color, e.b, e.u, e.i); return; }
   if (e.t === 'dim') {
     const g = info(e).g || dimGeo(e);
     c.setLineDash([]); c.beginPath();
@@ -2113,8 +2113,11 @@ function arcTool() {
    Neo góc trên-trái, điểm neo cao hơn điểm chạm đúng 1 chiều cao chữ, nên chữ 1 dòng vẫn nằm y chỗ cũ. */
 const newText = (p, s, h, st) => fmtSet({ t: 'text', p: [p[0], p[1] + h], s, h, a: 0, at: 'tl' }, st);
 /* đậm (b), gạch chân (u) cho cả chữ; nhớ kiểu lần trước cho chữ mới */
-let TXT_ST = { b: false, u: false };
-const fmtSet = (e, st) => { const n = { ...e }; for (const k of ['b', 'u']) { if (st && st[k]) n[k] = true; else delete n[k]; } return n; };
+// kiểu chữ đang gõ (đậm, gạch chân, nghiêng, khung bo góc): nhớ cho lần gõ sau, cả khi mở lại app
+const TXT_ST = { b: false, u: false, i: false, fr: false };
+try { const o = JSON.parse(LS.getItem('sadcu-txt-st') || '{}'); for (const k in TXT_ST) TXT_ST[k] = !!o[k]; } catch { /* */ }
+const saveTxtSt = () => { try { LS.setItem('sadcu-txt-st', JSON.stringify(TXT_ST)); } catch { /* */ } };
+const fmtSet = (e, st) => { const n = { ...e }; for (const k of ['b', 'u', 'i']) { if (st && st[k]) n[k] = true; else delete n[k]; } return n; };
 /* sửa chữ mà đổi số dòng: giữ dòng đầu đứng yên, các dòng chảy xuống (đổi neo đáy, giữa sang neo trên) */
 function keepTop(e, n) {
   const n0 = shown(e).split('\n').length, n1 = shown(n).split('\n').length, at = e.at || 'bl';
@@ -2128,7 +2131,7 @@ function textTool() {
     prompt: () => ['Chạm chỗ cần ghi chữ', []],
     down() {},
     move(sp) { snapRes = snapAt(sp); redraw(); },
-    up(sp) { const p = snapAt(sp).p; askText(sp, '', (s, st) => { if (!s.trim()) return; snapshot(); addEnt(newText(p, s, SET.txt * SET.sc, st), 'text'); afterChange(); }, TXT_ST); },
+    up(sp) { const p = snapAt(sp).p; askText(sp, '', (s, st) => { if (!s.trim()) return; snapshot(); const e = addEnt(newText(p, s, SET.txt * SET.sc, st), 'text'); if (st.fr) txFrameAdd([e]); afterChange(); }, TXT_ST, true); },
   };
 }
 // ---------- kéo cắt chân dim: chạm 1 chỗ, chân các dim đang chọn cắt đều tới đó ----------
@@ -2149,7 +2152,7 @@ function mpropTool() {
     const m = { ...e };
     for (const k of MP_KEYS) { if (src[k] === undefined) delete m[k]; else m[k] = src[k]; }
     if (isClosedEnt(e) && isClosedEnt(src)) for (const k of MP_HATCH) { if (src[k] === undefined) delete m[k]; else m[k] = src[k]; }
-    if (e.t === 'text' && src.t === 'text') { m.h = src.h; if (e.tw && src.h !== e.h) m.tw = e.tw * src.h / e.h; for (const k of ['b', 'u']) { if (src[k]) m[k] = true; else delete m[k]; } }
+    if (e.t === 'text' && src.t === 'text') { m.h = src.h; if (e.tw && src.h !== e.h) m.tw = e.tw * src.h / e.h; for (const k of ['b', 'u', 'i']) { if (src[k]) m[k] = true; else delete m[k]; } }
     return m;
   };
   return {
@@ -3503,7 +3506,7 @@ function leaderTool() {
       const now = performance.now();
       if (tip && !elb && T.t0 && now - T.t0 < 400 && Math.hypot(sp[0] - T.sp0[0], sp[1] - T.sp0[1]) < 18) { // chạm đúp = ghi chữ thường tại đó
         const p = tip; tip = null; T.t0 = 0; refreshPrompt(); redraw();
-        askText(toS(p), '', (s, st) => { if (s.trim()) { snapshot(); const e = addEnt(newText(p, s, H(), st), 'text'); afterChange(); sel = new Set([e.id]); } setTool('sel'); }, TXT_ST);
+        askText(toS(p), '', (s, st) => { if (s.trim()) { snapshot(); const e = addEnt(newText(p, s, H(), st), 'text'); sel = new Set([e.id]); if (st.fr) txFrameAdd([e]); afterChange(); } setTool('sel'); }, TXT_ST, true);
         return;
       }
       if (!tip) { tip = snapAt(sp).p; T.t0 = now; T.sp0 = sp; refreshPrompt(); redraw(); return; }
@@ -3538,13 +3541,18 @@ function micToggle() {
 if (SR) { $('tMic').hidden = false; $('tMic').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); micToggle(); }); }
 /* ô gõ chữ nhiều dòng: Enter (cả phím Return của bàn phím ảo) là xuống dòng.
    Chốt chữ: nút Xong, bấm ra ngoài ô, Ctrl/Cmd+Enter, Esc hoặc Tab. Ctrl+Z sau khi chốt là bỏ. */
-function taFit() { const ta = $('tArea'); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.4) + 'px'; const room = W - ($('tB').hidden ? 150 : 222); ta.style.width = Math.min(Math.max(Math.min(220, room), measureTa(ta.value) + 28), room) + 'px';
-  const box = $('tinput'); if (!box.hidden) { const l = parseFloat(box.style.left) || 8; box.style.left = Math.max(8, Math.min(l, innerWidth - box.offsetWidth - 8)) + 'px'; } }
-function measureTa(v) { cx.save(); cx.font = ($('tArea').style.fontWeight === '700' ? '700 ' : '') + '16px "Be Vietnam Pro", Arial'; const w = Math.max(0, ...v.split('\n').map((l) => cx.measureText(l).width)); cx.restore(); return w; }
-function askText(sp, init, done, st0) {
-  const box = $('tinput'), ta = $('tArea'), st = st0 ? { ...st0 } : null;
-  const paint = () => { for (const [id, k] of [['tB', 'b'], ['tU', 'u']]) { $(id).hidden = !st; $(id).classList.toggle('on', !!(st && st[k])); $(id).setAttribute('aria-pressed', !!(st && st[k])); } ta.style.fontWeight = st && st.b ? '700' : ''; ta.style.textDecoration = st && st.u ? 'underline' : ''; };
-  const tog = (k) => (ev) => { ev.preventDefault(); ev.stopPropagation(); st[k] = !st[k]; if (st0 === TXT_ST) TXT_ST[k] = st[k]; paint(); ta.focus(); };
+function taFit() { const ta = $('tArea'); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.4) + 'px'; const box = $('tinput'), two = !$('tB').hidden && W < 560; box.classList.toggle('hai', two); // màn hẹp: ô chữ một hàng, nút xuống hàng dưới cho khỏi tràn
+  if (two) { const bw = [...box.querySelectorAll('button')].reduce((s, b) => s + (b.hidden ? 0 : b.offsetWidth + 6), -2), tw = Math.min(Math.max(bw, measureTa(ta.value) + 28), W - 28); ta.style.width = tw + 'px'; box.style.width = tw + 12 + 'px'; }
+  else { const room = W - ($('tB').hidden ? 150 : 222 + ($('tFr').hidden ? 38 : 76)); ta.style.width = Math.min(Math.max(Math.min(220, room), measureTa(ta.value) + 28), room) + 'px'; box.style.width = ''; }
+  if (!box.hidden) { const l = parseFloat(box.style.left) || 8; box.style.left = Math.max(8, Math.min(l, innerWidth - box.offsetWidth - 8)) + 'px'; } }
+function measureTa(v) { cx.save(); cx.font = ($('tArea').style.fontStyle === 'italic' ? 'italic ' : '') + ($('tArea').style.fontWeight === '700' ? '700 ' : '') + '16px "Be Vietnam Pro", Arial'; const w = Math.max(0, ...v.split('\n').map((l) => cx.measureText(l).width)); cx.restore(); return w; }
+// frOk: chữ mới gõ được bật khung bo góc ngay từ đầu (nút Khung), khỏi chọn chữ rồi mới thêm khung
+function askText(sp, init, done, st0, frOk) {
+  const box = $('tinput'), ta = $('tArea'), st = st0 ? { ...st0 } : null, BT = [['tB', 'b'], ['tI', 'i'], ['tU', 'u'], ['tFr', 'fr']];
+  if (st && !frOk) delete st.fr;
+  const paint = () => { for (const [id, k] of BT) { $(id).hidden = !st || (k === 'fr' && !frOk); $(id).classList.toggle('on', !!(st && st[k])); $(id).setAttribute('aria-pressed', !!(st && st[k])); }
+    ta.style.fontWeight = st && st.b ? '700' : ''; ta.style.fontStyle = st && st.i ? 'italic' : ''; ta.style.textDecoration = st && st.u ? 'underline' : ''; ta.classList.toggle('khung', !!(st && st.fr)); taFit(); };
+  const tog = (k) => (ev) => { ev.preventDefault(); ev.stopPropagation(); st[k] = !st[k]; if (st0 === TXT_ST) { TXT_ST[k] = st[k]; saveTxtSt(); } paint(); ta.focus(); };
   paint();
   box.hidden = false; ta.value = init; taFit(); ta.oninput = taFit;
   box.style.left = Math.min(Math.max(8, sp[0] - 20), W - 300) + 'px'; box.style.top = Math.min(Math.max(70, sp[1] - 60), H - 120) + 'px';
@@ -3553,15 +3561,15 @@ function askText(sp, init, done, st0) {
   const out = (ev) => { if (box.contains(ev.target)) return; ev.stopPropagation(); ev.preventDefault();
     const eat = (e2) => { e2.stopPropagation(); e2.preventDefault(); document.removeEventListener('pointerup', eat, true); };
     if (ev.target.tagName === 'CANVAS') document.addEventListener('pointerup', eat, true); ok(); };
-  const off = () => { document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; ta.oninput = null; $('tB').onpointerdown = $('tU').onpointerdown = null; };
+  const off = () => { document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; ta.oninput = null; for (const [id] of BT) $(id).onpointerdown = null; };
   // bỏ dòng trống và dấu cách thừa ở cuối, giữ các dòng ở giữa
   const ok = () => { if (box.hidden) return; micStop(); box.hidden = true; ta.blur(); off(); done(ta.value.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\s+$/, ''), st || {}); };
-  $('tOk').onclick = ok; if (st) { $('tB').onpointerdown = tog('b'); $('tU').onpointerdown = tog('u'); }
+  $('tOk').onclick = ok; if (st) for (const [id, k] of BT) $(id).onpointerdown = tog(k);
   setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
   ta.onkeydown = (ev) => {
     if (ev.isComposing || ev.keyCode === 229) { ev.stopPropagation(); return; } // đang gõ dấu tiếng Việt
     if ((ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) || ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); ok(); }
-    else if (st && (ev.ctrlKey || ev.metaKey) && /^[bu]$/i.test(ev.key)) { tog(ev.key.toLowerCase())(ev); return; } // Ctrl+B đậm, Ctrl+U gạch chân
+    else if (st && (ev.ctrlKey || ev.metaKey) && /^[bui]$/i.test(ev.key)) { tog(ev.key.toLowerCase())(ev); return; } // Ctrl+B đậm, Ctrl+I nghiêng, Ctrl+U gạch chân
     ev.stopPropagation(); // Enter thường để trình duyệt tự xuống dòng
   };
 }
@@ -3593,8 +3601,8 @@ function editText(e, wp) {
   const s = toS(e.t === 'text' ? textBox(e)[3] : e.p); askText(s, e.s || (e.t === 'blk' ? (KH_DEF[e.k] || '±0.000') : ''), (v, st) => {
     if (!v.trim()) return;
     if (e.t !== 'text') { if (v !== e.s) { snapshot(); replaceEnt(e, { ...e, s: v.replace(/\n+/g, ' ') }); afterChange(); } return; }
-    if (v === e.s && !!st.b === !!e.b && !!st.u === !!e.u) return;
-    snapshot(); replaceEnt(e, fmtSet(keepTop(e, { ...e, s: v }), st)); afterChange(); }, e.t === 'text' ? { b: !!e.b, u: !!e.u } : null); }
+    if (v === e.s && !!st.b === !!e.b && !!st.u === !!e.u && !!st.i === !!e.i) return;
+    snapshot(); replaceEnt(e, fmtSet(keepTop(e, { ...e, s: v }), st)); afterChange(); }, e.t === 'text' ? { b: !!e.b, u: !!e.u, i: !!e.i } : null); }
 
 // ---------- dim ----------
 /* đường gióng dọc theo đường dim, hồng tím, đứt */
@@ -7665,10 +7673,15 @@ function txFrameToggle(es) {
     const g = new Set(frs.map((e) => e.gid).filter(Boolean)); for (const t of txs) if (t.gid && g.has(t.gid)) { const n = { ...t }; delete n.gid; replaceEnt(t, n); }
     afterChange(); refreshPrompt(); toast('Đã bỏ khung chữ'); return;
   }
-  const gid = txs.every((t) => t.gid && t.gid === txs[0].gid) ? txs[0].gid : (Date.now() % 1e9) + Math.floor(Math.random() * 1e3);
-  for (const t of txs) if (t.gid !== gid) replaceEnt(t, { ...t, gid });
-  const f = addEnt({ ...txFrame(txs), L: txs[0].L || 'CHU', gid }); sel.add(f.id);
+  txFrameAdd(txs);
   afterChange(); refreshPrompt(); toast('Đã thêm khung bo góc, chữ và khung cùng nhóm');
+}
+// thêm khung bo góc quanh các chữ, gộp chữ và khung chung nhóm (chưa snapshot, chưa afterChange); khung vào vùng chọn nếu chữ đang được chọn
+function txFrameAdd(txs) {
+  const gid = txs.every((t) => t.gid && t.gid === txs[0].gid) ? txs[0].gid : (Date.now() % 1e9) + Math.floor(Math.random() * 1e3);
+  const nt = txs.map((t) => t.gid === gid ? t : replaceEnt(t, { ...t, gid }));
+  const f = addEnt({ ...txFrame(nt), L: nt[0].L || 'CHU', gid }); if (nt.some((t) => sel.has(t.id))) sel.add(f.id);
+  return f;
 }
 // kéo chấm xanh góc dưới phải khi chọn chữ: phóng / thu chữ theo tỷ lệ, gốc là góc trên trái; khung bo góc đi kèm tự vẽ lại theo chữ
 function txScaleDrag(ev) {
