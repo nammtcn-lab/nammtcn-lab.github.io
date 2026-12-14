@@ -7497,7 +7497,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
   const es = selEnts().filter((e) => !lkd(e)); if (!es.length) return;
   const bb = selBB(es), sp0 = spOf(ev);
-  const base = k === 'move' ? [bb[2], bb[1]] : [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+  const base = k === 'move' ? [bb[2], bb[1]] : (pivOf() || [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2]); // nút xoay: có điểm quay tự chọn thì quay quanh đó (chạm 90°, kéo xoay tự do)
   const off = sub(toS(base), sp0); // giữ khoảng lệch ngón tay so với góc hình
   ringDrag = { k, ents: es, sp0, base, off, moved: false, o: null };
   for (const e of es) fade.add(e.id);
