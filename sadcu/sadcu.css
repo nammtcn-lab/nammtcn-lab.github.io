@@ -432,3 +432,80 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 /* khoá layer (như Lock layer của CAD) */
 .lrow .eye.lk { color: #b4bcc6; } .lrow .eye.lk.on { color: #d97706; }
 .lrow.lkd .ln { font-style: italic; }
+
+/* ---------- ĐIỆN THOẠI: hai thanh gắn cố định, nền phủ kín vùng tai thỏ / đáy (iPad, máy tính giữ nguyên) ----------
+   trên cùng: logo + thanh công cụ vẽ nằm ngang sát đỉnh; dưới cùng: hoàn tác, thư viện, layer, cài đặt + tỷ lệ, vừa màn hình, bàn phím số */
+@media (max-width: 767px) and (orientation: portrait) {
+  :root { --bar-h: 48px; }
+  .tools, .top-l, .top-r, .bot-r { transform: none !important; }
+  .tools .hdl, .top-r .hdl, .bot-r .hdl { display: none !important; }
+  /* thanh công cụ vẽ: đỉnh màn hình, trắng kín cả vùng safe-area */
+  #tools, #tools.moved, [data-tbo] #tools {
+    position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important;
+    height: calc(var(--safe-t) + var(--bar-h)); max-width: none !important; max-height: none !important; margin: 0;
+    padding: var(--safe-t) 8px 0 62px; flex-direction: row !important; align-items: center; gap: 1px;
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.18);
+    overflow-x: auto !important; overflow-y: hidden !important; z-index: 22; -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  #tools .sep, [data-tbo="doc"] #tools .sep { width: 1px !important; height: 22px !important; margin: 0 1px !important; }
+  #tools button, [data-tbo="doc"] #tools button { height: 40px !important; }
+  /* logo: cùng hàng, đè lên đầu thanh công cụ */
+  #barL, #barL.moved { top: var(--safe-t) !important; left: 4px !important; right: auto !important; bottom: auto !important; z-index: 23; height: var(--bar-h); padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; align-items: center; }
+  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 4px !important; background: transparent !important; }
+  /* hai cụm nút đáy: một thanh liền sát đáy */
+  body::after { content: ""; position: fixed; z-index: 19; left: 0; right: 0; bottom: 0; height: calc(var(--safe-b) + var(--bar-h)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0,0,0,.18); pointer-events: none; }
+  #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
+    position: fixed !important; top: auto !important; bottom: var(--safe-b) !important; height: var(--bar-h); margin: 0; padding: 0 4px;
+    display: flex !important; flex-direction: row !important; align-items: center; z-index: 21; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; max-width: none !important; max-height: none !important;
+  }
+  #barR, #barR.moved { left: 2px !important; right: auto !important; }
+  #barB, #barB.moved { right: 2px !important; left: auto !important; }
+  #barB .sc-b { padding: 0 8px !important; font-size: 13.5px; min-width: 44px; }
+  #barR button, #barB button { height: 42px; }
+  /* các thanh nổi khác nằm cao hơn thanh đáy */
+  .ctx, [data-tbo="doc"] .ctx { bottom: calc(var(--safe-b) + var(--bar-h) + 10px) !important; }
+  .numbar { bottom: calc(var(--safe-b) + var(--bar-h) + 62px) !important; }
+  .keypad { bottom: calc(var(--safe-b) + var(--bar-h) + 118px) !important; }
+  .coord, [data-tbo="doc"] .coord { bottom: calc(var(--safe-b) + var(--bar-h) + 6px) !important; }
+  .prompt, body.be .prompt { top: calc(var(--safe-t) + var(--bar-h) + 10px); }
+  body.be .prompt { top: calc(var(--safe-t) + var(--bar-h) + 62px); }
+  .bebar { top: calc(var(--safe-t) + var(--bar-h) + 10px); }
+}
+
+/* ĐIỆN THOẠI XOAY NGANG (giống EasyPlan): hai cột trắng gắn cố định hai bên, phủ kín vùng tai thỏ.
+   trái: logo + công cụ vẽ xếp dọc; phải: hoàn tác, thư viện, layer, cài đặt, tỷ lệ, vừa màn hình, bàn phím số */
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  :root { --col-w: 52px; --col-l: calc(var(--col-w) + env(safe-area-inset-left, 0px)); --col-r: calc(var(--col-w) + env(safe-area-inset-right, 0px)); }
+  .tools, .top-l, .top-r, .bot-r { transform: none !important; }
+  .tools .hdl, .top-r .hdl, .bot-r .hdl { display: none !important; }
+  #tools, #tools.moved, [data-tbo] #tools {
+    position: fixed !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: auto !important; width: var(--col-l) !important; height: auto !important; max-width: none !important; max-height: none !important; margin: 0;
+    padding: 54px 0 0 env(safe-area-inset-left, 0px); flex-direction: column !important; align-items: center; justify-content: flex-start; gap: 0;
+    border: 0; border-right: 1px solid var(--line); border-radius: 0; background: #fff; box-shadow: 2px 0 10px rgba(0,0,0,.18);
+    overflow-y: auto !important; overflow-x: hidden !important; z-index: 22; -webkit-backdrop-filter: none; backdrop-filter: none; scrollbar-width: none;
+  }
+  #tools button, [data-tbo="doc"] #tools button { width: 44px !important; min-width: 44px !important; height: 27px !important; flex: none; }
+  #tools button svg { width: 20px; height: 20px; }
+  #tools .sep, [data-tbo="doc"] #tools .sep { width: 24px !important; height: 1px !important; margin: 2px 0 !important; flex: none; }
+  #barL, #barL.moved { top: 0px !important; left: env(safe-area-inset-left, 0px) !important; right: auto !important; bottom: auto !important; width: var(--col-w); z-index: 23; padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; justify-content: center; }
+  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 !important; background: transparent !important; }
+  /* cột phải: hai cụm nút gộp thành một cột */
+  body::after { content: ""; position: fixed; z-index: 19; top: 0; bottom: 0; right: 0; width: var(--col-r); background: #fff; border-left: 1px solid var(--line); box-shadow: -2px 0 10px rgba(0,0,0,.18); pointer-events: none; }
+  #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
+    position: fixed !important; left: auto !important; right: env(safe-area-inset-right, 0px) !important; width: var(--col-w); margin: 0; padding: 0;
+    display: flex !important; flex-direction: column !important; align-items: center; z-index: 21; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; max-width: none !important; max-height: none !important;
+  }
+  #barR, #barR.moved { top: 6px !important; bottom: auto !important; }
+  #barB, #barB.moved { bottom: 6px !important; top: auto !important; }
+  #barR .sep { width: 24px; height: 1px; margin: 2px 0; }
+  #barR button, #barB button { width: 44px; min-width: 44px; height: 38px; }
+  #barB .sc-b { padding: 0 !important; font-size: 13px; }
+  /* thanh nổi nằm giữa hai cột */
+  .prompt, body.be .prompt { top: 8px; left: calc(var(--col-l) + 10px); transform: none; max-width: calc(100vw - var(--col-l) - var(--col-r) - 20px); }
+  body.be .prompt { top: 58px; }
+  .bebar { top: 8px; left: calc(var(--col-l) + 10px); transform: none; }
+  .ctx, [data-tbo="doc"] .ctx { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: calc(var(--safe-b) + 8px) !important; max-width: calc(100vw - var(--col-l) - var(--col-r) - 16px); overflow-x: auto; }
+  .numbar { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 60px !important; }
+  .keypad { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 118px !important; }
+  .coord, [data-tbo="doc"] .coord { left: calc(var(--col-l) + 8px); bottom: 6px; }
+}
