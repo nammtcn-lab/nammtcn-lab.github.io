@@ -476,7 +476,7 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 /* ĐIỆN THOẠI XOAY NGANG (giống EasyPlan): hai cột trắng gắn cố định hai bên, phủ kín vùng tai thỏ.
    trái: logo + công cụ vẽ xếp dọc; phải: hoàn tác, thư viện, layer, cài đặt, tỷ lệ, vừa màn hình, bàn phím số */
 @media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
-  :root { --col-w: 52px; --col-l: calc(var(--col-w) + env(safe-area-inset-left, 0px)); --col-r: calc(var(--col-w) + env(safe-area-inset-right, 0px)); }
+  :root { --col-w: 52px; --col-l: calc(var(--col-w) + env(safe-area-inset-left, 0px)); --ins-r: max(0px, calc(env(safe-area-inset-right, 0px) - 40px)); --col-r: calc(var(--col-w) + var(--ins-r)); }
   .tools, .top-l, .top-r, .bot-r { transform: none !important; }
   .tools .hdl, .top-r .hdl, .bot-r .hdl { display: none !important; }
   #tools, #tools.moved, [data-tbo] #tools {
@@ -494,7 +494,7 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   /* cột phải: hai cụm nút gộp thành một cột */
   body::after { content: ""; position: fixed; z-index: 19; top: 0; bottom: 0; right: 0; width: var(--col-r); background: #fff; border-left: 1px solid var(--line); box-shadow: -2px 0 10px rgba(0,0,0,.18); pointer-events: none; }
   #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
-    position: fixed !important; left: auto !important; right: env(safe-area-inset-right, 0px) !important; width: var(--col-w); margin: 0; padding: 0;
+    position: fixed !important; left: auto !important; right: var(--ins-r) !important; width: var(--col-w); margin: 0; padding: 0;
     display: flex !important; flex-direction: column !important; align-items: center; z-index: 21; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; max-width: none !important; max-height: none !important;
   }
   #barR, #barR.moved { top: 6px !important; bottom: auto !important; }
