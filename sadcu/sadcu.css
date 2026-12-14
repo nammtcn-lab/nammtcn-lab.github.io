@@ -117,7 +117,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tinput button[hidden] { display: none; }
 .tinput button.fmt i { font-family: Georgia, "Times New Roman", serif; font-size: 16px; }
 .tinput button.fmt svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; display: block; margin: auto; }
-.tinput textarea.lon { min-height: 82px; }
 .tinput textarea.khung { box-shadow: inset 0 0 0 1.5px #7632F7; }
 .tinput.hai { flex-wrap: wrap; justify-content: flex-end; }
 .tinput.hai textarea { max-width: none; }
@@ -644,3 +643,6 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 
 /* iPhone, iPad cảm ứng: ẩn các mục chỉ dùng với chuột, bàn phím (phím số khi dùng chuột, đổi chỗ nút, lệnh tắt, Space lặp lệnh) */
 @media (hover: none) and (pointer: coarse) { #pCd .row.chuot { display: none; } }
+/* nút Xong là dấu tick tròn ở mọi chỗ (Nam chốt 14/12/2026) */
+button.tick { width: 36px; height: 36px; min-width: 36px; padding: 0 !important; border-radius: 50% !important; display: inline-grid; place-items: center; background: var(--pri); border-color: var(--pri); color: #fff; }
+button.tick svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }

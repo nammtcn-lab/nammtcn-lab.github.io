@@ -755,6 +755,7 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 
 ## Ô gõ chữ (Nam chốt 14/12/2026, sau lỗi kẹt trên iPhone)
 
-- Ô gõ chữ thật (có nút B, I, U) hiện đủ lớn ngay từ đầu: cao 3 dòng; điện thoại rộng gần hết màn; iPad, máy tính rộng 380. Ô nhỏ (tỷ lệ, tên block, số tròn…) giữ gọn.
+- Ô gõ chữ hiện vừa đủ một dòng (Nam không thích ô to trên iPhone, iPad). Gõ dài thì ô rộng dần (điện thoại tới gần hết màn, iPad và máy tính tới 380) rồi tự xuống hàng trong ô, cao dần theo số dòng; Enter vẫn là xuống dòng.
+- Nút Xong là dấu tick tròn ở mọi chỗ (class `tick`: ô gõ chữ, bảng lệnh tắt; chip xong trên thanh nhắc dùng `finishBtn`).
 - Chạm đúp sửa chữ phải ăn cả khi chữ nhỏ bị nút kéo (grip) hay nút tròn "kéo to, nhỏ chữ" che kín: chữ thường, chữ leader, chữ trong khung bo góc (chạm đúp khung cũng là sửa chữ), số tròn. Code `dblTx()`, `tapEdit()` trong `app.js`.
 - `askText()` không được để sót bộ bắt chạm: chỉ nuốt đúng cú nhả của ngón vừa chạm ra ngoài, gỡ luôn khi iOS huỷ cú chạm (pointercancel). Ngón đầu tiên đặt xuống (`isPrimary`) thì xoá ngón cũ bị sót trong `ptrs`, không thì app tưởng luôn có 2 ngón và kẹt tới khi mở lại app.

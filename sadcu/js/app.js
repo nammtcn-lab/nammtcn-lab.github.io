@@ -3550,10 +3550,10 @@ function micToggle() {
 if (SR) { $('tMic').hidden = false; $('tMic').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); micToggle(); }); }
 /* ô gõ chữ nhiều dòng: Enter (cả phím Return của bàn phím ảo) là xuống dòng.
    Chốt chữ: nút Xong, bấm ra ngoài ô, Ctrl/Cmd+Enter, Esc hoặc Tab. Ctrl+Z sau khi chốt là bỏ. */
-// ô gõ chữ thật (có nút B, I, U): hiện đủ lớn ngay từ đầu (Nam 14/12/2026), điện thoại rộng gần hết màn, cao 3 dòng; ô nhỏ (tỷ lệ, tên block…) giữ gọn
-function taFit() { const ta = $('tArea'), box = $('tinput'), big = !$('tB').hidden, two = big && W < 560; box.classList.toggle('hai', two); ta.classList.toggle('lon', big);
-  if (two) { const tw = W - 28; ta.style.width = tw + 'px'; box.style.width = tw + 12 + 'px'; }
-  else { const room = W - (big ? 222 + ($('tFr').hidden ? 38 : 76) : 150); ta.style.width = Math.min(Math.max(Math.min(big ? 380 : 220, room), measureTa(ta.value) + 28), room) + 'px'; box.style.width = ''; }
+// ô gõ chữ (Nam chốt 14/12/2026): hiện vừa đủ một dòng, gõ dài thì ô rộng dần tới giới hạn rồi tự xuống hàng trong ô, cao dần theo số dòng
+function taFit() { const ta = $('tArea'), box = $('tinput'), big = !$('tB').hidden, two = big && W < 560; box.classList.toggle('hai', two);
+  if (two) { const bw = [...box.querySelectorAll('button')].reduce((s, b) => s + (b.hidden ? 0 : b.offsetWidth + 6), -2), tw = Math.min(Math.max(bw, measureTa(ta.value) + 28), W - 28); ta.style.width = tw + 'px'; box.style.width = tw + 12 + 'px'; }
+  else { const room = Math.min(380, W - (big ? 222 + ($('tFr').hidden ? 38 : 76) : 150)); ta.style.width = Math.min(Math.max(Math.min(220, room), measureTa(ta.value || ta.placeholder) + 28), room) + 'px'; box.style.width = ''; }
   ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.4) + 'px'; // đo cao sau khi đã đặt rộng, cho đúng số dòng
   if (!box.hidden) { const l = parseFloat(box.style.left) || 8; box.style.left = Math.max(8, Math.min(l, innerWidth - box.offsetWidth - 8)) + 'px'; } }
 function measureTa(v) { cx.save(); cx.font = ($('tArea').style.fontStyle === 'italic' ? 'italic ' : '') + ($('tArea').style.fontWeight === '700' ? '700 ' : '') + '16px "Be Vietnam Pro", Arial'; const w = Math.max(0, ...v.split('\n').map((l) => cx.measureText(l).width)); cx.restore(); return w; }
@@ -9504,7 +9504,7 @@ function clList() {
   let m = $('mLenh');
   if (!m) {
     m = document.createElement('div'); m.className = 'modal'; m.id = 'mLenh';
-    m.innerHTML = '<div class="mcard lcard" role="dialog" aria-label="Lệnh tắt"><h3>Lệnh tắt kiểu CAD</h3><p class="small muted">Gõ chữ ở bản vẽ rồi Space, Enter hoặc chuột phải. Phím một chữ vẫn chạy ngay như cũ, gõ một chữ rồi Space là lấy nghĩa CAD của chữ đó. Sửa alias ở ô bên phải, cách nhau dấu cách.</p><input id="lnFind" placeholder="Tìm lệnh, alias…" autocomplete="off"><div class="ln-rows" id="lnRows"></div><div class="ln-bar"><button type="button" id="lnReset">Về mặc định</button><button type="button" class="go" id="lnClose">Xong</button></div></div>';
+    m.innerHTML = '<div class="mcard lcard" role="dialog" aria-label="Lệnh tắt"><h3>Lệnh tắt kiểu CAD</h3><p class="small muted">Gõ chữ ở bản vẽ rồi Space, Enter hoặc chuột phải. Phím một chữ vẫn chạy ngay như cũ, gõ một chữ rồi Space là lấy nghĩa CAD của chữ đó. Sửa alias ở ô bên phải, cách nhau dấu cách.</p><input id="lnFind" placeholder="Tìm lệnh, alias…" autocomplete="off"><div class="ln-rows" id="lnRows"></div><div class="ln-bar"><button type="button" id="lnReset">Về mặc định</button><button type="button" class="go tick" id="lnClose" title="Xong" aria-label="Xong"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 8"/></svg></button></div></div>';
     document.body.append(m);
     m.addEventListener('pointerdown', (ev) => { if (ev.target === m) m.hidden = true; });
     $('lnClose').onclick = () => { m.hidden = true; };
