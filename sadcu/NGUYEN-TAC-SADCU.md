@@ -736,7 +736,10 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 
 - Chọn chữ: vòng nút bỏ cọ lăn sơn và gương. Chỗ nút gương cũ là nút khung bo góc: bấm là thêm chữ nhật bo góc bao quanh chữ (đệm 0.5 cỡ chữ, R 50 mm, ô chữ nhỏ thì R = 1/5 cạnh ngắn), khung là rect `tfr: 1` cùng layer, cùng nhóm (gid) với chữ. Bấm lần nữa là bỏ khung.
 - Chấm xanh vuông ở góc dưới phải (giống bảng kê): kéo là phóng, thu chữ theo tỷ lệ, gốc là góc trên trái; khung tự vẽ lại theo chữ. Cỡ chữ mặc định khi gõ chữ vẫn như cũ.
-- Code: `txFrame()`, `txFrameToggle()`, `txScaleDrag()`, `isTFr()` trong `app.js`.
+- Khung ôm theo nét chữ thật (đo bằng font đang vẽ, cả dấu tiếng Việt, đuôi g, y), cách chữ đều 4 phía 0.5 cỡ chữ: lề phải từ dòng dài nhất bằng lề trái, lề trên, lề dưới. Sửa chữ (Enter xuống dòng), đổi cỡ, đậm, kéo bề rộng… xong là khung tự vẽ lại theo (`txFrameFollow()` trong `afterChange()`).
+- Chọn chữ (có khung hay không): không có nút nhóm, nút xoay, chip 90°, Điểm quay (Nam chốt 14/12/2026). Bỏ nhóm thì bấm nút khung để bỏ khung.
+- Nốt tím vuông ở giữa cạnh phải khung (cùng kiểu chấm xanh): kéo sang phải là kéo dài ô chữ, sang trái là thu hẹp, chữ tự xuống dòng theo bề rộng (`e.tw`, như nút thoi hồng). Mép trái và dòng đầu đứng yên. Kéo rộng hơn dòng dài nhất là chữ về như cũ.
+- Code: `txFrame()`, `textInk()`, `txFrameFollow()`, `txFrameToggle()`, `txScaleDrag()`, `txWidthDrag()`, `isTFr()`, nút vòng `tfw` trong `app.js`.
 
 ## Số tròn 1, 2, 3 (Nam góp ý 14/12/2026, giống Quick Note)
 

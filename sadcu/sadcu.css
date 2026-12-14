@@ -213,6 +213,12 @@ body:has(#tinput:not([hidden])) .ring { visibility: hidden; } /* đang gõ chữ
 .ring > button.scl svg { display: none; }
 @media (pointer: coarse) { .ring > button.scl { width: 12px; height: 12px; } .ring > button.scl::after { inset: -16px; } }
 .ring > button.scl:active { background: #16a34a; }
+/* nốt tím cạnh phải khung bo góc quanh chữ: kéo trái, phải đổi bề rộng ô chữ */
+.ring > button.tfw { width: 9px; height: 9px; border-radius: 0; border: 1.5px solid #fff; background: #8b5cf6; box-shadow: none; cursor: ew-resize; box-sizing: content-box; }
+.ring > button.tfw::after { content: ''; position: absolute; inset: -14px; }
+.ring > button.tfw svg { display: none; }
+@media (pointer: coarse) { .ring > button.tfw { width: 12px; height: 12px; } .ring > button.tfw::after { inset: -16px; } }
+.ring > button.tfw:active { background: #7c3aed; }
 .ring > .lay { width: auto; height: 26px; padding: 0 11px; border-radius: 999px; border-width: 1.5px; font: 600 11.5px/1 "Be Vietnam Pro", sans-serif; white-space: nowrap; opacity: .92; }
 .ring.dragging > button:not(.act) { visibility: hidden; }
 .ring.dragging > button.act { opacity: .6; }
