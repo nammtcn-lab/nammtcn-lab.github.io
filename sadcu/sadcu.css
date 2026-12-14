@@ -464,9 +464,9 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #barB .sc-b { padding: 0 8px !important; font-size: 13.5px; min-width: 44px; }
   #barR button, #barB button { height: 42px; }
   /* các thanh nổi khác nằm cao hơn thanh đáy */
-  .ctx, [data-tbo="doc"] .ctx { bottom: calc(var(--safe-b) + var(--bar-h) + 10px) !important; }
-  .numbar { bottom: calc(var(--safe-b) + var(--bar-h) + 62px) !important; }
-  .keypad { bottom: calc(var(--safe-b) + var(--bar-h) + 118px) !important; }
+  .ctx:not(.moved), [data-tbo="doc"] .ctx:not(.moved) { bottom: calc(var(--safe-b) + var(--bar-h) + 10px) !important; }
+  .numbar:not(.moved) { bottom: calc(var(--safe-b) + var(--bar-h) + 6px) !important; }
+  .keypad:not(.moved) { bottom: calc(var(--safe-b) + var(--bar-h) + 64px) !important; }
   .coord, [data-tbo="doc"] .coord { bottom: calc(var(--safe-b) + var(--bar-h) + 6px) !important; }
   .prompt, body.be .prompt { top: calc(var(--safe-t) + var(--bar-h) + 10px); }
   body.be .prompt { top: calc(var(--safe-t) + var(--bar-h) + 62px); }
@@ -506,9 +506,9 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   .prompt, body.be .prompt { top: 8px; left: calc(var(--col-l) + 10px); transform: none; max-width: calc(100vw - var(--col-l) - var(--col-r) - 20px); }
   body.be .prompt { top: 58px; }
   .bebar { top: 8px; left: calc(var(--col-l) + 10px); transform: none; }
-  .ctx, [data-tbo="doc"] .ctx { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: calc(var(--safe-b) + 8px) !important; max-width: calc(100vw - var(--col-l) - var(--col-r) - 16px); overflow-x: auto; }
-  .numbar { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 60px !important; }
-  .keypad { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 118px !important; }
+  .ctx:not(.moved), [data-tbo="doc"] .ctx:not(.moved) { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: calc(var(--safe-b) + 8px) !important; max-width: calc(100vw - var(--col-l) - var(--col-r) - 16px); overflow-x: auto; }
+  .numbar:not(.moved) { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 8px !important; }
+  .keypad:not(.moved) { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 66px !important; }
   .coord, [data-tbo="doc"] .coord { left: calc(var(--col-l) + 8px); bottom: 6px; }
 }
 
