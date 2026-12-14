@@ -71,7 +71,13 @@ export const KY_HIEU = {
   'ghi-chu-vung': (w, d, e) => { const u = e.u, [a] = S(e, 'ghi-chu-vung'); return [{ ...Rc(-6 * u, -5 * u, 6 * u, 5 * u, false, 2 * u), lt: 'dash' }, L(6 * u, 0, 16 * u, 0), P([[6 * u, 0], [8.4 * u, 0.8 * u], [8.4 * u, -0.8 * u]], true, true), T(17 * u, 0, 2.2 * u, a, 'ml')]; },
   // tag
   // số tròn đánh dấu 1, 2, 3… (nút Số tròn trên thanh công cụ, giống Quick Note): vòng tròn, số to giữa vòng
-  'tag-so': (w, d, e) => { const u = e.u; return [C(0, 0, 3 * u), T(0, 0, 3 * u, S(e, 'tag-so')[0], 'mc')]; },
+  // sh: '' tròn, 'v' vuông bo góc (hợp chữ a, b, c), 'b' chữ nhật bo góc (hợp số nhiều chữ số; dài ra theo số chữ số). Tròn, vuông: số hàng chục, hàng trăm co chữ lại cho vừa trong khung
+  'tag-so': (w, d, e) => {
+    const u = e.u, s = S(e, 'tag-so')[0], n = Math.max(1, [...s].length), r = 3 * u, cw = 0.6; // cw: bề rộng một chữ số so với cao chữ
+    if (e.sh === 'b') { const h = 2.9 * u, W = Math.max(2 * r, cw * h * n + 2.6 * u); return [Rc(-W / 2, -r, W / 2, r, false, 1.8 * u), T(0, 0.08 * h, h, s, 'mc')]; } // chữ số không có phần đuôi dưới: nhích lên cho cân giữa khung
+    const room = e.sh === 'v' ? 3.9 * u : 3.3 * u, h = Math.min(3 * u, room / (cw * n)); // vùng chữ trong khung: vuông rộng hơn tròn
+    return [e.sh === 'v' ? Rc(-r, -r, r, r, false, 1.5 * u) : C(0, 0, r), T(0, 0.08 * h, h, s, 'mc')];
+  },
   'tag-tron': (w, d, e) => { const u = e.u; return [C(0, 0, 3.4 * u), T(0, 0, 2.2 * u, S(e, 'tag-tron')[0], 'mc')]; },
   'tag-luc-giac': (w, d, e) => { const u = e.u; return [P(poly(6, 3.6 * u, 0)), T(0, 0, 2.2 * u, S(e, 'tag-luc-giac')[0], 'mc')]; },
   'tag-ghim': (w, d, e) => { const u = e.u, r = 3.2 * u; return [P([[-r, r], [r, r], [r, -r * 0.5], [0, -r * 1.2], [-r, -r * 0.5]]), L(0, -r * 1.2, 0, -r * 3.6), T(0, r * 0.15, 2.2 * u, S(e, 'tag-ghim')[0], 'mc')]; },

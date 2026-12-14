@@ -3212,10 +3212,10 @@ function placeTool(opts) {
   if (/^cad-/.test(it.k) || itDoor(it)) ensureLayer('NET-MANH');
   // tag, bóng mặt cắt có số: đặt liên tiếp, số tự tăng (01, 02… hoặc A, B…), số đầu tiếp theo số của cái đặt gần nhất
   const numK = NUM_KH.test(it.k) && it.k !== 'mc-bon-huong', isSo = it.k === 'tag-so'; // isSo: nút Số tròn 1, 2, 3 (tự canh thẳng hàng các số đã có)
-  let ns = numK ? tagNext(it.k) : null, placed = 0, aln = null;
+  let ns = isSo ? soNext() : numK ? tagNext(it.k) : null, placed = 0, aln = null;
   const no1 = () => (ns || KH_DEF[it.k] || '').split('|')[0];
   const u0 = isSo ? soU() : SET.sc;
-  const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: rk * Q90, u: u0, th: SET.txt * u0, ...(ns ? { s: ns } : {}) } : { t: 'blk', k: it.k, p, a: rk * Q90, w: cw(), d: it.d };
+  const mk = (p) => it.ann ? { t: 'blk', k: it.k, p, a: rk * Q90, u: u0, th: SET.txt * u0, ...(isSo && SO.sh ? { sh: SO.sh } : {}), ...(ns ? { s: ns } : {}) } : { t: 'blk', k: it.k, p, a: rk * Q90, w: cw(), d: it.d };
   const fb = (f) => { let b = f.b; if (itDoor(it) !== 'cua-so') for (let i = 0; i < rk; i++) b = doorQuarter(b); return b; }; // cửa vào tường: ↑ là đổi bản lề, đổi phía mở
   // chỗ đặt khi không vào tường: điểm chèn bắt điểm như cũ, hoặc đỉnh / trung điểm cạnh / góc khung của món đồ chạm điểm bắt (cái nào sát con trỏ hơn)
   const pos = (sp) => {
@@ -3237,7 +3237,7 @@ function placeTool(opts) {
       feedPoint(rel ? add(PLACE_LAST || [0, 0], q) : q); return true;
     },
     rot90() { rk = (rk + 1) % 4; },
-    prompt: () => isSo ? [`Số ${no1()}: chạm chỗ đặt, tự thẳng hàng với số đã có`, [...(no1() !== '1' ? [{ t: 'Đánh lại từ 1', f: () => { ns = '1'; refreshPrompt(); redraw(); } }] : []), finishBtn(() => setTool('sel'))]] : [numK ? `${it.name} số ${no1()}: chạm chỗ đặt${placed ? ', số tự tăng. Chuột phải, Space, Esc là xong' : ''}` : `${it.name}${chipsW ? ' ' + (auto() === 'fill' ? 'kín ô' : auto() ? `${fmtNum(it.w)} (tự vừa ô)` : fmtNum(cw())) : ''}: chạm chỗ đặt${itDoor(it) ? ' (rê vào ô tường, vào tường là tự bắt)' : ''}${it.k === 'cua-1' ? '. Cửa WC thường 700–800' : ''}`, [{ t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } },
+    prompt: () => isSo ? [`${SO.m === 'chu' ? 'Chữ' : 'Số'} ${no1()}: chạm chỗ đặt, tự thẳng hàng với số đã có`, [{ t: SO.m === 'chu' ? 'a b c' : '1 2 3', on: true, f: () => { soMode(); ns = soNext(); refreshPrompt(); redraw(); } }, ...soShapeChips(SO.sh, (v) => { SO.sh = v; soSave(); refreshPrompt(); redraw(); }), ...(no1() !== soFirst() ? [{ t: `Lại từ ${soFirst()}`, f: () => { ns = soFirst(); refreshPrompt(); redraw(); } }] : []), finishBtn(() => setTool('sel'))]] : [numK ? `${it.name} số ${no1()}: chạm chỗ đặt${placed ? ', số tự tăng. Chuột phải, Space, Esc là xong' : ''}` : `${it.name}${chipsW ? ' ' + (auto() === 'fill' ? 'kín ô' : auto() ? `${fmtNum(it.w)} (tự vừa ô)` : fmtNum(cw())) : ''}: chạm chỗ đặt${itDoor(it) ? ' (rê vào ô tường, vào tường là tự bắt)' : ''}${it.k === 'cua-1' ? '. Cửa WC thường 700–800' : ''}`, [{ t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } },
       ...(chipsW ? [{ t: 'Cỡ tự', on: auto() === true, f: () => setW(0) }, { t: 'Kín ô', on: auto() === 'fill', f: () => setW(DSZ[it.k] === 'fill' ? 0 : 'fill') }, ...chipsW.map((v) => ({ t: String(v), on: DSZ[it.k] === v, f: () => setW(DSZ[it.k] === v ? 0 : v) }))] : []),
       ...(numK ? [finishBtn(() => setTool('sel'))] : [])]],
     down() {},
@@ -3250,7 +3250,7 @@ function placeTool(opts) {
         cut = cutWall(f);
       }
       const e = addEnt(f ? { ...fb(f), L: undefined } : mk(p), it.ann ? 'ann' : 'blk'); if (f) setGp(e, f); afterChange(); PLACE_LAST = f ? f.b.p : p;
-      if (numK) { placed++; ns = tagNext(it.k); refreshPrompt(); redraw(); return; } // đặt tiếp, số tự tăng
+      if (numK) { placed++; ns = isSo ? tagInc(ns) : tagNext(it.k); refreshPrompt(); redraw(); return; } // đặt tiếp, số tự tăng
       sel = new Set([e.id]); setTool('sel');
       if (f) toast(f.gap ? gapMsg(f) : `Đã đặt vào tường dày ${f.b.tk || f.b.d}${cut > 1 ? `, tường tách thành ${cut} đoạn` : ''}`);
     },
@@ -3270,6 +3270,20 @@ const NUM_KH = /^(tag-|mc-)/;
 // cỡ số: theo số tròn vừa kéo chấm xanh lần gần nhất (nhớ theo tỷ lệ so với tỷ lệ bản vẽ), mặc định bằng ký hiệu khác
 const soU = () => { const k = Number(LS.getItem('sadcu-so-k')); return SET.sc * (k > 0.05 && k < 50 ? k : 1); };
 const isSo = (e) => !!(e && e.t === 'blk' && e.k === 'tag-so');
+// kiểu đang thả: m 'so' (1, 2, 3) | 'chu' (a, b, c; chạm đúp nút Số để đổi), sh '' tròn | 'v' vuông | 'b' chữ nhật bo góc; nhớ ở sadcu-so
+const SO = (() => { try { return { m: 'so', sh: '', ...JSON.parse(LS.getItem('sadcu-so') || '{}') }; } catch { return { m: 'so', sh: '' }; } })();
+const soSave = () => LS.setItem('sadcu-so', JSON.stringify(SO));
+const soFirst = () => (SO.m === 'chu' ? 'a' : '1');
+const soIsChu = (s) => /^\p{L}+$/u.test(String(s || ''));
+// số kế tiếp: nối tiếp số tròn cùng kiểu (số hay chữ) thả gần nhất, chưa có thì 1 hoặc a
+function soNext() { let last = null; for (const e of doc.ents) if (isSo(e) && soIsChu(e.s) === (SO.m === 'chu')) last = e; return last ? tagInc(String(last.s)) : soFirst(); }
+// nút Số trên thanh công cụ: số 1 hay chữ a trong vòng tròn theo kiểu đang dùng
+function soBtn() { const b = document.querySelector('[data-tool="so"] svg'); if (!b) return; if (!b.dataset.n) b.dataset.n = b.innerHTML; b.innerHTML = SO.m === 'chu' ? '<circle cx="12" cy="12" r="8.5"/><path d="M14.6 10.2v6.4M14.6 13.4a2.6 2.6 0 1 1-5.2 0a2.6 2.6 0 1 1 5.2 0"/>' : b.dataset.n; }
+function soMode() { SO.m = SO.m === 'chu' ? 'so' : 'chu'; soSave(); soBtn(); toast(SO.m === 'chu' ? 'Số tròn: đánh chữ a, b, c' : 'Số tròn: đánh số 1, 2, 3'); }
+const SO_NEXT = { '': 'v', v: 'b', b: '' }, SO_NAME = { '': 'tròn', v: 'vuông bo góc', b: 'chữ nhật bo góc' };
+const SO_ICON = { '': '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/></svg>', v: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3.6"/></svg>', b: '<svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="3.5"/></svg>' };
+const soShapeChips = (cur, f) => [['', 'Tròn'], ['v', 'Vuông'], ['b', 'Bo góc']].map(([v, t]) => ({ t, on: (cur || '') === v, f: () => f(v) }));
+function soShapeSet(es, v) { snapshot(); for (const e of es) { const n = { ...e }; if (v) n.sh = v; else delete n.sh; replaceEnt(e, n); } SO.sh = v; soSave(); afterChange(); updCtx(); refreshPrompt(); redraw(); }
 // thả số: tâm bám thẳng hàng ngang / dọc với tâm số khác trong màn hình (lệch dưới 12px), trục nào gần nhất thì thắng
 function soAlign(p) {
   const sp = toS(p), W = innerWidth, H = innerHeight, tol = 12; let bx = null, by = null, dx = tol, dy = tol;
@@ -7463,7 +7477,8 @@ function posRing() {
   // nét trục: chỉ còn Xoá, Dời và dấu cộng 4 phía (copy trục sang trái, phải, trên, dưới); mọi tuỳ chọn khác ẩn
   const axOnly = es.every((e) => e.t === 'line' && isAxisE(e));
   const tkOnly = es.length === 1 && isTk(es[0]); // bảng kê, bảng thống kê: chỉ Xoá, Dời và chấm xanh kéo phóng to
-  const soOnly = es.length > 0 && es.every(isSo); // số tròn: chấm xanh kéo to nhỏ
+  const soOnly = es.length > 0 && es.every(isSo); // số tròn: chấm xanh kéo to nhỏ, nút tròn nhỏ bên trái đổi khung tròn → vuông → bo góc
+  { const b = el.querySelector('[data-r="sosh"]'), ok = soOnly && !ringDrag; b.hidden = !ok; if (ok) { const nx = SO_NEXT[es[0].sh || ''] ; b.innerHTML = SO_ICON[nx]; b.title = `Đổi khung số sang ${SO_NAME[nx]}`; put('sosh', a[0] - m, cym); } }
   { const sOk = tkOnly || allTx || soOnly, sb = el.querySelector('[data-r="scl"]'); sb.hidden = !sOk; if (sOk) { const q = toS([bb[2], bb[1]]); put('scl', q[0], q[1]); sb.title = tkOnly ? 'Kéo để phóng to, thu nhỏ cả bảng' : soOnly ? 'Kéo để to, nhỏ số tròn' : 'Kéo để phóng to, thu nhỏ chữ theo tỷ lệ'; } } // chấm xanh góc dưới phải: bảng kê và chữ
   if (tkOnly) for (const bt of el.children) { const r = bt.dataset.r; if (r !== 'del' && r !== 'move' && r !== 'lay' && r !== 'scl') bt.hidden = true; }
   if (axOnly) {
@@ -7574,6 +7589,7 @@ function ringAct(k) {
   if (k === 'mir') { const bb = selBB(es), x = bb[0]; snapshot(); for (const e of es) replaceEnt(e, mirEnt(e, { a: [x, 0], b: [x, 1] })); doorsIntoWall(es.map((e) => e.id), es, true); afterChange(); return; }
   if (k === 'lay') { layQuick(); return; }
   if (k === 'tbox') { txFrameToggle(es); return; }
+  if (k === 'sosh') { const v = SO_NEXT[es[0].sh || '']; soShapeSet(es.filter((e) => isSo(e) && !lkd(e)), v); toast(`Khung số: ${SO_NAME[v]}`); return; }
   if (k === 'move') { setTool('xf', { kind: 'move' }); return; }
   if (k === 'rot') { setTool('xf', { kind: 'rotate' }); return; }
 }
@@ -9565,6 +9581,11 @@ document.addEventListener('keyup', (ev) => {
 
 // ================= NÚT =================
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
+{ // nút Số tròn: chạm đúp (bấm đúp) là đổi 1, 2, 3 ↔ a, b, c (tự bắt 2 lần chạm, iPad, điện thoại không có dblclick)
+  const b = document.querySelector('[data-tool="so"]'); let t0 = 0;
+  soBtn();
+  if (b) b.addEventListener('click', () => { const now = performance.now(); if (now - t0 < 400) { t0 = 0; soMode(); setTool('so'); } else t0 = now; });
+}
 
 // điện thoại: Arc gộp chung nút Circle (chạm lần nữa khi đang ở Circle thì đổi sang Arc và ngược lại)
 {
