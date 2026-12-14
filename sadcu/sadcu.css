@@ -567,3 +567,18 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #pCd .seg button { padding: 0 3px; }
   #pCd .seg.multi button { font-size: 11px; padding: 0 1px; min-width: 0; flex: 1 1 0; }
 }
+
+/* điện thoại: bảng Thư viện bỏ chữ tiêu đề, chip nhóm xếp nhiều hàng khỏi phải vuốt ngang */
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #pLib > .ph { display: none; }
+  #pLib .lib-tabs { flex-wrap: wrap; overflow: visible; gap: 4px; padding: 2px 2px 6px; }
+  #pLib .lib-tabs button { height: 26px; padding: 0 6px; font-size: 11px; flex: 1 1 auto; }
+}
+
+/* điện thoại: chip nhóm thư viện dùng tên ngắn, Ký hiệu thành icon, dồn còn 2 hàng */
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #pLib .lib-tabs button[data-s] { font-size: 0; }
+  #pLib .lib-tabs button[data-s]::before { content: attr(data-s); font-size: 11px; }
+  #pLib .lib-tabs button[data-s=""] { flex: none; width: 34px; padding: 0; }
+  #pLib .lib-tabs button[data-s=""]::before { content: ""; display: block; width: 16px; height: 16px; margin: auto; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12v4M12 8.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12v4M12 8.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
+}

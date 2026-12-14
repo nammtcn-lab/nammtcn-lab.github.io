@@ -3365,6 +3365,7 @@ function thumb(it) {
   return cv;
 }
 let libCat = 0;
+const LIB_SHORT = { 'Phòng ngủ': 'Ngủ', 'Phòng khách': 'Khách', 'Vệ sinh – giặt': 'WC', 'Trang trí': 'Decor', 'Ký hiệu': '' }; // tên ngắn cho chip nhóm trên điện thoại
 function renderLib() {
   const tabs = $('libTabs'), grid = $('libGrid'); tabs.innerHTML = ''; grid.innerHTML = '';
   for (const k of Object.keys(USERLIB)) userItem(k, USERLIB[k]);
@@ -3377,7 +3378,7 @@ function renderLib() {
     tabs.addEventListener('click', (ev) => { if (tabs._skip) { ev.stopPropagation(); ev.preventDefault(); } }, true);
     tabs.addEventListener('wheel', (ev) => { if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX)) { tabs.scrollLeft += ev.deltaY; ev.preventDefault(); } }, { passive: false });
   }
-  CAT.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.cat; b.className = i === libCat ? 'on' : ''; b.onclick = () => { libCat = i; renderLib(); }; tabs.appendChild(b); });
+  CAT.forEach((g, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.cat; const sh = LIB_SHORT[g.cat]; if (sh !== undefined) { b.dataset.s = sh; b.setAttribute('aria-label', g.cat); } b.className = i === libCat ? 'on' : ''; b.onclick = () => { libCat = i; renderLib(); }; tabs.appendChild(b); });
   if (!CAT[libCat].items.length) { const n = document.createElement('p'); n.className = 'lib-empty'; n.textContent = 'Chưa có block nào. Chọn các nét rồi bấm "Tạo block" ở thanh dưới để lưu vào đây.'; grid.appendChild(n); }
   let loai = null;
   for (const [k] of CAT[libCat].items) {
