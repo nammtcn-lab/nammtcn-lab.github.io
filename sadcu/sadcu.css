@@ -52,6 +52,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ctx .x { color: #ef4444 !important; }
 .ctx [data-cmd="lock"].on { color: var(--pri); }
 .ctx button { min-width: 44px; height: 44px; }
+.ctx [data-cmd="offset"], .ctx [data-cmd="scale"], .ctx [data-cmd="layer"] { display: none !important; } /* Nam 14/12/2026: đã có nút quanh vật thể; giữ trong DOM để phím tắt vẫn gọi được */
 .ctx button[hidden] { display: none; }
 .bot-r { right: 10px; bottom: calc(var(--safe-b) + 14px); }
 .sc-b { padding: 0 12px !important; font-size: 14px; }
