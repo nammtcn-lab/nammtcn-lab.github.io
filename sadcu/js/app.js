@@ -710,7 +710,7 @@ function renderTop(V) {
   if (tool && tool.draw) tool.draw(cx, V);
   if (fromSt && fromSt.ref) { const s = toS(fromSt.ref); cx.save(); cx.strokeStyle = '#ff8a00'; cx.lineWidth = 2; cx.beginPath(); cx.arc(s[0], s[1], 7, 0, G.TAU); cx.moveTo(s[0] - 12, s[1]); cx.lineTo(s[0] + 12, s[1]); cx.moveTo(s[0], s[1] - 12); cx.lineTo(s[0], s[1] + 12); cx.stroke();
     if (lastSp) { cx.setLineDash([4, 4]); cx.lineWidth = 1; cx.beginPath(); cx.moveTo(s[0], s[1]); cx.lineTo(lastSp[0], lastSp[1]); cx.stroke(); } cx.restore(); label(cx, s[0], s[1] - 24, 'Mốc From', { bg: 'rgba(255,138,0,.95)' }); }
-  if (!tool || tool.grips || (tool.idle && tool.idle())) drawGrips(cx);
+  if (!tool || tool.grips || (tool.grips !== false && tool.idle && tool.idle())) drawGrips(cx);
   if (proxy && proxy.draw) proxy.draw(cx, V);
   drawRingDrag(cx, V);
   drawSmart(cx);
@@ -1832,23 +1832,30 @@ function quadOf(a, cur) {
 
 // ---------- rectang ----------
 function rectTool(o = {}) {
-  let a = null, cur = null, down = null, nk = 0, sug = null; const cut = !!o.cut; // cut: khung khoét tường của Trim; sug: chữ nhật vừa vẽ giống vách TC
+  let a = null, cur = null, down = null, nk = 0, nt = 0, sug = null, tpv = null; const cut = !!o.cut; // cut: khung khoét tường của Trim; sug: chữ nhật vừa vẽ giống vách TC; nt, tpv: số đoạn đã cắt, đoạn sắp cắt (rê chuột)
+  const scope = cut && sel.size ? new Set(sel) : null; // chọn sẵn nét rồi Trim: chạm chỉ cắt trên các nét đó (Nam 14/12/2026), nút kéo tắt cho khỏi chen vào
   const mk = (p, q) => ({ t: 'rect', o: [Math.min(p[0], q[0]), Math.min(p[1], q[1])], w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]), a: 0, k: 0, r: 0 });
   const T = {
-    btn: cut ? 'trim' : 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y', endKeys: cut,
+    btn: cut ? 'trim' : 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y', endKeys: cut, grips: cut ? false : undefined,
     get base() { return a; },
     prompt: () => cut
-      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk ? `Đã khoét ${nk} ô. ` : '') + 'Trim khung: kéo chữ nhật đè lên tường là khoét, chạm chữ nhật vẽ sẵn là khoét theo nó', a ? [] : [{ t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Kéo tới', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
+      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk || nt ? `Đã ${nk ? `khoét ${nk} ô` : ''}${nk && nt ? ', ' : ''}${nt ? `cắt ${nt} đoạn` : ''}. ` : '') + 'Trim: chạm vào nét là cắt đoạn đó, kéo chữ nhật đè lên tường là khoét, chạm chữ nhật vẽ sẵn là khoét theo nó', a ? [] : [{ t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Kéo tới', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
       : !a && tcSugChip(sug, () => {}).length ? [tcSugMsg(sug), [...tcSugChip(sug, () => { sug = null; }), { t: 'Không', f: () => { sug = null; refreshPrompt(); } }]]
       : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Vách TC', f: () => { TCS.m = 'cn'; saveTC(); setTool('tc'); } }, { t: 'Cột', f: () => setTool('col') }]],
-    down(sp) { down = { sp, p: snapAt(sp).p }; sug = null; },
-    move(sp) { snapRes = cornerSnap(sp, a); cur = snapRes.p; redraw(); },
+    down(sp) { down = { sp, p: snapAt(sp).p }; sug = null; tpv = null; },
+    move(sp, ev) {
+      snapRes = cornerSnap(sp, a); cur = snapRes.p; tpv = null;
+      if (cut && !a && !down && ev && ev.pointerType === 'mouse') { const h = trimTapPick(sp, scope); if (h) { const pl = trimPlan(h.e, h.x); tpv = pl ? pl.gone : null; if (tpv) snapRes = null; } } // rê chuột: đoạn sắp cắt tô đỏ
+      redraw();
+    },
     up(sp) {
       const p = cornerSnap(sp, a).p;
       if (!a && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { T.make(down.p, p); return; }
       if (cut && !a) { // Khung: chạm vào chữ nhật (hình kín) vẽ sẵn đè lên tường là khoét theo hình đó rồi xoá hình
         const wp = toW(sp), R = doc.ents.find((e) => colConvOk(e) && !hatchOf(e) && visible(e) && bbHit(info(e).bb, [wp[0], wp[1], wp[0], wp[1]], 0) && inRing(wp, flatSegs(info(e).segs).map((q) => [q[0], q[1]])) && boxWalls(e).length);
         if (R) { boxCutSel([R]); nk++; down = null; refreshPrompt(); redraw(); return; }
+        const h = trimTapPick(sp, scope); // chạm vào nét: cắt đoạn đó tới chỗ giao (đoạn cuối polyline không có gì cắt thì bỏ đoạn đó)
+        if (h) { snapshot(); if (trimInScope(h.e, h.x, scope)) { nt++; afterChange(); } down = null; tpv = null; cur = null; refreshPrompt(); redraw(); return; }
       }
       if (!a) { a = p; refreshPrompt(); redraw(); return; }
       { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) { a = null; refreshPrompt(); redraw(); return; } } /* chạm 2 lần gần như 1 chỗ: không tạo hình tí hon */
@@ -1867,8 +1874,9 @@ function rectTool(o = {}) {
       T.make(a, [a[0] + w, a[1] + h]); return true;
     },
     undoStep() { if (!a) return false; a = null; refreshPrompt(); return true; },
-    cancel() { a = null; refreshPrompt(); },
+    cancel() { a = null; tpv = null; refreshPrompt(); },
     draw(c, V) {
+      if (tpv) { c.save(); c.strokeStyle = '#ef4444'; c.lineWidth = 2.5; c.setLineDash([6, 4]); c.beginPath(); pathSegs(c, V, G.segsOfVerts(tpv, false)); c.stroke(); c.restore(); }
       // đặt bút là bắt đầu: đang kéo chéo cũng hiện hình và số ở cạnh dọc trái, cạnh ngang trên
       const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
       if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const e = mk(p0, cur); drawEnt(c, V, e, { color: cut ? "#ef4444" : C_PRE(), lwpx: 1.3 }); const C = G.rectCorners(e); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
@@ -2299,18 +2307,40 @@ function wallCutDo(pl) {
   const dead = new Set(pl.gone.map((o) => o.id)); doc.ents = doc.ents.filter((o) => !dead.has(o.id));
   return true;
 }
+// hình có thể cắt (hoặc kéo dài) nằm dưới điểm màn hình sp
+function trimPickAt(sp, ex, scope) {
+  const ok0 = ex ? extOk : trimOk, ok = scope ? (e) => scope.has(e.id) && ok0(e) : ok0, wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r, hat = null;
+  near(wp, r, (e) => { if (!TRIM_T.includes(e.t) || (scope && !scope.has(e.id))) return; for (const g of info(e).segs) { const d = G.distSeg(wp, g); if (d < bd) { if (ok(e)) { bd = d; best = e; } else hat = e; } } });
+  return best ? { e: best, x: wp } : hat ? { bad: hat } : null;
+}
+/* Trim khung (mặc định): chạm thẳng vào một nét là cắt đoạn đó như Cắt nét (Nam báo 14/12/2026: chọn sẵn polyline rồi Trim, chạm đoạn cuối không cắt được, chỉ ra "Điểm góc").
+   Chọn sẵn nét rồi mới Trim (Nam: chọn trước cho khỏi vướng nét khác) thì chạm chỉ cắt trên các nét đã chọn, nét khác vẫn là biên cắt.
+   Chạm trên mép, trong lòng tường khoét được thì vẫn là góc khung, cho khỏi cắt nhầm nét viền tường khi chạm 2 góc khung */
+function trimTapPick(sp, scope) {
+  const h = trimPickAt(sp, false, scope); if (!h || !h.e) return null;
+  if (scope) return h; // đã chọn sẵn nét thì chạm nét nào trong đó là cắt nét đó
+  const wp = h.x, r = tolPx() / view.z, box = [wp[0], wp[1], wp[0], wp[1]];
+  for (const w of doc.ents) {
+    if (w === h.e || !cutWallOk(w) || !bbHit(info(w).bb, box, r)) continue;
+    const R = ringOfE(w); if (inRing(wp, R) || R.some((a, i) => G.distSeg(wp, { k: 'L', a, b: R[(i + 1) % R.length] }) <= r)) return null;
+  }
+  return h;
+}
+// cắt nét e tại x; có phạm vi chọn sẵn thì các khúc mới tách ra cũng vào phạm vi (vẫn đang chọn)
+function trimInScope(e, x, scope) {
+  const ids = new Set(doc.ents.map((q) => q.id)), ok = doTrim(e, x);
+  if (ok && scope) { if (!doc.ents.includes(e) && !byId(e.id)) scope.delete(e.id); for (const q of doc.ents) if (!ids.has(q.id)) { scope.add(q.id); sel.add(q.id); } for (const id of [...sel]) if (!byId(id)) sel.delete(id); }
+  return ok;
+}
 function trimTool(o) {
   let st = null, prev = null, pext = null, prevW = null, nw = 0, n = 0, nx = 0, ext = !!o.ext, shift = false; // ext: chip "Kéo tới"; giữ Shift là đảo (Trim ↔ Kéo tới) như AutoCAD
-  sel.clear();
+  const scope = sel.size ? new Set(sel) : null; // chọn sẵn nét: chạm, vuốt chỉ cắt (kéo) trên các nét đó
+  if (!scope) sel.clear();
   const isExt = (ev) => ext !== !!((ev && ev.shiftKey) || shift);
-  // hình có thể cắt (hoặc kéo dài) nằm dưới điểm màn hình sp
-  const pickAt = (sp, ex) => {
-    const ok = ex ? extOk : trimOk, wp = toW(sp), r = tolPx() / view.z; let best = null, bd = r, hat = null;
-    near(wp, r, (e) => { if (!TRIM_T.includes(e.t)) return; for (const g of info(e).segs) { const d = G.distSeg(wp, g); if (d < bd) { if (ok(e)) { bd = d; best = e; } else hat = e; } } });
-    return best ? { e: best, x: wp } : hat ? { bad: hat } : null;
-  };
+  const pickAt = (sp, ex) => trimPickAt(sp, ex, scope);
   // chạm vào lòng tường giữa các nét ô cửa: phương án khoét. Chạm sát một nét (≤ 4px và ≤ 1/4 bề dày, tường mỏng trên điện thoại) thì nhường cho Trim nét đó
   const cutAt = (h, sp) => {
+    if (scope) return null; // chọn sẵn nét: chỉ cắt nét đã chọn, không khoét tường
     const wp = toW(sp), wc = wallCutPlan(wp); if (!wc || !wc.f || !(h && h.e)) return wc;
     let d = Infinity; for (const g of info(h.e).segs) d = Math.min(d, G.distSeg(wp, g));
     return d <= Math.min(4 / view.z, wc.f.area / wc.f.perim / 2) ? null : wc;
@@ -2322,7 +2352,7 @@ function trimTool(o) {
     const F = { k: 'L', a, b }, lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1])], xs = [];
     const ok = st.ext ? extOk : trimOk;
     for (const e of doc.ents) {
-      if (!ok(e)) continue; const bb = info(e).bb; if (bb[0] > hi[0] || bb[2] < lo[0] || bb[1] > hi[1] || bb[3] < lo[1]) continue;
+      if (!ok(e) || (scope && !scope.has(e.id))) continue; const bb = info(e).bb; if (bb[0] > hi[0] || bb[2] < lo[0] || bb[1] > hi[1] || bb[3] < lo[1]) continue;
       if (st.ext) { if (st.done.has(e.id)) continue; for (const s of info(e).segs) for (const x of G.intersect(F, s)) xs.push([e.id, x]); continue; }
       const P = trimPath(e); for (const s of G.segsOfVerts(P.pts, P.closed)) for (const x of G.intersect(F, s)) xs.push(x);
     }
@@ -2338,8 +2368,8 @@ function trimTool(o) {
     }
     for (const x of xs) { // sau mỗi lần cắt hình đã đổi, tìm lại hình đang nằm đúng chỗ x
       let best = null, bd = 1e-4;
-      for (const e of doc.ents) { if (!trimOk(e)) continue; const bb = info(e).bb; if (x[0] < bb[0] - bd || x[0] > bb[2] + bd || x[1] < bb[1] - bd || x[1] > bb[3] + bd) continue; for (const g of info(e).segs) { const d = G.distSeg(x, g); if (d <= bd) { bd = d; best = e; } } }
-      if (!best) continue; start(); if (doTrim(best, x)) { any = true; n++; }
+      for (const e of doc.ents) { if (!trimOk(e) || (scope && !scope.has(e.id))) continue; const bb = info(e).bb; if (x[0] < bb[0] - bd || x[0] > bb[2] + bd || x[1] < bb[1] - bd || x[1] > bb[3] + bd) continue; for (const g of info(e).segs) { const d = G.distSeg(x, g); if (d <= bd) { bd = d; best = e; } } }
+      if (!best) continue; start(); if (trimInScope(best, x, scope)) { any = true; n++; }
     }
     if (any) { afterChange(); }
   };
@@ -2367,7 +2397,7 @@ function trimTool(o) {
       if (!st.moved && Math.hypot(sp[0] - st.sp[0], sp[1] - st.sp[1]) < (ev && ev.pointerType === 'touch' ? 9 : 4)) return;
       st.moved = true; prev = pext = null;
       const w = toW(sp), a = st.path[st.path.length - 1]; st.path.push(w); fence(a, w);
-      if (!st.ext) { const wc = wallCutPlan(w); if (wc && wc.f) { start(); if (wallCutDo(wc)) { nw++; afterChange(); } } } // vuốt qua lòng tường giữa 2 nét ô cửa: khoét
+      if (!st.ext && !scope) { const wc = wallCutPlan(w); if (wc && wc.f) { start(); if (wallCutDo(wc)) { nw++; afterChange(); } } } // vuốt qua lòng tường giữa 2 nét ô cửa: khoét
       refreshPrompt(); redraw();
     },
     up(sp) {
@@ -2382,7 +2412,7 @@ function trimTool(o) {
         if (!h) { setTool('sel'); return; } // chạm chỗ trống: thoát lệnh
         if (h.bad) { toast(badMsg(h.bad, s.ext)); return; }
         if (s.ext) { const pl = extPlan(h.e, h.x); if (!pl) return; if (pl.err) { toast(pl.err); return; } snapshot(); replaceEnt(h.e, pl.ne); nx++; afterChange(); }
-        else { snapshot(); doTrim(h.e, h.x); n++; afterChange(); }
+        else { snapshot(); trimInScope(h.e, h.x, scope); n++; afterChange(); }
         prev = pext = null; refreshPrompt();
       } else if (s.ext && s.hit && !s.snap) toast('Không có nét nào để kéo tới');
       redraw();
@@ -8645,7 +8675,7 @@ cv.addEventListener('pointerdown', (ev) => {
   if (ev.button === 2 && (ev.shiftKey || ev.pointerType === 'pen')) { startFrom(); return; }
   if (fromSt && ev.button === 0) { if (!fromSt.ref) { fromSt.ref = snapAt(sp, tool && tool.base ? tool.base : null).p; fromSt.eat = true; refreshPrompt(); redraw(); return; } fromSt = null; refreshPrompt(); }
   if (ev.button === 2) { ev.preventDefault(); rightEnd(); return; } // chuột phải = Enter của AutoCAD: xong lệnh (xem rightEnd)
-  if (tool && tool.btn !== 'sel' && tool.idle && tool.idle() && sel.size && hitGrip(sp)) { proxy = proxy || selTool(); proxy.down(sp, ev); return; }
+  if (tool && tool.btn !== 'sel' && tool.grips !== false && tool.idle && tool.idle() && sel.size && hitGrip(sp)) { proxy = proxy || selTool(); proxy.down(sp, ev); return; }
   pinSnap = null;
   if (tool) { inDown = true; try { tool.down(sp, ev); } finally { inDown = false; } }
   if (pinSnap && tool && tool.btn !== 'sel' && !snapRes) redraw();
