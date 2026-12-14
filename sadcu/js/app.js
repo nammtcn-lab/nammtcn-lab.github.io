@@ -7051,6 +7051,26 @@ function filletTool({ e, i, is }) {
 
 
 
+// TIM CỘT, TIM TƯỜNG (Nam chốt 14/12/2026): các toạ độ x, y của tim cột và tim tường thẳng ngang dọc, để dời trục, copy trục tự nhảy vào
+const timMemo = new WeakMap();
+function timOf(e) {
+  let r = timMemo.get(e); if (r) return r; r = { x: [], y: [] };
+  if (isCol(e) && e.t !== 'blk') { const c = colCenter(e); r.x.push(c[0]); r.y.push(c[1]); }
+  else if (isClosedEnt(e) && !e.ho && e.t !== 'blk' && e.t !== 'circle' && (isWallL(e.L) || hatchOf(e))) {
+    const S = info(e).segs.filter((g) => g.k === 'L' && dist(g.a, g.b) > 1);
+    for (let i = 0; i < S.length && i < 400; i++) for (let j = i + 1; j < S.length && j < 400; j++) {
+      const A = S[i], B = S[j];
+      for (const hz of [true, false]) {
+        const k = hz ? 1 : 0, o = hz ? 0 : 1;
+        if (Math.abs(A.a[k] - A.b[k]) > 1e-6 || Math.abs(B.a[k] - B.b[k]) > 1e-6) continue;
+        const th = Math.abs(A.a[k] - B.a[k]); if (th < 50 || th > 400) continue;
+        const lo = Math.max(Math.min(A.a[o], A.b[o]), Math.min(B.a[o], B.b[o])), hi = Math.min(Math.max(A.a[o], A.b[o]), Math.max(B.a[o], B.b[o])); if (hi - lo < 1) continue;
+        (hz ? r.y : r.x).push((A.a[k] + B.a[k]) / 2);
+      }
+    }
+  }
+  timMemo.set(e, r); return r;
+}
 // ---------- đường gióng kiểu Figma khi Move ----------
 let smartG = null; // [{x}|{y}, from, to]
 // dời bằng nút dời: khoá theo trục X hoặc Y (hít đỉnh / cạnh vẫn được), và hiện số khoảng cách tới vật gần nhất hai bên
@@ -7091,6 +7111,17 @@ function smartMove0(ents, d0) {
     const ox = [o[0], (o[0] + o[2]) / 2, o[2]], oy = [o[1], (o[1] + o[3]) / 2, o[3]];
     for (const a of mx) for (const b of ox) { const t = b - (a + d0[0]); if (Math.abs(t) < tol && (!bx || Math.abs(t) < Math.abs(bx.t) - 1e-9)) bx = { t, x: b }; }
     for (const a of my) for (const b of oy) { const t = b - (a + d0[1]); if (Math.abs(t) < tol && (!by || Math.abs(t) < Math.abs(by.t) - 1e-9)) by = { t, y: b }; }
+  }
+  { // tim cột, tim tường, mép tường: tầm bắt rộng hơn bbox, tim thắng mép
+    const tolT = (lastPT === 'touch' ? 22 : 14) / view.z; let tx = null, ty = null;
+    for (const e of doc.ents) {
+      if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb;
+      if (o[2] < va[0] - tolT || o[0] > vb[0] + tolT || o[3] < va[1] - tolT || o[1] > vb[1] + tolT) continue;
+      const t = timOf(e);
+      for (const v of t.x) for (const a of mx) { const dd = v - (a + d0[0]); if (Math.abs(dd) < tolT && (!tx || Math.abs(dd) < Math.abs(tx.t))) tx = { t: dd, x: v, o }; }
+      for (const v of t.y) for (const a of my) { const dd = v - (a + d0[1]); if (Math.abs(dd) < tolT && (!ty || Math.abs(dd) < Math.abs(ty.t))) ty = { t: dd, y: v, o }; }
+    }
+    if (tx) bx = { t: tx.t, x: tx.x }; if (ty) by = { t: ty.t, y: ty.y };
   }
   d[0] = bx ? d0[0] + bx.t : gridR(d0[0]); d[1] = by ? d0[1] + by.t : gridR(d0[1]);
   // hít đỉnh: đỉnh của vật đang kéo chạm gần đỉnh/điểm bắt của vật khác thì dính luôn vào nhau
@@ -8688,12 +8719,22 @@ const AX_STEP = 3000;
 function axisCopy(dir) {
   const es = selEnts().filter((e) => !lkd(e) && e.t === 'line' && isAxisE(e)); if (!es.length) return;
   snapshot(); const nids = [];
-  for (const e of es) { const n = G.transform(e, 'move', { d: mul(dir, AX_STEP) }); delete n.id; delete n.lk; addEnt(n); nids.push(n.id); }
+  const T = { x: [], y: [] }, AX = { x: [], y: [] }; // tim cột, tim tường hiện có; chỗ đã có trục thì bỏ qua
+  for (const q of doc.ents) { if (!visible(q)) continue; if (q.t === 'line' && isAxisE(q)) { if (Math.abs(q.a[0] - q.b[0]) < 1e-6) AX.x.push(q.a[0]); else if (Math.abs(q.a[1] - q.b[1]) < 1e-6) AX.y.push(q.a[1]); continue; } const t = timOf(q); T.x.push(...t.x); T.y.push(...t.y); }
+  let nHit = 0;
+  for (const e of es) {
+    let step = AX_STEP; const vt = Math.abs(e.a[0] - e.b[0]) < 1e-6, hz = Math.abs(e.a[1] - e.b[1]) < 1e-6;
+    if ((vt && dir[0] !== 0) || (hz && dir[1] !== 0)) { // trục chỉ copy sang phía vuông góc với nó
+      const k = vt ? 0 : 1, sg = vt ? dir[0] : dir[1], base = e.a[k]; let best = null;
+      for (const v of vt ? T.x : T.y) { const ds = (v - base) * sg; if (ds > 50 && (!best || ds < best) && !(vt ? AX.x : AX.y).some((a) => Math.abs(a - v) < 1)) best = ds; }
+      if (best) { step = best; nHit++; }
+    }
+    const n = G.transform(e, 'move', { d: mul(dir, step) }); delete n.id; delete n.lk; addEnt(n); nids.push(n.id); }
   sel = new Set(nids);
   { const nb = selBB(selEnts()), p0 = toS([nb[0], nb[3]]), p1 = toS([nb[2], nb[1]]); // giữ bản copy trong màn hình
     if (p1[0] > W - 90) view.cx += (p1[0] - (W - 90)) / view.z; else if (p0[0] < 60) view.cx -= (60 - p0[0]) / view.z;
     if (p0[1] < 150) view.cy += (150 - p0[1]) / view.z; else if (p1[1] > H - 120) view.cy -= (p1[1] - (H - 120)) / view.z; }
-  afterChange(); refreshPrompt(); toast('Đã copy trục cách ' + AX_STEP + ', bấm + tiếp hoặc giữ mũi tên để dời cho đúng chỗ');
+  afterChange(); refreshPrompt(); toast(nHit ? 'Đã copy trục vào tim cột, tim tường gần nhất, bấm + tiếp hoặc giữ mũi tên để dời' : 'Đã copy trục cách ' + AX_STEP + ', bấm + tiếp hoặc giữ mũi tên để dời cho đúng chỗ');
 }
 function dupSel() {
   const es = selEnts(); if (!es.length) return;
@@ -9949,5 +9990,5 @@ document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); DOCV+
 requestAnimationFrame(loop);
 openOnLaunch();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__sadcu = { scnMs: () => SCN_MS, ringAct, tcSuggest, tcMake, tcConvert, wallAt, gapAt, fitWall, ITEM, isTC, setSel: (ids) => { sel = new Set(ids); updCtx(); refreshPrompt(); redraw(); }, toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; }, hide, fade, snapRes: () => snapRes };
+window.__sadcu = { axisCopy, smartMove, scnMs: () => SCN_MS, ringAct, tcSuggest, tcMake, tcConvert, wallAt, gapAt, fitWall, ITEM, isTC, setSel: (ids) => { sel = new Set(ids); updCtx(); refreshPrompt(); redraw(); }, toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; }, hide, fade, snapRes: () => snapRes };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
