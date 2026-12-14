@@ -7335,7 +7335,7 @@ function posRing() {
   const allTag = es.every(isRoomTag);
   const wallTc = es.every((e) => isWallE(e) && e.t !== 'blk'); // vách TC, tường: chỉ giữ hatch, dấu cộng, xoá, xoay (TC), dời // ô tên phòng: không cần lật, bôi thuộc tính
   el.querySelector('[data-r="mir"]').hidden = wallTc || allTx || allDim || allLn || allWall || symm || allTag; // lật nhanh tại cạnh trái
-  el.querySelector('[data-r="mirc"]').hidden = wallTc || allDim || allWall || allTag; // Mirror 2 điểm: trục xiên được, line, chữ, hình tròn lật sang chỗ khác vẫn cần
+  el.querySelector('[data-r="mirc"]').hidden = wallTc || allDim || allWall || allTag || es.every((e) => e.t === 'circle'); // Mirror 2 điểm: trục xiên được, line, chữ vẫn cần; chỉ chọn hình tròn thì gương không có tác dụng nên ẩn
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
   { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
