@@ -197,6 +197,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ring > button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ring > button:active { background: #efe8ff; }
 .ring > button[hidden] { display: none; }
+.ring > [data-r="hsm"], .ring > [data-r="hsp"] { font: 700 22px/1 "Be Vietnam Pro", sans-serif; }
 .ring > .del { border-color: #ef4444; color: #dc2626; }
 .ring > button.scl { width: 9px; height: 9px; border-radius: 0; border: 1.5px solid #fff; background: #22c55e; box-shadow: none; cursor: nwse-resize; box-sizing: content-box; }
 .ring > button.scl::after { content: ''; position: absolute; inset: -14px; }

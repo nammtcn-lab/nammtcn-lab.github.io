@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=244">
+<link rel="stylesheet" href="sadcu.css?v=246">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -115,6 +115,8 @@
   <button data-r="union" type="button" title="Gộp các hình chạm nhau thành 1" aria-label="Gộp hình" hidden><svg viewBox="0 0 24 24"><path d="M4 4h10v6h6v10H10v-6H4z"/></svg></button>
   <button data-r="cut" type="button" title="Cắt chân dim cho đều" aria-label="Cắt chân dim" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></button>
   <button data-r="mirc" type="button" title="Mirror: chạm 2 điểm lấy trục (xiên được), giữ hoặc xoá bản gốc (phím I)" aria-label="Mirror theo 2 điểm"><svg viewBox="0 0 24 24"><path d="M10 4v16" stroke-dasharray="2 2"/><path d="M7.5 8 3 16h4.5zM12.5 8 17 16h-4.5z"/><path d="M19.5 3v5M17 5.5h5"/></svg></button>
+  <button data-r="hsp" type="button" title="Mẫu hatch to gấp đôi" aria-label="Mẫu to hơn" hidden>+</button>
+  <button data-r="hsm" type="button" title="Mẫu hatch nhỏ lại một nửa" aria-label="Mẫu nhỏ hơn" hidden>−</button>
   <button data-r="mir" type="button" title="Lật tại cạnh trái" aria-label="Lật ngang"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg></button>
   <button data-r="off" type="button" title="Offset" aria-label="Offset"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></button>
   <button data-r="copy" type="button" title="Copy sang phải, cách 10cm" aria-label="Copy sang phải"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -287,6 +289,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf,.dwg" hidden>
-<script type="module" src="js/app.js?v=244"></script>
+<script type="module" src="js/app.js?v=246"></script>
 </body>
 </html>
