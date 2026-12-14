@@ -184,6 +184,10 @@ for (const g of LIB) {
   const li = (k, n) => L.findIndex(([, re]) => (re instanceof Set ? re.has(k) : re.test(n)));
   g.items = g.items.map((x, i) => ({ x, i, l: li(x[0], x[1]) })).sort((a, b) => a.l - b.l || a.i - b.i).map(({ x, l }) => (x.loai = L[l][0], x));
   if (new Set(g.items.map((x) => x.loai)).size < 2) for (const x of g.items) delete x.loai; // nhóm chỉ có 1 loại: khỏi tiêu đề
+  if (g.cat === 'Phòng khách') { // sofa, ghế, đôn đánh số cho gọn: Sofa 1, Sofa 2… / Ghế 1, Ghế 2… theo thứ tự đang hiện (Nam chốt 14/12/2026); phân loại ở trên đã xong theo tên cũ
+    const dem = { 'Sofa': 0, 'Ghế, đôn': 0 };
+    for (const x of g.items) if (x.loai in dem) x[1] = (x.loai === 'Sofa' ? 'Sofa ' : 'Ghế ') + ++dem[x.loai];
+  }
 }
 export const ITEM = {}; for (const g of LIB) for (const it of g.items) { const [k, name, w, d, ann] = it; ITEM[k] = { k, name, w, d, ann: !!ann, cat: g.cat, loai: it.loai }; }
 for (const [cat, k, name, w, d] of ITEM_AN) ITEM[k] = { k, name, w, d, ann: false, cat };
