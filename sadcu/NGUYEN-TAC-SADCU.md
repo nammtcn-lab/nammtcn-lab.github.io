@@ -737,3 +737,17 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 - Chọn chữ: vòng nút bỏ cọ lăn sơn và gương. Chỗ nút gương cũ là nút khung bo góc: bấm là thêm chữ nhật bo góc bao quanh chữ (đệm 0.5 cỡ chữ, R 50 mm, ô chữ nhỏ thì R = 1/5 cạnh ngắn), khung là rect `tfr: 1` cùng layer, cùng nhóm (gid) với chữ. Bấm lần nữa là bỏ khung.
 - Chấm xanh vuông ở góc dưới phải (giống bảng kê): kéo là phóng, thu chữ theo tỷ lệ, gốc là góc trên trái; khung tự vẽ lại theo chữ. Cỡ chữ mặc định khi gõ chữ vẫn như cũ.
 - Code: `txFrame()`, `txFrameToggle()`, `txScaleDrag()`, `isTFr()` trong `app.js`.
+
+## Số tròn 1, 2, 3 (Nam góp ý 14/12/2026, giống Quick Note)
+
+- Nút "Số" (số 1 trong vòng tròn) trên thanh công cụ, ngay sau Leader; gõ lệnh tắt `SO`, `NUM`, `STT`. Cũng có trong thư viện Ký hiệu ("Số tròn 1, 2, 3").
+- Chạm là thả số tiếp theo (1, 2, 3…), đặt liên tục tới khi chuột phải, Space, Esc hoặc nút Xong. Số kế tiếp nối số thả gần nhất; chip "Đánh lại từ 1" để bắt đầu dãy mới.
+- **Tự thẳng hàng:** tâm số đang thả lệch dưới 12px so với tâm số khác trong màn hình (theo ngang hoặc dọc) thì bám đúng hàng, cột đó, có nét gióng hồng tới số được bám. Bám thẳng hàng thắng bắt điểm.
+- Chọn số (một hay nhiều): chấm xanh vuông góc dưới phải, kéo là to, nhỏ quanh tâm mỗi số. Cỡ vừa kéo được nhớ (`sadcu-so-k`, tỷ lệ so với tỷ lệ bản vẽ) cho số thả sau. Vòng nút không có gương, cọ lăn sơn, xoay (Nam chốt: số chữ không cần xoay); thanh nhắc không có chip 90°, Điểm quay; phím ↑ lúc thả không xoay.
+- **Chữ a, b, c** (Nam chốt 14/12/2026): chạm đúp (bấm đúp) nút Số là đổi qua lại 1, 2, 3 ↔ a, b, c; nút đổi hình theo (số 1 hay chữ a trong vòng tròn). Trong lệnh cũng có chip "1 2 3" / "a b c". Dãy chữ nối tiếp chữ thả gần nhất, dãy số nối tiếp số; chip "Từ 1" / "Từ a".
+- **Khung:** Tròn, Vuông bo góc (hợp chữ a, b, c), Chữ nhật bo góc (hợp số nhiều chữ số, khung dài ra theo số chữ số, cao giữ nguyên). Lúc thả chọn bằng chip Tròn, Vuông, Bo (chip ngắn cho vừa điện thoại); số đã đặt thì chọn số rồi bấm **nút tròn nhỏ bên trái** (như các nút khác trên vòng nút), mỗi lần bấm đổi tròn → vuông → chữ nhật; nhớ kiểu cho lần thả sau (`sadcu-so`, `e.sh`: '' | 'v' | 'b').
+- **Số hàng chục, hàng trăm:** khung tròn, vuông giữ cỡ, chữ co lại cho vừa (36 nhỏ hơn 9 một chút, 128 nhỏ nữa); khung chữ nhật thì chữ giữ cỡ, khung dài ra. Chữ nhích lên 8% cao chữ cho cân giữa khung (chữ số không có đuôi dưới).
+- Là ký hiệu `tag-so` (vòng tròn R 3 mm giấy, số cao 3 mm giấy, theo `e.u`), nên copy tự đánh số tiếp, Copy tăng số, Đánh lại số, chạm đúp sửa số dùng được như tag.
+- Code: `SO`, `soNext()`, `soMode()`, `soBtn()`, `soShapeSet()`, nút vòng `sosh`, `soU()`, `soAlign()`, `soGuides()`, `soScaleDrag()`, nhánh `isSo` trong `placeTool()` (`app.js`), `tag-so` trong `ky-hieu.js`.
+- Dòng nhắc (Nam chốt 14/12/2026): điện thoại, iPad (≤ 1180) thì chữ nhắc và hàng chip canh giữa khung ở mọi lệnh, đệm hai bên bằng nhau (cuối `sadcu.css`).
+- Điện thoại, iPad bỏ nền nhộng dòng nhắc (Nam chốt 14/12/2026): chữ nhắc nằm thẳng trên bản vẽ, có bóng mờ cho khỏi lẫn nét; chip giữ nền gần đặc. Nền Đen: chữ trắng, chip nền đen. Nền Ghi, Sáng dịu: chữ đậm màu, chip nền trắng, chip đang bật tím. Máy tính giữ nhộng như cũ.

@@ -615,3 +615,14 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 @media (max-width: 1180px) { .prompt.wide { display: grid; justify-items: center; text-align: center; width: max-content; max-width: calc(100vw - 20px); padding-right: 16px; } .prompt.wide #pText { max-width: 100%; } .prompt.wide .chips { justify-content: center; } }
 @media (max-width: 767px) { .prompt.wide { left: 50%; transform: translateX(-50%); } }
 [data-pad] #barB { display: none !important; }
+/* điện thoại, iPad: dòng nhắc và hàng chip canh giữa khung ở mọi lệnh (Nam 14/12/2026) */
+@media (max-width: 1180px) { .prompt { justify-content: center; text-align: center; padding-left: 12px; padding-right: 12px; } .prompt .chips { justify-content: center; } }
+/* điện thoại, iPad: bỏ nền nhộng dòng nhắc, chữ và chip nằm thẳng trên bản vẽ (Nam 14/12/2026); chữ có bóng mờ, chip có nền mờ cho khỏi lẫn nét */
+@media (max-width: 1180px) {
+  .prompt { background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.9); }
+  .prompt .chips button { text-shadow: none; }
+  .prompt .chips button:not(.on):not(.go) { background: rgba(14,16,22,.88); }
+  [data-bg="ghi"] .prompt, [data-bg="trang"] .prompt { color: #16202c; text-shadow: 0 1px 2px #fff, 0 0 3px #fff; }
+  [data-bg="ghi"] .prompt .chips button:not(.on):not(.go), [data-bg="trang"] .prompt .chips button:not(.on):not(.go) { background: rgba(255,255,255,.96); color: #16202c; border-color: rgba(22,32,44,.25); }
+  [data-bg="ghi"] .prompt .chips button.on, [data-bg="trang"] .prompt .chips button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+}
