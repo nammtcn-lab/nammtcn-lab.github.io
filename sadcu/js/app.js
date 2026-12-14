@@ -831,6 +831,7 @@ function drawDynBox(c) {
 }
 
 // ================= BẮT ĐIỂM =================
+let timOn = false; // Copy, Move: tự nhảy vào trục, tim tường, tim cột gần nhất (Nam chốt 14/12/2026)
 let snapRes = null; // {p, k, guide:[...]}
 // DẤU BẮT ĐIỂM DÙNG CHUNG (Nam chốt 13/12/2026): mọi lệnh gọi snapAt() rồi gán snapRes là có dấu kiểu OSNAP (drawSnap). pinSnap: điểm bắt lúc đặt bút (down), hiện mờ trong lúc kéo để biết góc đầu chốt ở đâu
 let pinSnap = null, inDown = false;
@@ -902,6 +903,20 @@ function snapCore(sp, base, extra) {
       const c = colCenter(e), s = toS(c), d = Math.hypot(s[0] - sp[0], s[1] - sp[1]);
       consider(c, 'cen', Math.max(0, d - tol * 0.5));
     });
+    // Copy, Move: trục và tim tường gần nhất. Con trỏ nằm trong bề dày tường (hay sát trục) là nhảy vào tim, giao tim với trục là Giao điểm
+    if (timOn) {
+      const walls = [], axes = []; near(wp, r * 2, (e) => { if (e.t === 'line' && isAxisE(e)) axes.push(e); else if (isClosedEnt(e) && !e.ho && !isCol(e) && e.t !== 'blk' && (isWallL(e.L) || hatchOf(e))) walls.push(e); });
+      const half = tol * 0.5, pull = (p, k, q) => { const s = toS(p), d = Math.hypot(s[0] - sp[0], s[1] - sp[1]); if (d <= tol) consider(p, k, Math.max(0, d - half) + (q || 0)); };
+      const W = walls.length ? wallAt(wp, walls) : null, M = W ? { k: 'L', a: add(W.a, add(mul(W.u, W.lo), mul(W.n, W.th / 2))), b: add(W.a, add(mul(W.u, W.hi), mul(W.n, W.th / 2))) } : null;
+      for (const ax of axes) {
+        const g = { k: 'L', a: ax.a, b: ax.b }, f = G.nearestOnSeg(wp, g); if (dist(f, wp) <= r) pull(stepOnSeg(f, g), 'nea', 0.5);
+        if (M) for (const x of G.intersect(g, M)) pull(x, 'int', tol * 0.4);
+      }
+      if (M) {
+        const f = G.nearestOnSeg(wp, M); if (dist(f, wp) <= r) pull(stepOnSeg(f, M), 'tim', 0.8);
+        pull(M.a, 'tim', tol * 0.3); pull(M.b, 'tim', tol * 0.3); // đầu tim tường
+      }
+    }
     if (SET.osnap.includes('int') && segsNear.length < 60) {
       for (let i = 0; i < segsNear.length; i++) for (let j = i + 1; j < segsNear.length; j++)
         for (const p of G.intersect(segsNear[i], segsNear[j])) if (!pts.some((q) => (q.k === 'end' || q.k === 'qua') && dist(q.p, p) < 1e-6)) consider(p, 'int', 1.5); // góc polyline, đầu nét chạm nhau: là Điểm cuối, không gọi Giao điểm
@@ -1016,13 +1031,14 @@ function touchSeg(sp, base, d) {
   });
   return best;
 }
-const SN_LAB = { end: 'Điểm cuối', mid: 'Trung điểm', cen: 'Tâm', int: 'Giao điểm', per: 'Vuông góc', nea: 'Gần nhất', qua: 'Góc phần tư', ins: 'Điểm chèn', vtx: 'Đỉnh', m2p: 'Giữa 2 điểm', tou: 'Chạm nét', from: 'Từ mốc' };
+const SN_LAB = { tim: 'Tim tường', end: 'Điểm cuối', mid: 'Trung điểm', cen: 'Tâm', int: 'Giao điểm', per: 'Vuông góc', nea: 'Gần nhất', qua: 'Góc phần tư', ins: 'Điểm chèn', vtx: 'Đỉnh', m2p: 'Giữa 2 điểm', tou: 'Chạm nét', from: 'Từ mốc' };
 // hình dấu kiểu OSNAP AutoCAD: vuông = điểm cuối, tam giác = trung điểm, tròn = tâm, thoi = góc phần tư, X = giao, góc vuông = vuông góc, đồng hồ cát = gần nhất
 function snapShape(c, p, k, r) {
   c.beginPath();
   if (k === 'end' || k === 'ins' || k === 'vtx' || k === 'from') c.rect(p[0] - r, p[1] - r, 2 * r, 2 * r);
   else if (k === 'mid' || k === 'm2p') { c.moveTo(p[0], p[1] - r - 1); c.lineTo(p[0] + r + 1, p[1] + r - 1); c.lineTo(p[0] - r - 1, p[1] + r - 1); c.closePath(); }
   else if (k === 'cen') c.arc(p[0], p[1], r, 0, G.TAU);
+  else if (k === 'tim') { c.arc(p[0], p[1], r, 0, G.TAU); c.moveTo(p[0] - r - 3, p[1]); c.lineTo(p[0] + r + 3, p[1]); c.moveTo(p[0], p[1] - r - 3); c.lineTo(p[0], p[1] + r + 3); }
   else if (k === 'qua') { c.moveTo(p[0], p[1] - r); c.lineTo(p[0] + r, p[1]); c.lineTo(p[0], p[1] + r); c.lineTo(p[0] - r, p[1]); c.closePath(); }
   else if (k === 'int' || k === 'tou') { c.moveTo(p[0] - r, p[1] - r); c.lineTo(p[0] + r, p[1] + r); c.moveTo(p[0] + r, p[1] - r); c.lineTo(p[0] - r, p[1] + r); }
   else if (k === 'per') { c.moveTo(p[0] - r, p[1] - r); c.lineTo(p[0] - r, p[1] + r); c.lineTo(p[0] + r, p[1] + r); c.moveTo(p[0] - r, p[1]); c.lineTo(p[0], p[1]); c.lineTo(p[0], p[1] + r); }
@@ -1079,7 +1095,7 @@ function hitEnt(sp) {
 function snapAxis(sp, b) {
   const o = SET.ortho; SET.ortho = true;
   try {
-    const r = snapAt(sp, b, null); if (r.k === 'from' || ['end', 'mid', 'int', 'cen', 'qua', 'ins', 'vtx'].includes(r.k)) return r; // bắt đúng điểm thì dính điểm, không ép trục
+    const r = snapAt(sp, b, null); if (r.k === 'from' || ['end', 'mid', 'int', 'cen', 'qua', 'ins', 'vtx', 'tim'].includes(r.k)) return r; // bắt đúng điểm thì dính điểm, không ép trục
     const v = sub(r.p, b); r.p = Math.abs(v[0]) >= Math.abs(v[1]) ? [r.p[0], b[1]] : [b[0], r.p[1]];
     if (r.guides) r.guides = r.guides.filter((g) => Math.abs(g.d[0]) < 1e-9 || Math.abs(g.d[1]) < 1e-9);
     // gióng kéo dài: chỗ trục đang kéo cắt phần kéo dài của các nét thẳng khác → bám vào đó
@@ -2944,9 +2960,9 @@ function doJoin() {
 }
 // ---------- đặt block thư viện ----------
 // tìm đoạn tường (layer TUONG, hình kín) dưới điểm p: 2 cạnh song song đối diện, khoảng cách = độ dày tường
-function wallAt(p) {
+function wallAt(p, ents = doc.ents) {
   const tol = dist(toW([0, 0]), toW([36, 0])); let best = null;
-  for (const e of doc.ents) {
+  for (const e of ents) {
     if (!isClosedEnt(e) || !(isWallL(e.L) || hatchOf(e)) || isCol(e) || !visible(e) || lkd(e)) continue; // tường: layer TUONG hoặc hình kín có hatch
     const S = info(e).segs.filter((g) => g.k === 'L' && dist(g.a, g.b) > 1);
     for (const s1 of S) {
@@ -6279,7 +6295,7 @@ function xformTool({ kind, inc: inc0 }) {
   };
   const bb0 = ents.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
   // Copy luôn theo trục X hoặc Y
-  const snapX = (sp, b) => kind !== 'copy' || !b ? snapAt(sp, b) : snapAxis(sp, b);
+  const snapX = (sp, b) => { timOn = kind === 'copy' || kind === 'move'; try { return kind !== 'copy' || !b ? snapAt(sp, b) : snapAxis(sp, b); } finally { timOn = false; } };
   const NAMES = { move: 'Move', copy: 'Copy', rotate: 'Xoay', mirror: 'Mirror', scale: 'Scale' };
   const op = (p) => {
     if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }]; // ents đã qua pre()
