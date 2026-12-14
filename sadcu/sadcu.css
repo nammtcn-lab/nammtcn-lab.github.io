@@ -184,11 +184,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dn-amts button.on { background: linear-gradient(120deg, #7A4FE0, #D8558F); color: #fff; border-color: transparent; }
 #dnQr, #bqQr { width: 200px; height: 200px; }
 /* bản quyền: cùng một tỷ lệ cho điện thoại, iPad, máy tính */
-.bq-card { width: min(340px, 100%); padding: 28px 20px 24px; }
+.bq-card { width: min(340px, 100%); padding: 24px 20px 22px; }
 .bq-card .dn-h { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 28px; text-align: left; font-size: 19px; line-height: 1.25; }
 .bq-card .dn-h span { flex: none; }
-.bq-card .dn-h::before { content: ""; flex: none; width: 60px; height: 60px; background: url(anh/logo-trong.svg) center / contain no-repeat; }
-.bq-card .dn-sub { margin-bottom: 20px; }
+.bq-card .dn-h::before { content: ""; flex: none; width: 70px; height: 70px; background: url(anh/logo-trong.svg) center / contain no-repeat; }
+.bq-card .dn-sub { margin-bottom: 18px; }
 .bq-card #bqQr { display: block; width: 170px; height: 170px; margin: 0 auto 4px; }
 .bq-card .dn-amt { margin-top: 12px; }
 .bq-card .bq-acc { margin-bottom: 12px; row-gap: 2px; }
