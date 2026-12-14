@@ -83,7 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .prompt .chips button.go { background: var(--pri); border-color: var(--pri); font-weight: 600; }
 .prompt .chips button.mt { border-style: dashed; color: #d8c8ff; }
 .prompt .chips button.more:not(.on) { border-color: rgba(255,255,255,.12); color: #e6e6ee; }
-@media (max-width: 767px) { .prompt.wide { max-width: calc(100vw - 20px); } .prompt .chips button { padding: 0 8px; } .prompt { top: calc(var(--safe-t) + 62px); max-width: calc(100vw - 70px); left: 10px; transform: none; font-size: 12.5px; padding-left: 12px; } .prompt .chips { overflow-x: auto; } }
+@media (max-width: 767px) { .prompt.wide { max-width: calc(100vw - 20px); } .prompt .chips button { padding: 0 8px; } .prompt { top: calc(var(--safe-t) + 62px); max-width: calc(100vw - 20px); left: 10px; transform: none; font-size: 12.5px; padding-left: 12px; } .prompt .chips { overflow-x: auto; } }
 
 /* ---------- bàn phím số ---------- */
 .keypad { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 128px); width: 214px; padding: 8px; border-radius: 24px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); touch-action: none; }
