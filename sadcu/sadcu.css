@@ -521,7 +521,7 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 }
 
 /* điện thoại: công cụ đang chọn = biểu tượng tím đặc, không nền tím nhạt */
-@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (pointer: fine) and (min-width: 1024px) {
   #tools button.on, #tools button.on:hover, #barR button.on, #barR button.on:hover { background: transparent !important; box-shadow: none !important; color: var(--pri) !important; }
   #tools button.on svg { stroke-width: 2.1; }
   #tools button.on svg :is(path, rect, circle) { fill: var(--pri); fill-opacity: .3; }
@@ -530,7 +530,7 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #tools button.on svg path[stroke-dasharray], #tools button.on svg path:only-child:not([d*="Z"]):not([d$="z"]) { fill-opacity: 0; }
   #tools button[data-tool="sel"].on svg path { fill-opacity: 1 !important; }
 }
-@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (pointer: fine) and (min-width: 1024px) {
   #barR button.on, #barR button.on:hover { background: transparent !important; color: var(--pri) !important; }
   #barR button.on svg { stroke-width: 2.1; }
   #barR button.on svg :is(path, rect) { fill: var(--pri); fill-opacity: .3; }
@@ -592,3 +592,8 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 
 /* máy tính: dòng nhắc rộng vừa nội dung, chip dài như "Chuyển thành cột" không bị rớt hàng */
 @media (pointer: fine) and (min-width: 1024px) { .prompt:not(.moved) { width: max-content; max-width: calc(100vw - 40px); } }
+
+
+/* máy tính: nút đang bật là biểu tượng tím đặc, không có vòng tròn nét tím */
+@media (pointer: fine) and (min-width: 1024px) { #tools button, #tools button:focus, #tools button:focus-visible { outline: none; box-shadow: none; } }
+.tools button.sortdrag { background: var(--pri-soft) !important; transform: scale(1.15); box-shadow: 0 4px 14px rgba(0,0,0,.28) !important; z-index: 2; cursor: grabbing; }

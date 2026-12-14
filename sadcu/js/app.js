@@ -18,7 +18,7 @@ let W = 0, H = 0, DPR = 1;
 const LS = (() => { try { localStorage.setItem('sadcu-t', '1'); localStorage.removeItem('sadcu-t'); return localStorage; } catch { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; } })();
 
 // ================= TRẠNG THÁI =================
-const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', kpm: 'an', cl: 'on', rep: 'on', barb: 'auto', tbo: 'auto', dkd: 'ep', dr1: 500, drg: 280, dch: 100, dtp: 'xa', sc: 50, snap: true, ortho: true, v: 4 };
+const DEF_SET = { bg: 'den', end: 'tick', tdir: 'al', exo: 50, step: 100, grid: 10, rstep: 15, txt: 3.5, osnap: ['end', 'mid', 'cen', 'int', 'per'], kp: 'auto', kpm: 'an', cl: 'on', rep: 'on', barb: 'auto', tbo: 'auto', bsort: 'on', dkd: 'ep', dr1: 500, drg: 280, dch: 100, dtp: 'xa', sc: 50, snap: true, ortho: true, v: 4 };
 const SET = Object.assign({}, DEF_SET, JSON.parse(LS.getItem('sadcu-set') || '{}'));
 if (!(SET.v >= 2)) { SET.exo = 50; SET.txt = 3.5; SET.v = 2; }
 if (!(SET.v >= 3)) { SET.ortho = true; SET.v = 3; } // mặc định khoá phương X, Y
@@ -9354,9 +9354,26 @@ $('bFit').onclick = () => fit();
   const ph = (el) => { const c = document.createComment(el.id); el.before(c); return c; };
   const home = ['bUndo', 'bRedo', 'bLib', 'bLop', 'bCd', 'bSnap', 'bOrtho', 'bScale', 'bFit', 'bKey'].map((id) => [id, ph($(id))]);
   const sep = () => { const s = document.createElement('span'); s.className = 'sep gop'; return s; };
+  const T = $('tools'), defOrder = [...T.children].filter((e) => !e.classList.contains('hdl'));
+  const keyOf = (e) => e.classList.contains('sep') ? '|' : e.id || 'tool:' + e.dataset.tool;
+  const saveOrder = () => {
+    T.querySelectorAll('.sep').forEach((e) => { const p = e.previousElementSibling; if (!p || p.classList.contains('hdl') || p.classList.contains('sep') || !e.nextElementSibling) e.remove(); });
+    LS.setItem('sadcu-order', JSON.stringify([...T.children].filter((e) => !e.classList.contains('hdl')).map(keyOf)));
+  };
+  // máy tính: thứ tự nút người dùng tự sắp (giữ nút rồi kéo)
+  const applyOrder = () => {
+    let saved; try { saved = JSON.parse(LS.getItem('sadcu-order') || 'null'); } catch { saved = null; }
+    if (!Array.isArray(saved)) return;
+    const map = new Map([...T.children].filter((e) => !e.classList.contains('hdl') && !e.classList.contains('sep')).map((e) => [keyOf(e), e]));
+    T.querySelectorAll('.sep').forEach((e) => e.remove());
+    for (const k of saved) { if (k === '|') T.append(sep()); else if (map.has(k)) { T.append(map.get(k)); map.delete(k); } }
+    for (const e of map.values()) T.append(e);
+    saveOrder();
+  };
   placeBars = () => {
     for (const [id, c] of home) c.after($(id));
     document.querySelectorAll('#tools .sep.gop').forEach((e) => e.remove());
+    for (const e of defOrder) T.append(e);
     const dk = !mqPh.matches && mqDk.matches && !tbVert();
     document.documentElement.toggleAttribute('data-gop', dk);
     if (mqPh.matches) {
@@ -9365,8 +9382,28 @@ $('bFit').onclick = () => fit();
       $('barB').append($('bCd'));
     } else if (dk) {
       $('tools').append(sep(), $('bUndo'), $('bRedo'), sep(), $('bLib'), $('bLop'), sep(), $('bScale'), $('bFit'), $('bKey'), sep(), $('bCd'));
+      applyOrder();
     }
   };
+  $('bSortReset').onclick = () => { LS.removeItem('sadcu-order'); placeBars(); toast('Đã đặt lại chỗ các nút'); };
+  // giữ một nút trên thanh chính khoảng 0,4 giây rồi kéo để đổi chỗ
+  T.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('button'); if (!b || !T.contains(b) || ev.button !== 0 || ev.pointerType !== 'mouse' || !document.documentElement.hasAttribute('data-gop') || SET.bsort === 'off') return;
+    const x0 = ev.clientX, y0 = ev.clientY; let on = false;
+    const tm = setTimeout(() => { on = true; b.classList.add('sortdrag'); document.body.style.cursor = 'grabbing'; }, 400);
+    const mv = (e) => {
+      if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 6) clearTimeout(tm), end(false); return; }
+      const bs = [...T.children].filter((c) => c !== b && c.tagName === 'BUTTON' && !c.hidden);
+      const nx = bs.find((c) => { const r = c.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
+      if (nx) { if (b.nextElementSibling !== nx) nx.before(b); } else bs[bs.length - 1].after(b);
+    };
+    const end = (save) => {
+      clearTimeout(tm); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (on) { b.classList.remove('sortdrag'); document.body.style.cursor = ''; if (save) saveOrder(); const kill = (c) => { c.stopImmediatePropagation(); c.preventDefault(); }; addEventListener('click', kill, true); setTimeout(() => removeEventListener('click', kill, true), 60); }
+    };
+    const up = () => end(true);
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
   placeBars.ready = true;
   placeBars(); mqPh.addEventListener('change', placeBars); mqDk.addEventListener('change', placeBars);
 }
