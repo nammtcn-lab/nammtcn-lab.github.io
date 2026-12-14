@@ -1187,7 +1187,7 @@ function refreshPrompt() {
   updKeypad();
 }
 // mã lệnh của công cụ vừa bật (để Space, Enter lặp lệnh vừa dùng; nút trên thanh công cụ, phím một chữ cũng tính)
-const TOOL_CMD = { line: 'line', rect: 'rect', circle: 'circle', arc: 'arc', wallax: 'wall', tc: 'tc', col: 'col', hvung: 'hatch', text: 'text', leader: 'leader', dim: 'dim', dimq: 'dimq', dimang: 'dimang', dimrad: 'dimrad', level: 'level', axis: 'axis', giong: 'giong', callout: 'callout', cloud: 'cloud', stair: 'stair', tkb: 'tkb', measure: 'measure', brk: 'brk', stretch: 'stretch', offset: 'offset', array: 'array', mprop: 'mprop' };
+const TOOL_CMD = { line: 'line', rect: 'rect', circle: 'circle', arc: 'arc', wallax: 'wall', tc: 'tc', col: 'col', hvung: 'hatch', dovl: 'dovl', text: 'text', leader: 'leader', dim: 'dim', dimq: 'dimq', dimang: 'dimang', dimrad: 'dimrad', level: 'level', axis: 'axis', giong: 'giong', callout: 'callout', cloud: 'cloud', stair: 'stair', tkb: 'tkb', measure: 'measure', brk: 'brk', stretch: 'stretch', offset: 'offset', array: 'array', mprop: 'mprop' };
 const toolCmd = (name, o) => name === 'xf' ? (CMD[o && o.kind] ? o.kind : null) : name === 'trim' ? (o && o.ext ? 'extend' : 'trim') : TOOL_CMD[name] || null;
 let pendCmd = null, lastCmd = null; // pendCmd: lệnh gõ tắt cần chọn hình, đang chờ ae chọn rồi Space / Enter / chuột phải; lastCmd: lệnh vừa dùng (Space, Enter lặp lại)
 let toolName = 'sel';
@@ -3948,20 +3948,21 @@ let AREA_WALL = LS.getItem('sadcu-dt-tuong') === '1'; // chỉ lấy tường (v
 const isRoomTag = (e) => e.t === 'blk' && e.k === 'o-phong'; // ô tên phòng trong thư viện ký hiệu: ô thứ 3 tự ghi m²
 const bbHit = (a, b, m = 0) => !(a[2] < b[0] - m || a[0] > b[2] + m || a[3] < b[1] - m || a[1] > b[3] + m);
 // các đoạn làm biên vùng trong khung win. Cửa đặt trong tường: lấy luôn lỗ cửa làm biên để phòng khép kín ở chỗ cửa
-function regionSegs(win, wallOnly, noBlk) {
+function regionSegs(win, wallOnly, noBlk, pick) {
   const S = [];
   for (const e of doc.ents) {
     if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.ho || isRoomTag(e) || (BE && e.id === BE.inst.id)) continue; // ho: hatch chạm vùng, không làm biên
     if (!bbHit(info(e).bb, win)) continue;
     const h = doorHole(e); if (h && !(noBlk === true && isSwingDoor(e) && !e.ng)) flatSegs(G.segsOf(h), S); // hatch chạm vùng: cửa đi không có ngạch thì sàn tràn qua ô cửa (noBlk = 2 là vẫn lấy lỗ cửa làm biên)
     if (wallOnly && !(isWallL(e.L) || e.L === 'THACH-CAO' || e.fill === 'wall')) continue;
-    if (noBlk && e.t === 'blk') continue; // hatch chạm vùng: bỏ qua đồ đạc (block), chỉ dò theo tường, nét phòng; lỗ cửa vẫn làm biên
+    if (noBlk && e.t === 'blk' && !(pick && pick(e))) continue; // hatch chạm vùng: bỏ qua đồ đạc (block), chỉ dò theo tường, nét phòng; lỗ cửa vẫn làm biên
+    if (pick && !pick(e)) continue; // đổ vật liệu: chỉ tường, cột, nét đứt (và layer của nét bao phòng)
     flatSegs(info(e).segs, S);
   }
   return S;
 }
 // vùng kín bao điểm p (kiểu BOUNDARY). Tìm trong khung nhỏ trước (màn hình, hoặc quanh vùng cũ), không ra thì nới dần tới cả bản vẽ
-function regionAt(p, wallOnly, hint, noBlk, tol) {
+function regionAt(p, wallOnly, hint, noBlk, tol, pick) {
   const all = docBbox(doc.ents.filter((e) => visible(e) && e.t !== 'text' && e.t !== 'dim'));
   if (!(all[0] <= all[2])) return null;
   let win;
@@ -3970,12 +3971,12 @@ function regionAt(p, wallOnly, hint, noBlk, tol) {
   win = [Math.min(win[0], p[0] - 1), Math.min(win[1], p[1] - 1), Math.max(win[2], p[0] + 1), Math.max(win[3], p[1] + 1)];
   for (let k = 0; k < 10; k++) {
     const full = win[0] <= all[0] && win[1] <= all[1] && win[2] >= all[2] && win[3] >= all[3];
-    const f = findFace(regionSegs(win, wallOnly, noBlk), p, tol);
+    const f = findFace(regionSegs(win, wallOnly, noBlk, pick), p, tol);
     if (f && (full || (f.bb[0] > win[0] && f.bb[1] > win[1] && f.bb[2] < win[2] && f.bb[3] < win[3]))) return f;
     if (full) break;
     const w = win[2] - win[0], h = win[3] - win[1]; win = [win[0] - w, win[1] - h, win[2] + w, win[3] + h];
   }
-  return wallOnly ? regionAt(p, false, hint, noBlk, tol) : null; // bản vẽ chưa có tường: lấy mọi nét
+  return wallOnly ? regionAt(p, false, hint, noBlk, tol, pick) : null; // bản vẽ chưa có tường: lấy mọi nét
 }
 // đo một hình: kín thì ra diện tích + chu vi, hở thì ra chiều dài
 function entMeasure(e) {
@@ -4383,20 +4384,81 @@ function hatchJoinFace(f, tol) {
   return true;
 }
 const hvOpen = (es) => es.length > 0 && es.every((e) => e.t === 'line' || e.t === 'arc' || (e.t === 'pl' && !e.cl)); // chọn nét rời: nút hatch vào Hatch chạm vùng
+// ---------- Đổ vật liệu (nút lô sơn trên thanh công cụ; Nam yêu cầu 14/12/2026) ----------
+// Như Hatch chạm vùng nhưng biên chỉ là tường, vách TC, cột, nét đứt (và lỗ cửa); cột kín đứng trong phòng thành đảo (vùng chừa ra);
+// đồ đạc nằm ở layer khác (block, nét nội thất) bỏ qua. Bản vẽ không có tường (nét phòng vẽ line thường) thì lấy layer của các nét bao gần điểm chạm.
+let VL = (() => { try { return { k: 'MAP_XC_600X150_SOI', hs: 1, ...JSON.parse(LS.getItem('sadcu-dovl') || '{}') }; } catch { return { k: 'MAP_XC_600X150_SOI', hs: 1 }; } })();
+const vlSave = () => LS.setItem('sadcu-dovl', JSON.stringify(VL));
+const vlColE = (e) => isCol(e) || e.hatch === 'BTCT' || COL_RE.test(e.L || '') || (e.t === 'blk' && isColE(e));
+const vlStrict = (e) => !e.ho && e.t !== 'text' && e.t !== 'dim' && !isRoomTag(e) && !doorBase(e) && (isWallE(e) || isTC(e) || vlColE(e) || (e.t !== 'blk' && LT_KHUAT.has(ltOf(e))));
+// layer của nét gần nhất theo 4 phía quanh điểm chạm (bỏ block, chữ, dim, hatch): đó là layer nét phòng
+function vlRayLayers(p) {
+  const a = toW([0, H]), b = toW([W, 0]), win = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(b[0], p[0]), Math.max(b[1], p[1])];
+  const best = [[Infinity, null], [Infinity, null], [Infinity, null], [Infinity, null]];
+  for (const e of doc.ents) {
+    if (!visible(e) || e.t === 'text' || e.t === 'dim' || e.t === 'blk' || e.ho || isRoomTag(e) || !bbHit(info(e).bb, win)) continue;
+    for (const s of flatSegs(info(e).segs)) {
+      const [x0, y0, x1, y1] = s;
+      if ((y0 > p[1]) !== (y1 > p[1])) { const x = x0 + (p[1] - y0) * (x1 - x0) / (y1 - y0), d = x - p[0], k = d > 0 ? 0 : 1; if (Math.abs(d) < best[k][0]) best[k] = [Math.abs(d), e.L]; }
+      if ((x0 > p[0]) !== (x1 > p[0])) { const y = y0 + (p[0] - x0) * (y1 - y0) / (x1 - x0), d = y - p[1], k = d > 0 ? 2 : 3; if (Math.abs(d) < best[k][0]) best[k] = [Math.abs(d), e.L]; }
+    }
+  }
+  return new Set(best.filter((q) => q[1] != null).map((q) => q[1]));
+}
+// vùng đổ vật liệu quanh p: { f, rings (vòng ngoài + lỗ), area, isl (số đảo), shut, loose }
+function vlFace(p) {
+  let pick = vlStrict, f = null, shut = false, loose = false;
+  const tryP = (pk) => {
+    let r = regionAt(p, false, null, true, undefined, pk);
+    if (!r && doc.ents.some((x) => isSwingDoor(x) && !x.ng)) { r = regionAt(p, false, null, 2, undefined, pk); if (r) shut = true; }
+    if (!r) r = regionAt(p, false, null, true, gapTol(), pk);
+    return r;
+  };
+  f = tryP(pick);
+  if (!f) { const Ls = vlRayLayers(p); if (Ls.size) { pick = (e) => vlStrict(e) || (e.t !== 'blk' && !e.ho && !doorBase(e) && Ls.has(e.L)); f = tryP(pick); } }
+  if (!f) { f = tryP(null); loose = !!f; pick = (e) => vlStrict(e); }
+  if (!f) return null;
+  const outer = hvSimplify(f.ring); if (outer.length < 3) return null;
+  // đảo: hình kín (cột, khối tường đứng riêng…) cùng loại biên nằm trong vùng; nét rời khép kín cũng nhận (cột vẽ 4 line)
+  const holes = [], opens = [];
+  for (const e of doc.ents) {
+    if (!visible(e) || !pick(e) || !bbHit(info(e).bb, f.bb)) continue;
+    if (e.t === 'blk' || isClosedEnt(e)) { const R = flatSegs(info(e).segs).map((s) => [s[0], s[1]]); if (R.length >= 3) holes.push(R); }
+    else if (canJoinEnt(e)) opens.push(e);
+  }
+  if (opens.length) for (const c of joinPlan(opens, { tol: gapTol(), nb: false })) if (c.cl && c.v.length >= 3) holes.push(c.v.map((q) => [q[0], q[1]]));
+  const A0 = Math.abs(ringArea(outer));
+  const isl = holes.filter((R) => { const A = Math.abs(ringArea(R)); if (!(A > 1 && A < A0 * 0.9)) return false; let cx = 0, cy = 0; for (const q of R) { cx += q[0]; cy += q[1]; } return G.pointInPoly([cx / R.length, cy / R.length], outer); });
+  let rings = [outer];
+  if (isl.length) {
+    try {
+      const cl = (R) => [...R, R[0]];
+      const mp = globalThis.polygonClipping.difference([cl(outer)], ...isl.map((R) => [cl(R)]));
+      const pgs = mp.map((pg) => pg.map((r) => r.slice(0, -1)).filter((r) => r.length >= 3)).filter((pg) => pg.length);
+      const pg = pgs.find((g) => G.pointInPoly(p, g[0])) || pgs.sort((x, y) => Math.abs(ringArea(y[0])) - Math.abs(ringArea(x[0])))[0];
+      if (pg) rings = pg;
+    } catch { rings = [outer]; }
+  }
+  const area = rings.reduce((s, R, i) => s + (i ? -1 : 1) * Math.abs(ringArea(R)), 0);
+  return { f, rings, area, isl: rings.length - 1, shut, loose };
+}
 function hvTool(opts) {
-  if (opts.k) { HV.k = opts.k; HV.hs = opts.hs || 1; hvSave(); }
+  const vl = !!opts.vl, P = vl ? VL : HV, pSave = vl ? vlSave : hvSave; // vl: đổ vật liệu (nút lô sơn), nhớ mẫu riêng
+  if (opts.k) { P.k = opts.k; P.hs = opts.hs || 1; pSave(); }
   let flash = null, n = 0; // flash: vùng vừa hatch (viền xanh một lúc)
   const T = {
-    btn: 'hvung', endKeys: true, grips: false, idle: () => true,
+    btn: vl ? 'dovl' : 'hvung', endKeys: true, grips: false, idle: () => true,
     prompt: () => {
-      const t = n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
-      const chips = [{ t: (isMap(HV.k) ? 'Map ' : 'Mẫu ') + patLabel(HV.k) + (HV.hs !== 1 ? ' ×' + (HV.hs >= 1 ? HV.hs : '1/' + Math.round(1 / HV.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
+      const t = vl ? (n ? `Đã đổ ${n} vùng · chạm tiếp phòng khác, chạm vùng đã đổ là đổi vật liệu` : 'Đổ vật liệu: chạm vào lòng phòng · tường, nét đứt làm biên, cột chừa ra, đồ đạc bỏ qua')
+        : n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
+      const chips = [{ t: (isMap(P.k) ? (vl ? '' : 'Map ') : 'Mẫu ') + patLabel(P.k) + (P.hs !== 1 ? ' ×' + (P.hs >= 1 ? P.hs : '1/' + Math.round(1 / P.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
       if (n) chips.push({ t: 'Bảng kê sàn', f: () => setTool('lsb') }, nlChip());
       chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
     },
-    get pat() { return HV; },
-    setPat(k, hs) { if (k) HV.k = k; if (hs) HV.hs = hs; hvSave(); refreshPrompt(); },
+    get pat() { return P; },
+    noVung: vl, // bảng mẫu mở từ đây không cần chip Chạm vùng
+    setPat(k, hs) { if (k) P.k = k; if (hs) P.hs = hs; pSave(); refreshPrompt(); },
     down() {},
     move() {},
     up(sp) {
@@ -4404,10 +4466,11 @@ function hvTool(opts) {
       // chạm vào hatch-vùng đã có: đổi mẫu, to nhỏ theo mẫu đang chọn
       const old = doc.ents.find((e) => e.ho && e.t === 'pl' && visible(e) && !lkd(e) && bbHit(info(e).bb, [wp[0], wp[1], wp[0], wp[1]]) && G.pointInPoly(wp, e.v));
       if (old) {
-        if (old.hatch === HV.k && (old.hs || 1) === HV.hs) { toast('Vùng này đã có ' + patLabel(HV.k) + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
-        snapshot(); const ne = { ...old, hatch: HV.k }; if (HV.hs !== 1) ne.hs = HV.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
-        flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(HV.k)); return;
+        if (old.hatch === P.k && (old.hs || 1) === P.hs) { toast('Vùng này đã có ' + patLabel(P.k) + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
+        snapshot(); const ne = { ...old, hatch: P.k }; if (P.hs !== 1) ne.hs = P.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
+        flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(P.k)); return;
       }
+      if (vl) { T.fill(wp); return; }
       let f = regionAt(wp, false, null, true), shut = false, gap = 0;
       if (!f && doc.ents.some((x) => isSwingDoor(x) && !x.ng)) { f = regionAt(wp, false, null, 2); shut = !!f; } // cửa ra ngoài chưa có gì khép: sàn dừng ở mép cửa như cũ
       if (!f) { gap = gapTol(); f = regionAt(wp, false, null, true, gap); } // nét hở nhau vài ly vẫn nhận là kín
@@ -4421,6 +4484,18 @@ function hvTool(opts) {
       snapshot(); addEnt(e); afterChange();
       flash = e.v; n++; refreshPrompt(); redraw();
       toast((isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`) + (shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
+    },
+    fill(wp) { // đổ vật liệu: vùng theo tường, nét đứt; cột trong phòng thành lỗ
+      const r = vlFace(wp);
+      if (!r) { toast('Chỗ này chưa khép kín bằng tường hay nét đứt. Vẽ thêm nét đứt ngăn khu vực rồi chạm lại'); return; }
+      const [outer, ...holes] = r.rings;
+      const v = holes.length ? G.bridgeHoles(outer, holes) : outer.map((q) => [q[0], q[1], 0]); if (!v) return;
+      const e = { t: 'pl', cl: true, ho: 1, v: v.map((q) => [q[0], q[1], 0, 0]), hatch: P.k, L: 'HATCH' };
+      if (P.hs !== 1) e.hs = P.hs;
+      const po = hatchAlign(e, P.k); e.po = po || [outer[0][0], outer[0][1]];
+      snapshot(); addEnt(e); afterChange();
+      flash = e.v; n++; refreshPrompt(); redraw();
+      toast(`Đã đổ ${patLabel(P.k)} ${fmtM2(r.area)} m²` + (r.isl ? `, chừa ${r.isl} cột` : '') + (r.loose ? '. Không thấy tường, nét đứt bao quanh nên lấy mọi nét' : '') + (r.shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
     },
     endKey() { return false; },
     cancel() {},
@@ -8304,7 +8379,7 @@ function nlRows(sc, O, labs) {
 const nlM = (a) => (a / 1000).toFixed(2).replace('.', ',');
 
 const TOOLS = {
-  col: colTool, tc: tcTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, tbox: () => rectTool({ cut: 1 }), circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool,
+  col: colTool, tc: tcTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, tbox: () => rectTool({ cut: 1 }), circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool, dovl: (o) => hvTool({ ...o, vl: 1 }),
   xf: xformTool, renum: renumTool, hporg: hporgTool, offset: offsetTool, fillet: filletTool, len: lenTool, trim: (o) => o.ext || o.tap ? trimTool(o) : rectTool({ cut: 1 }), brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
@@ -8815,7 +8890,7 @@ function filCmd(m) { // F bo góc, CHA vát góc: 2 line thì nối góc, polyli
 }
 const CMD = { // mã: [tên, chạy, cần chọn hình trước]
   line: ['Line', () => setTool('line')], pline: ['Polyline (line tự nối)', () => setTool('line')], rect: ['Rectang', () => setTool('rect')], circle: ['Circle', () => setTool('circle')], arc: ['Arc', () => setTool('arc')],
-  wall: ['Tường', () => setTool('wallax')], tc: ['Vách thạch cao', () => setTool('tc')], col: ['Cột', () => setTool('col')], hatch: ['Hatch', hatchCmd], text: ['Chữ', () => setTool('text')], leader: ['Chữ, leader', () => setTool('leader')],
+  wall: ['Tường', () => setTool('wallax')], tc: ['Vách thạch cao', () => setTool('tc')], col: ['Cột', () => setTool('col')], hatch: ['Hatch', hatchCmd], dovl: ['Đổ vật liệu (lô sơn)', () => setTool('dovl')], text: ['Chữ', () => setTool('text')], leader: ['Chữ, leader', () => setTool('leader')],
   dim: ['Dim', () => setTool('dim')], dimq: ['Dim nhanh cả dãy', () => setTool('dimq')], dimang: ['Dim góc', () => setTool('dimang')], dimrad: ['Dim bán kính, đường kính', () => setTool('dimrad')],
   level: ['Cao độ', () => setTool('level')], axis: ['Lưới trục', () => setTool('axis')], giong: ['Gióng mặt cắt, mặt đứng', () => setTool('giong')], callout: ['Callout chi tiết', () => setTool('callout')],
   cloud: ['Đám mây ghi chú', () => setTool('cloud')], stair: ['Cầu thang', () => setTool('stair')], tkb: ['Đếm block', () => setTool('tkb', sel.size && tkHas(selEnts()) ? { ids: [...sel] } : {})], measure: ['Đo, m²', () => setTool('measure')],
@@ -8829,7 +8904,7 @@ const CMD = { // mã: [tên, chạy, cần chọn hình trước]
   save: ['Lưu DXF', () => xOpen('dxf')], plot: ['Xuất ảnh, PDF', () => xOpen(XO.fmt === 'dxf' ? 'pdf' : null)], open: ['Mở file DWG, DXF', () => $('file').click()], alias: ['Danh sách lệnh tắt', () => clList()],
 };
 const ALIAS0 = {
-  line: 'L LINE', pline: 'PL PLINE', rect: 'REC RECTANG RECTANGLE R', circle: 'C CIRCLE', arc: 'A ARC', wall: 'W WALL TUONG', tc: 'TC VTC THACHCAO', col: 'COL COT COLUMN', hatch: 'H BH HATCH', text: 'T DT MT TEXT MTEXT', leader: 'Q LE QLEADER MLD',
+  line: 'L LINE', pline: 'PL PLINE', rect: 'REC RECTANG RECTANGLE R', circle: 'C CIRCLE', arc: 'A ARC', wall: 'W WALL TUONG', tc: 'TC VTC THACHCAO', col: 'COL COT COLUMN', hatch: 'H BH HATCH', dovl: 'VL DOVL PAINT FILL', text: 'T DT MT TEXT MTEXT', leader: 'Q LE QLEADER MLD',
   dim: 'D DIM DLI DAL', dimq: 'QDIM', dimang: 'DAN DIMANG', dimrad: 'DRA DDI DIMRAD DIMDIA', level: 'CD COTE LEVEL', axis: 'G GRID AXIS', giong: 'Y XL XLINE', callout: 'CALLOUT CT', cloud: 'REVCLOUD REV DM', stair: 'STAIR THANG', tkb: 'P TKB BCOUNT', measure: 'K DI DIST AA AREA MEA',
   trim: 'TR TRIM', extend: 'EX EXTEND', brk: 'BR BREAK', stretch: 'S STRETCH', offset: 'O OFFSET', move: 'M MOVE', copy: 'CO CP COPY', rotate: 'RO ROTATE', scale: 'SC SCALE', mirror: 'MI MIRROR', array: 'AR ARRAY N',
   erase: 'E ERASE DEL', explode: 'X EXPLODE', join: 'J JOIN', fillet: 'F FILLET', chamfer: 'CHA CHAMFER', mprop: 'MA MATCHPROP', group: 'GROUP', ungroup: 'UNGROUP', block: 'B BLOCK', bedit: 'BE BEDIT',
