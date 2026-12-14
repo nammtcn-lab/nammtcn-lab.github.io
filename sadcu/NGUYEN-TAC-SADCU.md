@@ -750,3 +750,4 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 - Là ký hiệu `tag-so` (vòng tròn R 3 mm giấy, số cao 3 mm giấy, theo `e.u`), nên copy tự đánh số tiếp, Copy tăng số, Đánh lại số, chạm đúp sửa số dùng được như tag.
 - Code: `SO`, `soNext()`, `soMode()`, `soBtn()`, `soShapeSet()`, nút vòng `sosh`, `soU()`, `soAlign()`, `soGuides()`, `soScaleDrag()`, nhánh `isSo` trong `placeTool()` (`app.js`), `tag-so` trong `ky-hieu.js`.
 - Dòng nhắc (Nam chốt 14/12/2026): điện thoại, iPad (≤ 1180) thì chữ nhắc và hàng chip canh giữa khung ở mọi lệnh, đệm hai bên bằng nhau (cuối `sadcu.css`).
+- Điện thoại, iPad bỏ nền nhộng dòng nhắc (Nam chốt 14/12/2026): chữ nhắc nằm thẳng trên bản vẽ, có bóng mờ cho khỏi lẫn nét; chip giữ nền gần đặc. Nền Đen: chữ trắng, chip nền đen. Nền Ghi, Sáng dịu: chữ đậm màu, chip nền trắng, chip đang bật tím. Máy tính giữ nhộng như cũ.
