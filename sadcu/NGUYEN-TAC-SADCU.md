@@ -737,3 +737,9 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 - Chọn chữ: vòng nút bỏ cọ lăn sơn và gương. Chỗ nút gương cũ là nút khung bo góc: bấm là thêm chữ nhật bo góc bao quanh chữ (đệm 0.5 cỡ chữ, R 50 mm, ô chữ nhỏ thì R = 1/5 cạnh ngắn), khung là rect `tfr: 1` cùng layer, cùng nhóm (gid) với chữ. Bấm lần nữa là bỏ khung.
 - Chấm xanh vuông ở góc dưới phải (giống bảng kê): kéo là phóng, thu chữ theo tỷ lệ, gốc là góc trên trái; khung tự vẽ lại theo chữ. Cỡ chữ mặc định khi gõ chữ vẫn như cũ.
 - Code: `txFrame()`, `txFrameToggle()`, `txScaleDrag()`, `isTFr()` trong `app.js`.
+
+## Bản quyền (Nam chốt 14/12/2026, phương án 1: mã kích hoạt)
+
+- Dùng thử 14 ngày tính từ lần đầu mở app trên máy đó. Hết hạn vẫn mở, xem, chọn được; vẽ, sửa (mọi `setTool` khác `sel`) và xuất file (`xGo`) thì hiện bảng mua. Giá 150.000đ vĩnh viễn (`BQ` trong `js/ban-quyen.js`).
+- Mỗi máy có "mã máy" 8 ký tự (lưu ở `sadcu-bq`). Mã kích hoạt là chữ ký ECDSA P-256 của `SADCU1|<mã máy>`. App chỉ giữ khoá công khai; khoá bí mật Nam giữ riêng, tạo mã ở `sadcu/tao-ma.html`. Không bao giờ đưa khoá bí mật vào repo.
+- Link kích hoạt: `sadcu/?kh=<mã>`. Sau này lên máy chủ tự xác nhận chuyển khoản thì ký đúng kiểu này để mã cũ vẫn dùng được.

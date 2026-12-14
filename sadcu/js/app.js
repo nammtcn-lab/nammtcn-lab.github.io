@@ -7,6 +7,7 @@ import { canBool, boolOp, clipRings, unionAll, overlapArea } from './khoi.js';
 import { HATCH_NAMES, hatchName, hatchScale, patLines, patLinesAt, patSize, ringOf, bestOrigin, canAlign, MAPS, MAP_NAMES, isMap, addMap, patBase, tileOf } from './hatch.js';
 import { flatSegs, segsLen, findFace, ringArea, ringCentroid, inRing } from './dien-tich.js';
 import { KY_HIEU } from './ky-hieu.js';
+import { BQ, bqInit, bqState, bqLocked, bqActivate } from './ban-quyen.js';
 import { ST_KINDS, ST_DEF, stFull, stCalc, stSum, stAnchors, stToW, stToL, stLocal, stPack, fx, ST_OP } from './thang.js';
 
 const { add, sub, mul, dot, crs, len, dist, norm, perp, mid, ang, dir, rotP } = G;
@@ -1244,6 +1245,7 @@ const toolCmd = (name, o) => name === 'xf' ? (CMD[o && o.kind] ? o.kind : null) 
 let pendCmd = null, lastCmd = null; // pendCmd: lệnh gõ tắt cần chọn hình, đang chờ ae chọn rồi Space / Enter / chuột phải; lastCmd: lệnh vừa dùng (Space, Enter lặp lại)
 let toolName = 'sel';
 function setTool(name, opts) {
+  if (name && name !== 'sel' && bqLocked()) { openBq(); return; } // hết dùng thử: vẫn mở, xem, chọn được; vẽ, sửa thì mời mua
   fromSt = null; toolName = name; pendCmd = null; chipMore = false;
   if (tool && tool.end) tool.end();
   hide.clear(); fade.clear(); snapRes = null; pinSnap = null; kpBuf = ''; kpPick = null; hotGrip = null;
@@ -9759,6 +9761,7 @@ function menuAct(ev) {
   if (a === 'png') xOpen(XO.fmt === 'dxf' ? 'png' : null);
   if (a === 'khung') openKhung();
   if (a === 'donate') openDonate();
+  if (a === 'bq') openBq();
 }
 $('pMenu').addEventListener('click', menuAct);
 // iPhone, iPad, Android làm mờ file .dwg nếu lọc theo đuôi → bỏ bộ lọc (như coicad)
@@ -10231,6 +10234,7 @@ function xPreview() {
   });
 }
 async function xGo() {
+  if (bqLocked()) { openBq(); return; }
   if (xBusy) return;
   const dxf = XO.fmt === 'dxf', Rs = xRegions(dxf).filter((r) => r.ents.length); if (!Rs.length) return toast('Vùng này không có hình nào');
   const base = fileBase(), nm = (i, ext) => base + (Rs.length > 1 ? '-' + String(i + 1).padStart(2, '0') : '') + '.' + ext;
@@ -10309,24 +10313,59 @@ $('kOk').onclick = () => { KHUNG.ct = $('kCt').value; KHUNG.ten = $('kTen').valu
 const DN = { bin: '970422', acc: '10988504858', msg: 'Goodjob man' };
 function crc16(str) { let c = 0xFFFF; for (const ch of new TextEncoder().encode(str)) { c ^= ch << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c.toString(16).toUpperCase().padStart(4, '0'); }
 const tlv = (id, v) => id + String(v.length).padStart(2, '0') + v;
-function vietQr(amount) {
+function vietQr(amount, msg = DN.msg) {
   const acct = tlv('00', 'A000000727') + tlv('01', tlv('00', DN.bin) + tlv('01', DN.acc)) + tlv('02', 'QRIBFTTA');
-  const body = tlv('00', '01') + tlv('01', '12') + tlv('38', acct) + tlv('53', '704') + tlv('54', String(amount)) + tlv('58', 'VN') + tlv('62', tlv('08', DN.msg)) + '6304';
+  const body = tlv('00', '01') + tlv('01', '12') + tlv('38', acct) + tlv('53', '704') + tlv('54', String(amount)) + tlv('58', 'VN') + tlv('62', tlv('08', msg)) + '6304';
   return body + crc16(body);
 }
-async function drawQr(amount) {
+async function drawQr(amount, id = 'dnQr', msg) {
   const { default: qrcode } = await import('./qrcode.mjs');
-  const q = qrcode(0, 'M'); q.addData(vietQr(amount)); q.make();
-  const c = $('dnQr'), n = q.getModuleCount(), p = Math.floor(232 * 2 / n), size = p * n;
+  const q = qrcode(0, 'M'); q.addData(vietQr(amount, msg)); q.make();
+  const c = $(id), n = q.getModuleCount(), p = Math.floor(232 * 2 / n), size = p * n;
   c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#16202c';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(k * p, r * p, p, p);
-  $('dnAmt').textContent = amount.toLocaleString('vi-VN') + ' đ';
+  if (id === 'dnQr') $('dnAmt').textContent = amount.toLocaleString('vi-VN') + ' đ';
 }
 function openDonate() { $('donate').hidden = false; drawQr(+document.querySelector('#dnAmts .on').dataset.amt); }
 $('dnX').onclick = () => { $('donate').hidden = true; };
 $('donate').addEventListener('click', (e) => { if (e.target.id === 'donate') $('donate').hidden = true; });
 $('dnAmts').addEventListener('click', (e) => { const b = e.target.closest('[data-amt]'); if (!b) return; for (const x of $('dnAmts').children) x.classList.toggle('on', x === b); drawQr(+b.dataset.amt); });
 $('dnCopy').onclick = () => { navigator.clipboard?.writeText(DN.acc); toast('Đã chép số tài khoản ' + DN.acc + ' (MB Bank)'); };
+
+// ---------- bản quyền: dùng thử 14 ngày, mua 150k vĩnh viễn (js/ban-quyen.js) ----------
+function bqMenuTxt() {
+  const b = bqState();
+  $('bqMenu').textContent = b.ok ? 'Bản quyền: đã kích hoạt' : b.het ? 'Hết dùng thử · mua bản quyền' : `Dùng thử còn ${b.left} ngày · mua bản quyền`;
+}
+function openBq() {
+  const b = bqState(), nd = 'SADCU ' + b.may.replace('-', '');
+  $('bqH').innerHTML = '<span>' + (b.ok ? 'Đã kích hoạt<br>bản quyền' : b.het ? 'Hết 14 ngày<br>dùng thử rồi!' : `Dùng thử<br>còn ${b.left} ngày`) + '</span>';
+  $('bqSub').innerHTML = b.ok ? 'Cảm ơn ae đã ủng hộ sadcu!<br>Máy này dùng vĩnh viễn, mất mạng vẫn dùng được.'
+    : b.het ? 'Ae vẫn mở, xem bản vẽ được.<br>Vẽ, sửa, xuất file thì mua ủng hộ mình nhé.'
+    : `Mua một lần ${BQ.GIA.toLocaleString('vi-VN')}đ, dùng vĩnh viễn.<br>Vẫn dùng đủ mọi lệnh tới hết hạn thử.`;
+  $('bqBuy').hidden = b.ok;
+  $('bqMay').textContent = b.may; $('bqNd').textContent = nd; $('bqGia').textContent = BQ.GIA.toLocaleString('vi-VN') + ' đ';
+  $('bqMa').value = ''; $('mBq').hidden = false;
+  if (!b.ok) drawQr(BQ.GIA, 'bqQr', nd);
+}
+async function bqTry(ma) {
+  if (!(await bqActivate(ma))) return false;
+  bqMenuTxt(); openBq(); toast('Đã kích hoạt bản quyền, cảm ơn ae!'); return true;
+}
+$('bqX').onclick = $('bqXem').onclick = () => { $('mBq').hidden = true; };
+$('mBq').addEventListener('click', (e) => { if (e.target.id === 'mBq') $('mBq').hidden = true; });
+$('bqZalo').onclick = () => { navigator.clipboard?.writeText('SADCU ' + bqState().may); toast('Đã chép mã máy, dán vào Zalo gửi Nam nhé'); }; // mở Zalo, chép sẵn mã máy để dán
+$('bqCopy').onclick = () => { navigator.clipboard?.writeText(bqState().may); toast('Đã chép mã máy ' + bqState().may); };
+$('bqGo').onclick = async () => { const v = $('bqMa').value.trim(); if (!v) { $('bqMa').focus(); return; } if (!(await bqTry(v))) toast('Mã chưa đúng với máy này, ae kiểm lại hoặc nhắn Nam'); };
+$('bqMa').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('bqGo').click(); });
+bqInit().then(async (b) => {
+  // link kích hoạt Nam gửi: ...sadcu/?kh=<mã>
+  const kh = new URLSearchParams(location.search).get('kh');
+  if (kh) { const p = new URLSearchParams(location.search); p.delete('kh'); history.replaceState(null, '', location.pathname + (p.size ? '?' + p : '') + location.hash); if (await bqTry(kh)) return; toast('Mã trong link chưa đúng với máy này'); }
+  bqMenuTxt();
+  if (b.het) openBq();
+  else if (!b.ok && b.left <= 3) toast(`Dùng thử còn ${b.left} ngày. Mua bản quyền ở menu nhé`);
+});
 
 // ---------- màn chào ----------
 if (!LS.getItem('sadcu-hello')) $('hello').hidden = false;
