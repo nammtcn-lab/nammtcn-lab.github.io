@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=256">
+<link rel="stylesheet" href="sadcu.css?v=257">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -282,7 +282,7 @@
     <h3 class="dn-h" id="bqH">Bản quyền sadcu</h3>
     <p class="dn-sub" id="bqSub"></p>
     <div id="bqBuy">
-      <canvas id="bqQr" width="232" height="232" aria-label="Mã QR chuyển khoản mua bản quyền"></canvas>
+      <div class="bq-qr"><canvas id="bqQr" width="232" height="232" aria-label="Mã QR chuyển khoản mua bản quyền"></canvas><img src="anh/logo.svg" alt="" width="40" height="40"></div>
       <p class="dn-amt"><b id="bqGia">150.000 đ</b> · dùng vĩnh viễn</p>
       <dl class="bq-acc"><dt>MB Bank</dt><dd>NGUYEN THANH NAM</dd><dt>Số TK</dt><dd>10988504858</dd><dt>Nội dung</dt><dd id="bqNd"></dd></dl>
       <p class="bq-may">Mã máy <b id="bqMay"></b> <button class="dn-copy" id="bqCopy" type="button">Chép</button></p>
@@ -309,6 +309,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf,.dwg" hidden>
-<script type="module" src="js/app.js?v=256"></script>
+<script type="module" src="js/app.js?v=257"></script>
 </body>
 </html>

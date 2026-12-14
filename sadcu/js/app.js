@@ -10320,7 +10320,7 @@ function vietQr(amount, msg = DN.msg) {
 }
 async function drawQr(amount, id = 'dnQr', msg) {
   const { default: qrcode } = await import('./qrcode.mjs');
-  const q = qrcode(0, 'M'); q.addData(vietQr(amount, msg)); q.make();
+  const q = qrcode(0, id === 'bqQr' ? 'H' : 'M'); q.addData(vietQr(amount, msg)); q.make(); // có logo giữa thì dùng mức chịu lỗi cao
   const c = $(id), n = q.getModuleCount(), p = Math.floor(232 * 2 / n), size = p * n;
   c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#16202c';
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(k * p, r * p, p, p);
