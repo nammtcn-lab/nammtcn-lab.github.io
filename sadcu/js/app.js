@@ -9265,6 +9265,25 @@ document.addEventListener('keyup', (ev) => {
 
 // ================= NÚT =================
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
+
+// điện thoại: Arc gộp chung nút Circle (chạm lần nữa khi đang ở Circle thì đổi sang Arc và ngược lại)
+{
+  const mq = matchMedia('(max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+  const cB = document.querySelector('[data-tool="circle"]'), aB = document.querySelector('[data-tool="arc"]');
+  const cSvg = cB.querySelector('svg'), cHtml = cSvg.innerHTML, aHtml = aB.querySelector('svg').innerHTML, t0 = cB.title;
+  const sync = () => {
+    const arcOn = mq.matches && aB.classList.contains('on');
+    if (arcOn) cB.classList.add('on');
+    cSvg.innerHTML = arcOn ? aHtml : cHtml;
+    cB.title = mq.matches ? 'Circle / Arc: chạm lần nữa để đổi qua lại' : t0;
+  };
+  cB.addEventListener('click', (ev) => {
+    if (!mq.matches || !cB.classList.contains('on')) return;
+    ev.stopImmediatePropagation(); setTool(aB.classList.contains('on') ? 'circle' : 'arc');
+  }, true);
+  new MutationObserver(sync).observe(aB, { attributes: true, attributeFilter: ['class'] });
+  mq.addEventListener('change', sync); sync();
+}
 $('bSnap').classList.toggle('on', SET.snap); $('bOrtho').classList.toggle('on', SET.ortho);
 $('bSnap').onclick = () => { SET.snap = !SET.snap; saveSet(); $('bSnap').classList.toggle('on', SET.snap); toast(SET.snap ? 'Bật bắt điểm' : 'Tắt bắt điểm'); };
 $('bOrtho').onclick = () => { SET.ortho = !SET.ortho; saveSet(); $('bOrtho').classList.toggle('on', SET.ortho); toast(SET.ortho ? 'Khoá phương X, Y' : 'Trục tự do, vẫn hít góc 15°'); };
