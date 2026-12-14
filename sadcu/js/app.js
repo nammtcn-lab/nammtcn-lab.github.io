@@ -1156,7 +1156,7 @@ function gripsOf(e) {
     e.v.forEach((v, i) => g([v[0], v[1]], 'pl-v', { i }));
     const n = e.v.length, m = e.cl ? n : n - 1;
     for (let i = 0; i < m; i++) { const a = e.v[i], b = e.v[(i + 1) % n]; if (!(a[2])) g(mid(a, b), 'pl-e', { i }); else if (dist(a, b) > 1e-6) g(G.arcMidPt(a, b, a[2]), 'pl-b', { i, diamond: true }); } // cạnh cung: thoi hồng ở giữa cung, kéo là phồng, xẹp
-    if (plPick && plPick.id === e.id && e.v[plPick.i]) { const h = plFilHandle(e, plPick.i); if (h) g(h.p, 'pl-r', { i: plPick.i, round: true }); }
+    if (plPick && plPick.id === e.id && e.v[plPick.i]) { const h = plFilHandle(e, plPick.i, plPick.is); if (h) g(h.p, 'pl-r', { i: plPick.i, round: true }); }
   } else if (e.t === 'rect') {
     const c = G.rectCorners(e);
     c.forEach((p, i) => g(p, 'rc-c', { i }));
@@ -1506,11 +1506,11 @@ function gripApply(st, final) {
   else if (k === 'pl-v') { n.v[g.i][0] = p[0]; n.v[g.i][1] = p[1]; }
   else if (k[0] === 'c' && k[1] === 'v' && k[2] === '-') { n.rv = cloudGrip(o.rv, g, p); n.v = G.cloudVerts(n.rv); }
   else if (k === 'pl-r') {
-    const h = plFilHandle(o, g.i), is = plPick && plPick.id === o.id ? plPick.is : [g.i];
+    const is = plPick && plPick.id === o.id ? plPick.is : [g.i], h = plFilHandle(o, g.i, is);
     if (h) {
       const t = Math.max(0, dot(sub(p, h.v), h.d)); let txt;
-      if (FILMODE === 'vat') { const maxt = Math.min(dist(o.v[(g.i - 1 + o.v.length) % o.v.length], h.v), dist(o.v[(g.i + 1) % o.v.length], h.v)); const d = filStep(Math.min(t, maxt), maxt); n = chamferPl(o, is, d, d).n; txt = d ? `Vát ${d}` : 'Góc vuông'; if (final) plPick = null; }
-      else { const r = filStep(Math.min(t * h.tan, h.maxr), h.maxr); n = filletPl(o, is, r).n; txt = r ? `Bo góc R ${r}` : 'Góc vuông'; }
+      if (FILMODE === 'vat') { const d = filStep(Math.min(t, h.maxt), h.maxt); n = chamferPl(o, is, d, d).n; txt = d ? `Vát ${fmtNum(d)}` : 'Góc vuông'; if (final) plPick = null; }
+      else { const r = filStep(Math.min(t * h.tan, h.maxr), h.maxr); n = filletPl(o, is, r).n; txt = r ? `Bo góc R ${fmtNum(r)}` : 'Góc vuông'; }
       if (is.length > 1) txt += ` · ${is.length} góc`;
       lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, txt); };
     }
@@ -1545,8 +1545,8 @@ function gripApply(st, final) {
   } else if (k === 'rc-r') {
     const u = dir(o.a || 0); const sw = Math.sign(o.w) || 1;
     let r = dot(sub(p, G.rectCorners(o)[3]), u) * sw; const maxr = Math.min(Math.abs(o.w), Math.abs(o.h)) / 2;
-    if (FILMODE === 'vat') { const d = filStep(Math.max(0, Math.min(r, maxr)), maxr); n.r = 0; if (d > 0) n = chamferPl(rectToPl(n), [0, 1, 2, 3], d, d).n; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, d ? `Vát 4 góc ${d}` : 'Góc vuông'); }; }
-    else { r = filStep(Math.max(0, Math.min(r, maxr)), maxr); n.r = r; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, r ? `Bo góc R ${r}` : 'Góc vuông'); }; }
+    if (FILMODE === 'vat') { const d = filStep(Math.max(0, Math.min(r, maxr)), maxr); n.r = 0; if (d > 0) n = chamferPl(rectToPl(n), [0, 1, 2, 3], d, d).n; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, d ? `Vát 4 góc ${fmtNum(d)}` : 'Góc vuông'); }; }
+    else { r = filStep(Math.max(0, Math.min(r, maxr)), maxr); n.r = r; lab = (cc) => { const s = toS(p); label(cc, s[0], s[1] - 30, r ? `Bo góc R ${fmtNum(r)}` : 'Góc vuông'); }; }
   } else if (k === 'rc-k') {
     const u = dir(o.a || 0);
     let kk = (o.k || 0) + dot(sub(p, g.p), u); kk = Math.round(kk);
@@ -1606,7 +1606,14 @@ function gripApply(st, final) {
 }
 // nấc bo góc: 5, 10, 15, 20, 30, 40, 50cm
 const FIL_STEPS = [0, 50, 100, 150, 200, 300, 400, 500];
-function filStep(r, maxr) { let b = 0; for (const s of FIL_STEPS) if (s <= maxr + 1e-6 && Math.abs(s - r) < Math.abs(b - r)) b = s; return r > 500 ? Math.min(maxr, Math.round(r / 100) * 100) : b; }
+// kéo tới sát giới hạn (đỉnh kề, hoặc giữa cạnh khi 2 góc cùng bo) thì ăn đúng giới hạn, không bị kẹt ở nấc nhỏ hơn
+function filStep(r, maxr) {
+  if (r >= maxr - 1e-6) return maxr;
+  let b = 0; for (const s of FIL_STEPS) if (s <= maxr + 1e-6 && Math.abs(s - r) < Math.abs(b - r)) b = s;
+  if (r > 500) b = Math.round(r / 100) * 100;
+  if (maxr - r < Math.abs(b - r)) b = maxr;
+  return Math.min(b, maxr);
+}
 let plPick = null; // {id, is:[đỉnh], i: đỉnh chọn sau cùng} các góc polyline đang chọn để bo, vát
 // ---------- bo góc (fillet) và vát góc (chamfer) chung một nút hồng ----------
 let FILMODE = LS.getItem('sadcu-filmode') === 'vat' ? 'vat' : 'bo';
@@ -1649,14 +1656,30 @@ function chamferPl(e, is, d1, d2) {
 }
 // bo các đỉnh is bằng R (expand tự co khi hai góc bo chồng nhau trên một cạnh)
 function filletPl(e, is, r) { const n = structuredClone(e); let cnt = 0; for (const i of new Set(is)) if (plCorner(e, i)) { n.v[i][3] = r; cnt++; } return { n, skip: is.length - cnt, cnt }; }
-function plFilHandle(e, i) {
+// tan(nửa góc) tại đỉnh i, 0 nếu không phải góc bo được
+function plTanHalf(e, i) {
+  if (!plCorner(e, i)) return 0;
+  const n = e.v.length, v = e.v[i], da = norm(sub(e.v[(i - 1 + n) % n], v)), db = norm(sub(e.v[(i + 1) % n], v));
+  const th = Math.acos(Math.max(-1, Math.min(1, dot(da, db)))); return th < 0.02 || th > Math.PI - 0.02 ? 0 : Math.tan(th / 2);
+}
+// phần cạnh còn dùng được cho góc i, tính từ đỉnh i về đỉnh kề j: cả cạnh, trừ phần góc bo sẵn ở j; j cũng đang được bo cùng thì chia đôi
+function plEdgeRoom(e, i, j, is) {
+  const L = dist(e.v[i], e.v[j]);
+  if (is && is.includes(j) && plCorner(e, j)) return L / 2;
+  const rj = e.v[j][3] || 0, tj = plTanHalf(e, j);
+  return rj > 0 && tj ? Math.max(L / 2, L - rj / tj) : L;
+}
+function plFilHandle(e, i, is) {
   const n = e.v.length; if (!e.cl && (i === 0 || i === n - 1)) return null;
   const v = e.v[i], a = e.v[(i - 1 + n) % n], b = e.v[(i + 1) % n];
   const da = norm(sub(a, v)), db = norm(sub(b, v)); const th = Math.acos(Math.max(-1, Math.min(1, dot(da, db))));
   if (th < 0.02 || th > Math.PI - 0.02) return null;
   const tan = Math.tan(th / 2), r = v[3] || 0, t = r ? r / tan : 26 / view.z;
-  const maxt = Math.min(dist(a, v), dist(b, v)) * 0.5;
-  return { v: [v[0], v[1]], d: db, tan, maxr: maxt * tan, p: add([v[0], v[1]], mul(db, Math.min(t, maxt))) };
+  // bo, vát kéo thoải mái tới tận đỉnh kề (nhiều góc cùng bo thì mỗi góc tới giữa cạnh chung). Nhiều góc: lấy giới hạn chặt nhất
+  const room = (k) => Math.min(plEdgeRoom(e, k, (k - 1 + n) % n, is), plEdgeRoom(e, k, (k + 1) % n, is));
+  const ks = is && is.length ? is.filter((k) => plCorner(e, k)) : [i];
+  const maxt = Math.min(room(i), ...ks.map(room));
+  return { v: [v[0], v[1]], d: db, tan, maxt, maxr: maxt * tan, p: add([v[0], v[1]], mul(db, Math.min(t, maxt))) };
 }
 function gripTap(g) {
   const e = g.e;
