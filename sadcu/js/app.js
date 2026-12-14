@@ -1298,7 +1298,7 @@ function selTool() {
       const cv = selEnts().filter((e) => !isTFr(e) && colConvOk(e)), cvc = cv.length && cv.length <= 200 ? [{ t: (matchMedia('(pointer: fine) and (min-width: 1024px)').matches ? 'Chuyển thành cột' : '>cột') + (cv.length > 1 ? ` (${cv.length})` : ''), f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
       const kw = cv.length && cv.length <= 50 ? cv.filter((e) => !hatchOf(e) && boxWalls(e).length) : [], kwc = kw.length ? [{ t: kw.length > 1 ? `Khoét tường (${kw.length})` : 'Khoét tường', f: () => boxCutSel(kw) }] : [];
       const tcc = tcSelChips();
-      const tail = [...tcc, ...kwc, ...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90)]; // bỏ chip Bỏ chọn cho gọn một hàng (Esc / chạm chỗ trống vẫn bỏ chọn)
+      const tail = [...tcc, ...kwc, ...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho || isSo(e)) ? [] : r90)]; // bỏ chip Bỏ chọn cho gọn một hàng (Esc / chạm chỗ trống vẫn bỏ chọn)
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       const wc = wallSelChips(); if (wc) return [wc[0], [...wc[1], ...tail]];
       const tci = tcSelInfo(); if (tci) return [tci[0], [...tci[1], ...tcc, ...kwc, ...cvc, ...nums, ...cnt]]; // vách TC: bỏ chip lát, xoay 90°, điểm quay (không hợp với vách)
@@ -3236,7 +3236,7 @@ function placeTool(opts) {
       if (q.length !== 2 || !q.every(isFinite) || !hasSep(t.replace(/^@/, ''))) { toast('Gõ toạ độ x,y (vd 2015,8300) hoặc @dx,dy tính từ điểm vừa thả'); return false; }
       feedPoint(rel ? add(PLACE_LAST || [0, 0], q) : q); return true;
     },
-    rot90() { rk = (rk + 1) % 4; },
+    rot90() { if (!isSo) rk = (rk + 1) % 4; }, // số tròn không xoay
     prompt: () => isSo ? [`${SO.m === 'chu' ? 'Chữ' : 'Số'} ${no1()}: chạm chỗ đặt, tự thẳng hàng với số đã có`, [{ t: SO.m === 'chu' ? 'a b c' : '1 2 3', on: true, f: () => { soMode(); ns = soNext(); refreshPrompt(); redraw(); } }, ...soShapeChips(SO.sh, (v) => { SO.sh = v; soSave(); refreshPrompt(); redraw(); }), ...(no1() !== soFirst() ? [{ t: `Lại từ ${soFirst()}`, f: () => { ns = soFirst(); refreshPrompt(); redraw(); } }] : []), finishBtn(() => setTool('sel'))]] : [numK ? `${it.name} số ${no1()}: chạm chỗ đặt${placed ? ', số tự tăng. Chuột phải, Space, Esc là xong' : ''}` : `${it.name}${chipsW ? ' ' + (auto() === 'fill' ? 'kín ô' : auto() ? `${fmtNum(it.w)} (tự vừa ô)` : fmtNum(cw())) : ''}: chạm chỗ đặt${itDoor(it) ? ' (rê vào ô tường, vào tường là tự bắt)' : ''}${it.k === 'cua-1' ? '. Cửa WC thường 700–800' : ''}`, [{ t: rk ? `Xoay 90° (${rk * 90}°)` : 'Xoay 90°', f: () => { T.rot90(); refreshPrompt(); redraw(); } },
       ...(chipsW ? [{ t: 'Cỡ tự', on: auto() === true, f: () => setW(0) }, { t: 'Kín ô', on: auto() === 'fill', f: () => setW(DSZ[it.k] === 'fill' ? 0 : 'fill') }, ...chipsW.map((v) => ({ t: String(v), on: DSZ[it.k] === v, f: () => setW(DSZ[it.k] === v ? 0 : v) }))] : []),
       ...(numK ? [finishBtn(() => setTool('sel'))] : [])]],
@@ -7452,7 +7452,7 @@ function posRing() {
     const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && !wallTc && !allTx && es.length === 1 && es[0].t !== 'dim' && !allTag && !isLibFurn(es[0]); mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
     if (mOk) put('mp', a[0] - m + (ok && !hoOnly ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
-  el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = hoOnly || allDim || allWall;
+  el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall || es.every(isSo); // số tròn: không cần xoay el.querySelector('[data-r="copy"]').hidden = hoOnly || allDim || allWall;
   { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && !es.some((e) => e.ho) && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
     const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk;
     const jOk = !ringDrag && !uOk && canJoin(es); el.querySelector('[data-r="join"]').hidden = !jOk; // gộp: ngay trên hình; nối (Join): nét rời chạm đầu, khác Gộp (hình kín)
