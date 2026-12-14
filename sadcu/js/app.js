@@ -807,7 +807,7 @@ function drawLiveDims(c, base, cur, pairs, skip) {
 function drawDynBox(c) {
   if (!lastSp || gest || panM) return;
   const lt = proxy && proxy.busy() ? proxy : tool; let b = lt && lt.liveBox ? lt.liveBox() : null;
-  if (!b && tool && tool.num && !(tool.dynQuiet && !kpBuf && !(fromSt && fromSt.ref))) {
+  if (!b && tool && tool.num && (kpBuf || (fromSt && fromSt.ref) || wantsKeypad())) {
     const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số';
     let val = tool.dynVal ? tool.dynVal() : null;
     if (val == null) { const bs = tool.base, p = snapRes && snapRes.p; val = bs && p && dist(bs, p) > 1e-9 ? fmtNum(dist(bs, p)) : ''; }
@@ -1896,7 +1896,7 @@ function rectTool(o = {}) {
     btn: cut ? 'trim' : 'rect', num: true, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y', endKeys: cut, grips: cut ? false : undefined,
     get base() { return a; },
     prompt: () => cut
-      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk || nt ? `Đã ${nk ? `khoét ${nk} ô` : ''}${nk && nt ? ', ' : ''}${nt ? `cắt ${nt} đoạn` : ''}. ` : '') + 'Trim: chạm vào nét là cắt đoạn đó, kéo chữ nhật đè lên tường là khoét, chạm chữ nhật vẽ sẵn là khoét theo nó', a ? [] : [{ t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Kéo tới', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
+      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk || nt ? `Đã ${nk ? `khoét ${nk} ô` : ''}${nk && nt ? ', ' : ''}${nt ? `cắt ${nt} đoạn` : ''}. ` : '') + 'Trim: chạm nét để cắt, kéo khung đè tường để khoét, chạm trống là xong', a ? [] : [{ t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Kéo tới', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
       : !a && tcSugChip(sug, () => {}).length ? [tcSugMsg(sug), [...tcSugChip(sug, () => { sug = null; }), { t: 'Không', f: () => { sug = null; refreshPrompt(); } }]]
       : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Vách TC', f: () => { TCS.m = 'cn'; saveTC(); setTool('tc'); } }, { t: 'Cột', f: () => setTool('col') }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; sug = null; tpv = null; },
@@ -1914,6 +1914,7 @@ function rectTool(o = {}) {
         const h = trimTapPick(sp, scope); // chạm vào nét: cắt đoạn đó tới chỗ giao (đoạn cuối polyline không có gì cắt thì bỏ đoạn đó)
         if (h) { snapshot(); if (trimInScope(h.e, h.x, scope)) { nt++; afterChange(); } down = null; tpv = null; cur = null; refreshPrompt(); redraw(); return; }
       }
+      if (cut && !a) { down = null; tpv = null; setTool('sel'); return; } // Nam 14/12/2026: chạm ra khoảng trống là kết thúc Trim, về lệnh chọn (kéo khung đè tường vẫn khoét)
       if (!a) { a = p; refreshPrompt(); redraw(); return; }
       { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) { a = null; refreshPrompt(); redraw(); return; } } /* chạm 2 lần gần như 1 chỗ: không tạo hình tí hon */
       T.make(a, p);
@@ -5625,6 +5626,7 @@ function wallRectTool() {
       const p = cornerSnap(sp, a).p;
       if (!a && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { T.make(down.p, p); return; }
       down = null;
+      if (cut && !a) { down = null; tpv = null; setTool('sel'); return; } // Nam 14/12/2026: chạm ra khoảng trống là kết thúc Trim, về lệnh chọn (kéo khung đè tường vẫn khoét)
       if (!a) { a = p; refreshPrompt(); redraw(); return; }
       { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) { a = null; refreshPrompt(); redraw(); return; } }
       T.make(a, p);
@@ -8848,13 +8850,13 @@ let kpBuf = '', kpForce = false, kpHide = false, kpDir = null;
 function wantsKeypad() {
   if (!tool || !tool.num) return false;
   if (lastPT === 'mouse') return SET.kpm === 'hien'; // máy tính có bàn phím thật: gõ thẳng vào ô số, bàn phím số ảo ẩn (bật bằng nút bàn phím, nhớ lần trước)
-  return !kpHide && ((SET.kp === 'auto' && !(tool.kpQuiet && tool.kpQuiet())) || kpForce); // kpQuiet: lệnh ít khi cần gõ số, không tự bật bàn phím
+  return !kpHide && kpForce; // Nam chốt 14/12/2026: không lệnh nào tự bật bàn phím số, chỉ bật khi bấm nút bàn phím ở thanh đáy
 }
 function kpDeskToggle() { SET.kpm = SET.kpm === 'hien' ? 'an' : 'hien'; saveSet(); renderSet(); toast(SET.kpm === 'hien' ? 'Đã hiện bàn phím số, bấm nút bàn phím lần nữa để ẩn' : 'Đã ẩn bàn phím số, gõ số bằng bàn phím thật'); updKeypad(); }
 function updKeypad() {
   redraw(); // ô số cạnh con trỏ theo số đang gõ
   const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
-  $('numbar').hidden = !nb || (tool.dynQuiet && !on && !kpBuf); $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on); $('numbar').classList.toggle('desk', lastPT === 'mouse');
+  $('numbar').hidden = !nb || (!on && !kpBuf); $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on); $('numbar').classList.toggle('desk', lastPT === 'mouse');
   $('kpField').title = lastPT === 'mouse' ? (on ? 'Bấm để ẩn bàn phím số' : 'Gõ số bằng bàn phím, bấm để hiện bàn phím số') : 'Bấm để hiện bàn phím số';
   if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ|m)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : m[2]) : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) || /[a-z]$/i.test(kpBuf || '') ? '' : 'mm'; }
 }
@@ -10010,6 +10012,7 @@ function xwinTool() {
     up(sp) {
       const p = cornerSnap(sp, a).p;
       if (!a && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { T.make(down.p, p); return; }
+      if (cut && !a) { down = null; tpv = null; setTool('sel'); return; } // Nam 14/12/2026: chạm ra khoảng trống là kết thúc Trim, về lệnh chọn (kéo khung đè tường vẫn khoét)
       if (!a) { a = p; refreshPrompt(); redraw(); return; }
       { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) return; }
       T.make(a, p);
