@@ -8824,6 +8824,7 @@ function showCoord(sp) { const w = toW(sp); const st = [10, 50, 100, 500].find((
 
 // ================= THANH KÉO ĐẶT CHỖ THUẬN TAY =================
 const POS = JSON.parse(LS.getItem('sadcu-pos') || '{}'); delete POS.barL;
+if (LS.getItem('sadcu-pos-tr') !== '1') { delete POS.tools; delete POS.toolsX; LS.setItem('sadcu-pos', JSON.stringify(POS)); LS.setItem('sadcu-pos-tr', '1'); } // mặc định mới: thanh công cụ bên phải, bỏ chỗ kéo cũ (bên trái) một lần; kéo lại vẫn nhớ
 function placeBar(el, x, y) {
   const r = el.getBoundingClientRect(); x = Math.max(4, Math.min(innerWidth - r.width - 4, x)); y = Math.max(4, Math.min(innerHeight - r.height - 4, y));
   el.classList.add('moved'); el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
