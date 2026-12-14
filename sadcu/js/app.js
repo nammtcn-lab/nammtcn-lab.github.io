@@ -574,7 +574,7 @@ function drawEnt(c, V, e, o = {}) {
     else { for (const [a, b] of L) { const p = V.T(a), q = V.T(b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.stroke(); }
     c.restore();
   }
-  if (e.ho) return; // chỉ có hatch (hatch cắt theo khung bản trích): không vẽ viền
+  if (e.ho) { if (!o.color && sel.has(e.id) && e.t === 'pl') { c.save(); c.strokeStyle = isLight() ? '#6b7280' : '#8a8f98'; c.globalAlpha = 0.8; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.6; c.setLineDash([]); c.beginPath(); pathSegs(c, V, info(e).segs); c.stroke(); c.restore(); } return; } // chỉ có hatch: không vẽ viền; đang chọn thì hiện nét mảnh ghi để thấy biên
   const lt = o.lt != null ? o.lt : ltOf(e);
   c.setLineDash(lt ? dashFor(lt, (e.ltsc || SET.sc) * (e.lts || 1), V.k) : (o.dash || [])); c.lineCap = lt && LTYPES[lt] && LTYPES[lt].pat.includes(0) ? 'round' : 'butt';
   c.beginPath(); pathSegs(c, V, info(e).segs); c.stroke();
@@ -7382,17 +7382,20 @@ function posRing() {
   const allWall = es.every((e) => isWallL(e.L) && e.t !== 'blk'); // tường: vật cố định, không cần xoay / gương / copy
   const symm = es.length === 1 && (es[0].t === 'circle' || (es[0].t === 'rect' && !es[0].k)); // tròn, chữ nhật nguyên bản: lật cũng như cũ
   const allTag = es.every(isRoomTag);
+  const hoOnly = es.every((e) => e.ho && !e.sf && hatchOf(e)); // chỉ chọn hatch: bỏ nút thừa, hai chỗ gương thành − / + đổi tỷ lệ mẫu
   const wallTc = es.every((e) => isWallE(e) && e.t !== 'blk'); // vách TC, tường: chỉ giữ hatch, dấu cộng, xoá, xoay (TC), dời // ô tên phòng: không cần lật, bôi thuộc tính
-  el.querySelector('[data-r="mir"]').hidden = wallTc || allTx || allDim || allLn || allWall || symm || allTag; // lật nhanh tại cạnh trái
-  el.querySelector('[data-r="mirc"]').hidden = wallTc || allDim || allWall || allTag || es.every((e) => e.t === 'circle'); // Mirror 2 điểm: trục xiên được, line, chữ vẫn cần; chỉ chọn hình tròn thì gương không có tác dụng nên ẩn
+  for (const k of ['hsm', 'hsp']) el.querySelector(`[data-r="${k}"]`).hidden = !hoOnly || !!ringDrag;
+  if (hoOnly) { put('hsp', a[0] - m, cym - (lastPT === 'touch' ? 47 : 46)); put('hsm', a[0] - m, cym); }
+  el.querySelector('[data-r="mir"]').hidden = hoOnly || wallTc || allTx || allDim || allLn || allWall || symm || allTag; // lật nhanh tại cạnh trái
+  el.querySelector('[data-r="mirc"]').hidden = hoOnly || wallTc || allDim || allWall || allTag || es.every((e) => e.t === 'circle'); // Mirror 2 điểm: trục xiên được, line, chữ vẫn cần; chỉ chọn hình tròn thì gương không có tác dụng nên ẩn
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
-  { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && !es.every((e) => e.t === 'arc') && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
+  { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && !es.every((e) => e.t === 'arc') && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok || hoOnly; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
     const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && !wallTc && es.length === 1 && es[0].t !== 'dim' && !allTag && !isLibFurn(es[0]); mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
-    if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
+    if (mOk) put('mp', a[0] - m + (ok && !hoOnly ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
-  el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
-  { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
+  el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = hoOnly || allDim || allWall;
+  { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && !es.some((e) => e.ho) && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
     const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk;
     const jOk = !ringDrag && !uOk && canJoin(es); el.querySelector('[data-r="join"]').hidden = !jOk; // gộp: ngay trên hình; nối (Join): nét rời chạm đầu, khác Gộp (hình kín)
     // nhóm / bỏ nhóm: nút tròn ngay trên hình
@@ -7402,11 +7405,11 @@ function posRing() {
       const ic = ung ? '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>' : '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>';
       if (gb.dataset.ic !== gb.dataset.mode) { gb.querySelector('svg').innerHTML = ic; gb.dataset.ic = gb.dataset.mode; } }
     const sp2 = lastPT === 'touch' ? 24 : 21;
-    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !wallTc && !allDim && !allWall; cpb.hidden = !cOk;
+    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !hoOnly && !wallTc && !allDim && !allWall; cpb.hidden = !cOk;
     const top = [jOk && 'join', uOk && 'union', gOk && 'grp', cOk && 'cp2'].filter(Boolean); // hàng nút ngay trên hình
     top.forEach((k, i) => put(k, cxm + (i - (top.length - 1) / 2) * 2 * sp2, a[1] - m)); }
   const cutOk = allDim && es.some((e) => !e.k); el.querySelector('[data-r="cut"]').hidden = !cutOk; if (cutOk) put('cut', a[0] - m, cym);
-  const offB = el.querySelector('[data-r="off"]'), offOk = !wallTc && es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
+  const offB = el.querySelector('[data-r="off"]'), offOk = !hoOnly && !wallTc && es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
   offB.hidden = !offOk; if (offOk) offB.title = isClosedEnt(es[0]) && isWallE(es[0]) ? 'Nét ốp, len: chọn cạnh tường rồi offset' : 'Offset'; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
@@ -7514,6 +7517,7 @@ function ringAct(k) {
   { const d = wallDoor(selEnts().filter((e) => !lkd(e))); if (d && (k === 'mir' || k === 'rot')) { flipDoor(d, k); return; } }
   if (k === 'hatch') { const es = selEnts().filter((e) => !lkd(e)); if (hvOpen(es)) { if (hatchJoinSel(es)) return; sel.clear(); setTool('hvung'); toast('Chạm vào lòng phòng để hatch'); } else hatchPick(); return; } // chọn nét rời: vào Hatch chạm vùng
   if (k === 'mp') { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); setTimeout(() => setTool('mprop'), 0); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
+  if (k === 'hsm' || k === 'hsp') { const f = k === 'hsp' ? 2 : 0.5, hs = selEnts().filter((e) => !lkd(e) && e.ho && !e.sf && hatchOf(e)); if (!hs.length) return; snapshot(); for (const e of hs) { const v = Math.min(64, Math.max(1 / 64, (e.hs || 1) * f)), ne = { ...e }; if (Math.abs(v - 1) < 1e-9) delete ne.hs; else ne.hs = v; replaceEnt(e, ne); } afterChange(); return; } // tỷ lệ mẫu hatch ×2 / ÷2 như chip Đổ vật liệu
   if (k === 'meet') { doMeet(selEnts().filter((e) => e.t === 'line')); return; }
   if (k === 'grp') { const b = $('ring').querySelector('[data-r="grp"]'); $('ctx').querySelector(`[data-cmd="${b.dataset.mode || 'grp'}"]`).click(); return; }
   if (k === 'union') { $('ctx').querySelector('[data-cmd="b-union"]').click(); return; }
