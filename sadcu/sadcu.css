@@ -567,3 +567,10 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #pCd .seg button { padding: 0 3px; }
   #pCd .seg.multi button { font-size: 11px; padding: 0 1px; min-width: 0; flex: 1 1 0; }
 }
+
+/* điện thoại: bảng Thư viện bỏ chữ tiêu đề, chip nhóm xếp nhiều hàng khỏi phải vuốt ngang */
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #pLib > .ph { display: none; }
+  #pLib .lib-tabs { flex-wrap: wrap; overflow: visible; gap: 4px; padding: 2px 2px 6px; }
+  #pLib .lib-tabs button { height: 26px; padding: 0 6px; font-size: 11px; flex: 1 1 auto; }
+}
