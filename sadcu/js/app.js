@@ -1896,7 +1896,7 @@ function rectTool(o = {}) {
     btn: cut ? 'trim' : 'rect', num: true, noFrom: cut, idle: () => !a, kpLab: () => a ? 'Rộng,cao' : 'Điểm góc x,y', endKeys: cut, grips: cut ? false : undefined,
     get base() { return a; },
     prompt: () => cut
-      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk || nt ? `Đã ${nk ? `khoét ${nk} ô` : ''}${nk && nt ? ', ' : ''}${nt ? `cắt ${nt} đoạn` : ''}. ` : '') + 'Trim: chạm nét để cắt, kéo khung đè tường để khoét, chạm trống là xong', a ? [] : [{ t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Kéo tới', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
+      ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk || nt ? `Đã ${nk ? `khoét ${nk} ô` : ''}${nk && nt ? ', ' : ''}${nt ? `cắt ${nt} đoạn` : ''}. ` : '') + 'Trim: chạm nét để cắt, kéo khung đè tường để khoét, chạm trống là xong', a ? [] : [{ t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Extend', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
       : !a && tcSugChip(sug, () => {}).length ? [tcSugMsg(sug), [...tcSugChip(sug, () => { sug = null; }), { t: 'Không', f: () => { sug = null; refreshPrompt(); } }]]
       : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Vách TC', f: () => { TCS.m = 'cn'; saveTC(); setTool('tc'); } }, { t: 'Cột', f: () => setTool('col') }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; sug = null; tpv = null; },
@@ -2391,7 +2391,7 @@ function trimInScope(e, x, scope) {
   return ok;
 }
 function trimTool(o) {
-  let st = null, prev = null, pext = null, prevW = null, nw = 0, n = 0, nx = 0, ext = !!o.ext, shift = false; // ext: chip "Kéo tới"; giữ Shift là đảo (Trim ↔ Kéo tới) như AutoCAD
+  let st = null, prev = null, pext = null, prevW = null, nw = 0, n = 0, nx = 0, ext = !!o.ext, shift = false; // ext: chip "Kéo tới"; giữ Shift là đảo (Trim ↔ Extend) như AutoCAD
   const scope = sel.size ? new Set(sel) : null; // chọn sẵn nét: chạm, vuốt chỉ cắt (kéo) trên các nét đó
   if (!scope) sel.clear();
   const isExt = (ev) => ext !== !!((ev && ev.shiftKey) || shift);
@@ -2444,9 +2444,9 @@ function trimTool(o) {
     btn: 'trim', endKeys: true, ownDbl: true, idle: () => false, grips: false,
     prompt: () => {
       const ex = ext !== shift, m = lastPT === 'mouse';
-      const t = ex ? (nx ? `Đã kéo ${nx} nét. Chạm chỗ trống là xong` : `Kéo tới: chạm hoặc vuốt qua gần đầu nét, nét kéo dài tới nét gần nhất${m ? ' (giữ Shift là Trim)' : ''}`)
+      const t = ex ? (nx ? `Đã kéo ${nx} nét. Chạm chỗ trống là xong` : `Extend: chạm hoặc vuốt qua gần đầu nét, nét kéo dài tới nét gần nhất${m ? ' (giữ Shift là Trim)' : ''}`)
         : (n || nw ? `Đã cắt ${n + nw} đoạn. Chạm chỗ trống là xong` : `Trim: vuốt hoặc bấm qua đoạn thừa là cắt tới chỗ giao, chạm lòng tường giữa 2 nét ô cửa là khoét${m ? ' (giữ Shift là kéo tới)' : ''}`);
-      return [t, [{ t: 'Kéo tới', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, { t: 'Khung', f: () => setTool('trim') }, finishBtn(() => setTool('sel'))]];
+      return [t, [{ t: 'Extend', on: ext, f: () => setExt(!ext) }, { t: 'Bẻ', f: () => setTool('brk') }, { t: 'Khung', f: () => setTool('trim') }, finishBtn(() => setTool('sel'))]];
     },
     shiftKey(on) { if (shift === on) return; shift = on; refreshPrompt(); if (!st && lastSp && lastPT === 'mouse') hover(lastSp, null); },
     down(sp, ev) { st = { sp, path: [toW(sp)], moved: false, snap: false, ext: isExt(ev), done: new Set(), hit: false }; prev = pext = prevW = null; redraw(); },
@@ -9043,7 +9043,7 @@ const CMD = { // mã: [tên, chạy, cần chọn hình trước]
   dim: ['Dim', () => setTool('dim')], dimq: ['Dim nhanh cả dãy', () => setTool('dimq')], dimang: ['Dim góc', () => setTool('dimang')], dimrad: ['Dim bán kính, đường kính', () => setTool('dimrad')],
   level: ['Cao độ', () => setTool('level')], axis: ['Lưới trục', () => setTool('axis')], giong: ['Gióng mặt cắt, mặt đứng', () => setTool('giong')], callout: ['Callout chi tiết', () => setTool('callout')],
   cloud: ['Đám mây ghi chú', () => setTool('cloud')], stair: ['Cầu thang', () => setTool('stair')], tkb: ['Đếm block', () => setTool('tkb', sel.size && tkHas(selEnts()) ? { ids: [...sel] } : {})], measure: ['Đo, m²', () => setTool('measure')],
-  trim: ['Trim', () => setTool('trim')], extend: ['Kéo tới (Extend)', () => setTool('trim', { ext: true })], brk: ['Bẻ nét (Break)', () => setTool('brk')], stretch: ['Stretch', () => setTool('stretch')], offset: ['Offset', () => setTool('offset')],
+  trim: ['Trim', () => setTool('trim')], extend: ['Extend', () => setTool('trim', { ext: true })], brk: ['Bẻ nét (Break)', () => setTool('brk')], stretch: ['Stretch', () => setTool('stretch')], offset: ['Offset', () => setTool('offset')],
   move: ['Move', () => setTool('xf', { kind: 'move' }), 1], copy: ['Copy', () => setTool('xf', { kind: 'copy' }), 1], rotate: ['Xoay (Rotate)', () => setTool('xf', { kind: 'rotate' }), 1], scale: ['Scale', () => setTool('xf', { kind: 'scale' }), 1],
   mirror: ['Mirror', () => setTool('xf', { kind: 'mirror' }), 1], array: ['Mảng (Array)', () => setTool('array'), 1], erase: ['Xoá (Erase)', ctxCmd('del'), 1], explode: ['Rã (Explode)', () => doExplode(), 1], join: ['Nối (Join)', () => doJoin(), 1],
   fillet: ['Bo góc (Fillet)', () => filCmd('bo'), 1], chamfer: ['Vát góc (Chamfer)', () => filCmd('vat'), 1], mprop: ['Cọ lăn sơn (Matchprop)', () => setTool('mprop'), 1],
