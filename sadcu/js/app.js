@@ -7465,7 +7465,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
     const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear(); fade.clear();
-    if (!r.moved) { ringAct(k); redraw(); return; }
+    if (!r.moved) { if (k === 'rot') rotSel90(); else ringAct(k); redraw(); return; } // chạm nút xoay: xoay luôn 90° ngược chiều kim đồng hồ quanh tâm, mỗi lần chạm thêm 90°; giữ kéo để xoay tự do
     if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); if (k === 'move') doorsIntoWall(r.ents.map((e) => e.id), r.ents); afterChange(); }
     redraw();
   };
