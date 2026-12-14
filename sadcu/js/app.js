@@ -4530,14 +4530,31 @@ function vlFace(p) {
 function hvTool(opts) {
   const vl = !!opts.vl, P = vl ? VL : HV, pSave = vl ? vlSave : hvSave; // vl: đổ vật liệu (nút lô sơn), nhớ mẫu riêng
   if (opts.k) { P.k = opts.k; P.hs = opts.hs || 1; pSave(); }
-  let flash = null, n = 0; // flash: vùng vừa hatch (viền xanh một lúc)
+  let flash = null, n = 0, cur = null; // flash: vùng vừa hatch (viền xanh một lúc). cur: id vùng đang chỉnh (vừa đổ hoặc vừa chạm)
+  const tgt = () => { const e = cur != null ? byId(cur) : null; return e && !lkd(e) && e.ho && isClosedEnt(e) && hatchOf(e) ? e : null; };
+  const scale = (f) => { // tỷ lệ mẫu: vùng đang chỉnh đổi ngay, vùng đổ tiếp theo cũng theo
+    const e = tgt(), v = Math.min(64, Math.max(1 / 64, (e ? e.hs || 1 : P.hs) * f)), hs = Math.abs(v - 1) < 1e-9 ? 1 : v; P.hs = hs; pSave();
+    if (e) { snapshot(); const ne = { ...e }; if (hs === 1) delete ne.hs; else ne.hs = hs; replaceEnt(e, ne); afterChange(); }
+    refreshPrompt(); redraw();
+  };
   const T = {
     btn: vl ? 'dovl' : 'hvung', endKeys: true, grips: false, idle: () => true,
     prompt: () => {
       const t = vl ? (n ? `Đã đổ ${n} vùng · chạm tiếp phòng khác, chạm vùng đã đổ là đổi vật liệu` : 'Đổ vật liệu: chạm vào lòng phòng · tường, nét đứt làm biên, cột chừa ra, đồ đạc bỏ qua')
         : n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
-      const chips = [{ t: (isMap(P.k) ? (vl ? '' : 'Map ') : 'Mẫu ') + patLabel(P.k) + (P.hs !== 1 ? ' ×' + (P.hs >= 1 ? P.hs : '1/' + Math.round(1 / P.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
-      if (n) chips.push({ t: 'Bảng kê sàn', f: () => setTool('lsb') }, nlChip());
+      const M = (t, f, on, aria) => ({ t, f, on, more: true, aria });
+      const pl = (isMap(P.k) ? (vl ? '' : 'Map ') : 'Mẫu ') + patLabel(P.k), chips = [{ t: (innerWidth < 700 && pl.length > 14 ? pl.slice(0, 13).trimEnd() + '…' : pl) + (P.hs !== 1 ? ' ×' + (P.hs >= 1 ? P.hs : '1/' + Math.round(1 / P.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
+      // chỉnh ngay vùng vừa đổ hoặc vừa chạm (Nam 14/12/2026): tỷ lệ, xoay mẫu, xoá ở ngoài mặt; gốc lát, hướng lát… gom vào Thêm ▾
+      const e = tgt();
+      chips.push({ t: '−', aria: 'Mẫu nhỏ lại một nửa', f: () => scale(0.5) }, { t: '+', aria: 'Mẫu to gấp đôi', f: () => scale(2) });
+      if (e) {
+        chips.push({ t: 'Xoay 90°', f: () => hatchRot90([e]) }, { t: 'Xoá vùng', f: () => { snapshot(); doc.ents = doc.ents.filter((x) => x !== e); cur = null; flash = null; n = Math.max(0, n - 1); afterChange(); refreshPrompt(); redraw(); toast('Đã xoá vùng vừa chọn'); } });
+        chips.push(M('Gốc lát x,y', () => setTool('hporg', { ids: [e.id] })));
+        if (canAlign(hatchOf(e))) chips.push(M('Tự canh', () => hatchAuto([e])));
+        chips.push(M('Hướng lát', () => hatchArrowToggle([e]), !!e.hl));
+        if (e.hl) chips.push(M('Mũi tên nhỏ', () => hatchArrowSize([e], 0.8)), M('Mũi tên to', () => hatchArrowSize([e], 1.25)));
+      }
+      if (n) chips.push(M('Bảng kê sàn', () => setTool('lsb')), { ...nlChip(), more: true });
       chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
     },
@@ -4551,9 +4568,10 @@ function hvTool(opts) {
       // chạm vào hatch-vùng đã có: đổi mẫu, to nhỏ theo mẫu đang chọn
       const old = doc.ents.find((e) => e.ho && e.t === 'pl' && visible(e) && !lkd(e) && bbHit(info(e).bb, [wp[0], wp[1], wp[0], wp[1]]) && G.pointInPoly(wp, e.v));
       if (old) {
-        if (old.hatch === P.k && (old.hs || 1) === P.hs) { toast('Vùng này đã có ' + patLabel(P.k) + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
+        cur = old.id; flash = old.v;
+        if (old.hatch === P.k && (old.hs || 1) === P.hs) { refreshPrompt(); redraw(); toast('Vùng này đã có ' + patLabel(P.k) + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
         snapshot(); const ne = { ...old, hatch: P.k }; if (P.hs !== 1) ne.hs = P.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
-        flash = old.v; n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(P.k)); return;
+        n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(P.k)); return;
       }
       if (vl) { T.fill(wp); return; }
       let f = regionAt(wp, false, null, true), shut = false, gap = 0;
@@ -4567,7 +4585,7 @@ function hvTool(opts) {
       if (HV.hs !== 1) e.hs = HV.hs;
       const po = hatchAlign(e, HV.k); if (po) e.po = po; else e.po = [outer[0][0], outer[0][1]]; // ván, gạch: tự canh ít mẩu vụn; mẫu khác: gốc ở góc vùng
       snapshot(); addEnt(e); afterChange();
-      flash = e.v; n++; refreshPrompt(); redraw();
+      flash = e.v; cur = e.id; n++; refreshPrompt(); redraw();
       toast((isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`) + (shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
     },
     fill(wp) { // đổ vật liệu: vùng theo tường, nét đứt; cột trong phòng thành lỗ
@@ -4579,7 +4597,7 @@ function hvTool(opts) {
       if (P.hs !== 1) e.hs = P.hs;
       const po = hatchAlign(e, P.k); e.po = po || [outer[0][0], outer[0][1]];
       snapshot(); addEnt(e); afterChange();
-      flash = e.v; n++; refreshPrompt(); redraw();
+      flash = e.v; cur = e.id; n++; refreshPrompt(); redraw();
       toast(`Đã đổ ${patLabel(P.k)} ${fmtM2(r.area)} m²` + (r.isl ? `, chừa ${r.isl} cột` : '') + (r.loose ? '. Không thấy tường, nét đứt bao quanh nên lấy mọi nét' : '') + (r.shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
     },
     endKey() { return false; },
