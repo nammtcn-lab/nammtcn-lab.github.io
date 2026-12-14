@@ -50,6 +50,7 @@ function loadPrefs() {
       out.text.bgOpacity = 0.8; out.text.sizeK = 1;
       localStorage.setItem('qnote.prefsv', '2'); localStorage.setItem('qnote.prefs', JSON.stringify(out));
     }
+    if (out.arrow.color === '#ffffff') out.arrow.color = DEFAULT_PREFS.arrow.color;   // mũi tên không dùng màu trắng nữa
     return out;
   } catch { return structuredClone(DEFAULT_PREFS); }
 }
@@ -1140,7 +1141,8 @@ function renderOpts() {
   let r1 = '';
   if (type === 'rect' && curVal(o, 'rect', 'filled')) r1 += seg([['main', 'Viền'], ['fill', 'Nền']], target);
   if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền'], ...(hasArw ? [['arrow', 'Mũi tên']] : [])], target);
-  r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
+  // mũi tên: bỏ màu trắng (Nam 14/12)
+  r1 += COLORS.filter((c) => !(c === '#ffffff' && (type === 'arrow' || target === 'arrow'))).map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
   if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
   if (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num' || type === 'pen') {
     const wl = widthLevel(o, type);
