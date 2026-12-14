@@ -626,3 +626,11 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   [data-bg="ghi"] .prompt .chips button:not(.on):not(.go), [data-bg="trang"] .prompt .chips button:not(.on):not(.go) { background: rgba(255,255,255,.96); color: #16202c; border-color: rgba(22,32,44,.25); }
   [data-bg="ghi"] .prompt .chips button.on, [data-bg="trang"] .prompt .chips button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
 }
+
+/* Cài đặt: thanh cuộn nhỏ mảnh, nằm lọt trong bảng, chừa góc bo tròn trên dưới */
+#pCd::-webkit-scrollbar { width: 10px; }
+#pCd::-webkit-scrollbar-track { background: transparent; margin: 20px 0; }
+#pCd::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 10px; border: 3px solid transparent; border-right-width: 4px; background-clip: padding-box; }
+#pCd::-webkit-scrollbar-thumb:hover { background-color: rgba(0,0,0,.3); }
+#pCd::-webkit-scrollbar-button { display: none; height: 0; }
+@supports not selector(::-webkit-scrollbar) { #pCd { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.22) transparent; } }
