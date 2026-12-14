@@ -634,3 +634,6 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 #pCd::-webkit-scrollbar-thumb:hover { background-color: rgba(0,0,0,.3); }
 #pCd::-webkit-scrollbar-button { display: none; height: 0; }
 @supports not selector(::-webkit-scrollbar) { #pCd { scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.22) transparent; } }
+
+/* điện thoại: ẩn các mục chỉ dùng khi có chuột (bàn phím số khi dùng chuột, đổi chỗ nút) */
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { #pCd .row.chuot { display: none; } }
