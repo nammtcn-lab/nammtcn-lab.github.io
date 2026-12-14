@@ -9334,6 +9334,7 @@ document.addEventListener('keydown', (ev) => {
     const dk = { ArrowUp: 'dU', ArrowDown: 'dD', ArrowLeft: 'dL', ArrowRight: 'dR' }[k];
     if (kpBuf && tool && tool.number) { ev.preventDefault(); kpKey(dk); return; }
     if (k === 'ArrowUp') { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; }
+    if (idleSel() && sel.size && nudgeSel(dk, ev.shiftKey)) { ev.preventDefault(); return; } // ← → ↓ khi rảnh tay: dịch hình đang chọn 1 cm (Shift: 10 cm)
     return;
   }
   if (k === 'F3') { ev.preventDefault(); $('bSnap').click(); return; }
@@ -9346,6 +9347,17 @@ document.addEventListener('keydown', (ev) => {
   if (SET.cl === 'off' || document.querySelector('.modal:not([hidden])')) { letterKey(L1); return; } // bảng nổi (chào, khung tên…) đang mở: không hiện ô lệnh
   clStart(L1); // phím một chữ chạy ngay như cũ, ô lệnh mở ra để gõ tiếp alias dài
 });
+// Dịch nhẹ hình đang chọn bằng mũi tên: 1 cm (10 đơn vị mm) mỗi lần bấm, Shift 10 cm. Bấm liền nhau gộp thành một bước hoàn tác
+let nudgeAt = 0, nudgeKey = '', nudgeH = -1;
+function nudgeSel(dk, big) {
+  const es = selEnts().filter((e) => !lkd(e)); if (!es.length) return false;
+  const st = big ? 100 : 10, d = { dL: [-st, 0], dR: [st, 0], dD: [0, -st], dU: [0, st] }[dk]; if (!d) return false;
+  const key = es.map((e) => e.id).sort().join(','), now = Date.now();
+  if (!(key === nudgeKey && now - nudgeAt < 1500 && hist.length === nudgeH)) { snapshot(); nudgeH = hist.length; nudgeKey = key; }
+  nudgeAt = now;
+  for (const e of es) replaceEnt(e, G.transform(e, 'move', { d }));
+  afterChange(); return true;
+}
 // phím một chữ (như cũ): chạy ngay khi bấm
 function letterKey(L) {
   const lk = L.toLowerCase();
