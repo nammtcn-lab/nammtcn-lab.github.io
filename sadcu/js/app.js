@@ -1797,7 +1797,7 @@ function lineTool(kind) {
     btn: kind, num: true, idle: () => !pts.length, kpLab: () => pts.length ? 'Dài (hoặc x,y)' : 'Điểm đầu x,y',
     get base() { return pts[pts.length - 1]; },
     prompt: () => !pts.length && kind === 'line' && tcSugChip(sug, () => {}).length ? [tcSugMsg(sug), [...tcSugChip(sug, () => { sug = null; }), { t: 'Không', f: () => { sug = null; refreshPrompt(); } }, { t: 'Tường', f: () => setTool('wallax') }, { t: 'Vách TC', f: () => setTool('tc') }]] : [pts.length ? 'Chạm điểm tiếp, hoặc gõ chiều dài theo hướng tay' : (kind === 'wall' ? 'Tường: chạm điểm đầu (nét cắt 0.35)' : 'Chạm điểm đầu, hoặc kéo một phát ra line'),
-      pts.length >= 2 ? [...(pts.length >= 3 ? [{ t: 'Đóng', f: () => T.finish(true) }] : []), { t: 'Lùi', f: () => { T.undoStep(); } }, finishBtn(() => T.finish())] : (pts.length || kind === 'wall' ? [] : [{ t: 'Tường', f: () => setTool('wallax') }, { t: 'Vách TC', f: () => setTool('tc') }])],
+      pts.length >= 2 ? [...(pts.length >= 3 ? [{ t: 'Đóng', f: () => T.finish(true) }] : []), { t: 'Bỏ điểm vừa vẽ', f: () => { T.undoStep(); } }, finishBtn(() => T.finish())] : (pts.length || kind === 'wall' ? [] : [{ t: 'Tường', f: () => setTool('wallax') }, { t: 'Vách TC', f: () => setTool('tc') }])],
     extra: () => pts.flatMap((p, i) => i ? [{ p, k: 'end' }, { p: mid(pts[i - 1], p), k: 'mid' }] : [{ p, k: 'end' }]),
     down(sp) { down = { sp, p: snapAt(sp, T.base, T.extra()).p }; if (!pts.length) { sug = null; pts.push(down.p); down.first = true; cur = down.p; refreshPrompt(); redraw(); } }, // đặt bút là có điểm đầu, kéo là thấy nét
     move(sp) { trackPts = pts.slice(0, -1); snapRes = snapAt(sp, T.base, T.extra()); cur = snapRes.p; redraw(); }, // gióng tự từ các điểm đã vẽ (vd điểm đầu)
@@ -5419,7 +5419,7 @@ function wallAxTool() {
       chips.push({ t: `Lệch ${waLR()}`, f: () => { WA.o = WA.o === 0 ? 1 : WA.o === 1 ? -1 : 0; saveWA(); toast(WA.o ? `Tường nằm hẳn bên ${waLR().toLowerCase()} trục (theo chiều vẽ; trục đứng đi lên, trục ngang đi sang phải)` : 'Tâm tường nằm đúng trục'); refreshPrompt(); redraw(); } });
       if (path.length) {
         if (path.length >= 3) chips.push({ t: 'Đóng', f: () => T.finish(true) });
-        chips.push({ t: 'Lùi', f: () => T.undoStep() }, finishBtn(() => T.finish()));
+        chips.push({ t: 'Bỏ điểm vừa vẽ', f: () => T.undoStep() }, finishBtn(() => T.finish()));
         return [`Tường ${fmtNum(WA.t)}: chạm điểm tiếp, chạm lại điểm cuối là dựng`, chips];
       }
       chips.push({ t: 'Chữ nhật', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Vách TC', f: () => setTool('tc') }, { t: 'Cột', f: () => setTool('col') }); // vẽ tường bằng hình chữ nhật, tự gộp; cột tự chia tường
@@ -5823,7 +5823,7 @@ function tcTool() {
       if (path.length) {
         const ch = [];
         if (path.length >= 3) ch.push({ t: 'Đóng', f: () => finishPath(true) });
-        ch.push({ t: 'Lùi', f: () => T.undoStep() }, finishBtn(() => finishPath(false)));
+        ch.push({ t: 'Bỏ điểm vừa vẽ', f: () => T.undoStep() }, finishBtn(() => finishPath(false)));
         return [M === 'tim' ? `Vách TC ${fmtNum(TCS.t)}: chạm điểm tiếp theo tim, chạm 2 lần nhanh hoặc bấm ✓ là xong` : 'Nét viền: chạm điểm tiếp, 2 đầu chạm tường là tự khép bằng mặt tường', ch];
       }
       const ch = [...tChips()];
@@ -7291,13 +7291,14 @@ function posRing() {
   const allLn = es.every((e) => e.t === 'line'); // line: không cần gương
   const allWall = es.every((e) => isWallL(e.L) && e.t !== 'blk'); // tường: vật cố định, không cần xoay / gương / copy
   const symm = es.length === 1 && (es[0].t === 'circle' || (es[0].t === 'rect' && !es[0].k)); // tròn, chữ nhật nguyên bản: lật cũng như cũ
-  const allTag = es.every(isRoomTag); // ô tên phòng: không cần lật, bôi thuộc tính
-  el.querySelector('[data-r="mir"]').hidden = allTx || allDim || allLn || allWall || symm || allTag; // lật nhanh tại cạnh trái
-  el.querySelector('[data-r="mirc"]').hidden = allDim || allWall || allTag; // Mirror 2 điểm: trục xiên được, line, chữ, hình tròn lật sang chỗ khác vẫn cần
+  const allTag = es.every(isRoomTag);
+  const wallTc = es.every((e) => isWallE(e) && e.t !== 'blk'); // vách TC, tường: chỉ giữ hatch, dấu cộng, xoá, xoay (TC), dời // ô tên phòng: không cần lật, bôi thuộc tính
+  el.querySelector('[data-r="mir"]').hidden = wallTc || allTx || allDim || allLn || allWall || symm || allTag; // lật nhanh tại cạnh trái
+  el.querySelector('[data-r="mirc"]').hidden = wallTc || allDim || allWall || allTag; // Mirror 2 điểm: trục xiên được, line, chữ, hình tròn lật sang chỗ khác vẫn cần
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
   { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
-    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && es.length === 1 && es[0].t !== 'dim' && !allTag && !isLibFurn(es[0]); mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
+    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && !wallTc && es.length === 1 && es[0].t !== 'dim' && !allTag && !isLibFurn(es[0]); mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
     if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
@@ -7311,11 +7312,11 @@ function posRing() {
       const ic = ung ? '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>' : '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>';
       if (gb.dataset.ic !== gb.dataset.mode) { gb.querySelector('svg').innerHTML = ic; gb.dataset.ic = gb.dataset.mode; } }
     const sp2 = lastPT === 'touch' ? 24 : 21;
-    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !allDim && !allWall; cpb.hidden = !cOk;
+    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !wallTc && !allDim && !allWall; cpb.hidden = !cOk;
     const top = [jOk && 'join', uOk && 'union', gOk && 'grp', cOk && 'cp2'].filter(Boolean); // hàng nút ngay trên hình
     top.forEach((k, i) => put(k, cxm + (i - (top.length - 1) / 2) * 2 * sp2, a[1] - m)); }
   const cutOk = allDim && es.some((e) => !e.k); el.querySelector('[data-r="cut"]').hidden = !cutOk; if (cutOk) put('cut', a[0] - m, cym);
-  const offB = el.querySelector('[data-r="off"]'), offOk = es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
+  const offB = el.querySelector('[data-r="off"]'), offOk = !wallTc && es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
   offB.hidden = !offOk; if (offOk) offB.title = isClosedEnt(es[0]) && isWallE(es[0]) ? 'Nét ốp, len: chọn cạnh tường rồi offset' : 'Offset'; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
