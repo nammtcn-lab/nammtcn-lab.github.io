@@ -749,3 +749,4 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 - **Số hàng chục, hàng trăm:** khung tròn, vuông giữ cỡ, chữ co lại cho vừa (36 nhỏ hơn 9 một chút, 128 nhỏ nữa); khung chữ nhật thì chữ giữ cỡ, khung dài ra. Chữ nhích lên 8% cao chữ cho cân giữa khung (chữ số không có đuôi dưới).
 - Là ký hiệu `tag-so` (vòng tròn R 3 mm giấy, số cao 3 mm giấy, theo `e.u`), nên copy tự đánh số tiếp, Copy tăng số, Đánh lại số, chạm đúp sửa số dùng được như tag.
 - Code: `SO`, `soNext()`, `soMode()`, `soBtn()`, `soShapeSet()`, nút vòng `sosh`, `soU()`, `soAlign()`, `soGuides()`, `soScaleDrag()`, nhánh `isSo` trong `placeTool()` (`app.js`), `tag-so` trong `ky-hieu.js`.
+- Dòng nhắc (Nam chốt 14/12/2026): điện thoại, iPad (≤ 1180) thì chữ nhắc và hàng chip canh giữa khung ở mọi lệnh, đệm hai bên bằng nhau (cuối `sadcu.css`).

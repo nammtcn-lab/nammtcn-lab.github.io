@@ -613,3 +613,5 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 @media (max-width: 1180px) { .prompt.wide { display: grid; justify-items: center; text-align: center; width: max-content; max-width: calc(100vw - 20px); padding-right: 16px; } .prompt.wide #pText { max-width: 100%; } .prompt.wide .chips { justify-content: center; } }
 @media (max-width: 767px) { .prompt.wide { left: 50%; transform: translateX(-50%); } }
 [data-pad] #barB { display: none !important; }
+/* điện thoại, iPad: dòng nhắc và hàng chip canh giữa khung ở mọi lệnh (Nam 14/12/2026) */
+@media (max-width: 1180px) { .prompt { justify-content: center; text-align: center; padding-left: 12px; padding-right: 12px; } .prompt .chips { justify-content: center; } }
