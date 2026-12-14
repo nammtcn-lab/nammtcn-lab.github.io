@@ -1277,6 +1277,12 @@ function selTool() {
   let lastTap = { t: 0, id: null };
   const T = {
     btn: 'sel', grips: true,
+    // chạm nút tròn "kéo to, nhỏ chữ" mà không kéo: tính như một lần chạm vào chữ, chạm đúp là sửa chữ (chữ nhỏ bị nút này che kín)
+    tapEdit(sp) {
+      const now = performance.now(), w = toW(sp), e0 = lastTap.id != null ? byId(lastTap.id) : null;
+      if (now - lastTap.t < 380 && e0 && sel.has(e0.id)) { const tx = e0.t === 'blk' ? ((e0.k === 'cote' || (KH_DEF[e0.k] || '') !== '') && !lkd(e0) ? e0 : null) : dblTx(e0, e0.id, w); if (tx) { lastTap = { t: 0 }; editText(tx, w); return true; } }
+      const one = selEnts().find((e) => e.t === 'text' || isSo(e)); lastTap = { t: now, id: one ? one.id : null }; return false;
+    },
     // kéo hình kiểu SketchUp (Nam chốt 13/12/2026): đang kéo mà bấm nhả Ctrl là chuyển qua lại Copy (bản gốc đứng yên, thả ra là bản copy), giữ Ctrl lúc thả cũng là copy
     ctrlTap() { if (!st || st.mode !== 'drag') return false; st.cp = !st.cp; dragFade(st); return true; },
     rot90() { // đang kéo hình (chuột giữ) thì xoay quanh điểm đang cầm, thả ra mới ghi; không thì xoay vùng chọn
@@ -1406,13 +1412,16 @@ function selTool() {
       }
       if (s.mode === 'grip') {
         hide.clear();
-        if (!s.moved) { const now = performance.now(); if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && (s.g.e.k === 'cote' || (KH_DEF[s.g.e.k] || '') !== '')) { lastTap = { t: 0 }; editText(s.g.e, s.g.e.p); return; } /* chạm đúp vào tâm bóng số, ký hiệu có chữ: sửa chữ */ if (isStair(s.g.e) && now - lastTap.t < 380 && lastTap.id === s.g.e.id && !lkd(s.g.e)) { lastTap = { t: 0 }; setTool('stair', { edit: s.g.e.id }); return; } if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && beCanEdit(s.g.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.g.e); return; } lastTap = { t: now, id: s.g.e.id }; gripTap(s.g); return; } // chạm đúp trúng điểm mốc của block vẫn vào sửa block
+        if (!s.moved) { const now = performance.now(); if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && (s.g.e.k === 'cote' || (KH_DEF[s.g.e.k] || '') !== '')) { lastTap = { t: 0 }; editText(s.g.e, s.g.e.p); return; }
+          { const tx = now - lastTap.t < 380 ? dblTx(s.g.e, lastTap.id, toW(s.sp)) : null; if (tx) { lastTap = { t: 0 }; editText(tx, toW(s.sp)); return; } } /* chữ nhỏ (chữ leader, chữ trong khung): nút kéo che kín chữ, chạm đúp trúng nút vẫn là sửa chữ */
+          /* chạm đúp vào tâm bóng số, ký hiệu có chữ: sửa chữ */ if (isStair(s.g.e) && now - lastTap.t < 380 && lastTap.id === s.g.e.id && !lkd(s.g.e)) { lastTap = { t: 0 }; setTool('stair', { edit: s.g.e.id }); return; } if (s.g.e.t === 'blk' && now - lastTap.t < 380 && lastTap.id === s.g.e.id && beCanEdit(s.g.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.g.e); return; } lastTap = { t: now, id: s.g.e.id }; gripTap(s.g); return; } // chạm đúp trúng điểm mốc của block vẫn vào sửa block
         if (s.cur) { const fin = gripApply(s, true); if (fin) { snapshot(); const ne = replaceEnt(s.g.e, fin); if (doorHole(s.g.e)) doorsIntoWall([ne.id], [s.g.e], true); if (/^(ln-[ab]|pl-v)$/.test(s.g.kind) && plVerts(ne)) { const nid = autoJoin(ne.id); if (nid !== ne.id || byId(nid) !== ne) { sel = new Set([nid]); toast('Đã nối thành polyline'); } } afterChange(); } }
         redraw(); return;
       }
       if (s.mode === 'ent') {
         const now = performance.now();
         if (now - lastTap.t < 380 && lastTap.id === s.e.id && (s.e.t === 'text' || (s.e.t === 'blk' && (s.e.k === 'cote' || (KH_DEF[s.e.k] || '') !== '')))) { editText(s.e, toW(s.sp)); lastTap = { t: 0 }; return; }
+        { const tx = now - lastTap.t < 380 ? dblTx(s.e, lastTap.id, toW(s.sp)) : null; if (tx) { lastTap = { t: 0 }; editText(tx, toW(s.sp)); return; } } // chạm đúp khung bo góc của chữ: sửa chữ trong khung
         if (now - lastTap.t < 380 && lastTap.id === s.e.id && isStair(s.e) && !lkd(s.e)) { lastTap = { t: 0 }; setTool('stair', { edit: s.e.id }); return; } // kích đúp thang: sửa số
         if (now - lastTap.t < 380 && lastTap.id === s.e.id && isTk(s.e) && s.e.tk) { lastTap = { t: 0 }; tkRename(s.e); return; } // chạm đúp bảng thống kê: đổi tên bảng
         if (now - lastTap.t < 380 && lastTap.id === s.e.id && beCanEdit(s.e) && !BE) { lastTap = { t: 0 }; blockEditStart(s.e); return; } // kích đúp / chạm đúp block: vào sửa block
@@ -3541,12 +3550,23 @@ function micToggle() {
 if (SR) { $('tMic').hidden = false; $('tMic').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); micToggle(); }); }
 /* ô gõ chữ nhiều dòng: Enter (cả phím Return của bàn phím ảo) là xuống dòng.
    Chốt chữ: nút Xong, bấm ra ngoài ô, Ctrl/Cmd+Enter, Esc hoặc Tab. Ctrl+Z sau khi chốt là bỏ. */
-function taFit() { const ta = $('tArea'); ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.4) + 'px'; const box = $('tinput'), two = !$('tB').hidden && W < 560; box.classList.toggle('hai', two); // màn hẹp: ô chữ một hàng, nút xuống hàng dưới cho khỏi tràn
+// ô gõ chữ (Nam chốt 14/12/2026): hiện vừa đủ một dòng, gõ dài thì ô rộng dần tới giới hạn rồi tự xuống hàng trong ô, cao dần theo số dòng
+function taFit() { const ta = $('tArea'), box = $('tinput'), big = !$('tB').hidden, two = big && W < 560; box.classList.toggle('hai', two);
   if (two) { const bw = [...box.querySelectorAll('button')].reduce((s, b) => s + (b.hidden ? 0 : b.offsetWidth + 6), -2), tw = Math.min(Math.max(bw, measureTa(ta.value) + 28), W - 28); ta.style.width = tw + 'px'; box.style.width = tw + 12 + 'px'; }
-  else { const room = W - ($('tB').hidden ? 150 : 222 + ($('tFr').hidden ? 38 : 76)); ta.style.width = Math.min(Math.max(Math.min(220, room), measureTa(ta.value) + 28), room) + 'px'; box.style.width = ''; }
+  else { const room = Math.min(380, W - (big ? 222 + ($('tFr').hidden ? 38 : 76) : 150)); ta.style.width = Math.min(Math.max(Math.min(220, room), measureTa(ta.value || ta.placeholder) + 28), room) + 'px'; box.style.width = ''; }
+  ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, innerHeight * 0.4) + 'px'; // đo cao sau khi đã đặt rộng, cho đúng số dòng
   if (!box.hidden) { const l = parseFloat(box.style.left) || 8; box.style.left = Math.max(8, Math.min(l, innerWidth - box.offsetWidth - 8)) + 'px'; } }
 function measureTa(v) { cx.save(); cx.font = ($('tArea').style.fontStyle === 'italic' ? 'italic ' : '') + ($('tArea').style.fontWeight === '700' ? '700 ' : '') + '16px "Be Vietnam Pro", Arial'; const w = Math.max(0, ...v.split('\n').map((l) => cx.measureText(l).width)); cx.restore(); return w; }
 // frOk: chữ mới gõ được bật khung bo góc ngay từ đầu (nút Khung), khỏi chọn chữ rồi mới thêm khung
+// chạm đúp sửa chữ: e là chữ, hoặc khung bo góc của chữ (cùng nhóm). Lần chạm trước phải trúng chính nó hoặc cùng nhóm
+function dblTx(e, lastId, wp) {
+  if (!e || lkd(e) || lastId == null) return null;
+  const same = (o) => o && (o.id === lastId || (o.gid && byId(lastId) && byId(lastId).gid === o.gid));
+  if (e.t === 'text') return same(e) ? e : null;
+  if (e.t === 'rect' && e.tfr && e.gid && same(e)) { let best = null, bd = Infinity; for (const o of doc.ents) if (o.t === 'text' && o.gid === e.gid && visible(o)) { const b = info(o).bb, d = Math.hypot((b[0] + b[2]) / 2 - wp[0], (b[1] + b[3]) / 2 - wp[1]); if (d < bd) { bd = d; best = o; } } return best; }
+  return null;
+}
+let askOff = null; // gỡ ô chữ đang mở
 function askText(sp, init, done, st0, frOk) {
   const box = $('tinput'), ta = $('tArea'), st = st0 ? { ...st0 } : null, BT = [['tB', 'b'], ['tI', 'i'], ['tU', 'u'], ['tFr', 'fr']];
   if (st && !frOk) delete st.fr;
@@ -3554,18 +3574,27 @@ function askText(sp, init, done, st0, frOk) {
     ta.style.fontWeight = st && st.b ? '700' : ''; ta.style.fontStyle = st && st.i ? 'italic' : ''; ta.style.textDecoration = st && st.u ? 'underline' : ''; ta.classList.toggle('khung', !!(st && st.fr)); taFit(); };
   const tog = (k) => (ev) => { ev.preventDefault(); ev.stopPropagation(); st[k] = !st[k]; if (st0 === TXT_ST) { TXT_ST[k] = st[k]; saveTxtSt(); } paint(); ta.focus(); };
   paint();
+  if (askOff) askOff(); // ô chữ cũ còn mở (gọi chồng): gỡ hẳn ô cũ, không để sót bộ bắt chạm
   box.hidden = false; ta.value = init; taFit(); ta.oninput = taFit;
-  box.style.left = Math.min(Math.max(8, sp[0] - 20), W - 300) + 'px'; box.style.top = Math.min(Math.max(70, sp[1] - 60), H - 120) + 'px';
-  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 30);
-  // bấm ra ngoài ô chữ = Xong (cú bấm đó chỉ để chốt chữ, không vẽ thêm)
-  const out = (ev) => { if (box.contains(ev.target)) return; ev.stopPropagation(); ev.preventDefault();
-    const eat = (e2) => { e2.stopPropagation(); e2.preventDefault(); document.removeEventListener('pointerup', eat, true); };
-    if (ev.target.tagName === 'CANVAS') document.addEventListener('pointerup', eat, true); ok(); };
-  const off = () => { document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; ta.oninput = null; for (const [id] of BT) $(id).onpointerdown = null; };
+  box.style.left = Math.min(Math.max(8, sp[0] - 20), W - 300) + 'px'; taFit(); box.style.top = Math.max(70, Math.min(sp[1] - 60, H - box.offsetHeight - 8)) + 'px';
+  const foc = () => { if (box.hidden) return; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); };
+  foc(); setTimeout(foc, 30); // gọi ngay trong cú chạm thì iPhone, iPad mới bật bàn phím
+  // bấm ra ngoài ô chữ = Xong (cú bấm đó chỉ để chốt chữ, không vẽ thêm).
+  // Chỉ nuốt đúng cú nhả của ngón đó; iOS hay huỷ cú chạm (pointercancel) khi bàn phím đóng, lúc đó gỡ luôn,
+  // không thì cú chạm sau bị nuốt mất nhả, app tưởng còn 1 ngón đè và kẹt mọi thao tác (lỗi 14/12/2026)
+  const out = (ev) => { if (box.hidden) { off(); return; } if (box.contains(ev.target)) return; ev.stopPropagation(); ev.preventDefault();
+    if (ev.target.tagName === 'CANVAS') { const id = ev.pointerId;
+      const eat = (e2) => { if (e2.pointerId !== id) return; if (e2.type === 'pointerup') { e2.stopPropagation(); e2.preventDefault(); } rm(); };
+      const rm = () => { document.removeEventListener('pointerup', eat, true); document.removeEventListener('pointercancel', eat, true); clearTimeout(tm); };
+      const tm = setTimeout(rm, 1500);
+      document.addEventListener('pointerup', eat, true); document.addEventListener('pointercancel', eat, true); }
+    ok(); };
+  const off = () => { clearTimeout(tOut); document.removeEventListener('pointerdown', out, true); $('tOk').onclick = null; ta.onkeydown = null; ta.oninput = null; for (const [id] of BT) $(id).onpointerdown = null; if (askOff === off) askOff = null; };
+  askOff = off;
   // bỏ dòng trống và dấu cách thừa ở cuối, giữ các dòng ở giữa
-  const ok = () => { if (box.hidden) return; micStop(); box.hidden = true; ta.blur(); off(); done(ta.value.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\s+$/, ''), st || {}); };
+  const ok = () => { if (box.hidden) { off(); return; } micStop(); box.hidden = true; ta.blur(); off(); done(ta.value.replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\s+$/, ''), st || {}); };
   $('tOk').onclick = ok; if (st) for (const [id, k] of BT) $(id).onpointerdown = tog(k);
-  setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+  const tOut = setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
   ta.onkeydown = (ev) => {
     if (ev.isComposing || ev.keyCode === 229) { ev.stopPropagation(); return; } // đang gõ dấu tiếng Việt
     if ((ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) || ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); ok(); }
@@ -7618,7 +7647,10 @@ $('ring').addEventListener('pointerdown', (ev) => {
   }
   if (k === 'rot' && wallDoor(selEnts().filter((e) => !lkd(e)))) { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); ringAct('rot'); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
   if (k === 'tfw') { txWidthDrag(ev); return; }
-  if (k === 'scl') { if (selEnts().some(isTk)) tkScaleDrag(ev); else if (selEnts().every(isSo)) soScaleDrag(ev); else txScaleDrag(ev); return; }
+  if (k === 'scl') { const sp0 = spOf(ev), id0 = ev.pointerId, T0 = tool; // chạm (không kéo) nút này: đếm như chạm vào chữ, chạm đúp là sửa chữ
+    const tu = (e2) => { if (e2.pointerId !== id0) return; removeEventListener('pointerup', tu); removeEventListener('pointercancel', tu); if (e2.type === 'pointerup' && T0 === tool && tool && tool.tapEdit && Math.hypot(spOf(e2)[0] - sp0[0], spOf(e2)[1] - sp0[1]) < 6) tool.tapEdit(spOf(e2)); };
+    addEventListener('pointerup', tu); addEventListener('pointercancel', tu);
+    if (selEnts().some(isTk)) tkScaleDrag(ev); else if (selEnts().every(isSo)) soScaleDrag(ev); else txScaleDrag(ev); return; }
   if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
   const es = selEnts().filter((e) => !lkd(e)); if (!es.length) return;
   const bb = selBB(es), sp0 = spOf(ev);
@@ -9190,6 +9222,7 @@ cv.addEventListener('pointerdown', (ev) => {
   try { cv.setPointerCapture(ev.pointerId); } catch { /* sự kiện giả */ }
   if (ev.pointerType !== lastPT) { lastPT = ev.pointerType; updKeypad(); }
   const sp = spOf(ev);
+  if (ev.pointerType === 'touch' && ev.isPrimary && ptrs.size) { ptrs.clear(); gest = null; } // ngón đầu tiên đặt xuống: không còn ngón nào khác đè, bỏ ngón cũ bị sót (mất cú nhả) cho khỏi kẹt kiểu 2 ngón
   ptrs.set(ev.pointerId, sp);
   if (ev.pointerType === 'touch' && ptrs.size === 2) {
     if (tool && tool.cancelPress) tool.cancelPress();
@@ -9522,7 +9555,7 @@ function clList() {
   let m = $('mLenh');
   if (!m) {
     m = document.createElement('div'); m.className = 'modal'; m.id = 'mLenh';
-    m.innerHTML = '<div class="mcard lcard" role="dialog" aria-label="Lệnh tắt"><h3>Lệnh tắt kiểu CAD</h3><p class="small muted">Gõ chữ ở bản vẽ rồi Space, Enter hoặc chuột phải. Phím một chữ vẫn chạy ngay như cũ, gõ một chữ rồi Space là lấy nghĩa CAD của chữ đó. Sửa alias ở ô bên phải, cách nhau dấu cách.</p><input id="lnFind" placeholder="Tìm lệnh, alias…" autocomplete="off"><div class="ln-rows" id="lnRows"></div><div class="ln-bar"><button type="button" id="lnReset">Về mặc định</button><button type="button" class="go" id="lnClose">Xong</button></div></div>';
+    m.innerHTML = '<div class="mcard lcard" role="dialog" aria-label="Lệnh tắt"><h3>Lệnh tắt kiểu CAD</h3><p class="small muted">Gõ chữ ở bản vẽ rồi Space, Enter hoặc chuột phải. Phím một chữ vẫn chạy ngay như cũ, gõ một chữ rồi Space là lấy nghĩa CAD của chữ đó. Sửa alias ở ô bên phải, cách nhau dấu cách.</p><input id="lnFind" placeholder="Tìm lệnh, alias…" autocomplete="off"><div class="ln-rows" id="lnRows"></div><div class="ln-bar"><button type="button" id="lnReset">Về mặc định</button><button type="button" class="go tick" id="lnClose" title="Xong" aria-label="Xong"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 8"/></svg></button></div></div>';
     document.body.append(m);
     m.addEventListener('pointerdown', (ev) => { if (ev.target === m) m.hidden = true; });
     $('lnClose').onclick = () => { m.hidden = true; };

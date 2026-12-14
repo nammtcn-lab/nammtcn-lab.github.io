@@ -201,6 +201,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- nút quanh hình đang chọn ---------- */
 .ring { position: fixed; inset: 0; z-index: 18; pointer-events: none; }
+body:has(#tinput:not([hidden])) .ring { visibility: hidden; } /* đang gõ chữ: ẩn vòng nút cho khỏi lấp ló sau ô chữ */
 .ring > button { position: absolute; pointer-events: auto; transform: translate(-50%, -50%); width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid #7632F7; background: #fff; color: #7632F7; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.28); touch-action: none; cursor: pointer; }
 .ring > button svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ring > button:active { background: #efe8ff; }
@@ -648,3 +649,6 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 
 /* iPhone, iPad cảm ứng: ẩn các mục chỉ dùng với chuột, bàn phím (phím số khi dùng chuột, đổi chỗ nút, lệnh tắt, Space lặp lệnh) */
 @media (hover: none) and (pointer: coarse) { #pCd .row.chuot { display: none; } }
+/* nút Xong là dấu tick tròn ở mọi chỗ (Nam chốt 14/12/2026) */
+button.tick { width: 36px; height: 36px; min-width: 36px; padding: 0 !important; border-radius: 50% !important; display: inline-grid; place-items: center; background: var(--pri); border-color: var(--pri); color: #fff; }
+button.tick svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }

@@ -755,3 +755,10 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 - Dòng nhắc (Nam chốt 14/12/2026): điện thoại, iPad (≤ 1180) thì chữ nhắc và hàng chip canh giữa khung ở mọi lệnh, đệm hai bên bằng nhau (cuối `sadcu.css`).
 - Điện thoại, iPad bỏ nền nhộng dòng nhắc (Nam chốt 14/12/2026): chữ nhắc nằm thẳng trên bản vẽ, có bóng mờ cho khỏi lẫn nét; chip giữ nền gần đặc. Nền Đen: chữ trắng, chip nền đen. Nền Ghi, Sáng dịu: chữ đậm màu, chip nền trắng, chip đang bật tím. Máy tính giữ nhộng như cũ.
 - **Bảng Cài đặt** (Nam chốt 14/12/2026): "Chân dim nhanh" và "Chân dim cách vật" là một mục chung (`SET.exo`, chip 10/20/50 và ô tăng giảm số), dim nhanh cũng cắt chân theo số này. iPhone, iPad cảm ứng ẩn các mục chỉ dùng với chuột, bàn phím (`.row.chuot`: Phím số khi dùng chuột, Đổi chỗ nút, Lệnh tắt, Space lặp lệnh). Chữ giải thích phải vừa 1 dòng ở bảng rộng 360.
+
+## Ô gõ chữ (Nam chốt 14/12/2026, sau lỗi kẹt trên iPhone)
+
+- Ô gõ chữ hiện vừa đủ một dòng (Nam không thích ô to trên iPhone, iPad). Gõ dài thì ô rộng dần (điện thoại tới gần hết màn, iPad và máy tính tới 380) rồi tự xuống hàng trong ô, cao dần theo số dòng; Enter vẫn là xuống dòng.
+- Nút Xong là dấu tick tròn ở mọi chỗ (class `tick`: ô gõ chữ, bảng lệnh tắt; chip xong trên thanh nhắc dùng `finishBtn`).
+- Chạm đúp sửa chữ phải ăn cả khi chữ nhỏ bị nút kéo (grip) hay nút tròn "kéo to, nhỏ chữ" che kín: chữ thường, chữ leader, chữ trong khung bo góc (chạm đúp khung cũng là sửa chữ), số tròn. Code `dblTx()`, `tapEdit()` trong `app.js`.
+- `askText()` không được để sót bộ bắt chạm: chỉ nuốt đúng cú nhả của ngón vừa chạm ra ngoài, gỡ luôn khi iOS huỷ cú chạm (pointercancel). Ngón đầu tiên đặt xuống (`isPrimary`) thì xoá ngón cũ bị sót trong `ptrs`, không thì app tưởng luôn có 2 ngón và kẹt tới khi mở lại app.
