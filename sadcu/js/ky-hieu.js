@@ -25,7 +25,7 @@ const goc = (r) => { const q = Math.SQRT2 * r; return [P([[-q, 0], tp(r, 3 * Q4)
 export const DEF = {
   'cao-do-tang': 'LEVEL 1|±0.000', 'cote-ffl': 'FFL|±0.000', 'cote-fcl': 'FCL', 'cao-do-tran': '300', 'cao-do-moc': '±0.000',
   'truc-doc': '1', 'truc-ngang': 'A', 'bong-truc': '1', 'cl': '', 'ghi-chu-vung': 'Notes',
-  'tag-tron': '01', 'tag-luc-giac': '01', 'tag-ghim': '01', 'tag-thoi': '01', 'tag-vuong': '01', 'tag-tam-giac': '01', 'tag-vien': '01', 'tag-luc-dai': '01', 'tag-bo-goc': '01', 'tag-rev': '1',
+  'tag-tron': '01', 'tag-so': '1', 'tag-luc-giac': '01', 'tag-ghim': '01', 'tag-thoi': '01', 'tag-vuong': '01', 'tag-tam-giac': '01', 'tag-vien': '01', 'tag-luc-dai': '01', 'tag-bo-goc': '01', 'tag-rev': '1',
   'mc-mui': 'A|A.XX', 'mc-bon-huong': 'A.XX|1|2|3|4', 'mc-tron': 'A|A.XX', 'mc-co': '1', 'mc-tam-giac': '1|A.XX', 'mc-goc-trai': 'A|A.XX', 'mc-goc-phai': 'A|A.XX', 'mc-typ': '1|A.XX', 'mc-co-2': '1',
   'ten-trang': 'A|PAGE NAME 1|SCALE: 1/100', 'ten-chi-tiet': '1|A.69|DETAIL 1|NAME OF DETAIL', 'ten-ban-ve': 'DRAWING TITLE|MAIN TITLE', 'o-phong': 'ROOM|101|69.96',
   'ct-khung': '1|-', 'huong-doc': 'LÊN',
@@ -70,6 +70,8 @@ export const KY_HIEU = {
   'ucs': (w, d, e) => { const u = e.u; return [C(0, 0, 1.2 * u), L(0, 1.2 * u, 0, 8 * u), P([[0, 9.4 * u], [-0.8 * u, 7 * u], [0.8 * u, 7 * u]], true, true), L(1.2 * u, 0, 8 * u, 0), P([[9.4 * u, 0], [7 * u, 0.8 * u], [7 * u, -0.8 * u]], true, true)]; },
   'ghi-chu-vung': (w, d, e) => { const u = e.u, [a] = S(e, 'ghi-chu-vung'); return [{ ...Rc(-6 * u, -5 * u, 6 * u, 5 * u, false, 2 * u), lt: 'dash' }, L(6 * u, 0, 16 * u, 0), P([[6 * u, 0], [8.4 * u, 0.8 * u], [8.4 * u, -0.8 * u]], true, true), T(17 * u, 0, 2.2 * u, a, 'ml')]; },
   // tag
+  // số tròn đánh dấu 1, 2, 3… (nút Số tròn trên thanh công cụ, giống Quick Note): vòng tròn, số to giữa vòng
+  'tag-so': (w, d, e) => { const u = e.u; return [C(0, 0, 3 * u), T(0, 0, 3 * u, S(e, 'tag-so')[0], 'mc')]; },
   'tag-tron': (w, d, e) => { const u = e.u; return [C(0, 0, 3.4 * u), T(0, 0, 2.2 * u, S(e, 'tag-tron')[0], 'mc')]; },
   'tag-luc-giac': (w, d, e) => { const u = e.u; return [P(poly(6, 3.6 * u, 0)), T(0, 0, 2.2 * u, S(e, 'tag-luc-giac')[0], 'mc')]; },
   'tag-ghim': (w, d, e) => { const u = e.u, r = 3.2 * u; return [P([[-r, r], [r, r], [r, -r * 0.5], [0, -r * 1.2], [-r, -r * 0.5]]), L(0, -r * 1.2, 0, -r * 3.6), T(0, r * 0.15, 2.2 * u, S(e, 'tag-ghim')[0], 'mc')]; },
@@ -121,7 +123,7 @@ export const KY_HIEU_LIST = [
   ['cao-do-tran', 'Cao độ trần'], ['cao-do-moc', 'Cao độ có mốc'], ['truc-doc', 'Trục đứng'], ['truc-ngang', 'Trục ngang'], ['chi-huong', 'Tam giác chỉ'], ['cl', 'Đường tâm CL'],
   ['net-gay', 'Nét gãy'], ['mat-dat', 'Mặt đất'], ['mui-ten', 'Mũi tên'], ['mui-ten-cham', 'Mũi tên chấm'], ['mui-ten-2', 'Mũi tên 2 đầu'], ['cham-cham', 'Hai đầu chấm'], ['huong-doc', 'Hướng lên, dốc'],
   ['ucs', 'Trục toạ độ'], ['ghi-chu-vung', 'Ghi chú vùng'],
-  ['tag-tron', 'Tag tròn'], ['tag-luc-giac', 'Tag lục giác'], ['tag-ghim', 'Tag ghim'], ['tag-thoi', 'Tag thoi'], ['tag-vuong', 'Tag vuông'], ['tag-tam-giac', 'Tag tam giác'], ['tag-vien', 'Tag viên'], ['tag-luc-dai', 'Tag lục giác dài'], ['tag-bo-goc', 'Tag bo góc'], ['dam-may', 'Đám mây ghi chú'], ['tag-rev', 'Tam giác revision'],
+  ['tag-tron', 'Tag tròn'], ['tag-so', 'Số tròn 1, 2, 3'], ['tag-luc-giac', 'Tag lục giác'], ['tag-ghim', 'Tag ghim'], ['tag-thoi', 'Tag thoi'], ['tag-vuong', 'Tag vuông'], ['tag-tam-giac', 'Tag tam giác'], ['tag-vien', 'Tag viên'], ['tag-luc-dai', 'Tag lục giác dài'], ['tag-bo-goc', 'Tag bo góc'], ['dam-may', 'Đám mây ghi chú'], ['tag-rev', 'Tam giác revision'],
   ['mc-mui', 'Mặt cắt mũi'], ['mc-bon-huong', 'Mặt đứng 4 hướng'], ['mc-tron', 'Ký hiệu chi tiết'], ['mc-co', 'Cờ mặt cắt'], ['mc-tam-giac', 'Mặt cắt tam giác'], ['mc-goc-trai', 'Hướng nhìn tô đặc'], ['mc-goc-phai', 'Hướng nhìn nét'], ['mc-typ', 'Chi tiết TYP.'], ['mc-co-2', 'Cờ mặt cắt 2'],
   ['ten-trang', 'Tên trang'], ['ten-chi-tiet', 'Tên chi tiết'], ['ct-khung', 'Callout chi tiết'], ['ten-ban-ve', 'Khung tên bản vẽ'], ['o-phong', 'Ô tên phòng'],
 ];

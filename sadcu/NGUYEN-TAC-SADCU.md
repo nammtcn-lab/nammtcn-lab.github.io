@@ -737,3 +737,12 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 - Chọn chữ: vòng nút bỏ cọ lăn sơn và gương. Chỗ nút gương cũ là nút khung bo góc: bấm là thêm chữ nhật bo góc bao quanh chữ (đệm 0.5 cỡ chữ, R 50 mm, ô chữ nhỏ thì R = 1/5 cạnh ngắn), khung là rect `tfr: 1` cùng layer, cùng nhóm (gid) với chữ. Bấm lần nữa là bỏ khung.
 - Chấm xanh vuông ở góc dưới phải (giống bảng kê): kéo là phóng, thu chữ theo tỷ lệ, gốc là góc trên trái; khung tự vẽ lại theo chữ. Cỡ chữ mặc định khi gõ chữ vẫn như cũ.
 - Code: `txFrame()`, `txFrameToggle()`, `txScaleDrag()`, `isTFr()` trong `app.js`.
+
+## Số tròn 1, 2, 3 (Nam góp ý 14/12/2026, giống Quick Note)
+
+- Nút "Số" (số 1 trong vòng tròn) trên thanh công cụ, ngay sau Leader; gõ lệnh tắt `SO`, `NUM`, `STT`. Cũng có trong thư viện Ký hiệu ("Số tròn 1, 2, 3").
+- Chạm là thả số tiếp theo (1, 2, 3…), đặt liên tục tới khi chuột phải, Space, Esc hoặc nút Xong. Số kế tiếp nối số thả gần nhất; chip "Đánh lại từ 1" để bắt đầu dãy mới.
+- **Tự thẳng hàng:** tâm số đang thả lệch dưới 12px so với tâm số khác trong màn hình (theo ngang hoặc dọc) thì bám đúng hàng, cột đó, có nét gióng hồng tới số được bám. Bám thẳng hàng thắng bắt điểm.
+- Chọn số (một hay nhiều): chấm xanh vuông góc dưới phải, kéo là to, nhỏ quanh tâm mỗi số. Cỡ vừa kéo được nhớ (`sadcu-so-k`, tỷ lệ so với tỷ lệ bản vẽ) cho số thả sau. Vòng nút không có gương, cọ lăn sơn.
+- Là ký hiệu `tag-so` (vòng tròn R 3 mm giấy, số cao 3 mm giấy, theo `e.u`), nên copy tự đánh số tiếp, Copy tăng số, Đánh lại số, chạm đúp sửa số dùng được như tag.
+- Code: `soU()`, `soAlign()`, `soGuides()`, `soScaleDrag()`, nhánh `isSo` trong `placeTool()` (`app.js`), `tag-so` trong `ky-hieu.js`.
