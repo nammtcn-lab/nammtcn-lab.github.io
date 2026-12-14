@@ -4550,7 +4550,6 @@ function hvTool(opts) {
       if (e) {
         chips.push({ t: '90°', aria: 'Xoay mẫu 90 độ', f: () => hatchRot90([e]) }, { t: 'Xoá vùng', f: () => { snapshot(); doc.ents = doc.ents.filter((x) => x !== e); cur = null; flash = null; n = Math.max(0, n - 1); afterChange(); refreshPrompt(); redraw(); toast('Đã xoá vùng vừa chọn'); } });
         chips.push(M('Gốc lát x,y', () => setTool('hporg', { ids: [e.id] })));
-        if (canAlign(hatchOf(e))) chips.push(M('Tự canh', () => hatchAuto([e])));
         chips.push(M('Hướng lát', () => hatchArrowToggle([e]), !!e.hl));
         if (e.hl) chips.push(M('Mũi tên nhỏ', () => hatchArrowSize([e], 0.8)), M('Mũi tên to', () => hatchArrowSize([e], 1.25)));
       }
