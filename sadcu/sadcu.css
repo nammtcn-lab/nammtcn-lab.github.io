@@ -537,3 +537,18 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 
 /* điện thoại: Arc gộp vào nút Circle */
 @media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) { #tools button[data-tool="arc"] { display: none !important; } }
+
+/* điện thoại: bảng Cài đặt gọn lại cho đỡ dài (khoảng cách, chip, ô số thấp hơn) */
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #pCd { padding: 6px; }
+  #pCd .ph { margin: 2px 8px 4px; font-size: 14px; }
+  #pCd .row { gap: 3px; padding: 5px 6px; }
+  #pCd .row > span { font-size: 11.5px; line-height: 1.25; }
+  #pCd .seg { gap: 3px; }
+  #pCd .seg button { height: 28px; padding: 0 6px; font-size: 12.5px; }
+  #pCd .sr { gap: 4px; }
+  #pCd .stp { height: 28px; }
+  #pCd .stp button { width: 28px; height: 26px; font-size: 16px; }
+  #pCd .stp output { min-width: 40px; font-size: 12.5px; }
+  #pCd .lnk { height: 26px; }
+}
