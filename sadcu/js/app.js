@@ -1208,8 +1208,9 @@ const prompt = (text, chips) => {
   chips = chips || [];
   const extra = chips.filter((c) => c.more);
   if (extra.length) {
-    const main = chips.filter((c) => !c.more), tog = { t: chipMore ? 'Thu gọn ▴' : 'Thêm ▾', mt: true, f: () => { chipMore = !chipMore; refreshPrompt(); } };
-    chips = chipMore ? [...main, tog, ...extra] : [...main, tog];
+    const main = chips.filter((c) => !c.more), tog = { t: tool && tool.wideChips ? (chipMore ? '▴' : '▾') : chipMore ? 'Thu gọn ▴' : 'Thêm ▾', aria: chipMore ? 'Thu gọn' : 'Thêm tuỳ chọn', mt: true, f: () => { chipMore = !chipMore; refreshPrompt(); } };
+    if (tool && tool.wideChips) { const ok = main.pop(); main.push(tog, ok); chips = chipMore ? [...main, ...extra] : main; } // mũi tên nằm trước ✓ cho chip gọn 2 hàng
+    else chips = chipMore ? [...main, tog, ...extra] : [...main, tog];
   }
   for (const ch of chips) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = ch.t; if (ch.aria) { b.setAttribute('aria-label', ch.aria); b.title = ch.aria; } if (ch.on) b.classList.add('on'); if (ch.go) b.classList.add('go'); if (ch.mt) b.classList.add('mt'); if (ch.more) b.classList.add('more');
@@ -4543,13 +4544,13 @@ function hvTool(opts) {
       const t = vl ? (n ? `Đã đổ ${n} vùng · chạm tiếp phòng khác, chạm vùng đã đổ là đổi vật liệu` : 'Đổ vật liệu: chạm vào lòng phòng · tường, nét đứt làm biên, cột chừa ra, đồ đạc bỏ qua')
         : n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
       const M = (t, f, on, aria) => ({ t, f, on, more: true, aria });
-      const pl = (isMap(P.k) ? (vl ? '' : 'Map ') : 'Mẫu ') + patLabel(P.k), chips = [{ t: (innerWidth < 1181 && pl.length > 14 ? pl.slice(0, 13).trimEnd() + '…' : pl) + (P.hs !== 1 ? ' ×' + (P.hs >= 1 ? P.hs : '1/' + Math.round(1 / P.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
+      const pl = (isMap(P.k) ? (vl ? '' : 'Map ') : 'Mẫu ') + patLabel(P.k), chips = [{ t: (innerWidth < 1181 && pl.length > 11 ? pl.slice(0, 10).trimEnd() + '…' : pl) + (P.hs !== 1 ? ' ×' + (P.hs >= 1 ? P.hs : '1/' + Math.round(1 / P.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
       // chỉnh ngay vùng vừa đổ hoặc vừa chạm (Nam 14/12/2026): tỷ lệ, xoay mẫu, xoá ở ngoài mặt; gốc lát, hướng lát… gom vào Thêm ▾
       const e = tgt();
       chips.push({ t: '−', aria: 'Mẫu nhỏ lại một nửa', f: () => scale(0.5) }, { t: '+', aria: 'Mẫu to gấp đôi', f: () => scale(2) });
       if (e) {
         chips.push({ t: '90°', aria: 'Xoay mẫu 90 độ', f: () => hatchRot90([e]) }, { t: 'Xoá vùng', f: () => { snapshot(); doc.ents = doc.ents.filter((x) => x !== e); cur = null; flash = null; n = Math.max(0, n - 1); afterChange(); refreshPrompt(); redraw(); toast('Đã xoá vùng vừa chọn'); } });
-        chips.push(M('Gốc lát x,y', () => setTool('hporg', { ids: [e.id] })));
+        chips.push(M('Gốc lát', () => setTool('hporg', { ids: [e.id] })));
         chips.push(M('Hướng lát', () => hatchArrowToggle([e]), !!e.hl));
         if (e.hl) chips.push(M('Mũi tên nhỏ', () => hatchArrowSize([e], 0.8)), M('Mũi tên to', () => hatchArrowSize([e], 1.25)));
       }
