@@ -10341,7 +10341,7 @@ function openBq() {
   const b = bqState(), nd = 'SADCU ' + b.may.replace('-', '');
   $('bqH').textContent = b.ok ? 'Đã kích hoạt bản quyền' : b.het ? 'Hết 14 ngày dùng thử' : `Dùng thử còn ${b.left} ngày`;
   $('bqSub').innerHTML = b.ok ? 'Cảm ơn ae đã ủng hộ sadcu!<br>Máy này dùng vĩnh viễn, mất mạng vẫn dùng được.'
-    : b.het ? 'Ae vẫn mở, xem bản vẽ được.<br>Vẽ, sửa, xuất file thì mua bản quyền nhé.'
+    : b.het ? 'Ae vẫn mở, xem bản vẽ được.<br>Vẽ, sửa, xuất file thì ủng hộ mình nhé.'
     : `Mua một lần ${BQ.GIA.toLocaleString('vi-VN')}đ, dùng vĩnh viễn.<br>Vẫn dùng đủ mọi lệnh tới hết hạn thử.`;
   $('bqBuy').hidden = b.ok;
   $('bqMay').textContent = b.may; $('bqNd').textContent = nd; $('bqGia').textContent = BQ.GIA.toLocaleString('vi-VN') + ' đ';
