@@ -8706,9 +8706,14 @@ function hatchPick(tm) {
   const old = $('hpick'); if (old) { old.remove(); if (tm) refreshPrompt(); redraw(); return; }
   const e = tm ? null : selEnts().find(isClosedEnt); if (!tm && !e) return; const cur = tm ? tm.pat.k : hatchOf(e) || '';
   const box = document.createElement('div'); box.id = 'hpick'; box.className = 'hpick'; if (tm) box.dataset.tool = '1';
-  const grid = document.createElement('div'); grid.className = 'hp-grid'; box.append(grid);
+  const SZ = [34, 46, 60], zi = (() => { const v = parseInt(localStorage.getItem('sadcu-hp-size'), 10); return v >= 0 && v <= 2 ? v : (innerWidth >= 900 ? 1 : 0); })();
+  const grid = document.createElement('div'); grid.className = 'hp-grid';
+  grid.style.setProperty('--hp-s', (SZ[zi] + 10) + 'px');
+  const szb = document.createElement('div'); szb.className = 'hp-sz'; szb.innerHTML = '<span>Cỡ ô xem trước</span>';
+  [['S', 'Ô nhỏ'], ['M', 'Ô vừa'], ['L', 'Ô to']].forEach(([t, ti], i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.title = ti; if (i === zi) b.className = 'on'; b.onclick = () => { if (i === zi) return; localStorage.setItem('sadcu-hp-size', i); box.remove(); hatchPick(tm); }; szb.append(b); });
+  box.append(szb, grid);
   const apply = (fn) => { const xs = selEnts().filter(isClosedEnt).filter((x) => !lkd(x)); if (!xs.length) return; snapshot(); for (const x of xs) { const n = { ...x }; delete n.fill; fn(n); replaceEnt(x, n); } afterChange(); };
-  const S = 34, dpr = Math.min(2, devicePixelRatio || 1), W = 600, sq = [[0, 0], [W, 0], [W, W], [0, W]].map((a, i, A) => ({ k: 'L', a, b: A[(i + 1) % 4] }));
+  const S = SZ[zi], dpr = Math.min(2, devicePixelRatio || 1), W = 600, sq = [[0, 0], [W, 0], [W, W], [0, W]].map((a, i, A) => ({ k: 'L', a, b: A[(i + 1) % 4] }));
   const pickK = (k, b) => { if (tm) tm.setPat(k); else apply((n) => { if (k) { n.hatch = k; if (!n.po && canAlign(k)) { const po = hatchAlign(n, k); if (po) n.po = po; } if (!n.ho && !isMap(k)) { n.L = k === 'ANSI31' ? 'TUONG' : k === 'THACHCAO' ? 'THACH-CAO' : 'NET-CAT'; if (k === 'THACHCAO' && !n.tt) n.tt = tcStd(tcThick(n)) || tcThick(n); ensureLayer(n.L); } } else { delete n.hatch; delete n.hs; } }); /* ANSI31 = tường; mẫu khác = mặt cắt (đồ gỗ…) → nét cắt; map ảnh giữ layer */ grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); b.classList.add('on'); };
   const head = (t) => { const h = document.createElement('div'); h.className = 'hp-head'; h.textContent = t; grid.append(h); };
   // map ảnh vật liệu: ô xem trước là 1,5 m thật nên to nhỏ các viên đúng tỷ lệ với nhau
