@@ -1285,26 +1285,25 @@ function selTool() {
     prompt: () => {
       if (!sel.size) return ['', []];
       if (sel.size === 1 && isLibFurn(byId([...sel][0]))) return ['', []]; // chọn 1 món đồ thư viện: ẩn thanh gợi ý (Nam 14/12/2026)
-      const unsel = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
       if (pickPiv) return ['Chạm điểm quay (có bắt điểm), Esc là thôi', [{ t: 'Thôi', f: () => { pickPiv = false; refreshPrompt(); redraw(); } }]];
       const pv = pivOf();
-      const r90 = selEnts().some((e) => !lkd(e)) ? [{ t: 'Xoay 90°', f: () => { rotSel90(); redraw(); } }, // như phím ↑ trên máy tính
+      const r90 = selEnts().some((e) => !lkd(e)) ? [{ t: '90°', f: () => { rotSel90(); redraw(); } }, // như phím ↑ trên máy tính
         pv ? { t: 'Điểm quay ✕', on: true, f: () => { rotPiv = null; refreshPrompt(); redraw(); } } : { t: 'Điểm quay', f: () => { pickPiv = true; refreshPrompt(); redraw(); } }] : [];
       const nums = sel.size <= 400 && selEnts().some((e) => !lkd(e) && numSlot(e)) ? [{ t: 'Copy tăng số', f: () => setTool('xf', { kind: 'copy', inc: true }) }, { t: 'Đánh lại số', f: () => setTool('renum') }] : [];
       const cnt = sel.size > 1 || (sel.size === 1 && !isTk(byId([...sel][0]))) ? (tkHas(selEnts()) ? [{ t: 'Đếm block', f: () => setTool('tkb', { ids: [...sel] }) }] : []) : [];
       if (!(sel.size === 1 && isTk(byId([...sel][0]))) && lsHas(selEnts())) cnt.push({ t: 'Kê lát sàn', f: () => setTool('lsb', { ids: [...sel] }) });
       const hes = selEnts().filter((e) => !lkd(e) && isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID');
       const hch = hes.length ? [{ t: 'Xoay mẫu 90°', f: () => hatchRot90(hes) }, { t: 'Gốc lát x,y', f: () => setTool('hporg', { ids: hes.map((e) => e.id) }) }, ...(hes.some((e) => canAlign(hatchOf(e))) ? [{ t: 'Tự canh', f: () => hatchAuto(hes) }] : []), { t: 'Hướng lát', on: hes.every((e) => e.hl), f: () => hatchArrowToggle(hes) }, ...(hes.some((e) => e.hl) ? [{ t: 'Mũi tên nhỏ', f: () => hatchArrowSize(hes, 0.8) }, { t: 'Mũi tên to', f: () => hatchArrowSize(hes, 1.25) }] : [])] : [];
-      const cv = selEnts().filter(colConvOk), cvc = cv.length && cv.length <= 200 ? [{ t: cv.length > 1 ? `Thành cột (${cv.length})` : 'Thành cột', f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
+      const cv = selEnts().filter(colConvOk), cvc = cv.length && cv.length <= 200 ? [{ t: cv.length > 1 ? `>cột (${cv.length})` : '>cột', f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
       const kw = cv.length && cv.length <= 50 ? cv.filter((e) => !hatchOf(e) && boxWalls(e).length) : [], kwc = kw.length ? [{ t: kw.length > 1 ? `Khoét tường (${kw.length})` : 'Khoét tường', f: () => boxCutSel(kw) }] : [];
       const tcc = tcSelChips();
-      const tail = [...tcc, ...kwc, ...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90), unsel];
+      const tail = [...tcc, ...kwc, ...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90)]; // bỏ chip Bỏ chọn cho gọn một hàng (Esc / chạm chỗ trống vẫn bỏ chọn)
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       const wc = wallSelChips(); if (wc) return [wc[0], [...wc[1], ...tail]];
-      const tci = tcSelInfo(); if (tci) return [tci[0], [...tci[1], ...tail]];
+      const tci = tcSelInfo(); if (tci) return [tci[0], [...tci[1], ...tcc, ...kwc, ...cvc, ...nums, ...cnt]]; // vách TC: bỏ chip lát, xoay 90°, điểm quay (không hợp với vách)
       if (one && isCol(one)) return [`Cột ${colSize(one)}${one.cax ? ' ở giao trục, kéo trục là cột chạy theo' : ''}: dời, xoá cột là tường tự liền lại`, tail];
       if (one && !lkd(one) && !one.ho && (one.t === 'pl' || one.t === 'rect') && !G.isCloud(one)) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
-        const mode = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
+        const mode = [{ t: 'Bo góc', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
         if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...tail]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
@@ -1374,7 +1373,7 @@ function selTool() {
       const s = st; st = null; snapRes = null; hotGrip = null; clearTimeout(s.hold);
       if (s.mode === 'grip') { smartG = null; smartGap = null; }
       if (s.mode === 'held') return; // đã mở menu nút
-      if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc Xoay 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
+      if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
       if (s.mode === 'pan') {
         if (!s.moved) { if (!ev.shiftKey) { sel.clear(); updCtx(); refreshPrompt(); } }
         redraw(); return;
@@ -5779,7 +5778,7 @@ function tcSelInfo() {
   const m = new Map(); for (const e of es) { const t = tcThick(e); m.set(t, (m.get(t) || 0) + tcArea(e) / (t || 1)); }
   const txt = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([t, L]) => `dày ${fmtNum(t)} dài ${fmtNum(Math.round(L / 10) / 100)} m`).join(' · ');
   const allN = doc.ents.filter((e) => isTC(e) && visible(e)).length;
-  return [`Vách thạch cao ${es.length > 1 ? es.length + ' đoạn ' : ''}${txt}`, allN > es.length ? [{ t: `Chọn hết vách TC (${allN})`, f: () => { sel = new Set(doc.ents.filter((e) => isTC(e) && visible(e)).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); } }] : []];
+  return [`Vách thạch cao ${es.length > 1 ? es.length + ' đoạn ' : ''}${txt}`, allN > es.length ? [{ t: 'Chọn hết', f: () => { sel = new Set(doc.ents.filter((e) => isTC(e) && visible(e)).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); } }] : []];
 }
 function tcTool() {
   let path = [], cur = null, down = null, a = null, pv = null, box = null;
@@ -7105,7 +7104,7 @@ function filletTool({ e, i, is }) {
       const where = o.t === 'rect' ? '4 góc rectang' : all ? `cả hình (${nC} góc)` : nC === 1 ? 'góc này' : `${nC} góc đã chọn`;
       const txt = FILMODE === 'bo' ? `Bo ${where}: gõ R hoặc chọn nhanh` : `Vát ${where}: gõ 50, hoặc 50,30 nếu 2 cạnh vát khác nhau`;
       const cv0 = curVal();
-      const chips = [{ t: 'Bo cong', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát góc', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
+      const chips = [{ t: 'Bo góc', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
       if (o.t === 'pl') { if (picked.length) chips.push({ t: `Góc đã chọn (${picked.length})`, on: !all, f: () => { all = false; refreshPrompt(); redraw(); } }); chips.push({ t: 'Cả hình', on: all, f: () => { all = true; refreshPrompt(); redraw(); } }); }
       else chips.push({ t: 'Từng góc', f: toRectPick });
       for (const v of FIL_STEPS) chips.push({ t: v ? (FILMODE === 'bo' ? 'R' : 'Vát ') + v : 'Vuông', on: cv0 === v, f: () => apply(v) });
