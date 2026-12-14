@@ -7367,7 +7367,7 @@ function posRing() {
   // nét trục: chỉ còn Xoá, Dời và dấu cộng 4 phía (copy trục sang trái, phải, trên, dưới); mọi tuỳ chọn khác ẩn
   const axOnly = es.every((e) => e.t === 'line' && isAxisE(e));
   const tkOnly = es.length === 1 && isTk(es[0]); // bảng kê, bảng thống kê: chỉ Xoá, Dời và chấm xanh kéo phóng to
-  { const sb = el.querySelector('[data-r="scl"]'); sb.hidden = !tkOnly; if (tkOnly) put('scl', b[0] + m, b[1] - (lastPT === 'touch' ? 48 : 46)); }
+  { const sb = el.querySelector('[data-r="scl"]'); sb.hidden = !tkOnly; if (tkOnly) { const q = toS([bb[2], bb[1]]); put('scl', q[0], q[1]); } }
   if (tkOnly) for (const bt of el.children) { const r = bt.dataset.r; if (r !== 'del' && r !== 'move' && r !== 'lay' && r !== 'scl') bt.hidden = true; }
   if (axOnly) {
     for (const bt of el.children) { const r = bt.dataset.r; if (r !== 'del' && r !== 'move' && r !== 'lay') bt.hidden = true; }
