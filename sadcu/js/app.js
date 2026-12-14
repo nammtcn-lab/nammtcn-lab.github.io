@@ -864,7 +864,7 @@ function entSnapPts(e, out, on = SET.osnap) {
       if (g.k === 'A' && on.includes('cen')) push(g.c, 'cen');
     }
     if (e.t === 'rect' && on.includes('cen')) { const c = G.rectCorners(e); push(mid(c[0], c[2]), 'cen'); }
-    else if (e.t === 'pl' && on.includes('cen') && isCol(e)) push(colCenter(e), 'cen'); // cột vẽ bằng polyline cũng bắt được tâm
+    else if (e.t === 'pl' && e.cl && on.includes('cen') && s.pts.length <= 8) push(colCenter(e), 'cen'); // ô SNAP CHUNG (Nam chốt 14/12/2026): mọi hình kín nhỏ (cột, ô chữ nhật vẽ bằng polyline…) đều có điểm tâm, khỏi phân biệt cột hay chưa
   } else if (e.t === 'circle') {
     if (on.includes('cen')) push(e.c, 'cen');
     if (on.includes('end')) for (let i = 0; i < 4; i++) push(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'qua');
@@ -897,9 +897,10 @@ function snapCore(sp, base, extra) {
     });
     if (extra) for (const q of extra) pts.push(q);
     for (const q of pts) consider(q.p, q.k, q.k === 'end' || q.k === 'cen' ? 1 : 0);
-    // Nam chốt 14/12/2026: chạm vào lòng cột (Move, Copy, điểm gốc lẫn điểm đến) là bắt tâm cột, trừ khi con trỏ đang sát góc, trung điểm cạnh. Cột nhỏ nên khỏi phải chạm trúng đúng tâm
+    // Nam chốt 14/12/2026: chạm vào lòng hình kín nhỏ trên màn hình (cột, ô chữ nhật chưa thành cột…) là bắt tâm, trừ khi con trỏ đang sát góc, trung điểm cạnh. Hình nhỏ nên khỏi phải chạm trúng đúng tâm
     if (SET.osnap.includes('cen')) near(wp, r, (e) => {
-      if (!isCol(e) || e.t === 'blk' || (e.t === 'circle' ? dist(wp, e.c) > e.r : !G.pointInPoly(wp, G.shapeOf(e).pts))) return;
+      if (!isClosedEnt(e) || e.ho || (e.t === 'pl' && e.v.length > 8)) return; const b = info(e).bb; if (Math.max(b[2] - b[0], b[3] - b[1]) * view.z > 90) return;
+      if (e.t === 'circle' ? dist(wp, e.c) > e.r : !G.pointInPoly(wp, G.shapeOf(e).pts)) return;
       const c = colCenter(e), s = toS(c), d = Math.hypot(s[0] - sp[0], s[1] - sp[1]);
       consider(c, 'cen', Math.max(0, d - tol * 0.5));
     });
@@ -1061,8 +1062,16 @@ function snapMark(c, sp, k, col, lab) {
   }
   c.restore();
 }
+// Ô SNAP CHUNG (Nam chốt 14/12/2026): ô vuông nhỏ ở mọi điểm bắt được (góc, trung điểm, tâm…) của mọi hình gần con trỏ, như CAD, khỏi phân biệt cột hay chưa. Dùng chung cho mọi lệnh chọn điểm, kéo nút, kéo hình, kéo trục
+function snapBoxes(c, pts) { const h = lastPT === 'touch' ? 5 : 4; c.lineWidth = 1.5; c.globalAlpha = 0.85; for (const p of pts) { const s = toS(p); c.strokeRect(s[0] - h, s[1] - h, 2 * h, 2 * h); } c.globalAlpha = 1; }
+function nearSnapPts(sp) {
+  const R = (lastPT === 'touch' ? 80 : 60) / view.z, wp = toW(sp), out = [];
+  if (SET.snap) near(wp, R, (e) => { if (e.t === 'text' || e.t === 'dim' || out.length > 120) return; const a = []; entSnapPts(e, a); for (const q of a) if (Math.abs(q.p[0] - wp[0]) < R && Math.abs(q.p[1] - wp[1]) < R) out.push(q.p); });
+  return out;
+}
 function drawSnap(c) {
   const s = snapRes, col = C_SNAP();
+  if (s && lastSp && !(smartPts && (ringDrag || ptrs.size))) { c.save(); c.strokeStyle = col; snapBoxes(c, nearSnapPts(lastSp).filter((q) => !s.k || dist(q, s.p) > 1e-9)); c.restore(); }
   // điểm đã bắt lúc đặt bút (góc đầu khi kéo một phát): giữ dấu mờ tới khi nhấc bút
   if (pinSnap && ptrs.size && tool && tool.btn !== 'sel' && !(s && dist(s.p, pinSnap.p) < 1e-9)) { c.save(); c.globalAlpha = 0.6; snapMark(c, toS(pinSnap.p), pinSnap.k, col, SN_LAB[pinSnap.k]); c.restore(); }
   if (!s) return;
@@ -1354,7 +1363,7 @@ function selTool() {
       if (!st) return;
       if (st.nb && !st.done && (st.mode === 'grip' || st.mode === 'drag')) liveApply(st); // thả chuột khi đã gõ số: dời đúng số
       const s = st; st = null; snapRes = null; hotGrip = null; clearTimeout(s.hold);
-      if (s.mode === 'grip') { smartG = null; smartGap = null; smartTim = null; }
+      if (s.mode === 'grip') { smartG = null; smartGap = null; }
       if (s.mode === 'held') return; // đã mở menu nút
       if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc Xoay 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
       if (s.mode === 'pan') {
@@ -1377,7 +1386,7 @@ function selTool() {
         updCtx(); refreshPrompt(); redraw(); return;
       }
       if (s.mode === 'drag') {
-        hide.clear(); fade.clear(); smartG = null; smartGap = null; smartTim = null;
+        hide.clear(); fade.clear(); smartG = null; smartGap = null;
         if ((s.cp || (ev && ev.ctrlKey)) && ((s.d && len(s.d) > 1e-9) || s.rk)) { // copy: bản gốc đứng yên, chọn các bản mới
           const R = dragRot(s), d = s.d || [0, 0], gm = new Map(), nids = []; snapshot();
           const an = autoNo(s.ents.map((e) => G.transform(R(e), 'move', { d }))); // ký hiệu có số: bản mới lấy số kế tiếp chưa dùng
@@ -7114,14 +7123,13 @@ function smartMove(ents, d0) {
 }
 function smartMove0(ents, d0) {
   const bb = selBB(ents), ids = new Set(ents.map((e) => e.id)), tol = (lastPT === 'touch' ? 12 : 8) / view.z;
-  let d = [d0[0], d0[1]]; smartTim = null;
-  // kéo trục (Nam 14/12/2026, iPad): tim cột, tim tường thắng mép và đỉnh, trục ngang chỉ dời lên xuống, trục dọc chỉ dời ngang
+  let d = [d0[0], d0[1]];
+  // kéo trục (Nam 14/12/2026, iPad): trục ngang chỉ dời lên xuống, trục dọc chỉ dời ngang. Bắt tâm cột, tâm hình kín đi chung cơ chế ô snap như mọi điểm khác
   const axL = ents.filter((e) => e.t === 'line' && isAxisE(e)), axOnly = axL.length > 0 && ents.every((e) => (e.t === 'line' && isAxisE(e)) || isBub(e));
   const axHz = axOnly && axL.every((e) => Math.abs(e.a[1] - e.b[1]) < 1e-6), axVt = axOnly && axL.every((e) => Math.abs(e.a[0] - e.b[0]) < 1e-6);
-  const timFirst = axOnly || (ents.length > 0 && ents.every(isCol)); // dời trục, dời cột: tim là chỗ cần đặt nhất
   const mx = [bb[0], (bb[0] + bb[2]) / 2, bb[2]], my = [bb[1], (bb[1] + bb[3]) / 2, bb[3]];
   const va = toW([0, H]), vb = toW([W, 0]);
-  let bx = null, by = null, tim = null; const cand = [];
+  let bx = null, by = null; const cand = [];
   for (const e of doc.ents) {
     if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb;
     if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue;
@@ -7132,51 +7140,38 @@ function smartMove0(ents, d0) {
     for (const a of mx) for (const b of ox) { const t = b - (a + d0[0]); if (Math.abs(t) < tol && (!bx || Math.abs(t) < Math.abs(bx.t) - 1e-9)) bx = { t, x: b }; }
     for (const a of my) for (const b of oy) { const t = b - (a + d0[1]); if (Math.abs(t) < tol && (!by || Math.abs(t) < Math.abs(by.t) - 1e-9)) by = { t, y: b }; }
   }
-  { // tim cột, tim tường, mép tường: tầm bắt rộng hơn bbox, tim thắng mép
-    const tolT = (lastPT === 'touch' ? 22 : 14) / view.z; let tx = null, ty = null;
-    for (const e of doc.ents) {
-      if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb;
-      if (o[2] < va[0] - tolT || o[0] > vb[0] + tolT || o[3] < va[1] - tolT || o[1] > vb[1] + tolT) continue;
-      const t = timOf(e);
-      if (!axHz) for (const v of t.x) for (const a of mx) { const dd = v - (a + d0[0]); if (Math.abs(dd) < tolT && (!tx || Math.abs(dd) < Math.abs(tx.t))) tx = { t: dd, x: v, o, e }; }
-      if (!axVt) for (const v of t.y) for (const a of my) { const dd = v - (a + d0[1]); if (Math.abs(dd) < tolT && (!ty || Math.abs(dd) < Math.abs(ty.t))) ty = { t: dd, y: v, o, e }; }
-    }
-    if (tx) bx = { t: tx.t, x: tx.x }; if (ty) by = { t: ty.t, y: ty.y };
-    if (timFirst && (tx || ty)) tim = { tx, ty, dt: Math.min(tx ? Math.abs(tx.t) : Infinity, ty ? Math.abs(ty.t) : Infinity) };
-  }
   if (axHz) { bx = null; d0 = [0, d0[1]]; } if (axVt) { by = null; d0 = [d0[0], 0]; }
   d[0] = bx ? d0[0] + bx.t : gridR(d0[0]); d[1] = by ? d0[1] + by.t : gridR(d0[1]);
   if (axHz) d[0] = 0; if (axVt) d[1] = 0;
-  const timWins = (dd) => !!tim && !(dd < 0.4 * tim.dt); // tay đặt gần tim: tim thắng; tay đặt ngay sát mép (mép cách tim xa) thì vẫn bắt mép được
   // hít đỉnh: đỉnh của vật đang kéo chạm gần đỉnh/điểm bắt của vật khác thì dính luôn vào nhau
   const mp = []; for (const e of ents) { entSnapPts(e, mp); if (mp.length > 400) break; }
   const sp = []; for (const e of doc.ents) { if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb; if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue; entSnapPts(e, sp); if (sp.length > 4000) break; }
   const tolV = (lastPT === 'touch' ? 18 : 12) / view.z; let bv = null, bvd = tolV;
   for (const a of mp) { const q = add(a.p, d0); for (const b of sp) { const dd = Math.hypot(b.p[0] - q[0], b.p[1] - q[1]); if (dd < bvd) { bvd = dd; bv = { a: a.p, b: b.p }; } } }
-  const near2 = []; // các điểm bắt quanh đỉnh đang kéo, để hiện cho dễ nhắm
-  const tolN = 60 / view.z;
-  for (const a of mp.slice(0, 120)) { const q = add(a.p, d0); for (const b of sp) if (Math.abs(b.p[0] - q[0]) < tolN && Math.abs(b.p[1] - q[1]) < tolN) { near2.push(b.p); if (near2.length > 80) break; } }
-  smartPts = near2; smartHit = null; smartEdge = null;
-  if (bv && !timWins(bvd)) { d = sub(bv.b, bv.a); if (axHz) d[0] = 0; if (axVt) d[1] = 0; smartHit = bv.b; smartG = []; return d; }
+  // ô snap (Nam chốt 14/12/2026): mọi điểm bắt (góc, trung điểm, tâm) của hình nằm gần vật đang kéo đều hiện ô vuông, kể cả gần thân nét (kéo trục dài)
+  const tolN = (lastPT === 'touch' ? 80 : 60) / view.z, mvSeg = [];
+  for (const e of ents) { for (const g of info(e).segs) if (g.k === 'L') mvSeg.push({ k: 'L', a: add(g.a, d0), b: add(g.b, d0) }); if (mvSeg.length > 200) break; }
+  smartPts = []; const nbb = [bb[0] + d0[0] - tolN, bb[1] + d0[1] - tolN, bb[2] + d0[0] + tolN, bb[3] + d0[1] + tolN];
+  for (const b of sp) {
+    if (smartPts.length > 160) break; if (b.p[0] < nbb[0] || b.p[0] > nbb[2] || b.p[1] < nbb[1] || b.p[1] > nbb[3]) continue;
+    if (mp.some((a) => Math.abs(b.p[0] - a.p[0] - d0[0]) < tolN && Math.abs(b.p[1] - a.p[1] - d0[1]) < tolN) || mvSeg.some((g) => G.distSeg(b.p, g) < tolN)) smartPts.push(b.p);
+  }
+  smartHit = null; smartEdge = null;
+  if (bv) { d = sub(bv.b, bv.a); if (axHz) d[0] = 0; if (axVt) d[1] = 0; smartHit = bv.b; smartG = []; return d; }
   // hít cạnh: đỉnh vật đang kéo chạm cạnh vật khác (và đỉnh vật khác chạm cạnh vật đang kéo)
   const segsOf = (list, skip) => { const o = []; for (const e of list) { if (skip && (ids.has(e.id) || !visible(e))) continue; const b = info(e).bb; if (skip && (b[2] < va[0] || b[0] > vb[0] || b[3] < va[1] || b[1] > vb[1])) continue; for (const g of info(e).segs) if (g.k === 'L') o.push(g); if (o.length > 3000) break; } return o; };
   const sSeg = segsOf(doc.ents, true), mSeg = segsOf(ents, false);
   let be = null, bed = tolV;
-  const tryE = (q, g, sign) => { const f = G.nearestOnSeg(q, g); const dd = dist(f, q); if (dd < bed) { bed = dd; be = { v: mul(sub(f, q), sign), g, f }; } };
+  const tryE = (q, g, sign, h) => { const f = G.nearestOnSeg(q, g); const dd = dist(f, q); if (dd < bed) { bed = dd; be = { v: mul(sub(f, q), sign), g, f, h: h || f }; } };
   for (const a of mp) { if (a.k !== 'end') continue; const q = add(a.p, d0); for (const g of sSeg) tryE(q, g, 1); }
-  for (const b of sp) { if (b.k !== 'end') continue; const q = sub(b.p, d0); for (const g of mSeg) tryE(q, g, -1); }
-  if (be && !timWins(bed)) {
+  for (const b of sp) { if (b.k !== 'end' && b.k !== 'cen' && b.k !== 'mid') continue; const q = sub(b.p, d0); for (const g of mSeg) tryE(q, g, -1, b.p); } // nét đang kéo (trục) đi qua góc, trung điểm, tâm hình khác: chỗ nào gần nhất thì hít chỗ đó
+  if (be) {
     const gd = sub(be.g.b, be.g.a); const hz = Math.abs(gd[1]) < 1e-6 * len(gd), vt = Math.abs(gd[0]) < 1e-6 * len(gd);
     if (hz) d = [d[0], d0[1] + be.v[1]]; else if (vt) d = [d0[0] + be.v[0], d[1]]; else d = add(d0, be.v);
     if (axHz) d[0] = 0; if (axVt) d[1] = 0;
-    smartEdge = [be.g.a, be.g.b];
+    smartEdge = [be.g.a, be.g.b]; smartHit = be.h; // điểm của hình khác mà nét đang kéo hít vào: ô to
     smartG = smartG ? smartG.filter((x) => hz ? x.x != null : vt ? x.y != null : false) : [];
     return d;
-  }
-  if (tim) { // dấu bắt tim rõ ràng: viền xanh quanh cột, chữ thập ở tim, đường tim xuyên qua
-    const nb0 = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]], T = [];
-    for (const [h, k] of [[tim.tx, 'x'], [tim.ty, 'y']]) if (h) T.push({ k, v: k === 'x' ? h.x : h.y, o: h.o, col: isCol(h.e), c: isCol(h.e) ? colCenter(h.e) : null });
-    smartTim = { T, nb: nb0 };
   }
   // gom các đường gióng đang khớp để vẽ
   const g = [], nb = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]];
@@ -7188,29 +7183,10 @@ function smartMove0(ents, d0) {
   smartG = g.slice(0, 12);
   return d;
 }
-let smartPts = null, smartHit = null, smartEdge = null, smartTim = null;
-function drawTim(c) {
-  if (!smartTim) return; const col = C_SNAP();
-  c.save(); c.strokeStyle = col; c.fillStyle = col;
-  for (const t of smartTim.T) {
-    const o = t.o, a = toS([o[0], o[3]]), b = toS([o[2], o[1]]);
-    c.lineWidth = 2.5; c.setLineDash([]); c.strokeRect(a[0] - 3, a[1] - 3, b[0] - a[0] + 6, b[1] - a[1] + 6); // khung quanh cột, tường được bắt
-    c.lineWidth = 1.5; c.setLineDash([8, 4]); c.beginPath(); // đường tim xuyên qua
-    if (t.k === 'x') { const p = toS([t.v, Math.max(o[3], smartTim.nb[3])]), q = toS([t.v, Math.min(o[1], smartTim.nb[1])]); c.moveTo(p[0], p[1] - 14); c.lineTo(q[0], q[1] + 14); }
-    else { const p = toS([Math.min(o[0], smartTim.nb[0]), t.v]), q = toS([Math.max(o[2], smartTim.nb[2]), t.v]); c.moveTo(p[0] - 14, p[1]); c.lineTo(q[0] + 14, q[1]); }
-    c.stroke(); c.setLineDash([]);
-    const m = t.c ? toS(t.c) : t.k === 'x' ? toS([t.v, (o[1] + o[3]) / 2]) : toS([(o[0] + o[2]) / 2, t.v]);
-    c.lineWidth = 2.5; c.beginPath(); c.arc(m[0], m[1], 9, 0, G.TAU); c.moveTo(m[0] - 15, m[1]); c.lineTo(m[0] + 15, m[1]); c.moveTo(m[0], m[1] - 15); c.lineTo(m[0], m[1] + 15); c.stroke();
-    c.beginPath(); c.arc(m[0], m[1], 3, 0, G.TAU); c.fill();
-  }
-  c.restore();
-  const t0 = smartTim.T[0], m0 = t0.c ? toS(t0.c) : t0.k === 'x' ? toS([t0.v, (t0.o[1] + t0.o[3]) / 2]) : toS([(t0.o[0] + t0.o[2]) / 2, t0.v]);
-  label(c, m0[0] + 34, m0[1] - 30, smartTim.T.some((t) => t.col) ? 'Tim cột' : 'Tim tường', { bg: isLight() ? 'rgba(11,143,85,.95)' : 'rgba(16,150,90,.95)' });
-}
+let smartPts = null, smartHit = null, smartEdge = null;
 function drawSmart(c) {
-  drawTim(c);
   if (smartGap) for (const [a, b] of smartGap) if (dist(a, b) > 1e-6) { const sa = toS(a), sb = toS(b); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(sa[0], sa[1]); c.lineTo(sb[0], sb[1]); c.stroke(); c.restore(); label(c, (sa[0] + sb[0]) / 2, (sa[1] + sb[1]) / 2 - 16, fmtNum(dist(a, b)), { bg: 'rgba(192,38,211,.92)' }); }
-  if (ringDrag && smartPts) { c.save(); c.strokeStyle = C_SNAP(); c.lineWidth = 1; for (const p of smartPts) { const s = toS(p); c.strokeRect(s[0] - 3.5, s[1] - 3.5, 7, 7); } if (smartHit) { const s = toS(smartHit); c.lineWidth = 2; c.strokeRect(s[0] - 7, s[1] - 7, 14, 14); } if (smartEdge) { const a = toS(smartEdge[0]), b = toS(smartEdge[1]); c.lineWidth = 3; c.globalAlpha = 0.8; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } c.restore(); }
+  if (smartPts && (ringDrag || ptrs.size)) { c.save(); c.strokeStyle = C_SNAP(); snapBoxes(c, smartPts); if (smartHit) { const s = toS(smartHit); c.lineWidth = 2.5; c.strokeRect(s[0] - 8, s[1] - 8, 16, 16); } if (smartEdge) { const a = toS(smartEdge[0]), b = toS(smartEdge[1]); c.lineWidth = 3; c.globalAlpha = 0.8; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } c.restore(); }
   if (!smartG || !smartG.length) return;
   c.save(); c.strokeStyle = '#ff3d81'; c.lineWidth = 1; c.setLineDash([]);
   for (const g of smartG) { const p = g.x != null ? toS([g.x, g.a]) : toS([g.a, g.y]), q = g.x != null ? toS([g.x, g.b]) : toS([g.b, g.y]); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
@@ -7433,7 +7409,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartTim = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear(); fade.clear();
+    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear(); fade.clear();
     if (!r.moved) { ringAct(k); redraw(); return; }
     if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); if (k === 'move') doorsIntoWall(r.ents.map((e) => e.id), r.ents); afterChange(); }
     redraw();
