@@ -9117,6 +9117,27 @@ function placeTools() {
   el.classList.remove('moved'); el.style.left = el.style.top = '';
   if (P) requestAnimationFrame(() => placeBar(el, P[0], P[1]));
 }
+// thanh gợi ý (ô đen) và thanh Sửa block: thanh công cụ ngang đặt ở nửa trên thì chúng nằm ngay dưới nó, cách 8px, không đè nhau (Nam 14/12/2026)
+function avoidTools() {
+  const T = $('tools'), P = $('prompt'), B = $('beBar'); if (!T || !P) return;
+  const list = [B, P].filter((e) => e && !e.hidden);
+  for (const e of list) e.style.top = '';
+  if (tbVert() || T.hidden) return;
+  const t = T.getBoundingClientRect(); if (!t.width || t.top + t.height / 2 > innerHeight / 2) return;
+  let floor = t.bottom + 8;
+  for (const e of list) {
+    const r = e.getBoundingClientRect();
+    if (r.right < t.left - 4 || r.left > t.right + 4) continue; // lệch cột: khỏi tránh
+    if (r.bottom > t.top - 4 && r.top < floor) { e.style.top = Math.round(floor) + 'px'; floor += r.height + 8; } else floor = Math.max(floor, r.bottom + 8);
+  }
+}
+{ let raf = 0; const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(avoidTools); };
+  addEventListener('resize', run);
+  const ro = new ResizeObserver(run); for (const id of ['tools', 'prompt', 'beBar']) if ($(id)) ro.observe($(id));
+  const mo = new MutationObserver(run); mo.observe($('tools'), { attributes: true, attributeFilter: ['class', 'style', 'hidden'] }); for (const id of ['prompt', 'beBar']) mo.observe($(id), { attributes: true, attributeFilter: ['class', 'hidden'] });
+  new MutationObserver(run).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tbo', 'data-gop', 'data-pad'] });
+  document.body && new MutationObserver(run).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
 for (const id of ['barR', 'tools', 'ctx', 'barB', 'numbar', 'keypad']) {
   const el = $(id); if (!el) continue;
   const h = document.createElement('span'); h.className = 'hdl'; h.title = id === 'tools' ? 'Kéo để đặt thanh này chỗ thuận tay · giữ tay để xoay ngang, dọc (chạm 2 lần để về chỗ cũ)' : 'Kéo để đặt thanh này chỗ thuận tay (chạm 2 lần để về chỗ cũ)';
