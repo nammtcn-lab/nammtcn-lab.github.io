@@ -4554,7 +4554,7 @@ function hvTool(opts) {
         chips.push(M('Hướng lát', () => hatchArrowToggle([e]), !!e.hl));
         if (e.hl) chips.push(M('Mũi tên nhỏ', () => hatchArrowSize([e], 0.8)), M('Mũi tên to', () => hatchArrowSize([e], 1.25)));
       }
-      if (n) chips.push(M('Bảng kê sàn', () => setTool('lsb')), { ...nlChip(), more: true });
+      if (n) chips.push(M('Bảng kê', () => setTool('lsb')), { ...nlChip(), more: true });
       chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
     },
