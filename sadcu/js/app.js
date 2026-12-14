@@ -10354,6 +10354,7 @@ async function bqTry(ma) {
 }
 $('bqX').onclick = $('bqXem').onclick = () => { $('mBq').hidden = true; };
 $('mBq').addEventListener('click', (e) => { if (e.target.id === 'mBq') $('mBq').hidden = true; });
+$('bqZalo').onclick = () => { navigator.clipboard?.writeText('SADCU ' + bqState().may); toast('Đã chép mã máy, dán vào Zalo gửi Nam nhé'); }; // mở Zalo, chép sẵn mã máy để dán
 $('bqCopy').onclick = () => { navigator.clipboard?.writeText(bqState().may); toast('Đã chép mã máy ' + bqState().may); };
 $('bqGo').onclick = async () => { const v = $('bqMa').value.trim(); if (!v) { $('bqMa').focus(); return; } if (!(await bqTry(v))) toast('Mã chưa đúng với máy này, ae kiểm lại hoặc nhắn Nam'); };
 $('bqMa').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('bqGo').click(); });
