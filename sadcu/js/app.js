@@ -1091,6 +1091,17 @@ function hitEnt(sp) {
   });
   return best;
 }
+/* Move, Copy kéo tự do mọi hướng (Nam chốt 14/12/2026): bắt điểm, tim, nét như thường; không có gì để bắt thì làm tròn từng trục X, Y theo bước lưới
+   (không làm tròn theo khoảng cách dọc hướng kéo, vì xiên sẽ ra số lẻ) */
+function snapFree(sp, b) {
+  const o = SET.ortho; SET.ortho = false;
+  try {
+    const r = snapAt(sp, b, null);
+    const polar = r.k === 'trk' && r.guides && r.guides.length && r.guides.every((g) => !g.trk && Math.abs(g.d[0]) > 1e-9 && Math.abs(g.d[1]) > 1e-9); // gióng góc 15° xiên: bỏ, vì ra số lẻ
+    if ((r.k && !polar) || !b || !(SET.grid > 0)) return r;
+    const v = sub(toW(sp), b); return { p: [b[0] + gridR(v[0]), b[1] + gridR(v[1])], k: null };
+  } finally { SET.ortho = o; }
+}
 /* bắt điểm nhưng chỉ cho đi theo trục X hoặc Y tính từ b (không polar 15°, không gióng xiên) */
 function snapAxis(sp, b) {
   const o = SET.ortho; SET.ortho = true;
@@ -6374,8 +6385,8 @@ function xformTool({ kind, inc: inc0 }) {
     if (rotBy(alSrc.c, t)) alSrc.d += t; else toast('Đã song song với nét đó rồi');
   };
   const bb0 = ents.reduce((b, e) => { const x = info(e).bb; return [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; }, [Infinity, Infinity, -Infinity, -Infinity]);
-  // Copy luôn theo trục X hoặc Y
-  const snapX = (sp, b) => { timOn = kind === 'copy' || kind === 'move'; try { return kind !== 'copy' || !b ? snapAt(sp, b) : snapAxis(sp, b); } finally { timOn = false; } };
+  // Move, Copy kéo tự do mọi hướng, đặt xuống hít điểm hoặc làm tròn bước
+  const snapX = (sp, b) => { timOn = kind === 'copy' || kind === 'move'; try { return (kind === 'copy' || kind === 'move') && b ? snapFree(sp, b) : snapAt(sp, b); } finally { timOn = false; } };
   const NAMES = { move: 'Move', copy: 'Copy', rotate: 'Xoay', mirror: 'Mirror', scale: 'Scale' };
   const op = (p) => {
     if (kind === 'move' || kind === 'copy') return ['move', { d: sub(p, base) }]; // ents đã qua pre()
@@ -7078,11 +7089,11 @@ function timOf(e) {
 }
 // ---------- đường gióng kiểu Figma khi Move ----------
 let smartG = null; // [{x}|{y}, from, to]
-// dời bằng nút dời: khoá theo trục X hoặc Y (hít đỉnh / cạnh vẫn được), và hiện số khoảng cách tới vật gần nhất hai bên
+// dời bằng nút dời: kéo tự do (hít đỉnh / cạnh vẫn được), và hiện số khoảng cách tới vật gần nhất hai bên
 let smartGap = null;
 function smartMove(ents, d0) {
-  const dl = Math.abs(d0[0]) >= Math.abs(d0[1]) ? [d0[0], 0] : [0, d0[1]], hz = Math.abs(d0[0]) >= Math.abs(d0[1]);
-  const d = smartMove0(ents, dl);
+  const hz = Math.abs(d0[0]) >= Math.abs(d0[1]); // chỉ để chọn phía hiện khoảng cách; kéo tự do mọi hướng (Nam 14/12/2026), hít điểm, không có thì làm tròn từng trục
+  const d = smartMove0(ents, d0);
   const bb = selBB(ents), ids = new Set(ents.map((e) => e.id)), nb = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]];
   const va = toW([0, H]), vb = toW([W, 0]); let lo = null, hi = null;
   for (const e of doc.ents) {
