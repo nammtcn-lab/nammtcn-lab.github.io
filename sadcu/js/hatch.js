@@ -49,8 +49,8 @@ for (const [S, d] of BH) { const r = d / 2, t = r * Math.SQRT2, g = S * Math.SQR
     [45, 0, -r, S, 0, t, -g], [45, -r, 0, S, 0, t, -g], [135, r, 0, S, 0, t, -g], [135, 0, -r, S, 0, t, -g]]; BH_K.push(n); }
 // bê tông cốt thép kiểu CAD: nét chéo đôi + tam giác, chấm AR-CONC thu nhỏ theo khoảng nét (cùng tỷ lệ bản vẽ như ANSI31)
 PAT.BTCT = [[45, 0, 0, -8.98, 8.98], [45, -1.485, 1.485, -8.98, 8.98], ...PAT['AR-CONC'].map((l) => [l[0], ...l.slice(1).map((v) => v * 0.15)])]; // nét chéo từng cặp sát nhau (cách 2.1), rồi khoảng hở (chu kỳ 12.7)
-// vách thạch cao (Nam chốt 13/12/2026): chéo thưa hai chiều 45°, 135° (cách 6.35 mm giấy), khác ANSI31 (tường gạch một chiều, dày) và BTCT (cột)
-PAT.THACHCAO = [[45, 0, 0, -4.49013, 4.49013], [135, 0, 0, -4.49013, -4.49013]];
+// vách thạch cao (Nam chốt 13/12/2026): chéo thưa hai chiều 45°, 135° (cách 2.54 mm giấy, thu còn 40% ngày 14/12/2026 cho khỏi giống sàn xương cá), khác ANSI31 (tường gạch một chiều, dày) và BTCT (cột)
+PAT.THACHCAO = [[45, 0, 0, -1.79605, 1.79605], [135, 0, 0, -1.79605, -1.79605]];
 const REAL = new Set([...Object.keys(HB), ...GACH_K, ...SAN_K, ...LG_K, ...BH_K]); // mẫu kích thước thật: không nhân tỷ lệ bản vẽ
 // vẽ trên SADCU: dựng từng ván trong khung rồi cắt theo biên (nhanh hơn chạy hàng nghìn đường PAT)
 function hbLines(L, W, R, s) {
