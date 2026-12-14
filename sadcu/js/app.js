@@ -9271,6 +9271,21 @@ $('bOrtho').onclick = () => { SET.ortho = !SET.ortho; saveSet(); $('bOrtho').cla
 $('bUndo').onclick = undo; $('bRedo').onclick = redo;
 $('bFit').onclick = () => fit();
 
+// điện thoại: thư viện lên thanh trên; bắt điểm, Ortho xuống thanh dưới; bánh răng về góc phải. Máy khác giữ chỗ cũ.
+{
+  const mq = matchMedia('(max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
+  const ph = (el) => { const c = document.createComment(el.id); el.before(c); return c; };
+  const home = [['bLib', ph($('bLib'))], ['bSnap', ph($('bSnap'))], ['bOrtho', ph($('bOrtho'))], ['bCd', ph($('bCd'))]];
+  const place = () => {
+    if (mq.matches) {
+      $('tools').append($('bLib'));
+      $('barR').append($('bSnap'), $('bOrtho'));
+      $('barB').append($('bCd'));
+    } else for (const [id, c] of home) c.after($(id));
+  };
+  place(); mq.addEventListener('change', place);
+}
+
 // file người khác gửi hay có vài nét lạc ở rất xa (điểm, cung bán kính khổng lồ…): mở file thì phóng vào phần chính, bỏ nét lạc
 function fitCore(list) {
   if (list.length < 20) return list;

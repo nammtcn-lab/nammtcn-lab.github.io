@@ -451,7 +451,8 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #tools button, [data-tbo="doc"] #tools button { height: 40px !important; }
   /* logo: cùng hàng, đè lên đầu thanh công cụ */
   #barL, #barL.moved { top: var(--safe-t) !important; left: 4px !important; right: auto !important; bottom: auto !important; z-index: 23; height: var(--bar-h); padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; align-items: center; }
-  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 4px !important; background: transparent !important; }
+  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 4px !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; width: 52px !important; height: var(--bar-h) !important; }
+  #barL .brand-b .lg { width: 40px !important; height: 40px !important; }
   /* hai cụm nút đáy: một thanh liền sát đáy */
   body::after { content: ""; position: fixed; z-index: 19; left: 0; right: 0; bottom: 0; height: calc(var(--safe-b) + var(--bar-h)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0,0,0,.18); pointer-events: none; }
   #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
@@ -488,7 +489,8 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #tools button svg { width: 20px; height: 20px; }
   #tools .sep, [data-tbo="doc"] #tools .sep { width: 24px !important; height: 1px !important; margin: 2px 0 !important; flex: none; }
   #barL, #barL.moved { top: 0px !important; left: env(safe-area-inset-left, 0px) !important; right: auto !important; bottom: auto !important; width: var(--col-w); z-index: 23; padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; justify-content: center; }
-  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 !important; background: transparent !important; }
+  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; width: var(--col-w) !important; height: 50px !important; }
+  #barL .brand-b .lg { width: 40px !important; height: 40px !important; }
   /* cột phải: hai cụm nút gộp thành một cột */
   body::after { content: ""; position: fixed; z-index: 19; top: 0; bottom: 0; right: 0; width: var(--col-r); background: #fff; border-left: 1px solid var(--line); box-shadow: -2px 0 10px rgba(0,0,0,.18); pointer-events: none; }
   #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
@@ -508,4 +510,10 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   .numbar { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 60px !important; }
   .keypad { left: calc(var(--col-l) + (100vw - var(--col-l) - var(--col-r)) / 2) !important; bottom: 118px !important; }
   .coord, [data-tbo="doc"] .coord { left: calc(var(--col-l) + 8px); bottom: 6px; }
+}
+
+/* điện thoại: bỏ nút vừa màn hình (zoom bằng tay), bánh răng về góc phải */
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #bFit { display: none !important; }
+  #barR button, #barB button { width: 40px; min-width: 40px; }
 }
