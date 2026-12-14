@@ -443,16 +443,16 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #tools, #tools.moved, [data-tbo] #tools {
     position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important;
     height: calc(var(--safe-t) + var(--bar-h)); max-width: none !important; max-height: none !important; margin: 0;
-    padding: var(--safe-t) 8px 0 62px; flex-direction: row !important; align-items: center; gap: 1px;
+    padding: var(--safe-t) 8px 0 56px; flex-direction: row !important; align-items: center; gap: 1px;
     border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.18);
     overflow-x: auto !important; overflow-y: hidden !important; z-index: 22; -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   #tools .sep, [data-tbo="doc"] #tools .sep { width: 1px !important; height: 22px !important; margin: 0 1px !important; }
   #tools button, [data-tbo="doc"] #tools button { height: 40px !important; }
   /* logo: cùng hàng, đè lên đầu thanh công cụ */
-  #barL, #barL.moved { top: var(--safe-t) !important; left: 4px !important; right: auto !important; bottom: auto !important; z-index: 23; height: var(--bar-h); padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; align-items: center; }
-  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 4px !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; width: 52px !important; height: var(--bar-h) !important; }
-  #barL .brand-b .lg { width: 40px !important; height: 40px !important; }
+  #barL, #barL.moved { top: var(--safe-t) !important; left: 6px !important; right: auto !important; bottom: auto !important; z-index: 23; height: var(--bar-h); padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; align-items: center; }
+  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 !important; background: var(--pri-soft) !important; box-shadow: none !important; border-radius: 999px !important; width: 46px !important; height: 40px !important; min-width: 0 !important; }
+  #barL .brand-b .lg { width: 32px !important; height: 32px !important; }
   /* hai cụm nút đáy: một thanh liền sát đáy */
   body::after { content: ""; position: fixed; z-index: 19; left: 0; right: 0; bottom: 0; height: calc(var(--safe-b) + var(--bar-h)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0,0,0,.18); pointer-events: none; }
   #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
@@ -481,16 +481,16 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   .tools .hdl, .top-r .hdl, .bot-r .hdl { display: none !important; }
   #tools, #tools.moved, [data-tbo] #tools {
     position: fixed !important; top: 0 !important; bottom: 0 !important; left: 0 !important; right: auto !important; width: var(--col-l) !important; height: auto !important; max-width: none !important; max-height: none !important; margin: 0;
-    padding: 54px 0 0 env(safe-area-inset-left, 0px); flex-direction: column !important; align-items: center; justify-content: flex-start; gap: 0;
+    padding: 50px 0 0 env(safe-area-inset-left, 0px); flex-direction: column !important; align-items: center; justify-content: flex-start; gap: 0;
     border: 0; border-right: 1px solid var(--line); border-radius: 0; background: #fff; box-shadow: 2px 0 10px rgba(0,0,0,.18);
     overflow-y: auto !important; overflow-x: hidden !important; z-index: 22; -webkit-backdrop-filter: none; backdrop-filter: none; scrollbar-width: none;
   }
   #tools button, [data-tbo="doc"] #tools button { width: 44px !important; min-width: 44px !important; height: 27px !important; flex: none; }
   #tools button svg { width: 20px; height: 20px; }
   #tools .sep, [data-tbo="doc"] #tools .sep { width: 24px !important; height: 1px !important; margin: 2px 0 !important; flex: none; }
-  #barL, #barL.moved { top: 0px !important; left: env(safe-area-inset-left, 0px) !important; right: auto !important; bottom: auto !important; width: var(--col-w); z-index: 23; padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; justify-content: center; }
-  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; width: var(--col-w) !important; height: 50px !important; }
-  #barL .brand-b .lg { width: 40px !important; height: 40px !important; }
+  #barL, #barL.moved { top: 6px !important; left: env(safe-area-inset-left, 0px) !important; right: auto !important; bottom: auto !important; width: var(--col-w); z-index: 23; padding: 0; border: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; justify-content: center; }
+  #barL .brand-b, #barL .brand-b:hover, #barL .brand-b:active { padding: 0 !important; background: var(--pri-soft) !important; box-shadow: none !important; border-radius: 999px !important; width: 44px !important; height: 38px !important; min-width: 0 !important; }
+  #barL .brand-b .lg { width: 32px !important; height: 32px !important; }
   /* cột phải: hai cụm nút gộp thành một cột */
   body::after { content: ""; position: fixed; z-index: 19; top: 0; bottom: 0; right: 0; width: var(--col-r); background: #fff; border-left: 1px solid var(--line); box-shadow: -2px 0 10px rgba(0,0,0,.18); pointer-events: none; }
   #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
