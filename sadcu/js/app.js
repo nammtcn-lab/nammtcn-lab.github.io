@@ -141,7 +141,7 @@ function dimFeet(d, p1, p2) {
   }
   return n;
 }
-function afterChange() { DOCV++; gapSc = null; const pre = dimPre; gridLead(pre); wallFollow(pre); colFollow(pre); doorFollow(); ctLead(pre); dimFollow(); stairFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); tkFollow(); ctTail(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
+function afterChange() { DOCV++; gapSc = null; const pre = dimPre; gridLead(pre); wallFollow(pre); colFollow(pre); doorFollow(); hatchFollow(pre); ctLead(pre); dimFollow(); stairFollow(); gridFollow(pre); areaFollow(pre); levelFollow(pre); tkFollow(); ctTail(); hatchLayer(); saveDoc(); updCtx(); redraw(); if (!$('pLop').hidden) renderLayers(); }
 function ensureLayer(n) { if (!doc.layers[n]) doc.layers[n] = { ...(DEF_LAYERS()[n] || (n === 'HATCH' ? { c: 8, on: true, lw: 0.09 } : n === 'COT' ? { c: 7, on: true, lw: 0.35 } : n === 'NET-MANH' ? { c: 5, on: true, lw: 0.09 } : n === 'NET-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'NET-KHUAT' ? { c: 8, on: true, lw: 0.18 } : n === 'NET-TRUC' ? { c: 1, on: true, lw: 0.13 } : n === 'SO-TRUC' ? { c: 7, on: true, lw: 0.18 } : n === 'THANG' ? { c: 7, on: true, lw: 0.18 } : n === 'GIONG' ? { c: 6, on: true, lw: 0.09 } : n === 'MAT-CAT' ? { c: 7, on: true, lw: 0.25 } : n === 'CHI-TIET' ? { c: 7, on: true, lw: 0.25 } : n === 'GHI-CHU' ? { c: 1, on: true, lw: 0.18 } : n === 'NEP' ? { c: 5, on: true, lw: 0.35, lt: 'dash' } : n === 'LEN' ? { c: 1, on: true, lw: 0.3 } : n === 'THACH-CAO' ? { c: 8, on: true, lw: 0.25 } : n === WALL_IN ? { c: 30, on: true, lw: 0.35 } /* tường trong nhà xây mới: màu cam */ : { c: 7, on: true, lw: 0 })) }; }
 function hatchLayer() { const nc = doc.layers['NET-CAT']; if (nc && nc.lw === 0.35) nc.lw = 0.25; // nét cắt đồ gỗ: 0.25, mảnh hơn nét tường
   if (!doc.layers.HATCH && doc.ents.some((e) => e.hatch || e.fill === 'wall')) ensureLayer('HATCH'); } // có hatch là tự sinh layer HATCH
@@ -4123,6 +4123,55 @@ function areaFollow(pre) {
     if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne);
   }
 }
+// hatch chạm vùng bám hình bao (như associative hatch của AutoCAD; Nam báo 14/12/2026 kéo giãn chữ nhật mà hatch trong không đổi):
+// hình làm biên (chữ nhật, polyline, tròn, line rời…) đổi mà hatch không đổi theo thì tính lại vùng.
+// Biên là một hình kín trùng khít hatch: lấy luôn đường bao mới của hình (dời, xoay, giãn, bo góc đều theo).
+// Biên ghép từ nhiều nét: dò lại vùng từ một điểm sát cạnh biên đứng yên; vùng hở ra (nét bị cắt, xoá) thì giữ hatch cũ.
+function hatchFollow(pre) {
+  if (!pre || pre.doc !== doc) return; // mở file, hoàn tác: giữ nguyên
+  const hs = doc.ents.filter((h) => h.ho && h.t === 'pl' && h.cl && h.v && h.v.length >= 3 && pre.m.get(h.id) === h && !lkd(h)); if (!hs.length) return;
+  const ch = []; for (const e of doc.ents) { const o = pre.m.get(e.id); if (o && o !== e && !e.ho && e.t !== 'text' && e.t !== 'dim' && !isRoomTag(e)) ch.push([o, e]); }
+  if (!ch.length) return;
+  const TOL = 1, dS = (p, s) => { const rx = s[2] - s[0], ry = s[3] - s[1], L2 = rx * rx + ry * ry; let t = L2 > 1e-12 ? ((p[0] - s[0]) * rx + (p[1] - s[1]) * ry) / L2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - s[0] - rx * t, p[1] - s[1] - ry * t); };
+  const near = (p, S) => S.some((s) => dS(p, s) <= TOL);
+  const fs = (e) => flatSegs(info(e).segs.filter((g) => !g.tw));
+  for (const h of hs) {
+    const R = h.v.map((q) => [q[0], q[1]]), N = R.length, hb = info(h).bb;
+    const mids = R.map((a, i) => { const b = R[(i + 1) % N]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; });
+    const hit = ch.filter(([o]) => bbHit(info(o).bb, hb, TOL)).map(([o, e]) => ({ o, e, S: fs(o) })).filter((x) => mids.some((m) => near(m, x.S)));
+    if (!hit.length) continue;
+    let rings = null;
+    // biên là một hình kín trùng khít hatch
+    const one = hit.find((x) => isClosedEnt(x.o) && R.every((q) => near(q, x.S)) && Math.abs(Math.abs(ringArea(R)) - Math.abs(ringArea(x.S.map((s) => [s[0], s[1]])))) < Math.max(1, Math.abs(ringArea(R)) * 1e-4));
+    if (one) { if (!isClosedEnt(one.e)) continue; const Q = hvSimplify(fs(one.e).map((s) => [s[0], s[1]])); if (Q.length >= 3) rings = [Q]; }
+    else {
+      // dò lại từ điểm sát cạnh biên không đổi (cạnh dài trước), vùng mới phải còn chứa cạnh đó
+      const vl = h.vl || new Set(R.map((q) => q[0] + ',' + q[1])).size < N; // hatch đổ vật liệu (có lỗ cột) thì dò như đổ vật liệu
+      const sg = Math.sign(ringArea(R)) || 1, hint = hit.reduce((b, x) => { const c = info(x.e).bb; return [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[2]), Math.max(b[3], c[3])]; }, hb);
+      const cand = R.map((a, i) => ({ a, b: R[(i + 1) % N], m: mids[i] })).filter((c) => !hit.some((x) => near(c.m, x.S))).sort((p, q) => dist(q.a, q.b) - dist(p.a, p.b)).slice(0, 4);
+      for (const c of cand) {
+        const L = dist(c.a, c.b); if (L < 4) continue;
+        const nrm = [-(c.b[1] - c.a[1]) / L * sg, (c.b[0] - c.a[0]) / L * sg], d = Math.min(2, L / 4), p = [c.m[0] + nrm[0] * d, c.m[1] + nrm[1] * d];
+        if (!G.pointInPoly(p, R)) continue;
+        let rs = null;
+        if (vl) { const r = vlFace(p); rs = r && r.rings; }
+        else {
+          let f = regionAt(p, false, hint, true);
+          if (!f && doc.ents.some((x) => isSwingDoor(x) && !x.ng)) f = regionAt(p, false, hint, 2);
+          if (!f) f = regionAt(p, false, hint, true, gapTol());
+          if (f) { const Q = hvSimplify(f.ring); if (Q.length >= 3) rs = [Q]; }
+        }
+        if (!rs) continue;
+        const on = rs.some((Q) => Q.some((a, i) => dS(c.m, [a[0], a[1], Q[(i + 1) % Q.length][0], Q[(i + 1) % Q.length][1]]) <= TOL));
+        if (on) { rings = rs; break; }
+      }
+    }
+    if (!rings) continue;
+    const v = rings.length > 1 ? G.bridgeHoles(rings[0], rings.slice(1)) : rings[0]; if (!v || v.length < 3) continue;
+    if (v.length === N && v.every((q, i) => Math.abs(q[0] - R[i][0]) < 1e-6 && Math.abs(q[1] - R[i][1]) < 1e-6)) continue;
+    const ne = replaceEnt(h, { ...h, v: v.map((q) => [q[0], q[1], 0, 0]) }); if (hover === h) hover = ne; // không ghi vào pre: nhãn m², dim bám hatch, bảng kê thấy hatch đổi mà chạy theo
+  }
+}
 function measureTool() {
   let pts = [], cur = null, res = null, down = null, sum = LS.getItem('sadcu-dt-cong') === '1' ? [] : null; // sum: các vùng đang cộng dồn
   const realSnap = (s) => !!(s && s.k && s.k !== 'trk' && s.k !== 'nea');
@@ -4616,7 +4665,7 @@ function hvTool(opts) {
       if (!r) { toast('Chỗ này chưa khép kín bằng tường hay nét đứt. Vẽ thêm nét đứt ngăn khu vực rồi chạm lại'); return; }
       const [outer, ...holes] = r.rings;
       const v = holes.length ? G.bridgeHoles(outer, holes) : outer.map((q) => [q[0], q[1], 0]); if (!v) return;
-      const e = { t: 'pl', cl: true, ho: 1, v: v.map((q) => [q[0], q[1], 0, 0]), hatch: P.k, L: 'HATCH' };
+      const e = { t: 'pl', cl: true, ho: 1, vl: 1, v: v.map((q) => [q[0], q[1], 0, 0]), hatch: P.k, L: 'HATCH' }; // vl: đổ vật liệu, sửa biên thì dò lại kiểu đổ vật liệu
       if (P.hs !== 1) e.hs = P.hs;
       const po = hatchAlign(e, P.k); e.po = po || [outer[0][0], outer[0][1]];
       snapshot(); addEnt(e); afterChange();
