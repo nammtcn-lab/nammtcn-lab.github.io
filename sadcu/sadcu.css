@@ -552,3 +552,18 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #pCd .stp output { min-width: 40px; font-size: 12.5px; }
   #pCd .lnk { height: 26px; }
 }
+
+/* điện thoại: Cài đặt xếp nhãn bên trái, chip bên phải cùng một hàng, chữ rút gọn (data-s) */
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  #pCd .row { flex-direction: row; align-items: center; gap: 8px; }
+  #pCd .row > span { flex: none; width: 98px; white-space: nowrap; }
+  #pCd .row > .seg, #pCd .row > .stp, #pCd .row > .sr { flex: 1; min-width: 0; }
+  #pCd .row > .stp { justify-content: space-between; }
+  #pCd .row > .stp output { flex: 1; }
+  #pCd [data-s] { font-size: 0 !important; }
+  #pCd [data-s]::before { content: attr(data-s); font-size: 12px; font-weight: inherit; }
+  #pCd .seg button[data-s]::before { font-size: 12.5px; }
+  #pCd .seg.multi button::before { font-size: 11px; }
+  #pCd .seg button { padding: 0 3px; }
+  #pCd .seg.multi button { font-size: 11px; padding: 0 1px; min-width: 0; flex: 1 1 0; }
+}
