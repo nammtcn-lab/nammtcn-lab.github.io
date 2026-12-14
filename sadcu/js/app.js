@@ -9433,14 +9433,13 @@ $('bFit').onclick = () => fit();
   };
   placeBars = () => {
     for (const [id, c] of home) c.after($(id));
-    $('tools').querySelectorAll('.sep[hidden]').forEach((e) => { e.hidden = false; });
-    document.querySelectorAll('#tools .sep.gop, #barR .sep.pad').forEach((e) => e.remove());
+    document.querySelectorAll('#tools .sep.gop, #tools .sep.pad').forEach((e) => e.remove());
     for (const e of defOrder) T.append(e);
     const dk = !mqPh.matches && mqDk.matches && !tbVert();
     document.documentElement.toggleAttribute('data-gop', dk);
     const pad = !mqPh.matches && !dk && matchMedia('(min-width: 768px) and (max-width: 1180px)').matches; // Nam 14/12/2026: iPad nối các tab nhỏ vào một tab dài trên cùng
     document.documentElement.toggleAttribute('data-pad', pad);
-    if (pad) { const sp = () => { const e = document.createElement('span'); e.className = 'sep pad'; return e; }; { const l = [...$('tools').children].filter((e) => e.classList.contains('sep')).pop(); if (l) l.hidden = true; } $('barR').append(sp(), $('bSnap'), $('bOrtho'), sp(), $('bScale'), $('bFit'), $('bKey')); }
+    if (pad) { const sp = document.createElement('span'); sp.className = 'sep pad'; $('tools').append(sp, $('bScale'), $('bFit'), $('bKey')); }
     if (mqPh.matches) {
       $('tools').append($('bLib'), $('bLop'));
       $('barR').append($('bSnap'), $('bOrtho'));
