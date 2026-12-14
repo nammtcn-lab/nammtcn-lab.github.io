@@ -4650,7 +4650,7 @@ function hvTool(opts) {
       if (!f && doc.ents.some((x) => isSwingDoor(x) && !x.ng)) { f = regionAt(wp, false, null, 2); shut = !!f; } // cửa ra ngoài chưa có gì khép: sàn dừng ở mép cửa như cũ
       if (!f) { gap = gapTol(); f = regionAt(wp, false, null, true, gap); } // nét hở nhau vài ly vẫn nhận là kín
       if (f && hatchJoinFace(f, gap || 0.5)) { flash = f.ring; n++; refreshPrompt(); redraw(); return; } // lòng tường vẽ bằng nét rời: tự Join thành tường
-      if (!f) { toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
+      if (!f) { if (n) toast('Xong hatch, về Chọn'); else toast('Chỗ này chưa khép kín nên chưa hatch được. Xem lại chỗ nối các nét'); setTool('sel'); return; }
       const outer = hvSimplify(f.ring); if (outer.length < 3) return;
       const v = outer.map((p) => [p[0], p[1], 0]); // hatch cả vùng, nằm dưới cùng: đồ đạc đặt lên tự che
       const e = { t: 'pl', cl: true, ho: 1, v: v.map((p) => [p[0], p[1], 0, 0]), hatch: HV.k, L: 'HATCH' };
@@ -4662,7 +4662,7 @@ function hvTool(opts) {
     },
     fill(wp) { // đổ vật liệu: vùng theo tường, nét đứt; cột trong phòng thành lỗ
       const r = vlFace(wp);
-      if (!r) { toast('Chỗ này chưa khép kín bằng tường hay nét đứt. Vẽ thêm nét đứt ngăn khu vực rồi chạm lại'); return; }
+      if (!r) { if (n) { setTool('sel'); toast('Xong đổ vật liệu, về Chọn'); return; } toast('Chỗ này chưa khép kín bằng tường hay nét đứt. Vẽ thêm nét đứt ngăn khu vực rồi chạm lại'); return; } // đã đổ xong 1 vùng mà chạm ra ngoài: về Chọn
       const [outer, ...holes] = r.rings;
       const v = holes.length ? G.bridgeHoles(outer, holes) : outer.map((q) => [q[0], q[1], 0]); if (!v) return;
       const e = { t: 'pl', cl: true, ho: 1, vl: 1, v: v.map((q) => [q[0], q[1], 0, 0]), hatch: P.k, L: 'HATCH' }; // vl: đổ vật liệu, sửa biên thì dò lại kiểu đổ vật liệu
