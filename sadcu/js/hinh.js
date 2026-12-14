@@ -88,7 +88,10 @@ export function expand(verts, closed) {
       out.push([a[0], a[1], tb[i]], [b[0], b[1], v[2] || 0]);
     } else out.push([v[0], v[1], v[2] || 0]);
   }
-  return out;
+  // góc bo kéo tới tận đỉnh kề (hoặc 2 góc gặp nhau giữa cạnh): bỏ đoạn dài 0 còn sót
+  const q = out.filter((p, k) => k === out.length - 1 ? true : dist(p, out[k + 1]) > 1e-6 || (p[2] || 0) !== 0);
+  if (closed && q.length > 2 && dist(q[q.length - 1], q[0]) <= 1e-6 && !(q[q.length - 1][2] || 0)) q.pop();
+  return q.length >= 2 ? q : out;
 }
 // bán kính bo thực tế sau khi bị giới hạn (để hiện số)
 
