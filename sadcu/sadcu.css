@@ -521,7 +521,7 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 }
 
 /* điện thoại: công cụ đang chọn = biểu tượng tím đặc, không nền tím nhạt */
-@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (pointer: fine) and (min-width: 1024px) {
   #tools button.on, #tools button.on:hover, #barR button.on, #barR button.on:hover { background: transparent !important; box-shadow: none !important; color: var(--pri) !important; }
   #tools button.on svg { stroke-width: 2.1; }
   #tools button.on svg :is(path, rect, circle) { fill: var(--pri); fill-opacity: .3; }
@@ -530,7 +530,7 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #tools button.on svg path[stroke-dasharray], #tools button.on svg path:only-child:not([d*="Z"]):not([d$="z"]) { fill-opacity: 0; }
   #tools button[data-tool="sel"].on svg path { fill-opacity: 1 !important; }
 }
-@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse), (pointer: fine) and (min-width: 1024px) {
   #barR button.on, #barR button.on:hover { background: transparent !important; color: var(--pri) !important; }
   #barR button.on svg { stroke-width: 2.1; }
   #barR button.on svg :is(path, rect) { fill: var(--pri); fill-opacity: .3; }
@@ -584,5 +584,18 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #pLib .lib-tabs button[data-s=""] { flex: none; width: 34px; padding: 0; }
   #pLib .lib-tabs button[data-s=""]::before { content: ""; display: block; width: 16px; height: 16px; margin: auto; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12v4M12 8.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12v4M12 8.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
 }
+
+/* máy tính, thanh công cụ nằm ngang: hai thanh nhỏ đã gộp vào thanh chính (app.js placeBars), ẩn vỏ cũ */
+[data-gop] #barR, [data-gop] #barB { display: none !important; }
+[data-gop] .tools { width: max-content; }
+[data-gop] .tools .sc-b { padding: 0 10px !important; }
+
+/* máy tính: dòng nhắc rộng vừa nội dung, chip dài như "Chuyển thành cột" không bị rớt hàng */
+@media (pointer: fine) and (min-width: 1024px) { .prompt:not(.moved) { width: max-content; max-width: calc(100vw - 40px); } }
+
+
+/* máy tính: nút đang bật là biểu tượng tím đặc, không có vòng tròn nét tím */
+@media (pointer: fine) and (min-width: 1024px) { #tools button, #tools button:focus, #tools button:focus-visible { outline: none; box-shadow: none; } }
+.tools button.sortdrag { background: var(--pri-soft) !important; transform: scale(1.15); box-shadow: 0 4px 14px rgba(0,0,0,.28) !important; z-index: 2; cursor: grabbing; }
 /* Đổ vật liệu, Hatch: thanh gợi ý trải hết bề ngang cho phép để chip gọn 2 hàng (Nam 14/12/2026) */
 @media (max-width: 1180px) { .prompt.wide { width: max-content; max-width: calc(100vw - 20px); } .prompt.wide #pText { flex: 1 1 100%; } }

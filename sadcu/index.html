@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=226">
+<link rel="stylesheet" href="sadcu.css?v=227">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -209,6 +209,7 @@
   <div class="row"><span data-s="Cỡ chữ">Cỡ chữ (mm giấy)</span><div class="sr"><div class="seg" data-set="txt"><button data-v="2.5">2.5</button><button data-v="3">3</button><button data-v="3.5">3.5</button></div><div class="stp" data-set="txt" data-step="0.5" data-min="1" data-max="10"><button data-d="-1" type="button" aria-label="Giảm">−</button><output></output><button data-d="1" type="button" aria-label="Tăng">+</button></div></div></div>
   <div class="row"><span>Bắt điểm</span><div class="seg multi" data-set="osnap"><button data-v="end">Đầu</button><button data-v="mid">Giữa</button><button data-v="cen">Tâm</button><button data-v="int">Giao</button><button data-v="per">Vuông</button><button data-v="nea">Gần</button></div></div>
   <div class="row"><span data-s="Thanh công cụ">Thanh công cụ (giữ tay trên chấm kéo để xoay)</span><div class="seg" data-set="tbo"><button data-v="auto">Tự động</button><button data-v="doc">Dọc</button><button data-v="ngang">Ngang</button></div></div>
+  <div class="row"><span data-s="Đổi chỗ nút">Máy tính: giữ nút trên thanh chính rồi kéo để đổi chỗ</span><div class="sr"><div class="seg" data-set="bsort"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div><button type="button" class="lnk" id="bSortReset" data-s="Đặt lại">Đặt lại chỗ nút</button></div></div>
   <div class="row"><span data-s="Nhộng tỷ lệ">Nhộng tỷ lệ (1/50, vừa màn hình)</span><div class="seg" data-set="barb"><button data-v="auto">Tự động</button><button data-v="doc">Dọc</button><button data-v="ngang">Ngang</button><button data-v="an">Ẩn</button></div></div>
   <div class="row"><span data-s="Phím số (chuột)">Bàn phím số khi dùng chuột (máy tính gõ thẳng bằng bàn phím thật)</span><div class="seg" data-set="kpm"><button data-v="an">Ẩn</button><button data-v="hien">Hiện</button></div></div>
   <div class="row"><span data-s="Lệnh tắt">Ô gõ lệnh tắt kiểu CAD (gõ L, PL, TR, CO… rồi Space)</span><div class="sr"><div class="seg" data-set="cl"><button data-v="on">Bật</button><button data-v="off">Tắt</button></div><button type="button" class="lnk" id="bLenh" data-s="Sửa lệnh">Xem, sửa lệnh tắt</button></div></div>
@@ -284,6 +285,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf,.dwg" hidden>
-<script type="module" src="js/app.js?v=226"></script>
+<script type="module" src="js/app.js?v=227"></script>
 </body>
 </html>
