@@ -9294,10 +9294,10 @@ $('bFit').onclick = () => fit();
 {
   const mq = matchMedia('(max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
   const ph = (el) => { const c = document.createComment(el.id); el.before(c); return c; };
-  const home = [['bLib', ph($('bLib'))], ['bSnap', ph($('bSnap'))], ['bOrtho', ph($('bOrtho'))], ['bCd', ph($('bCd'))]];
+  const home = [['bLib', ph($('bLib'))], ['bLop', ph($('bLop'))], ['bSnap', ph($('bSnap'))], ['bOrtho', ph($('bOrtho'))], ['bCd', ph($('bCd'))]];
   const place = () => {
     if (mq.matches) {
-      $('tools').append($('bLib'));
+      $('tools').append($('bLib'), $('bLop'));
       $('barR').append($('bSnap'), $('bOrtho'));
       $('barB').append($('bCd'));
     } else for (const [id, c] of home) c.after($(id));
