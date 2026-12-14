@@ -183,28 +183,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dn-amts button { min-width: 56px; padding: 6px 10px; border-radius: 999px; border: 1px solid #e2d6fb; background: #fff; color: var(--pri); font-weight: 600; font-size: 13.5px; }
 .dn-amts button.on { background: linear-gradient(120deg, #7A4FE0, #D8558F); color: #fff; border-color: transparent; }
 #dnQr, #bqQr { width: 200px; height: 200px; }
-/* bản quyền */
-.bq-card { width: min(340px, 100%); padding: 40px 22px 34px; }
-.bq-card .dn-h { padding: 0 28px; white-space: nowrap; font-size: min(17px, 4.9vw); }
+/* bản quyền: cùng một tỷ lệ cho điện thoại, iPad, máy tính */
+.bq-card { width: min(340px, 100%); padding: 28px 20px 24px; }
+.bq-card .dn-h { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 28px; text-align: left; font-size: 19px; line-height: 1.25; }
+.bq-card .dn-h span { flex: none; }
+.bq-card .dn-h::before { content: ""; flex: none; width: 60px; height: 60px; background: url(anh/logo-trong.svg) center / contain no-repeat; }
 .bq-card .dn-sub { margin-bottom: 20px; }
-.bq-card #bqQr { display: block; width: 170px; height: 170px; margin: 0 auto 10px; }
-/* logo hình mặt trước tiêu đề; ô dán mã, 2 nút luôn nằm ở đáy khung */
-.bq-card .dn-h::before { content: ""; display: inline-block; width: 1.5em; height: 1.5em; margin: -.25em .3em 0 0; vertical-align: middle; background: url(anh/logo-trong.svg) center / contain no-repeat; }
-.bq-card { display: flex; flex-direction: column; min-height: min(684px, calc(100dvh - 32px)); }
-#bqBuy:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
-.bq-card .bq-in { margin-top: auto; }
-.bq-card .dn-amt { margin-top: 18px; }
-.bq-card .bq-acc { margin-bottom: 20px; row-gap: 4px; }
-.bq-card .bq-may { margin-bottom: 16px; }
-.bq-card .bq-hd { margin: 10px 0 18px; }
+.bq-card #bqQr { display: block; width: 170px; height: 170px; margin: 0 auto 4px; }
+.bq-card .dn-amt { margin-top: 12px; }
+.bq-card .bq-acc { margin-bottom: 12px; row-gap: 2px; }
+.bq-card .bq-may { margin-bottom: 8px; }
+.bq-card .bq-hd { margin: 4px 0 12px; }
 .bq-card .mbtn { margin-top: 4px; }
-/* điện thoại thấp: giãn vừa đủ, khỏi phải cuộn */
-@media (max-height: 760px) {
-  .bq-card { padding: 28px 20px 22px; }
-  .bq-card .dn-sub { margin-bottom: 20px; } .bq-card #bqQr { margin-bottom: 4px; }
-  .bq-card .bq-acc { margin-bottom: 16px; row-gap: 2px; } .bq-card .bq-may { margin-bottom: 12px; } .bq-card .bq-hd { margin: 6px 0 14px; }
-}
-@media (max-height: 600px) { .bq-card { padding: 30px 18px 20px; } .bq-card #bqQr { width: 150px; height: 150px; } }
+@media (max-height: 600px) { .bq-card #bqQr { width: 150px; height: 150px; } }
 .bq-acc { display: grid; grid-template-columns: auto auto; justify-content: center; column-gap: 10px; row-gap: 1px; margin: 0 0 12px; font-size: 12.5px; color: #475569; }
 .bq-acc dt { text-align: right; } .bq-acc dd { margin: 0; text-align: left; font-weight: 600; }
 .bq-acc #bqNd { color: var(--pri); }
