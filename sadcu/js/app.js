@@ -4548,7 +4548,7 @@ function hvTool(opts) {
       const e = tgt();
       chips.push({ t: '−', aria: 'Mẫu nhỏ lại một nửa', f: () => scale(0.5) }, { t: '+', aria: 'Mẫu to gấp đôi', f: () => scale(2) });
       if (e) {
-        chips.push({ t: 'Xoay 90°', f: () => hatchRot90([e]) }, { t: 'Xoá vùng', f: () => { snapshot(); doc.ents = doc.ents.filter((x) => x !== e); cur = null; flash = null; n = Math.max(0, n - 1); afterChange(); refreshPrompt(); redraw(); toast('Đã xoá vùng vừa chọn'); } });
+        chips.push({ t: '90°', aria: 'Xoay mẫu 90 độ', f: () => hatchRot90([e]) }, { t: 'Xoá vùng', f: () => { snapshot(); doc.ents = doc.ents.filter((x) => x !== e); cur = null; flash = null; n = Math.max(0, n - 1); afterChange(); refreshPrompt(); redraw(); toast('Đã xoá vùng vừa chọn'); } });
         chips.push(M('Gốc lát x,y', () => setTool('hporg', { ids: [e.id] })));
         if (canAlign(hatchOf(e))) chips.push(M('Tự canh', () => hatchAuto([e])));
         chips.push(M('Hướng lát', () => hatchArrowToggle([e]), !!e.hl));
