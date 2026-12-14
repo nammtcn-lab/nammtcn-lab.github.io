@@ -162,8 +162,8 @@ export function readDxf(txt) {
       }
       case 'TEXT': case 'MTEXT': case 'ATTRIB': {
         let str = '';
-        let bold = /BOLD|^SAD_DAM$/i.test(get(7, '')), und = false; // đậm theo kiểu chữ (SAD_DAM, ...BOLD), gạch chân %%u hoặc \L
-        if (e.type === 'MTEXT') { for (const [c, val] of g) if (c === 3) str += val; str += get(1, ''); und = /\\L/.test(str); if (/\\f[^;]*\|b1/.test(str)) bold = true; str = cleanMtext(str); }
+        const sn = get(7, ''); let bold = /BOLD|^SAD_DAM/i.test(sn), ital = /ITALIC|OBLIQUE|NGHIENG/i.test(sn), und = false; // đậm theo kiểu chữ (SAD_DAM, ...BOLD), gạch chân %%u hoặc \L
+        if (e.type === 'MTEXT') { for (const [c, val] of g) if (c === 3) str += val; str += get(1, ''); und = /\\L/.test(str); if (/\\f[^;]*\|b1/.test(str)) bold = true; if (/\\f[^;]*\|i1/.test(str) || /\\Q[1-9]/.test(str)) ital = true; str = cleanMtext(str); }
         else { const raw = get(1, ''); und = /%%u/i.test(raw); str = cleanText(raw); }
         if (!str.trim()) break;
         const al = num(72, 0) || num(73, 0);
@@ -175,7 +175,7 @@ export function readDxf(txt) {
         if (e.type === 'MTEXT') { const am = num(71, 1); at = ['tl', 'tl', 'tc', 'tr', 'ml', 'mc', 'mr', 'bl', 'bc', 'br'][am] || 'tl'; }
         else { const hz = num(72, 0), vt = e.type === 'ATTRIB' ? num(74, 0) : num(73, 0); at = (['b', 'b', 'm', 't'][vt] || 'b') + (['l', 'c', 'r', 'l', 'c', 'l'][hz] || 'l'); if (hz === 4) at = 'mc'; }
         const tx = { t: 'text', ...base, p: P2(ip[0], ip[1]), s: str, h, a: a + rotOf(m), at };
-        if (bold) tx.b = true; if (und) tx.u = true;
+        if (bold) tx.b = true; if (und) tx.u = true; if (ital) tx.i = true;
         if (e.type === 'MTEXT' && num(41, 0) > 0) tx.tw = num(41, 0) * k * s; // khung rộng: chữ tự ngắt dòng theo khung
         out.push(tx);
         break;
@@ -447,9 +447,11 @@ export function writeDxf(doc, opts = {}) {
   }
   w(0, 'ENDTAB');
   // STYLE
-  table('STYLE', '5', 2);
+  table('STYLE', '5', 4);
   rec('STYLE', '29', '5', 'AcDbTextStyleTableRecord'); w(2, 'Standard'); w(70, 0); w(40, 0); w(41, 1); w(50, 0); w(71, 0); w(42, 2.5); w(3, 'arial.ttf'); w(4, '');
   rec('STYLE', 'F0', '5', 'AcDbTextStyleTableRecord'); w(2, 'SAD_DAM'); w(70, 0); w(40, 0); w(41, 1); w(50, 0); w(71, 0); w(42, 2.5); w(3, 'arialbd.ttf'); w(4, ''); // chữ đậm
+  rec('STYLE', 'F1', '5', 'AcDbTextStyleTableRecord'); w(2, 'SAD_NGHIENG'); w(70, 0); w(40, 0); w(41, 1); w(50, 15); w(71, 0); w(42, 2.5); w(3, 'arial.ttf'); w(4, ''); // chữ nghiêng 15°
+  rec('STYLE', 'F2', '5', 'AcDbTextStyleTableRecord'); w(2, 'SAD_DAM_NGHIENG'); w(70, 0); w(40, 0); w(41, 1); w(50, 15); w(71, 0); w(42, 2.5); w(3, 'arialbd.ttf'); w(4, ''); // đậm + nghiêng
   w(0, 'ENDTAB');
   table('VIEW', '7', 0); w(0, 'ENDTAB');
   table('UCS', '6', 0); w(0, 'ENDTAB');
@@ -575,7 +577,7 @@ export function writeDxf(doc, opts = {}) {
       case 'circle': ent('CIRCLE', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); if (e.hatch) hatchOut(e.hatch, e, [[e.c[0] - e.r, e.c[1], 1], [e.c[0] + e.r, e.c[1], 1]], MS); break;
       case 'arc': ent('ARC', MS, L, 'AcDbCircle', e); w(10, e.c[0]); w(20, e.c[1]); w(30, 0); w(40, e.r); w(100, 'AcDbArc'); w(50, ((e.a0 * 180 / Math.PI) % 360 + 360) % 360); w(51, ((e.a1 * 180 / Math.PI) % 360 + 360) % 360); break;
       case 'text': {
-        const lines = String(e.s).split('\n'), at = e.at || 'bl', sty = e.b ? 'SAD_DAM' : 'Standard';
+        const lines = String(e.s).split('\n'), at = e.at || 'bl', sty = e.b ? (e.i ? 'SAD_DAM_NGHIENG' : 'SAD_DAM') : e.i ? 'SAD_NGHIENG' : 'Standard';
         if (lines.length === 1 && !e.tw) { // chữ 1 dòng không khung: TEXT đơn giản, nhẹ file, CAD nào cũng đọc; gạch chân bằng %%u
           ent('TEXT', MS, L, 'AcDbText', e); w(10, e.p[0]); w(20, e.p[1]); w(30, 0); w(40, e.h); w(1, (e.u ? '%%u' : '') + encode(e.s)); w(50, ((e.a || 0) * 180 / Math.PI % 360 + 360) % 360); w(7, sty);
           const hz = { l: 0, c: 1, r: 2 }[at[1]] || 0, vt = { b: 0, m: 2, t: 3 }[at[0]] || 0;
