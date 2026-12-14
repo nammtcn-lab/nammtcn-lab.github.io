@@ -863,6 +863,7 @@ function entSnapPts(e, out, on = SET.osnap) {
       if (g.k === 'A' && on.includes('cen')) push(g.c, 'cen');
     }
     if (e.t === 'rect' && on.includes('cen')) { const c = G.rectCorners(e); push(mid(c[0], c[2]), 'cen'); }
+    else if (e.t === 'pl' && on.includes('cen') && isCol(e)) push(colCenter(e), 'cen'); // cột vẽ bằng polyline cũng bắt được tâm
   } else if (e.t === 'circle') {
     if (on.includes('cen')) push(e.c, 'cen');
     if (on.includes('end')) for (let i = 0; i < 4; i++) push(add(e.c, mul(dir(i * Math.PI / 2), e.r)), 'qua');
@@ -895,6 +896,12 @@ function snapCore(sp, base, extra) {
     });
     if (extra) for (const q of extra) pts.push(q);
     for (const q of pts) consider(q.p, q.k, q.k === 'end' || q.k === 'cen' ? 1 : 0);
+    // Nam chốt 14/12/2026: chạm vào lòng cột (Move, Copy, điểm gốc lẫn điểm đến) là bắt tâm cột, trừ khi con trỏ đang sát góc, trung điểm cạnh. Cột nhỏ nên khỏi phải chạm trúng đúng tâm
+    if (SET.osnap.includes('cen')) near(wp, r, (e) => {
+      if (!isCol(e) || e.t === 'blk' || (e.t === 'circle' ? dist(wp, e.c) > e.r : !G.pointInPoly(wp, G.shapeOf(e).pts))) return;
+      const c = colCenter(e), s = toS(c), d = Math.hypot(s[0] - sp[0], s[1] - sp[1]);
+      consider(c, 'cen', Math.max(0, d - tol * 0.5));
+    });
     if (SET.osnap.includes('int') && segsNear.length < 60) {
       for (let i = 0; i < segsNear.length; i++) for (let j = i + 1; j < segsNear.length; j++)
         for (const p of G.intersect(segsNear[i], segsNear[j])) if (!pts.some((q) => (q.k === 'end' || q.k === 'qua') && dist(q.p, p) < 1e-6)) consider(p, 'int', 1.5); // góc polyline, đầu nét chạm nhau: là Điểm cuối, không gọi Giao điểm
