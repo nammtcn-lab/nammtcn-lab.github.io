@@ -314,6 +314,8 @@ selDel.addEventListener('click', () => { deleteSel(); });
 function drawObj(c, o) {
   c.save();
   c.lineCap = 'round'; c.lineJoin = 'round';
+  // Nam 14/12/2026: nét màu trắng trên nền sáng bị "mất" → thêm viền bóng tối mờ cho dễ thấy
+  if (o.color === '#ffffff' && (o.t === 'arrow' || o.t === 'line' || o.t === 'rect' || o.t === 'pen')) { c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 4; }
   if (o.t === 'arrow') drawArrow(c, o);
   else if (o.t === 'line') drawLine(c, o);
   else if (o.t === 'rect') drawRect(c, o);
