@@ -9337,7 +9337,7 @@ document.addEventListener('keydown', (ev) => {
     if (k === 'ArrowUp') { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; } // đang cầm lệnh: ↑ vẫn xoay 90° như các gợi ý trên màn hình
     return;
   }
-  if ((k === 'r' || k === 'R') && !ev.shiftKey && ((sel.size && idleSel()) || (tool && tool.rot90))) { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; } // R: xoay 90° (khi đang chọn hình, rảnh tay)
+  if ((k === 'r' || k === 'R') && !ev.shiftKey && ((sel.size && idleSel()) || (tool && tool.btn !== 'sel' && tool.rot90))) { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; } // R: xoay 90° (khi đang chọn hình, rảnh tay)
   if (k === 'F3') { ev.preventDefault(); $('bSnap').click(); return; }
   if (k === 'F8') { ev.preventDefault(); $('bOrtho').click(); return; }
   if ((k === '+' || k === '=') && sel.size && tool && tool.btn === 'sel' && !tool.number && selEnts().some((e) => !lkd(e) && numSlot(e))) { setTool('xf', { kind: 'copy', inc: true }); return; } // phím +: Copy tăng số
