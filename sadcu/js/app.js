@@ -1203,7 +1203,7 @@ function drawGrips(c) {
 // chip phụ (more: true) gom vào nút "Thêm" cho thanh nhắc gọn (Nam báo 14/12/2026: Dim ra cả mớ chip choán nửa màn hình điện thoại)
 let chipMore = false;
 const prompt = (text, chips) => {
-  $('prompt').hidden = !text; $('pText').textContent = text || '';
+  $('prompt').hidden = !text; $('prompt').classList.toggle('wide', !!(tool && tool.wideChips)); $('pText').textContent = text || '';
   const box = $('pChips'); box.innerHTML = '';
   chips = chips || [];
   const extra = chips.filter((c) => c.more);
@@ -4538,12 +4538,12 @@ function hvTool(opts) {
     refreshPrompt(); redraw();
   };
   const T = {
-    btn: vl ? 'dovl' : 'hvung', endKeys: true, grips: false, idle: () => true,
+    btn: vl ? 'dovl' : 'hvung', endKeys: true, grips: false, idle: () => true, wideChips: true, // thanh gợi ý trải gần hết bề ngang điện thoại để chip gọn 2 dòng
     prompt: () => {
       const t = vl ? (n ? `Đã đổ ${n} vùng · chạm tiếp phòng khác, chạm vùng đã đổ là đổi vật liệu` : 'Đổ vật liệu: chạm vào lòng phòng · tường, nét đứt làm biên, cột chừa ra, đồ đạc bỏ qua')
         : n ? `Đã hatch ${n} vùng · chạm tiếp vùng khác, chạm vùng đã hatch là đổi mẫu` : 'Hatch: chạm vào lòng vùng kín (phòng vẽ bằng line rời cũng được)';
       const M = (t, f, on, aria) => ({ t, f, on, more: true, aria });
-      const pl = (isMap(P.k) ? (vl ? '' : 'Map ') : 'Mẫu ') + patLabel(P.k), chips = [{ t: (innerWidth < 700 && pl.length > 14 ? pl.slice(0, 13).trimEnd() + '…' : pl) + (P.hs !== 1 ? ' ×' + (P.hs >= 1 ? P.hs : '1/' + Math.round(1 / P.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
+      const pl = (isMap(P.k) ? (vl ? '' : 'Map ') : 'Mẫu ') + patLabel(P.k), chips = [{ t: (innerWidth < 1181 && pl.length > 14 ? pl.slice(0, 13).trimEnd() + '…' : pl) + (P.hs !== 1 ? ' ×' + (P.hs >= 1 ? P.hs : '1/' + Math.round(1 / P.hs)) : ''), on: !!$('hpick'), f: () => hatchPick(T) }];
       // chỉnh ngay vùng vừa đổ hoặc vừa chạm (Nam 14/12/2026): tỷ lệ, xoay mẫu, xoá ở ngoài mặt; gốc lát, hướng lát… gom vào Thêm ▾
       const e = tgt();
       chips.push({ t: '−', aria: 'Mẫu nhỏ lại một nửa', f: () => scale(0.5) }, { t: '+', aria: 'Mẫu to gấp đôi', f: () => scale(2) });
