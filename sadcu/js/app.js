@@ -5825,7 +5825,7 @@ function tcTool() {
         const ch = [];
         if (path.length >= 3) ch.push({ t: 'Đóng', f: () => finishPath(true) });
         ch.push({ t: 'Lùi', f: () => T.undoStep() }, finishBtn(() => finishPath(false)));
-        return [M === 'tim' ? `Vách TC ${fmtNum(TCS.t)}: chạm điểm tiếp theo tim, chạm lại điểm cuối là xong` : 'Nét viền: chạm điểm tiếp, 2 đầu chạm tường là tự khép bằng mặt tường', ch];
+        return [M === 'tim' ? `Vách TC ${fmtNum(TCS.t)}: chạm điểm tiếp theo tim, chạm 2 lần nhanh hoặc bấm ✓ là xong` : 'Nét viền: chạm điểm tiếp, 2 đầu chạm tường là tự khép bằng mặt tường', ch];
       }
       const ch = [...tChips()];
       if (M === 'tim') ch.push({ t: `Lệch ${['Phải', 'Giữa', 'Trái'][TCS.o + 1]}`, f: () => { TCS.o = TCS.o === 0 ? 1 : TCS.o === 1 ? -1 : 0; saveTC(); refreshPrompt(); redraw(); } });
@@ -5860,9 +5860,12 @@ function tcTool() {
         T.rect(a, lockQ(a, p)); return;
       }
       if (!path.length && dn && Math.hypot(sp[0] - dn.sp[0], sp[1] - dn.sp[1]) > 12 && M === 'tim') { path = [dn.p, p]; finishPath(false); return; } // kéo một phát: một đoạn vách
-      if (path.length && dist(p, last()) < 1e-6) { finishPath(false); return; }
-      if (path.length >= 3 && dist(p, path[0]) < 1e-6) { finishPath(true); return; }
-      path.push(p); pv = null;
+      const now = performance.now(), lu = T.lastUp, dbl = lu && now - lu.t < 400 && Math.hypot(sp[0] - lu.sp[0], sp[1] - lu.sp[1]) < 24;
+      T.lastUp = { t: now, sp, pushed: false };
+      if (dbl && lu.pushed && path.length) { path.pop(); T.lastUp = null; if (path.length) finishPath(false); else { refreshPrompt(); redraw(); } return; } // Nam 14/12/2026: chạm 2 lần nhanh ở chỗ trống là kết thúc, bỏ điểm vừa đặt ở cú chạm đầu
+      if (path.length && dist(p, last()) < 1e-6) { T.lastUp = null; finishPath(false); return; }
+      if (path.length >= 3 && dist(p, path[0]) < 1e-6) { T.lastUp = null; finishPath(true); return; }
+      path.push(p); pv = null; T.lastUp.pushed = true;
       if (M === 'vien' && path.length >= 3 && tcEndOk(path[0]) && tcEndOk(p)) { finishPath(false); return; } // hình U: đầu cuối chạm tường là tự khép, khỏi bấm Xong
       refreshPrompt(); redraw();
     },
