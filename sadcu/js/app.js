@@ -811,7 +811,7 @@ function drawDynBox(c) {
     const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số';
     let val = tool.dynVal ? tool.dynVal() : null;
     if (val == null) { const bs = tool.base, p = snapRes && snapRes.p; val = bs && p && dist(bs, p) > 1e-9 ? fmtNum(dist(bs, p)) : ''; }
-    b = { lab: lab.replace(/\s*\(.*\)$/, ''), val, typed: kpBuf };
+    b = { lab: lab.replace(/\s*\(.*\)$/, '') + (kpPick ? ' ' + KP_ARR[kpPick] : ''), val, typed: kpBuf };
   }
   if (!b) return;
   const typed = !!b.typed, v = typed ? b.typed + '▏' : b.val || '…';
@@ -1246,7 +1246,7 @@ let toolName = 'sel';
 function setTool(name, opts) {
   fromSt = null; toolName = name; pendCmd = null; chipMore = false;
   if (tool && tool.end) tool.end();
-  hide.clear(); fade.clear(); snapRes = null; pinSnap = null; kpBuf = ''; hotGrip = null;
+  hide.clear(); fade.clear(); snapRes = null; pinSnap = null; kpBuf = ''; kpPick = null; hotGrip = null;
   const mk = TOOLS[name];
   tool = mk ? mk(opts || {}) : null;
   { const ci = tool && toolCmd(name, opts); if (ci) lastCmd = ci; }
@@ -1865,7 +1865,8 @@ function lineTool(kind) {
       c.save(); c.strokeStyle = C_PRE(); c.lineWidth = lw;
       if (pts.length) {
         c.beginPath(); pts.forEach((p, i) => { const s = toS(p); i ? c.lineTo(s[0], s[1]) : c.moveTo(s[0], s[1]); });
-        if (cur) { const s = toS(cur); c.lineTo(s[0], s[1]); }
+        const pv = kpPick && cur ? (() => { const d = KP_DIRS[kpPick], n = Number(kpBuf), L = n > 0 ? n : dist(cur, T.base); return add(T.base, [d[0] * L, d[1] * L]); })() : cur; // đã bấm mũi tên hướng: nét xem trước đi theo hướng đó
+        if (pv) { const s = toS(pv); c.lineTo(s[0], s[1]); }
         c.stroke();
         for (let i = 1; i < pts.length; i++) ghostDim(c, pts[i - 1], pts[i], 1);
         if (cur) { const b = T.base, s = toS(cur); const L2 = dist(b, cur); if (L2 > 1e-6) label(c, s[0] + 46, s[1] - 28, `${fmtNum(L2)} · ${fmtNum(G.normAng(ang(sub(cur, b))) * 180 / Math.PI)}°`); }
@@ -9023,6 +9024,8 @@ $('ctx').addEventListener('click', (ev) => {
 
 // ================= BÀN PHÍM SỐ =================
 let kpBuf = '', kpForce = false, kpHide = false, kpDir = null;
+let kpPick = null; // mũi tên bấm trước khi gõ số: nhớ hướng, gõ độ dài rồi ↵ là đi theo hướng đó (một lần, xong thì bỏ)
+const KP_DIRS = { dL: [-1, 0], dR: [1, 0], dU: [0, 1], dD: [0, -1] }, KP_ARR = { dL: '←', dR: '→', dU: '↑', dD: '↓' };
 function wantsKeypad() {
   if (!tool || !tool.num) return false;
   if (lastPT === 'mouse') return SET.kpm === 'hien'; // máy tính có bàn phím thật: gõ thẳng vào ô số, bàn phím số ảo ẩn (bật bằng nút bàn phím, nhớ lần trước)
@@ -9032,16 +9035,19 @@ function kpDeskToggle() { SET.kpm = SET.kpm === 'hien' ? 'an' : 'hien'; saveSet(
 function updKeypad() {
   redraw(); // ô số cạnh con trỏ theo số đang gõ
   const nb = !!(tool && tool.num), on = nb && !!wantsKeypad();
-  $('numbar').hidden = !nb || (!on && !kpBuf); $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on); $('numbar').classList.toggle('desk', lastPT === 'mouse');
+  if (!nb) kpPick = null;
+  $('numbar').hidden = !nb || (!on && !kpBuf && !kpPick); for (const b of $('nbAr').querySelectorAll('button[data-k^="d"]')) b.classList.toggle('on', b.dataset.k === kpPick); $('keypad').hidden = !on; $('bKey').classList.toggle('on', on); $('kpField').classList.toggle('on', on); $('numbar').classList.toggle('desk', lastPT === 'mouse');
   $('kpField').title = lastPT === 'mouse' ? (on ? 'Bấm để ẩn bàn phím số' : 'Gõ số bằng bàn phím, bấm để hiện bàn phím số') : 'Bấm để hiện bàn phím số';
-  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ|m)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : m[2]) : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) || /[a-z]$/i.test(kpBuf || '') ? '' : 'mm'; }
+  if (nb) { $('kpOut').textContent = kpBuf || ''; const lab = fromSt && fromSt.ref ? 'Lệch từ mốc' : tool.kpLab ? tool.kpLab() : 'Nhập số'; const m = lab.match(/^(.*?)\s*\((mm|độ|m)\)$/); $('kpLab').textContent = (m ? m[1] : lab).replace(/\s*\(.*\)$/, '') + (kpPick ? ' ' + KP_ARR[kpPick] : ''); $('kpUnit').textContent = m ? (m[2] === 'độ' ? '°' : m[2]) : /Góc/.test(lab) ? '°' : /Hệ số|x,y|,cao|^Số /.test(lab) || /[a-z]$/i.test(kpBuf || '') ? '' : 'mm'; }
 }
 function kpKey(k) {
+  const isDir = k[0] === 'd' && k.length === 2;
   if (k === 'bs') kpBuf = kpBuf.slice(0, -1);
-  else if (fromSt && fromSt.ref && kpBuf && (k === 'ok' || (k[0] === 'd' && k.length === 2))) { if (k !== 'ok') kpDir = { dL: [-1, 0], dR: [1, 0], dU: [0, 1], dD: [0, -1] }[k]; const ok = fromNumber(kpBuf); kpDir = null; if (ok) kpBuf = ''; else toast('Số chưa đúng'); }
-  else if (k === 'ok') { if (kpBuf && tool && tool.number) { if (tool.number(kpBuf)) kpBuf = ''; else toast('Số chưa đúng'); } else if (tool && tool.finish) tool.finish(); }
+  else if (isDir && !kpBuf && tool && tool.number) { kpPick = kpPick === k ? null : k; } // bấm mũi tên trước: nhớ hướng (nút sáng, chữ Dài ←), bấm lại là bỏ
+  else if (fromSt && fromSt.ref && kpBuf && (k === 'ok' || isDir)) { kpDir = KP_DIRS[isDir ? k : kpPick] || null; const ok = fromNumber(kpBuf); kpDir = null; if (ok) { kpBuf = ''; kpPick = null; } else toast('Số chưa đúng'); }
+  else if (k === 'ok') { if (kpBuf && tool && tool.number) { kpDir = KP_DIRS[kpPick] || null; const ok = tool.number(kpBuf); kpDir = null; if (ok) { kpBuf = ''; kpPick = null; } else toast('Số chưa đúng'); } else if (tool && tool.finish) tool.finish(); }
   else if (k === 'clr') kpBuf = '';
-  else if (k[0] === 'd' && k.length === 2) { kpDir = { dL: [-1, 0], dR: [1, 0], dU: [0, 1], dD: [0, -1] }[k]; if (kpBuf && tool && tool.number) { if (tool.number(kpBuf)) kpBuf = ''; else toast('Số chưa đúng'); } else toast('Gõ số trước rồi bấm mũi tên hướng'); kpDir = null; }
+  else if (isDir) { kpDir = KP_DIRS[k]; if (kpBuf && tool && tool.number) { if (tool.number(kpBuf)) { kpBuf = ''; kpPick = null; } else toast('Số chưa đúng'); } else toast('Gõ số trước rồi bấm mũi tên hướng'); kpDir = null; }
   else kpBuf += k;
   updKeypad(); redraw();
 }
@@ -9453,6 +9459,7 @@ document.addEventListener('keydown', (ev) => {
   if (/^Arrow(Up|Down|Left|Right)$/.test(k)) { // đang gõ số dở thì mũi tên là hướng (như nút mũi tên trên bàn phím số); không thì ↑ là xoay 90°
     const dk = { ArrowUp: 'dU', ArrowDown: 'dD', ArrowLeft: 'dL', ArrowRight: 'dR' }[k];
     if (kpBuf && tool && tool.number) { ev.preventDefault(); kpKey(dk); return; }
+    if (tool && tool.number && tool.btn !== 'sel' && !(k === 'ArrowUp' && tool.rot90)) { ev.preventDefault(); kpKey(dk); return; } // đang vẽ, chưa gõ số: mũi tên là chọn hướng trước, gõ số rồi Enter
     if (idleSel() && sel.size && nudgeSel(dk, ev.shiftKey)) { ev.preventDefault(); return; } // ← ↑ → ↓ khi rảnh tay: dịch hình đang chọn 1 cm (Shift: 10 cm)
     if (k === 'ArrowUp') { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; } // đang cầm lệnh: ↑ vẫn xoay 90° như các gợi ý trên màn hình
     return;
@@ -9505,7 +9512,7 @@ function rightEnd() {
   escKey();
 }
 // Esc / chạm phím cách (không kéo màn hình) = kết thúc lệnh
-function escKey() { if (kpBuf && !(tool && tool.endKeys)) { kpBuf = ''; updKeypad(); return; } closePops(); if (tool && tool.endKey && tool.endKey()) { refreshPrompt(); redraw(); return; } if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
+function escKey() { if ((kpBuf || kpPick) && !(tool && tool.endKeys)) { kpBuf = ''; kpPick = null; updKeypad(); return; } closePops(); if (tool && tool.endKey && tool.endKey()) { refreshPrompt(); redraw(); return; } if (tool && tool.btn !== 'sel') { tool.cancel ? tool.cancel() : null; setTool('sel'); } else { sel.clear(); setTool('sel'); } }
 document.addEventListener('keyup', (ev) => {
   if (ev.key === 'Shift' && tool && tool.shiftKey) { tool.shiftKey(false); return; }
   if (ev.key === 'Control') { const lone = ctrlLone; ctrlLone = false; if (!lone) return; const lt = proxy && proxy.busy() ? proxy : tool; if (lt && lt.ctrlTap && lt.ctrlTap()) { refreshPrompt(); redraw(); } return; }

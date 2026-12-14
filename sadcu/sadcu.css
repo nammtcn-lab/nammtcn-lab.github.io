@@ -104,6 +104,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .nb-ar { display: flex; gap: 6px; }
 .nb-ar button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink, #16202c); font-size: 18px; display: grid; place-items: center; }
 .nb-ar button:active { background: var(--pri-soft); }
+.nb-ar button.on { background: var(--pri-soft, #ede9fe); border-color: #7A4FE0; color: #5b21b6; box-shadow: 0 0 0 2px rgba(122,79,224,.25); }
 .nb-ar .ok { border: 0; background: linear-gradient(120deg, #7A4FE0, #D8558F); color: #fff; }
 @media (max-width: 767px) { .numbar { bottom: calc(var(--safe-b) + 120px); height: 48px; gap: 5px; padding-left: 12px; max-width: calc(100vw - 16px); } .nb-lab { font-size: 12px; max-width: 64px; overflow: hidden; text-overflow: ellipsis; } .nb-field { width: 104px; height: 36px; padding: 0 12px; } .nb-ar { gap: 4px; } .nb-ar button { width: 34px; height: 34px; font-size: 16px; } }
 
