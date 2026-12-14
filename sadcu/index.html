@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=190">
+<link rel="stylesheet" href="sadcu.css?v=191">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -118,6 +118,10 @@
   <button data-r="mir" type="button" title="Lật tại cạnh trái" aria-label="Lật ngang"><svg viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 3.5 17H9zM15 7l5.5 10H15z"/></svg></button>
   <button data-r="off" type="button" title="Offset" aria-label="Offset"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></button>
   <button data-r="copy" type="button" title="Copy sang phải, cách 10cm" aria-label="Copy sang phải"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-r="axl" type="button" title="Copy trục sang trái" aria-label="Copy trục sang trái" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-r="axr" type="button" title="Copy trục sang phải" aria-label="Copy trục sang phải" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-r="axu" type="button" title="Copy trục lên trên" aria-label="Copy trục lên trên" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-r="axd" type="button" title="Copy trục xuống dưới" aria-label="Copy trục xuống dưới" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button data-r="lay" class="lay" type="button" title="Đổi layer">NOI-THAT</button>
 </div>
 
@@ -281,6 +285,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf,.dwg" hidden>
-<script type="module" src="js/app.js?v=190"></script>
+<script type="module" src="js/app.js?v=191"></script>
 </body>
 </html>
