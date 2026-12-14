@@ -1284,6 +1284,7 @@ function selTool() {
     },
     prompt: () => {
       if (!sel.size) return ['', []];
+      if (sel.size === 1 && isLibFurn(byId([...sel][0]))) return ['', []]; // chọn 1 món đồ thư viện: ẩn thanh gợi ý (Nam 14/12/2026)
       const unsel = { t: 'Bỏ chọn', f: () => { sel.clear(); plPick = null; updCtx(); refreshPrompt(); redraw(); } };
       if (pickPiv) return ['Chạm điểm quay (có bắt điểm), Esc là thôi', [{ t: 'Thôi', f: () => { pickPiv = false; refreshPrompt(); redraw(); } }]];
       const pv = pivOf();
@@ -4028,6 +4029,7 @@ const fmtM2 = (a) => (Math.abs(a) / 1e6).toFixed(2).replace('.', ',');
 const fmtM = (L) => (L / 1000).toFixed(2).replace('.', ',');
 const arText = (ar) => (ar.n ? ar.n + '\n' : '') + (ar.a != null ? fmtM2(ar.a) : '?') + ' m²';
 let AREA_WALL = LS.getItem('sadcu-dt-tuong') === '1'; // chỉ lấy tường (và lỗ cửa) làm biên vùng
+const isLibFurn = (e) => { if (!e || e.t !== 'blk') return false; const it = ITEM[e.k]; return !!it && !it.ann && it.cat !== 'Ký hiệu' && it.cat !== 'Cửa, thang' && !doorBase(e) && !isStair(e); }; // đồ thư viện (giường, bàn, ghế…): chọn lên không cần thanh gợi ý, không cần nút bôi
 const isRoomTag = (e) => e.t === 'blk' && e.k === 'o-phong'; // ô tên phòng trong thư viện ký hiệu: ô thứ 3 tự ghi m²
 const bbHit = (a, b, m = 0) => !(a[2] < b[0] - m || a[0] > b[2] + m || a[3] < b[1] - m || a[1] > b[3] + m);
 // các đoạn làm biên vùng trong khung win. Cửa đặt trong tường: lấy luôn lỗ cửa làm biên để phòng khép kín ở chỗ cửa
@@ -7278,7 +7280,7 @@ function posRing() {
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
   { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
-    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && es.length === 1 && es[0].t !== 'dim' && !allTag; mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
+    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && es.length === 1 && es[0].t !== 'dim' && !allTag && !isLibFurn(es[0]); mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
     if (mOk) put('mp', a[0] - m + (ok ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
   el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall; el.querySelector('[data-r="copy"]').hidden = allDim || allWall;
