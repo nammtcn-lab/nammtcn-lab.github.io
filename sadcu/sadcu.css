@@ -277,9 +277,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lib-sub:first-child { margin-top: 0; }
 .lib-empty { grid-column: 1 / -1; margin: 10px 4px; font: 400 12.5px/1.45 "Be Vietnam Pro", sans-serif; color: #667085; }
 .hpick { position: fixed; z-index: 45; width: 292px; height: 330px; display: flex; flex-direction: column; padding: 8px 8px 12px; border-radius: 18px; background: var(--glass, #fff); border: 1px solid var(--line, #e4e7ec); box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); }
-.hp-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); align-content: start; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
+.hp-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--hp-s, 44px), 1fr)); align-content: start; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
 .hp-grid button { display: grid; place-items: center; padding: 3px; border-radius: 10px; border: 1.5px solid transparent; background: transparent; cursor: pointer; }
 .hp-grid button.on { border-color: #7632F7; background: #f3edff; }
+.hp-sz { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font: 600 11px/1 "Be Vietnam Pro", sans-serif; color: #667085; }
+.hp-sz span { flex: 1; }
+.hp-sz button { width: 28px; height: 24px; border-radius: 8px; border: 1px solid var(--line, #d0d5dd); background: transparent; font: 700 11px/1 "Be Vietnam Pro", sans-serif; color: #344054; cursor: pointer; }
+.hp-sz button.on { background: var(--pri); border-color: var(--pri); color: #fff; }
 .hp-bar { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line, #e4e7ec); font: 600 12px/1 "Be Vietnam Pro", sans-serif; color: #475467; }
 .hp-bar button { width: 30px; height: 26px; border-radius: 999px; border: 1px solid var(--line, #d0d5dd); background: transparent; font: 600 15px/1 sans-serif; color: #344054; cursor: pointer; }
 .hp-bar span { min-width: 42px; text-align: center; }
