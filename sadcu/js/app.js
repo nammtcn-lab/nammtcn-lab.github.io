@@ -9634,7 +9634,10 @@ $('bFit').onclick = () => fit();
   const sep = () => { const s = document.createElement('span'); s.className = 'sep gop'; return s; };
   const T = $('tools'), defOrder = [...T.children].filter((e) => !e.classList.contains('hdl'));
   const keyOf = (e) => e.classList.contains('sep') ? '|' : e.id || 'tool:' + e.dataset.tool;
+  // bánh răng luôn ở mép phải cùng của thanh, có vạch ngăn đứng trước
+  const pinCd = () => { const cd = $('bCd'); if (cd.parentNode !== T) return; cd.remove(); const l = T.lastElementChild; if (l && !l.classList.contains('sep')) T.append(sep()); T.append(cd); };
   const saveOrder = () => {
+    pinCd();
     T.querySelectorAll('.sep').forEach((e) => { const p = e.previousElementSibling; if (!p || p.classList.contains('hdl') || p.classList.contains('sep') || !e.nextElementSibling) e.remove(); });
     LS.setItem('sadcu-order', JSON.stringify([...T.children].filter((e) => !e.classList.contains('hdl')).map(keyOf)));
   };
@@ -9642,10 +9645,14 @@ $('bFit').onclick = () => fit();
   const applyOrder = () => {
     let saved; try { saved = JSON.parse(LS.getItem('sadcu-order') || 'null'); } catch { saved = null; }
     if (!Array.isArray(saved)) return;
-    const map = new Map([...T.children].filter((e) => !e.classList.contains('hdl') && !e.classList.contains('sep')).map((e) => [keyOf(e), e]));
+    // Nam 14/12/2026: bản trước để nút Số rơi ra cuối thanh (sau bánh răng); đưa nó về cạnh nút Chữ một lần
+    if (LS.getItem('sadcu-order-v') !== '2') { saved = saved.filter((k) => k !== 'tool:so'); LS.setItem('sadcu-order-v', '2'); }
+    const def = [...T.children].filter((e) => !e.classList.contains('hdl') && !e.classList.contains('sep'));
+    const map = new Map(def.map((e) => [keyOf(e), e]));
     T.querySelectorAll('.sep').forEach((e) => e.remove());
     for (const k of saved) { if (k === '|') T.append(sep()); else if (map.has(k)) { T.append(map.get(k)); map.delete(k); } }
-    for (const e of map.values()) T.append(e);
+    // nút mới (chưa có trong thứ tự đã lưu) đứng ngay sau nút kề trước nó ở thứ tự gốc, không rơi ra cuối thanh
+    for (const e of [...map.values()]) { const prev = def.slice(0, def.indexOf(e)).reverse().find((d) => !map.has(keyOf(d))); map.delete(keyOf(e)); if (prev) prev.after(e); else T.append(e); }
     saveOrder();
   };
   placeBars = () => {
@@ -9669,12 +9676,12 @@ $('bFit').onclick = () => fit();
   $('bSortReset').onclick = () => { LS.removeItem('sadcu-order'); placeBars(); toast('Đã đặt lại chỗ các nút'); };
   // giữ một nút trên thanh chính khoảng 0,4 giây rồi kéo để đổi chỗ
   T.addEventListener('pointerdown', (ev) => {
-    const b = ev.target.closest('button'); if (!b || !T.contains(b) || ev.button !== 0 || ev.pointerType !== 'mouse' || !document.documentElement.hasAttribute('data-gop') || SET.bsort === 'off') return;
+    const b = ev.target.closest('button'); if (!b || !T.contains(b) || b.id === 'bCd' || ev.button !== 0 || ev.pointerType !== 'mouse' || !document.documentElement.hasAttribute('data-gop') || SET.bsort === 'off') return;
     const x0 = ev.clientX, y0 = ev.clientY; let on = false;
     const tm = setTimeout(() => { on = true; b.classList.add('sortdrag'); document.body.style.cursor = 'grabbing'; }, 400);
     const mv = (e) => {
       if (!on) { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 6) clearTimeout(tm), end(false); return; }
-      const bs = [...T.children].filter((c) => c !== b && c.tagName === 'BUTTON' && !c.hidden);
+      const bs = [...T.children].filter((c) => c !== b && c.tagName === 'BUTTON' && !c.hidden && c.id !== 'bCd');
       const nx = bs.find((c) => { const r = c.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
       if (nx) { if (b.nextElementSibling !== nx) nx.before(b); } else bs[bs.length - 1].after(b);
     };
@@ -10433,6 +10440,11 @@ if (!LS.getItem('sadcu-view')) fit();
 document.fonts && document.fonts.ready.then(() => { cache = new WeakMap(); DOCV++; redraw(); }); // khung chữ đo lại: chỉ mục, vùng che tính lại theo
 requestAnimationFrame(loop);
 openOnLaunch();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // bản mới vừa nhận quyền trong vài giây đầu mở app: tải lại một lần cho mọi file cùng một bản
+  const had = !!navigator.serviceWorker.controller, t0 = performance.now();
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) return; if (performance.now() - t0 < 15000) location.reload(); else toast('Có bản SADCU mới, tải lại trang để dùng'); });
+}
 window.__sadcu = { axisCopy, smartMove, scnMs: () => SCN_MS, ringAct, tcSuggest, tcMake, tcConvert, wallAt, gapAt, fitWall, ITEM, isTC, setSel: (ids) => { sel = new Set(ids); updCtx(); refreshPrompt(); redraw(); }, toolName: () => toolName, cmdl: () => CMDL, lastCmd: () => lastCmd, pendCmd: () => pendCmd, doc: () => doc, hvMaskOf, hvMasks, inPoly: G.pointInPoly, addEnt, ngachOf, lsCount, nlGen, refreshPrompt, doorsIntoWall, regionAt, info, dimGeo, byId, gripsOf, afterChange, snapshot, setTool, undo, kpKey, SET, view, fit, toS, toW, tool: () => tool, openFile, openLink, linkSrc, linkShare, sel: () => sel, redraw, be: () => BE, blockEditStart, blockEditEnd, saveDxf, xOpen, xFrames, XO, xWin: (b) => { xWin = b; }, hide, fade, snapRes: () => snapRes };
 $('beSave').onclick = () => blockEditEnd(true); $('beCancel').onclick = () => blockEditEnd(false);
