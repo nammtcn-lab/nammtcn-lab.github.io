@@ -7428,7 +7428,7 @@ function ngSelChips() {
 function flipDoor(e, k) { const n = doorFlip(e, k); if (!n) return; snapshot(); replaceEnt(e, n); afterChange(); }
 // cửa trong tường xoay 90°: cánh mở đi vòng 4 góc (đổi bản lề, đổi phía tường, xen kẽ), không bật ra khỏi tường
 const doorQuarter = (e) => doorFlip(e, e.mx === -1 ? 'rot' : 'mir');
-// phím Q hoặc ↑ khi đang cầm lệnh (hoặc chip Xoay 90°): xoay vùng chọn 90° ngược kim đồng hồ quanh tâm khung bao, mỗi lần một bước hoàn tác
+// phím R hoặc ↑ khi đang cầm lệnh (hoặc chip Xoay 90°): xoay vùng chọn 90° ngược kim đồng hồ quanh tâm khung bao, mỗi lần một bước hoàn tác
 const Q90 = Math.PI / 2;
 // điểm quay tự chọn (chip "Điểm quay"): giữ cho tới khi đổi vùng chọn; không có thì quay quanh tâm khung bao
 let rotPiv = null; const selKey = () => [...sel].sort().join(',');
@@ -9337,7 +9337,7 @@ document.addEventListener('keydown', (ev) => {
     if (k === 'ArrowUp') { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; } // đang cầm lệnh: ↑ vẫn xoay 90° như các gợi ý trên màn hình
     return;
   }
-  if ((k === 'q' || k === 'Q') && !ev.shiftKey && ((sel.size && idleSel()) || (tool && tool.rot90))) { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; } // Q: xoay 90° (khi đang chọn hình, rảnh tay)
+  if ((k === 'r' || k === 'R') && !ev.shiftKey && ((sel.size && idleSel()) || (tool && tool.rot90))) { ev.preventDefault(); if (!ev.repeat) rot90Key(); return; } // R: xoay 90° (khi đang chọn hình, rảnh tay)
   if (k === 'F3') { ev.preventDefault(); $('bSnap').click(); return; }
   if (k === 'F8') { ev.preventDefault(); $('bOrtho').click(); return; }
   if ((k === '+' || k === '=') && sel.size && tool && tool.btn === 'sel' && !tool.number && selEnts().some((e) => !lkd(e) && numSlot(e))) { setTool('xf', { kind: 'copy', inc: true }); return; } // phím +: Copy tăng số
