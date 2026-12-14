@@ -1300,7 +1300,7 @@ function selTool() {
       const tail = [...tcc, ...kwc, ...cvc, ...hch, ...nums, ...cnt, ...(selEnts().every((e) => e.ho) ? [] : r90)]; // bỏ chip Bỏ chọn cho gọn một hàng (Esc / chạm chỗ trống vẫn bỏ chọn)
       const one = sel.size === 1 ? byId([...sel][0]) : null;
       const wc = wallSelChips(); if (wc) return [wc[0], [...wc[1], ...tail]];
-      const tci = tcSelInfo(); if (tci) return [tci[0], [...tci[1], ...tail]];
+      const tci = tcSelInfo(); if (tci) return [tci[0], [...tci[1], ...tcc, ...kwc, ...cvc, ...nums, ...cnt]]; // vách TC: bỏ chip lát, xoay 90°, điểm quay (không hợp với vách)
       if (one && isCol(one)) return [`Cột ${colSize(one)}${one.cax ? ' ở giao trục, kéo trục là cột chạy theo' : ''}: dời, xoá cột là tường tự liền lại`, tail];
       if (one && !lkd(one) && !one.ho && (one.t === 'pl' || one.t === 'rect') && !G.isCloud(one)) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo góc', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
@@ -5778,7 +5778,7 @@ function tcSelInfo() {
   const m = new Map(); for (const e of es) { const t = tcThick(e); m.set(t, (m.get(t) || 0) + tcArea(e) / (t || 1)); }
   const txt = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([t, L]) => `dày ${fmtNum(t)} dài ${fmtNum(Math.round(L / 10) / 100)} m`).join(' · ');
   const allN = doc.ents.filter((e) => isTC(e) && visible(e)).length;
-  return [`Vách thạch cao ${es.length > 1 ? es.length + ' đoạn ' : ''}${txt}`, allN > es.length ? [{ t: `Chọn hết vách TC (${allN})`, f: () => { sel = new Set(doc.ents.filter((e) => isTC(e) && visible(e)).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); } }] : []];
+  return [`Vách thạch cao ${es.length > 1 ? es.length + ' đoạn ' : ''}${txt}`, allN > es.length ? [{ t: 'Chọn hết', f: () => { sel = new Set(doc.ents.filter((e) => isTC(e) && visible(e)).map((e) => e.id)); updCtx(); refreshPrompt(); redraw(); } }] : []];
 }
 function tcTool() {
   let path = [], cur = null, down = null, a = null, pv = null, box = null;
