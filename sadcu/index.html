@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Outfit:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
-<link rel="stylesheet" href="sadcu.css?v=249">
+<link rel="stylesheet" href="sadcu.css?v=250">
 </head>
 <body>
 <canvas id="cv" aria-label="Vùng vẽ"></canvas>
@@ -158,6 +158,7 @@
   <button data-act="png"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="m4 16 5-5 4 4 2-2 5 5"/></svg>Xuất ảnh, PDF (chọn vùng, xem trước)</button>
   <button data-act="khung"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M12 14.5h8.5M12 14.5v4M16 14.5v4"/></svg>Sửa khung tên</button>
   <hr>
+  <button data-act="bq" class="bq-m"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14.5v2.5"/></svg><span id="bqMenu">Bản quyền</span></button>
   <button data-act="donate" class="dn"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Đô nết động viên tác giả</button>
   <a href="../app/index.html"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>App khác của Nam</a>
   <p class="ver">sadcu · bản thử 0.1 · hocnghenoithat.vn</p>
@@ -267,9 +268,28 @@
       <li><b>Chạm</b> chọn hình: hiện ngay Move, Copy, Xoay, Mirror, Offset.</li>
       <li><b>Rectang</b> có nút tròn bo góc và nút thoi bóp méo, kéo là thấy số.</li>
       <li><b>Gõ số</b> bằng bàn phím nổi: 600 ↵ là line dài 600, 600,720 ↵ là rectang.</li>
+      <li><b>Dùng thử 14 ngày</b> đủ mọi lệnh. Ưng thì mua 150k dùng vĩnh viễn, ở mục Bản quyền trong menu.</li>
       <li><b>Hai ngón</b> để kéo, phóng to thu nhỏ. Chuột: lăn để zoom, giữ nút giữa để kéo.</li>
     </ul>
     <div class="mbtn"><button id="hOpen" type="button">Mở DWG, DXF</button><button id="hGo" class="pri" type="button">Vẽ luôn</button></div>
+  </div>
+</div>
+
+<!-- Bản quyền: dùng thử, mua, nhập mã -->
+<div id="mBq" class="modal" hidden role="dialog" aria-modal="true" aria-label="Bản quyền sadcu">
+  <div class="mcard dn-card bq-card">
+    <button class="dn-x" id="bqX" type="button" aria-label="Đóng">✕</button>
+    <h3 class="dn-h" id="bqH">Bản quyền sadcu</h3>
+    <p class="dn-sub" id="bqSub"></p>
+    <div id="bqBuy">
+      <canvas id="bqQr" width="232" height="232" aria-label="Mã QR chuyển khoản mua bản quyền"></canvas>
+      <p class="dn-amt"><b id="bqGia">150.000 đ</b> · dùng vĩnh viễn</p>
+      <p class="dn-acc">MB Bank · <b>NGUYEN THANH NAM</b><br><b>10988504858</b><br>Nội dung: <b id="bqNd"></b></p>
+      <p class="bq-may">Mã máy <b id="bqMay"></b> <button class="dn-copy" id="bqCopy" type="button">Chép</button></p>
+      <p class="bq-hd" id="bqHd">Chuyển khoản xong, ae nhắn Nam mã máy ở trên. Nam gửi lại mã kích hoạt, dán vào ô dưới là xong.</p>
+      <label class="bq-in">Mã kích hoạt<input id="bqMa" placeholder="Dán mã Nam gửi" autocomplete="off" spellcheck="false"></label>
+      <div class="mbtn"><button id="bqXem" type="button">Để sau</button><button id="bqGo" class="pri" type="button">Kích hoạt</button></div>
+    </div>
   </div>
 </div>
 
@@ -289,6 +309,6 @@
 
 <div class="toast" id="toast" hidden></div>
 <input type="file" id="file" accept=".dxf,.dwg" hidden>
-<script type="module" src="js/app.js?v=249"></script>
+<script type="module" src="js/app.js?v=250"></script>
 </body>
 </html>

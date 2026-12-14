@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Tạo mã kích hoạt sadcu</title>
+<style>
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f2fa; color: #16202c; }
+  main { max-width: 520px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 22px; padding: 20px; margin-bottom: 14px; box-shadow: 0 10px 30px -18px rgba(0,0,0,.35); }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 0 0 10px; }
+  p { margin: 0 0 10px; color: #475569; font-size: 13.5px; }
+  label { display: grid; gap: 4px; margin-bottom: 10px; font-size: 12.5px; color: #64707d; }
+  input, textarea { font: inherit; font-size: 15px; border: 1px solid #dcd6ea; border-radius: 14px; padding: 9px 13px; color: #16202c; }
+  textarea { min-height: 64px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  button { height: 42px; padding: 0 18px; border-radius: 999px; border: 1px solid #dcd6ea; background: #fff; font: inherit; font-weight: 500; }
+  .pri { border: 0; background: linear-gradient(120deg, #7A4FE0, #D8558F); color: #fff; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .out { word-break: break-all; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: #f6f4fb; border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .ok { color: #15803d; } .err { color: #b91c1c; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; } td { padding: 5px 4px; border-top: 1px solid #eee; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Tạo mã kích hoạt sadcu</h1>
+    <p>Trang riêng của Nam. Khoá bí mật chỉ lưu trên trình duyệt này, không gửi đi đâu cả.</p>
+    <div id="kBox">
+      <label>Khoá bí mật (dán nội dung file khoa-bi-mat-sadcu.json, chỉ cần dán một lần)<textarea id="kIn" spellcheck="false"></textarea></label>
+      <button class="pri" id="kSave" type="button">Lưu khoá trên máy này</button>
+    </div>
+    <p id="kOk" class="ok" hidden>Đã có khoá trên máy này. <button id="kDel" type="button" style="height:30px;padding:0 12px;font-size:12.5px">Xoá khoá</button></p>
+  </div>
+
+  <div class="card">
+    <h2>Cấp mã cho người mua</h2>
+    <label>Mã máy ae gửi (dạng ABCD-EFGH)<input id="may" autocomplete="off" spellcheck="false" placeholder="VD: K7Q2-M9XA"></label>
+    <label>Tên hoặc Zalo người mua (để Nam ghi sổ, không bắt buộc)<input id="ten" autocomplete="off"></label>
+    <button class="pri" id="go" type="button">Tạo mã</button>
+    <div id="res" hidden style="margin-top:14px">
+      <p>Tin nhắn gửi ae (đã gồm mã và link kích hoạt):</p>
+      <div class="out" id="msg"></div>
+      <div class="row"><button id="cpMsg" type="button">Chép tin nhắn</button><button id="cpMa" type="button">Chỉ chép mã</button></div>
+    </div>
+    <p id="err" class="err" hidden></p>
+  </div>
+
+  <div class="card">
+    <h2>Sổ đã cấp (trên máy này)</h2>
+    <table id="log"></table>
+  </div>
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const APP = 'https://www.hocnghenoithat.vn/sadcu/';
+const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const LK = 'sadcu-bq-khoa', LL = 'sadcu-bq-so';
+let ma = '';
+const b64u = (u8) => btoa(String.fromCharCode(...u8)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const showKey = () => { const has = !!localStorage.getItem(LK); $('kBox').hidden = has; $('kOk').hidden = !has; };
+const log = () => JSON.parse(localStorage.getItem(LL) || '[]');
+function drawLog() {
+  $('log').innerHTML = log().slice().reverse().map((r) => `<tr><td>${r.d}</td><td><b>${r.may}</b></td><td>${(r.ten || '').replace(/[<>&]/g, '')}</td></tr>`).join('') || '<tr><td>Chưa cấp mã nào</td></tr>';
+}
+$('kSave').onclick = async () => {
+  try {
+    const j = JSON.parse($('kIn').value.trim());
+    await crypto.subtle.importKey('jwk', j, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    localStorage.setItem(LK, JSON.stringify(j)); $('kIn').value = ''; showKey();
+  } catch { alert('Khoá không đúng, dán lại nguyên nội dung file nhé'); }
+};
+$('kDel').onclick = () => { if (confirm('Xoá khoá bí mật khỏi trình duyệt này?')) { localStorage.removeItem(LK); showKey(); } };
+$('go').onclick = async () => {
+  $('err').hidden = true; $('res').hidden = true;
+  const may = $('may').value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (may.length !== 8 || [...may].some((c) => !ABC.includes(c))) { $('err').textContent = 'Mã máy phải đủ 8 ký tự, dạng ABCD-EFGH (không có số 0, 1, chữ I, O).'; $('err').hidden = false; return; }
+  const j = localStorage.getItem(LK); if (!j) { $('err').textContent = 'Chưa có khoá bí mật trên máy này, dán khoá ở trên trước.'; $('err').hidden = false; return; }
+  const k = await crypto.subtle.importKey('jwk', JSON.parse(j), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k, new TextEncoder().encode('SADCU1|' + may)));
+  ma = 'SADCU-' + b64u(sig);
+  const pretty = may.slice(0, 4) + '-' + may.slice(4);
+  $('msg').textContent = `Cảm ơn ae đã mua sadcu! Mã kích hoạt cho máy ${pretty}:\n${ma}\n\nCách nhanh: mở link này trên đúng máy, đúng trình duyệt đang dùng sadcu:\n${APP}?kh=${ma.slice(6)}\nHoặc vào menu > Bản quyền, dán mã rồi bấm Kích hoạt.`;
+  $('msg').style.whiteSpace = 'pre-wrap'; $('res').hidden = false;
+  const l = log(); l.push({ d: new Date().toLocaleDateString('vi-VN'), may: pretty, ten: $('ten').value.trim() }); localStorage.setItem(LL, JSON.stringify(l)); drawLog();
+};
+$('cpMsg').onclick = () => navigator.clipboard.writeText($('msg').textContent);
+$('cpMa').onclick = () => navigator.clipboard.writeText(ma);
+showKey(); drawLog();
+</script>
+</body>
+</html>
