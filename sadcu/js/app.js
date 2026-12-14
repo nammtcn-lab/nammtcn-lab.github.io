@@ -7366,6 +7366,9 @@ function posRing() {
   put('lay', cxm, ly);
   // nét trục: chỉ còn Xoá, Dời và dấu cộng 4 phía (copy trục sang trái, phải, trên, dưới); mọi tuỳ chọn khác ẩn
   const axOnly = es.every((e) => e.t === 'line' && isAxisE(e));
+  const tkOnly = es.length === 1 && isTk(es[0]); // bảng kê, bảng thống kê: chỉ Xoá, Dời và chấm xanh kéo phóng to
+  { const sb = el.querySelector('[data-r="scl"]'); sb.hidden = !tkOnly; if (tkOnly) { const q = toS([bb[2], bb[1]]); put('scl', q[0], q[1]); } }
+  if (tkOnly) for (const bt of el.children) { const r = bt.dataset.r; if (r !== 'del' && r !== 'move' && r !== 'lay' && r !== 'scl') bt.hidden = true; }
   if (axOnly) {
     for (const bt of el.children) { const r = bt.dataset.r; if (r !== 'del' && r !== 'move' && r !== 'lay') bt.hidden = true; }
     const ok = !ringDrag, mm = m + 8;
@@ -7490,6 +7493,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
     addEventListener('pointerup', up); addEventListener('pointercancel', up); return;
   }
   if (k === 'rot' && wallDoor(selEnts().filter((e) => !lkd(e)))) { const up = () => { removeEventListener('pointerup', up); removeEventListener('pointercancel', up); ringAct('rot'); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); return; }
+  if (k === 'scl') { tkScaleDrag(ev); return; }
   if (k !== 'move' && k !== 'rot') { ringAct(k); return; }
   const es = selEnts().filter((e) => !lkd(e)); if (!es.length) return;
   const bb = selBB(es), sp0 = spOf(ev);
@@ -7512,6 +7516,22 @@ $('ring').addEventListener('pointerdown', (ev) => {
   };
   addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
+// kéo chấm xanh ở góc dưới phải bảng: phóng / thu cả bảng (khung, chữ) theo tỷ lệ, gốc là góc trên trái
+function tkScaleDrag(ev) {
+  const e0 = selEnts().find(isTk); if (!e0) return;
+  const bb = selBB([e0]), P = e0.p, C = [bb[2], bb[1]], d0 = sub(C, P), dl = len(d0) || 1;
+  const u0 = e0.u || SET.sc, th0 = e0.th || 2.5 * u0, sp0 = spOf(ev), off = sub(toS(C), sp0);
+  let started = false;
+  const mv = (e2) => {
+    const sp = spOf(e2); if (!started && Math.hypot(sp[0] - sp0[0], sp[1] - sp0[1]) < 4) return;
+    const w = toW(add(sp, off)), f = Math.max(0.15, Math.min(12, (((w[0] - P[0]) * d0[0] + (w[1] - P[1]) * d0[1]) / (dl * dl)))); // chiếu lên đường chéo bảng
+    if (!started) { snapshot(); started = true; }
+    const cur = byId(e0.id); if (!cur) return;
+    replaceEnt(cur, { ...cur, u: u0 * f, th: th0 * f }); redraw();
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (started) afterChange(); redraw(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
 function drawRingDrag(c, V) {
   const r = ringDrag; if (!r || !r.o) return;
   const kind = r.k === 'move' ? 'move' : 'rot';
