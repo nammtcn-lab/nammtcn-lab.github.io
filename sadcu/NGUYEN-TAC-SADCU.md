@@ -731,3 +731,9 @@ Mục tiêu: rê chuột, bắt điểm, lăn zoom, kéo màn hình luôn kịp 
 - **Lưu tự động:** chỉ zoom, kéo màn hình thì chỉ lưu khung nhìn; bản vẽ không đổi (`docV()` và layer, block) thì không chép lại cả bản vẽ.
 - Số đo (máy thử headless, cùng file DT 763 nghìn nét): mở file 22,5 → 12,8 giây; thu nhỏ hết mỗi khung 9,5–10 giây → vẽ lại nét thật ~0,3–0,7 giây một lần sau khi ngừng tay, còn rê chuột, đang zoom ~1 khung màn hình; zoom vào ~160 → dưới 30ms.
 - Sửa phần vẽ thì đo lại: mở `DT (2).dwg`, đo khung khi thu nhỏ hết, khi zoom vào, rê chuột; so ảnh canvas trước/sau (`toDataURL`) không được mất nét.
+
+## Khung bo góc và phóng chữ (Nam chốt 14/12/2026)
+
+- Chọn chữ: vòng nút bỏ cọ lăn sơn và gương. Chỗ nút gương cũ là nút khung bo góc: bấm là thêm chữ nhật bo góc bao quanh chữ (đệm 0.5 cỡ chữ, R 50 mm, ô chữ nhỏ thì R = 1/5 cạnh ngắn), khung là rect `tfr: 1` cùng layer, cùng nhóm (gid) với chữ. Bấm lần nữa là bỏ khung.
+- Chấm xanh vuông ở góc dưới phải (giống bảng kê): kéo là phóng, thu chữ theo tỷ lệ, gốc là góc trên trái; khung tự vẽ lại theo chữ. Cỡ chữ mặc định khi gõ chữ vẫn như cũ.
+- Code: `txFrame()`, `txFrameToggle()`, `txScaleDrag()`, `isTFr()` trong `app.js`.
