@@ -1212,7 +1212,7 @@ const prompt = (text, chips) => {
     chips = chipMore ? [...main, tog, ...extra] : [...main, tog];
   }
   for (const ch of chips) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = ch.t; if (ch.on) b.classList.add('on'); if (ch.go) b.classList.add('go'); if (ch.mt) b.classList.add('mt'); if (ch.more) b.classList.add('more');
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = ch.t; if (ch.aria) { b.setAttribute('aria-label', ch.aria); b.title = ch.aria; } if (ch.on) b.classList.add('on'); if (ch.go) b.classList.add('go'); if (ch.mt) b.classList.add('mt'); if (ch.more) b.classList.add('more');
     b.onclick = (ev) => { ev.stopPropagation(); ch.f(); }; box.appendChild(b);
   }
 };
@@ -1252,7 +1252,7 @@ function setTool(name, opts) {
   for (const b of document.querySelectorAll('[data-tool]')) b.classList.toggle('on', b.dataset.tool === (tool && tool.btn || 'sel'));
   refreshPrompt(); updCtx(); redraw();
 }
-const finishBtn = (f) => ({ t: 'Xong ✓', go: true, f });
+const finishBtn = (f) => ({ t: '✓', aria: 'Xong', go: true, f });
 
 // ---------- Chọn ----------
 const dragRot = (s) => (e) => s.rk ? G.transform(e, 'rot', { c: s.base, t: s.rk * Q90 }) : e; // hình đang kéo đã bấm ↑ mấy lần
@@ -9075,7 +9075,7 @@ function runCmd(id) {
   c[1](); refreshPrompt();
 }
 function pendGo() { const id = pendCmd; pendCmd = null; if (id) runCmd(id); }
-const pendPrompt = () => [`${CMD[pendCmd][0]}: chọn hình rồi bấm Space, Enter hoặc chuột phải`, [{ t: 'Xong chọn', go: true, f: () => { if (sel.size) pendGo(); else toast('Chưa chọn hình nào'); } }, { t: 'Huỷ', f: () => { pendCmd = null; refreshPrompt(); } }]];
+const pendPrompt = () => [`${CMD[pendCmd][0]}: chọn hình rồi bấm Space, Enter hoặc chuột phải`, [{ t: '✓', aria: 'Xong chọn', go: true, f: () => { if (sel.size) pendGo(); else toast('Chưa chọn hình nào'); } }, { t: 'Huỷ', f: () => { pendCmd = null; refreshPrompt(); } }]];
 const idleSel = () => toolName === 'sel' && tool && tool.btn === 'sel' && !kpBuf && !(proxy && proxy.busy()) && !fromSt;
 // Space, Enter khi rảnh tay: đang chờ chọn hình thì chạy lệnh đó; không chọn gì thì lặp lệnh vừa dùng như CAD
 function spaceAct() {
