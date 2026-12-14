@@ -6728,33 +6728,46 @@ function arrayTool() {
     }
     refreshPrompt(); redraw();
   };
-  const chip = (t, k) => ({ t, on: field === k, f: () => { field = k; refreshPrompt(); } });
+  let forced = false;
+  const kpOff = () => { if (forced) { kpForce = false; forced = false; } };
+  // chạm chip số: chọn ô cần gõ và bật bàn phím; chạm tiếp thì đổi sang ô kế (cột -> hàng); chạm lại ô cuối thì cất bàn phím
+  const pickF = (ks) => {
+    const l = Array.isArray(ks) ? ks : [ks], i = l.indexOf(field);
+    if (kpForce && i >= 0 && i === l.length - 1 && l.length > 1 || kpForce && i >= 0 && l.length === 1) { kpOff(); kpBuf = ''; refreshPrompt(); return; }
+    field = i >= 0 && kpForce ? l[i + 1] : l[0]; kpBuf = ''; kpHide = false; if (!kpForce) { kpForce = true; forced = true; } refreshPrompt();
+  };
   const T = {
-    btn: 'array', num: true, endKeys: true, ownDbl: true, grips: false,
+    btn: 'array', kpQuiet: () => true, dynQuiet: true, num: true, // Nam 14/12/2026: không tự bật ô nhập số, bàn phím (bấm chip số hay nút bàn phím ở thanh đáy)
+     endKeys: true, ownDbl: true, grips: false,
     get base() { return A.mode === 'polar' ? A.pc : null; },
-    kpLab: () => ({ nc: 'Số cột', nr: 'Số hàng', dx: A.even ? 'Dài tổng (mm)' : 'Cách cột (mm)', dy: A.even ? 'Cao tổng (mm)' : 'Cách hàng (mm)', pn: 'Số bản', pa: 'Góc rải (độ)', qn: 'Số bản', qd: 'Khoảng cách (mm)' })[field] || 'Nhập số',
+    kpLab: () => ({ nc: 'Số cột (hoặc 4,2)', nr: 'Số hàng', dx: A.even ? 'Dài tổng (mm)' : 'Cách cột ↔ (mm)', dy: A.even ? 'Cao tổng (mm)' : 'Cách hàng ↕ (mm)', pn: 'Số bản', pa: 'Góc rải (độ)', qn: 'Số bản', qd: 'Khoảng cách (mm)' })[field] || 'Nhập số',
     prompt: () => {
-      const modes = [{ t: 'Lưới', on: A.mode === 'rect', f: () => setMode('rect') }, { t: 'Tròn', on: A.mode === 'polar', f: () => setMode('polar') }, { t: 'Theo đường', on: A.mode === 'path', f: () => setMode('path') }];
-      const end = [...(numOK ? [{ t: A.inc ? `Tăng số ${sgn(CINC.step)}` : 'Tăng số', on: A.inc, f: () => { A.inc = !A.inc; remember(); refreshPrompt(); redraw(); } }] : []), { t: 'Huỷ', f: () => { aborted = true; setTool('sel'); } }, finishBtn(finish)];
+      // Nam chốt 14/12/2026: 1 hàng chip ngắn, nhãn tự giải thích; kiểu mảng khác và tuỳ chọn ít dùng gom vào "Thêm ▾"
+      const M = (t, f, on) => ({ t, f, on, more: true });
+      const kinds = [['rect', 'Lưới (hàng, cột)'], ['polar', 'Tròn (quanh tâm)'], ['path', 'Theo đường']].filter(([m]) => m !== A.mode).map(([m, t]) => M(t, () => setMode(m)));
+      const cur = A.mode === 'rect' ? [] : [{ t: (A.mode === 'polar' ? 'Tròn' : 'Theo đường') + ' ✕', on: true, f: () => setMode('rect') }];
+      const end = [{ t: 'Huỷ', f: () => { aborted = true; setTool('sel'); } }, finishBtn(finish)];
+      const inc = numOK ? [M(A.inc ? `Tăng số ${sgn(CINC.step)}` : 'Tăng số', () => { A.inc = !A.inc; remember(); refreshPrompt(); redraw(); }, A.inc)] : [];
+      const tog = (t, k) => ({ t, on: kpForce && (Array.isArray(k) ? k : [k]).includes(field), f: () => pickF(k) });
       if (A.mode === 'rect') {
         const L = (n, d, s) => fmtNum(Math.abs(d) * Math.max(0, n - 1) + s); // chia đều: tính từ mép bản đầu tới mép bản cuối
-        return [`Mảng ${A.nc} cột × ${A.nr} hàng. Kéo nút vuông đổi khoảng cách, nút tam giác thêm bớt bản, hoặc chọn ô rồi gõ số`,
-          [...modes, chip(`${A.nc} cột`, 'nc'), chip(`${A.nr} hàng`, 'nr'), chip(A.even ? `↔ dài ${L(A.nc, A.dx, w)}` : `↔ ${fmtNum(A.dx)}`, 'dx'), chip(A.even ? `↕ cao ${L(A.nr, A.dy, h)}` : `↕ ${fmtNum(A.dy)}`, 'dy'),
-            { t: 'Chia đều', on: A.even, f: () => { A.even = !A.even; if (A.even && field === 'nc' && A.nc < 2) A.nc = 2; remember(); refreshPrompt(); redraw(); } }, ...end]];
+        return [`Mảng ${A.nc} × ${A.nr}. Kéo ■ đổi cách, ▲ thêm bớt`,
+          [...cur, tog(`${A.nc} cột × ${A.nr} hàng`, ['nc', 'nr']), tog(A.even ? `Dài ${L(A.nc, A.dx, w)} × ${L(A.nr, A.dy, h)}` : `Cách ${fmtNum(A.dx)} × ${fmtNum(A.dy)}`, ['dx', 'dy']),
+            { t: A.even ? 'Chia đều ✕' : 'Chia đều', on: A.even, more: !A.even, f: () => { A.even = !A.even; if (A.even && field === 'nc' && A.nc < 2) A.nc = 2; remember(); refreshPrompt(); redraw(); } }, ...kinds, ...inc, ...end]];
       }
       if (A.mode === 'polar') {
-        if (!A.pc) return ['Mảng tròn: chạm tâm (bắt tâm bàn tròn, cột…)', [...modes, ...end]];
-        return [`Mảng tròn ${A.pn} bản trong ${fmtNum(Math.abs(A.pa))}°. Kéo tam giác đổi góc rải, hoặc gõ số`,
-          [...modes, chip(`${A.pn} bản`, 'pn'), chip(`Góc ${fmtNum(A.pa)}°`, 'pa'), { t: 'Xoay theo', on: A.prot, f: () => { A.prot = !A.prot; remember(); refreshPrompt(); redraw(); } },
-            { t: 'Đảo chiều', f: () => { A.pa = -A.pa; refreshPrompt(); redraw(); } }, { t: 'Đổi tâm', f: () => { A.pc = null; refreshPrompt(); redraw(); } }, ...end]];
+        if (!A.pc) return ['Mảng tròn: chạm tâm (bắt tâm bàn tròn, cột…)', [...cur, ...kinds, ...end]];
+        return [`Mảng tròn ${A.pn} bản trong ${fmtNum(Math.abs(A.pa))}°: kéo ▲ đổi góc`,
+          [...cur, tog(`${A.pn} bản`, 'pn'), tog(`Góc ${fmtNum(A.pa)}°`, 'pa'), { t: A.prot ? 'Xoay theo ✓' : 'Xoay theo', on: A.prot, more: true, f: () => { A.prot = !A.prot; remember(); refreshPrompt(); redraw(); } },
+            M('Đảo chiều', () => { A.pa = -A.pa; refreshPrompt(); redraw(); }), M('Đổi tâm', () => { A.pc = null; refreshPrompt(); redraw(); }), ...kinds, ...inc, ...end]];
       }
-      if (pickBase) return ['Chạm điểm gốc của hình (điểm này sẽ nằm trên đường)', [...modes, { t: 'Thôi', f: () => { pickBase = false; setHide(); refreshPrompt(); redraw(); } }, ...end]];
-      if (!A.P) return ['Mảng theo đường: chạm line, polyline, arc hoặc circle làm đường rải', [...modes, ...end]];
+      if (pickBase) return ['Chạm điểm gốc của hình (điểm này sẽ nằm trên đường)', [...cur, { t: 'Thôi', f: () => { pickBase = false; setHide(); refreshPrompt(); redraw(); } }, ...end]];
+      if (!A.P) return ['Mảng theo đường: chạm line, polyline, arc hoặc circle làm đường rải', [...cur, ...kinds, ...end]];
       const n = pathS().length;
-      return [`Rải ${n} bản dọc đường dài ${fmtNum(A.P.L)}. Gõ số bản, hoặc tắt Chia đều để gõ khoảng cách`,
-        [...modes, { t: 'Chia đều', on: A.qeven, f: () => { A.qeven = !A.qeven; field = A.qeven ? 'qn' : 'qd'; remember(); refreshPrompt(); redraw(); } },
-          A.qeven ? chip(`${A.qn} bản`, 'qn') : chip(`Cách ${fmtNum(A.qd)}`, 'qd'), { t: 'Xoay theo', on: A.qrot, f: () => { A.qrot = !A.qrot; remember(); refreshPrompt(); redraw(); } },
-          { t: 'Điểm gốc', f: () => { pickBase = true; setHide(); refreshPrompt(); redraw(); } }, { t: 'Đổi đường', f: () => { A.P = null; A.pathId = null; setHide(); refreshPrompt(); redraw(); } }, ...end]];
+      return [`Rải ${n} bản dọc đường dài ${fmtNum(A.P.L)}`,
+        [...cur, A.qeven ? tog(`${A.qn} bản`, 'qn') : tog(`Cách ${fmtNum(A.qd)}`, 'qd'), { t: A.qeven ? 'Chia đều ✕' : 'Chia đều', on: A.qeven, more: !A.qeven, f: () => { A.qeven = !A.qeven; field = A.qeven ? 'qn' : 'qd'; remember(); refreshPrompt(); redraw(); } },
+          { t: A.qrot ? 'Xoay theo ✓' : 'Xoay theo', on: A.qrot, more: true, f: () => { A.qrot = !A.qrot; remember(); refreshPrompt(); redraw(); } },
+          M('Điểm gốc', () => { pickBase = true; setHide(); refreshPrompt(); redraw(); }), M('Đổi đường', () => { A.P = null; A.pathId = null; setHide(); refreshPrompt(); redraw(); }), ...kinds, ...inc, ...end]];
     },
     down(sp) { const g = hitG(sp); st = g ? { k: 'grip', g, sp } : { k: 'tap', sp }; hot = g; redraw(); },
     move(sp, ev) {
@@ -6813,7 +6826,7 @@ function arrayTool() {
         if (field === 'qd') { if (!(v > 0)) return false; A.qd = v; A.qeven = false; }
         else { if (!(v >= 1)) return false; A.qn = capN(int(v)); A.qeven = true; }
       }
-      remember(); refreshPrompt(); redraw(); return true;
+      remember(); kpOff(); refreshPrompt(); redraw(); return true;
     },
     finish,
     undoStep() {
@@ -6825,7 +6838,7 @@ function arrayTool() {
     },
     cancelPress() { st = null; redraw(); },
     cancel() { st = null; }, // Esc, Space, chuột phải: về lệnh chọn, end() sẽ chốt mảng
-    end() { if (!done && !aborted) commit(); fade.clear(); hover = null; },
+    end() { kpOff(); if (!done && !aborted) commit(); fade.clear(); hover = null; },
     draw(c, V) {
       if (A.mode === 'path' && A.pathId) { const pe = byId(A.pathId); if (pe) drawEnt(c, V, pe, { color: C_GUIDE(), extra: 1.5 }); }
       if (A.mode === 'polar' && A.pc) { const s = toS(A.pc); c.save(); c.strokeStyle = C_GUIDE(); c.lineWidth = 1.2; c.beginPath(); c.moveTo(s[0] - 9, s[1]); c.lineTo(s[0] + 9, s[1]); c.moveTo(s[0], s[1] - 9); c.lineTo(s[0], s[1] + 9); c.stroke(); c.setLineDash([4, 4]); const r = dist(ctr, A.pc) * view.z; if (r > 2) { c.beginPath(); c.arc(s[0], s[1], r, 0, G.TAU); c.stroke(); } c.restore(); }
@@ -6843,7 +6856,7 @@ function arrayTool() {
         else c.rect(s[0] - big, s[1] - big, big * 2, big * 2);
         c.fill(); c.stroke(); c.restore();
       }
-      if (st && st.g) { const s = toS(st.g.p); label(c, s[0] + 46, s[1] - 30, A.mode === 'polar' ? `${A.pn} bản · ${fmtNum(A.pa)}°` : `${A.nc} × ${A.nr} · ↔ ${fmtNum(A.dx)} · ↕ ${fmtNum(A.dy)}`); }
+      if (st && st.g) { const s = toS(st.g.p); label(c, s[0] + 46, s[1] - 30, A.mode === 'polar' ? `${A.pn} bản · ${fmtNum(A.pa)}°` : `${A.nc} cột × ${A.nr} hàng · cách ${fmtNum(A.dx)} × ${fmtNum(A.dy)}`); }
     },
   };
   setHide();
