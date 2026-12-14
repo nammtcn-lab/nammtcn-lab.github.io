@@ -574,7 +574,7 @@ function drawEnt(c, V, e, o = {}) {
     else { for (const [a, b] of L) { const p = V.T(a), q = V.T(b); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); } c.stroke(); }
     c.restore();
   }
-  if (e.ho) return; // chỉ có hatch (hatch cắt theo khung bản trích): không vẽ viền
+  if (e.ho) { if (!o.color && sel.has(e.id) && e.t === 'pl') { c.save(); c.strokeStyle = isLight() ? '#6b7280' : '#8a8f98'; c.globalAlpha = 0.8; c.lineWidth = V.lwmm ? 0.09 * V.lwmm : 0.6; c.setLineDash([]); c.beginPath(); pathSegs(c, V, info(e).segs); c.stroke(); c.restore(); } return; } // chỉ có hatch: không vẽ viền; đang chọn thì hiện nét mảnh ghi để thấy biên
   const lt = o.lt != null ? o.lt : ltOf(e);
   c.setLineDash(lt ? dashFor(lt, (e.ltsc || SET.sc) * (e.lts || 1), V.k) : (o.dash || [])); c.lineCap = lt && LTYPES[lt] && LTYPES[lt].pat.includes(0) ? 'round' : 'butt';
   c.beginPath(); pathSegs(c, V, info(e).segs); c.stroke();
