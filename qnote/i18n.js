@@ -369,6 +369,7 @@
     'Kéo mũi tên tới chỗ cần chỉ, thả ra là gõ chữ ngay ở đuôi mũi tên (không cần chữ thì chạm ra ngoài – còn lại mũi tên thường). Kéo nút tròn ở đầu / đuôi để đổi hướng. Đầu mũi tên đã đặt thì đứng yên: kéo ô chữ đi đâu thì đuôi mũi tên tự bám theo ô chữ. Muốn đổi chỗ đầu mũi tên thì kéo nút tròn ở đầu; kéo thân mũi tên = dời cả mũi tên lẫn chữ.': 'Drag the arrow to the spot, release and type right at its tail (no text needed? tap outside – you keep a plain arrow). Drag the round handles at the head / tail to change direction. The arrow head stays put: move the text box anywhere and the tail follows it. To move the head, drag its round handle; drag the arrow body = move arrow and text together.',
     'Đường thẳng': 'Line',
     'Kích thước': 'Dimension',
+    'Mũi tên': 'Arrow',
     'Đang bật bắt điểm – chạm để tắt': 'Snapping on – tap to turn off',
     'Đang tắt bắt điểm – chạm để bật': 'Snapping off – tap to turn on',
     'Bật bắt điểm: đầu mút, góc, trung điểm, điểm trên nét': 'Snapping on: ends, corners, midpoints, points on lines',

@@ -1131,12 +1131,15 @@ function renderOpts() {
   if (!WIDE && (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
   let target = S.target;
   if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
+  // Nam 14/12/2026: chữ của mũi tên kèm chữ → thêm tab "Mũi tên" để đổi màu mũi tên ngay từ ô chữ
+  const arw = type === 'text' && o?.att ? getObj(o.att) : null, hasArw = arw?.t === 'arrow';
+  if (target === 'arrow' && !hasArw) target = 'main';
   const colorKey = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
-  const curColor = curVal(o, type, colorKey);
+  const curColor = target === 'arrow' ? arw.color : curVal(o, type, colorKey);
   // Một hàng gọn: [Chữ|Nền] · màu · (độ dày) · ⋯ · xoá
   let r1 = '';
   if (type === 'rect' && curVal(o, 'rect', 'filled')) r1 += seg([['main', 'Viền'], ['fill', 'Nền']], target);
-  if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền']], target);
+  if (type === 'text') r1 += seg([['main', 'Chữ'], ['fill', 'Nền'], ...(hasArw ? [['arrow', 'Mũi tên']] : [])], target);
   r1 += COLORS.map((c) => `<button class="sw${c === curColor ? ' on' : ''}" data-color="${c}" style="background:${c}"></button>`).join('');
   if (type === 'text' && target === 'fill') r1 += `<button class="sw none${curColor === 'none' ? ' on' : ''}" data-color="none" title="Không nền"></button>`;
   if (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num' || type === 'pen') {
@@ -1209,6 +1212,11 @@ opts.addEventListener('click', (e) => {
   if (b.dataset.color) {
     const c = b.dataset.color;
     let target = S.target; if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
+    const arw = type === 'text' && o?.att ? getObj(o.att) : null;
+    if (target === 'arrow' && arw?.t === 'arrow') {          // đổi màu mũi tên của ô chữ, và nhớ làm màu mũi tên mặc định
+      if (c === 'none') return;
+      const before = snap(im()); arw.color = c; prefs.arrow.color = c; savePrefs(); pushUndo(before); renderOpts(); draw(); return;
+    }
     const key = type === 'text' ? (target === 'fill' ? 'bg' : 'color') : (target === 'fill' ? 'fill' : 'color');
     applyProp((p, ob) => { (p || ob)[key] = c; });
     if (type === 'pen') { S.eraser = false; renderOpts(); }
