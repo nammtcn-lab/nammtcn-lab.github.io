@@ -584,3 +584,11 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #pLib .lib-tabs button[data-s=""] { flex: none; width: 34px; padding: 0; }
   #pLib .lib-tabs button[data-s=""]::before { content: ""; display: block; width: 16px; height: 16px; margin: auto; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12v4M12 8.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12v4M12 8.5h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
 }
+
+/* máy tính, thanh công cụ nằm ngang: hai thanh nhỏ đã gộp vào thanh chính (app.js placeBars), ẩn vỏ cũ */
+[data-gop] #barR, [data-gop] #barB { display: none !important; }
+[data-gop] .tools { width: max-content; }
+[data-gop] .tools .sc-b { padding: 0 10px !important; }
+
+/* máy tính: dòng nhắc rộng vừa nội dung, chip dài như "Chuyển thành cột" không bị rớt hàng */
+@media (pointer: fine) and (min-width: 1024px) { .prompt:not(.moved) { width: max-content; max-width: calc(100vw - 40px); } }
