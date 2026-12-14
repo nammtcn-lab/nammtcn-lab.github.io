@@ -1333,12 +1333,17 @@ function selTool() {
         if (ev && !!ev.ctrlKey !== !!st.ch) { st.ch = !!ev.ctrlKey; dragFade(st); refreshPrompt(); }
         snapRes = null; st.d0 = sub(toW(sp), toW(st.sp)); st.d = st.md = smartMove(st.ents.map(dragRot(st)), st.d0); if (st.nb) liveApply(st, 1); redraw(); return;
       }
+      if (st.mode === 'grip' && st.g.kind === 'ln-m' && isAxisE(st.g.e)) { // nút giữa trục: chỉ dời vuông góc với trục, giữ nguyên hai đầu trong khung lưới, hít tim cột, tim tường, mép
+        const L = st.orig, hz = Math.abs(L.a[1] - L.b[1]) < 1e-6, vt = Math.abs(L.a[0] - L.b[0]) < 1e-6;
+        if (hz || vt) { const q = sub(toW(sp), st.g.p), d = smartMove([L], hz ? [0, q[1]] : [q[0], 0]); snapRes = null; st.cur = st.mcur = add(st.g.p, d); st.sk = null; st.sg = false; gripApply(st, false); if (st.nb) liveApply(st, 1); redraw(); return; }
+      }
       if (st.mode === 'grip') { snapRes = /^st-/.test(st.g.kind) ? snapAt(sp, null, null) : ['rc-c', 'rc-r', 'rc-k', 'ld-t', 'bk-w', 'bk-d', 'dm-1', 'dm-2'].includes(st.g.kind) ? snapAt(sp, st.g.p, null) : snapAxis(sp, st.g.p); if (/^dm-[12]$/.test(st.g.kind) && (snapRes.k === 'trk' || !snapRes.k)) snapRes = { p: toW(sp), k: null }; st.cur = st.mcur = snapRes.p; st.sk = snapRes.k; st.sg = !!snapRes.guides; gripApply(st, false); if (st.nb) liveApply(st, 1); redraw(); }
     },
     up(sp, ev) {
       if (!st) return;
       if (st.nb && !st.done && (st.mode === 'grip' || st.mode === 'drag')) liveApply(st); // thả chuột khi đã gõ số: dời đúng số
       const s = st; st = null; snapRes = null; hotGrip = null; clearTimeout(s.hold);
+      if (s.mode === 'grip') { smartG = null; smartGap = null; smartTim = null; }
       if (s.mode === 'held') return; // đã mở menu nút
       if (s.mode === 'piv') { rotPiv = { k: selKey(), p: snapAt(sp).p }; pickPiv = false; toast('Bấm ↑ hoặc Xoay 90° để xoay quanh điểm này'); refreshPrompt(); redraw(); return; }
       if (s.mode === 'pan') {
@@ -1361,7 +1366,7 @@ function selTool() {
         updCtx(); refreshPrompt(); redraw(); return;
       }
       if (s.mode === 'drag') {
-        hide.clear(); fade.clear(); smartG = null; smartGap = null;
+        hide.clear(); fade.clear(); smartG = null; smartGap = null; smartTim = null;
         if ((s.cp || (ev && ev.ctrlKey)) && ((s.d && len(s.d) > 1e-9) || s.rk)) { // copy: bản gốc đứng yên, chọn các bản mới
           const R = dragRot(s), d = s.d || [0, 0], gm = new Map(), nids = []; snapshot();
           const an = autoNo(s.ents.map((e) => G.transform(R(e), 'move', { d }))); // ký hiệu có số: bản mới lấy số kế tiếp chưa dùng
@@ -7098,10 +7103,14 @@ function smartMove(ents, d0) {
 }
 function smartMove0(ents, d0) {
   const bb = selBB(ents), ids = new Set(ents.map((e) => e.id)), tol = (lastPT === 'touch' ? 12 : 8) / view.z;
-  let d = [d0[0], d0[1]];
+  let d = [d0[0], d0[1]]; smartTim = null;
+  // kéo trục (Nam 14/12/2026, iPad): tim cột, tim tường thắng mép và đỉnh, trục ngang chỉ dời lên xuống, trục dọc chỉ dời ngang
+  const axL = ents.filter((e) => e.t === 'line' && isAxisE(e)), axOnly = axL.length > 0 && ents.every((e) => (e.t === 'line' && isAxisE(e)) || isBub(e));
+  const axHz = axOnly && axL.every((e) => Math.abs(e.a[1] - e.b[1]) < 1e-6), axVt = axOnly && axL.every((e) => Math.abs(e.a[0] - e.b[0]) < 1e-6);
+  const timFirst = axOnly || (ents.length > 0 && ents.every(isCol)); // dời trục, dời cột: tim là chỗ cần đặt nhất
   const mx = [bb[0], (bb[0] + bb[2]) / 2, bb[2]], my = [bb[1], (bb[1] + bb[3]) / 2, bb[3]];
   const va = toW([0, H]), vb = toW([W, 0]);
-  let bx = null, by = null; const cand = [];
+  let bx = null, by = null, tim = null; const cand = [];
   for (const e of doc.ents) {
     if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb;
     if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue;
@@ -7118,12 +7127,16 @@ function smartMove0(ents, d0) {
       if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb;
       if (o[2] < va[0] - tolT || o[0] > vb[0] + tolT || o[3] < va[1] - tolT || o[1] > vb[1] + tolT) continue;
       const t = timOf(e);
-      for (const v of t.x) for (const a of mx) { const dd = v - (a + d0[0]); if (Math.abs(dd) < tolT && (!tx || Math.abs(dd) < Math.abs(tx.t))) tx = { t: dd, x: v, o }; }
-      for (const v of t.y) for (const a of my) { const dd = v - (a + d0[1]); if (Math.abs(dd) < tolT && (!ty || Math.abs(dd) < Math.abs(ty.t))) ty = { t: dd, y: v, o }; }
+      if (!axHz) for (const v of t.x) for (const a of mx) { const dd = v - (a + d0[0]); if (Math.abs(dd) < tolT && (!tx || Math.abs(dd) < Math.abs(tx.t))) tx = { t: dd, x: v, o, e }; }
+      if (!axVt) for (const v of t.y) for (const a of my) { const dd = v - (a + d0[1]); if (Math.abs(dd) < tolT && (!ty || Math.abs(dd) < Math.abs(ty.t))) ty = { t: dd, y: v, o, e }; }
     }
     if (tx) bx = { t: tx.t, x: tx.x }; if (ty) by = { t: ty.t, y: ty.y };
+    if (timFirst && (tx || ty)) tim = { tx, ty, dt: Math.min(tx ? Math.abs(tx.t) : Infinity, ty ? Math.abs(ty.t) : Infinity) };
   }
+  if (axHz) { bx = null; d0 = [0, d0[1]]; } if (axVt) { by = null; d0 = [d0[0], 0]; }
   d[0] = bx ? d0[0] + bx.t : gridR(d0[0]); d[1] = by ? d0[1] + by.t : gridR(d0[1]);
+  if (axHz) d[0] = 0; if (axVt) d[1] = 0;
+  const timWins = (dd) => !!tim && !(dd < 0.4 * tim.dt); // tay đặt gần tim: tim thắng; tay đặt ngay sát mép (mép cách tim xa) thì vẫn bắt mép được
   // hít đỉnh: đỉnh của vật đang kéo chạm gần đỉnh/điểm bắt của vật khác thì dính luôn vào nhau
   const mp = []; for (const e of ents) { entSnapPts(e, mp); if (mp.length > 400) break; }
   const sp = []; for (const e of doc.ents) { if (ids.has(e.id) || !visible(e)) continue; const o = info(e).bb; if (o[2] < va[0] || o[0] > vb[0] || o[3] < va[1] || o[1] > vb[1]) continue; entSnapPts(e, sp); if (sp.length > 4000) break; }
@@ -7133,7 +7146,7 @@ function smartMove0(ents, d0) {
   const tolN = 60 / view.z;
   for (const a of mp.slice(0, 120)) { const q = add(a.p, d0); for (const b of sp) if (Math.abs(b.p[0] - q[0]) < tolN && Math.abs(b.p[1] - q[1]) < tolN) { near2.push(b.p); if (near2.length > 80) break; } }
   smartPts = near2; smartHit = null; smartEdge = null;
-  if (bv) { d = sub(bv.b, bv.a); smartHit = bv.b; smartG = []; return d; }
+  if (bv && !timWins(bvd)) { d = sub(bv.b, bv.a); if (axHz) d[0] = 0; if (axVt) d[1] = 0; smartHit = bv.b; smartG = []; return d; }
   // hít cạnh: đỉnh vật đang kéo chạm cạnh vật khác (và đỉnh vật khác chạm cạnh vật đang kéo)
   const segsOf = (list, skip) => { const o = []; for (const e of list) { if (skip && (ids.has(e.id) || !visible(e))) continue; const b = info(e).bb; if (skip && (b[2] < va[0] || b[0] > vb[0] || b[3] < va[1] || b[1] > vb[1])) continue; for (const g of info(e).segs) if (g.k === 'L') o.push(g); if (o.length > 3000) break; } return o; };
   const sSeg = segsOf(doc.ents, true), mSeg = segsOf(ents, false);
@@ -7141,12 +7154,18 @@ function smartMove0(ents, d0) {
   const tryE = (q, g, sign) => { const f = G.nearestOnSeg(q, g); const dd = dist(f, q); if (dd < bed) { bed = dd; be = { v: mul(sub(f, q), sign), g, f }; } };
   for (const a of mp) { if (a.k !== 'end') continue; const q = add(a.p, d0); for (const g of sSeg) tryE(q, g, 1); }
   for (const b of sp) { if (b.k !== 'end') continue; const q = sub(b.p, d0); for (const g of mSeg) tryE(q, g, -1); }
-  if (be) {
+  if (be && !timWins(bed)) {
     const gd = sub(be.g.b, be.g.a); const hz = Math.abs(gd[1]) < 1e-6 * len(gd), vt = Math.abs(gd[0]) < 1e-6 * len(gd);
     if (hz) d = [d[0], d0[1] + be.v[1]]; else if (vt) d = [d0[0] + be.v[0], d[1]]; else d = add(d0, be.v);
+    if (axHz) d[0] = 0; if (axVt) d[1] = 0;
     smartEdge = [be.g.a, be.g.b];
     smartG = smartG ? smartG.filter((x) => hz ? x.x != null : vt ? x.y != null : false) : [];
     return d;
+  }
+  if (tim) { // dấu bắt tim rõ ràng: viền xanh quanh cột, chữ thập ở tim, đường tim xuyên qua
+    const nb0 = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]], T = [];
+    for (const [h, k] of [[tim.tx, 'x'], [tim.ty, 'y']]) if (h) T.push({ k, v: k === 'x' ? h.x : h.y, o: h.o, col: isCol(h.e), c: isCol(h.e) ? colCenter(h.e) : null });
+    smartTim = { T, nb: nb0 };
   }
   // gom các đường gióng đang khớp để vẽ
   const g = [], nb = [bb[0] + d[0], bb[1] + d[1], bb[2] + d[0], bb[3] + d[1]];
@@ -7158,8 +7177,27 @@ function smartMove0(ents, d0) {
   smartG = g.slice(0, 12);
   return d;
 }
-let smartPts = null, smartHit = null, smartEdge = null;
+let smartPts = null, smartHit = null, smartEdge = null, smartTim = null;
+function drawTim(c) {
+  if (!smartTim) return; const col = C_SNAP();
+  c.save(); c.strokeStyle = col; c.fillStyle = col;
+  for (const t of smartTim.T) {
+    const o = t.o, a = toS([o[0], o[3]]), b = toS([o[2], o[1]]);
+    c.lineWidth = 2.5; c.setLineDash([]); c.strokeRect(a[0] - 3, a[1] - 3, b[0] - a[0] + 6, b[1] - a[1] + 6); // khung quanh cột, tường được bắt
+    c.lineWidth = 1.5; c.setLineDash([8, 4]); c.beginPath(); // đường tim xuyên qua
+    if (t.k === 'x') { const p = toS([t.v, Math.max(o[3], smartTim.nb[3])]), q = toS([t.v, Math.min(o[1], smartTim.nb[1])]); c.moveTo(p[0], p[1] - 14); c.lineTo(q[0], q[1] + 14); }
+    else { const p = toS([Math.min(o[0], smartTim.nb[0]), t.v]), q = toS([Math.max(o[2], smartTim.nb[2]), t.v]); c.moveTo(p[0] - 14, p[1]); c.lineTo(q[0] + 14, q[1]); }
+    c.stroke(); c.setLineDash([]);
+    const m = t.c ? toS(t.c) : t.k === 'x' ? toS([t.v, (o[1] + o[3]) / 2]) : toS([(o[0] + o[2]) / 2, t.v]);
+    c.lineWidth = 2.5; c.beginPath(); c.arc(m[0], m[1], 9, 0, G.TAU); c.moveTo(m[0] - 15, m[1]); c.lineTo(m[0] + 15, m[1]); c.moveTo(m[0], m[1] - 15); c.lineTo(m[0], m[1] + 15); c.stroke();
+    c.beginPath(); c.arc(m[0], m[1], 3, 0, G.TAU); c.fill();
+  }
+  c.restore();
+  const t0 = smartTim.T[0], m0 = t0.c ? toS(t0.c) : t0.k === 'x' ? toS([t0.v, (t0.o[1] + t0.o[3]) / 2]) : toS([(t0.o[0] + t0.o[2]) / 2, t0.v]);
+  label(c, m0[0] + 34, m0[1] - 30, smartTim.T.some((t) => t.col) ? 'Tim cột' : 'Tim tường', { bg: isLight() ? 'rgba(11,143,85,.95)' : 'rgba(16,150,90,.95)' });
+}
 function drawSmart(c) {
+  drawTim(c);
   if (smartGap) for (const [a, b] of smartGap) if (dist(a, b) > 1e-6) { const sa = toS(a), sb = toS(b); c.save(); c.strokeStyle = C_GUIDE(); c.setLineDash([4, 4]); c.beginPath(); c.moveTo(sa[0], sa[1]); c.lineTo(sb[0], sb[1]); c.stroke(); c.restore(); label(c, (sa[0] + sb[0]) / 2, (sa[1] + sb[1]) / 2 - 16, fmtNum(dist(a, b)), { bg: 'rgba(192,38,211,.92)' }); }
   if (ringDrag && smartPts) { c.save(); c.strokeStyle = C_SNAP(); c.lineWidth = 1; for (const p of smartPts) { const s = toS(p); c.strokeRect(s[0] - 3.5, s[1] - 3.5, 7, 7); } if (smartHit) { const s = toS(smartHit); c.lineWidth = 2; c.strokeRect(s[0] - 7, s[1] - 7, 14, 14); } if (smartEdge) { const a = toS(smartEdge[0]), b = toS(smartEdge[1]); c.lineWidth = 3; c.globalAlpha = 0.8; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } c.restore(); }
   if (!smartG || !smartG.length) return;
@@ -7384,7 +7422,7 @@ $('ring').addEventListener('pointerdown', (ev) => {
   };
   const up = () => {
     removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
-    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear(); fade.clear();
+    const r = ringDrag; ringDrag = null; snapRes = null; smartG = null; smartGap = null; smartTim = null; smartPts = smartHit = smartEdge = null; smartGap = null; hide.clear(); fade.clear();
     if (!r.moved) { ringAct(k); redraw(); return; }
     if (r.o && (k === 'rot' ? Math.abs(r.o.t) > 1e-9 : len(r.o.d) > 1e-9)) { snapshot(); for (const e of r.ents) replaceEnt(e, G.transform(e, k === 'move' ? 'move' : 'rot', r.o)); if (k === 'move') doorsIntoWall(r.ents.map((e) => e.id), r.ents); afterChange(); }
     redraw();
