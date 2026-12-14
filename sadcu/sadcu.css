@@ -141,7 +141,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .seg { display: flex; flex-wrap: wrap; gap: 4px; }
 .seg button { flex: 1; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13px; white-space: nowrap; }
 .seg button.on { background: var(--pri-soft); border-color: #d9c8fd; color: var(--pri); font-weight: 600; }
-.lop-list { display: grid; gap: 2px; }
+.lop-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .lrow { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 4px 6px 4px 10px; border-radius: 14px; }
 .lrow:hover { background: #f6f7f9; }
 .lrow .sw { width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); cursor: pointer; }
@@ -149,7 +149,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cpick .cdot { width: 24px; height: 24px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
 .cpick .cdot.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #7632F7; }
 @media (pointer: coarse) { .cpick .cdot { width: 30px; height: 30px; } }
-@media (min-width: 1024px) { .pop.wide#pLop { width: 288px; } }
+/* máy tính: bảng rộng theo nội dung để hiện đủ các cột, tên layer quá dài thì cắt ba chấm */
+@media (min-width: 1024px) { .pop.wide#pLop { width: max-content; min-width: 300px; max-width: min(460px, calc(100vw - 20px)); overflow-x: hidden; } #pLop #lopNote { contain: inline-size; } }
+@media (max-width: 380px) { .lrow { gap: 5px; padding-left: 8px; } .lrow .lw { padding: 0 6px; } }
 .lrow .ln { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; text-align: left; padding: 6px 0; }
 .lrow .lw { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; background: #fff; height: 28px; padding: 0 8px; }
 .lrow .cnt { font-size: 11.5px; color: #98a2b3; min-width: 26px; text-align: right; }
