@@ -436,7 +436,7 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
 /* ---------- ĐIỆN THOẠI: hai thanh gắn cố định, nền phủ kín vùng tai thỏ / đáy (iPad, máy tính giữ nguyên) ----------
    trên cùng: logo + thanh công cụ vẽ nằm ngang sát đỉnh; dưới cùng: hoàn tác, thư viện, layer, cài đặt + tỷ lệ, vừa màn hình, bàn phím số */
 @media (max-width: 767px) and (orientation: portrait) {
-  :root { --bar-h: 48px; --sb: max(0px, calc(var(--safe-b) - 20px)); }
+  :root { --bar-h: 48px; --sb: max(0px, calc(var(--safe-b) - 28px)); }
   .tools, .top-l, .top-r, .bot-r { transform: none !important; }
   .tools .hdl, .top-r .hdl, .bot-r .hdl { display: none !important; }
   /* thanh công cụ vẽ: đỉnh màn hình, trắng kín cả vùng safe-area */
@@ -456,11 +456,11 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   /* hai cụm nút đáy: một thanh liền sát đáy */
   body::after { content: ""; position: fixed; z-index: 19; left: 0; right: 0; bottom: 0; height: calc(var(--sb) + var(--bar-h)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -2px 10px rgba(0,0,0,.18); pointer-events: none; }
   #barR, #barR.moved, #barB, #barB.moved, [data-barb] #barB {
-    position: fixed !important; top: auto !important; bottom: var(--sb) !important; height: var(--bar-h); margin: 0; padding: 0 4px;
+    position: fixed !important; top: auto !important; bottom: var(--sb) !important; height: var(--bar-h); margin: 0; padding: 0 14px;
     display: flex !important; flex-direction: row !important; align-items: center; z-index: 21; border: 0; border-radius: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; max-width: none !important; max-height: none !important;
   }
-  #barR, #barR.moved { left: 2px !important; right: auto !important; }
-  #barB, #barB.moved { right: 2px !important; left: auto !important; }
+  #barR, #barR.moved { left: 0 !important; right: auto !important; }
+  #barB, #barB.moved { right: 0 !important; left: auto !important; }
   #barB .sc-b { padding: 0 8px !important; font-size: 13.5px; min-width: 44px; }
   #barR button, #barB button { height: 42px; }
   /* các thanh nổi khác nằm cao hơn thanh đáy */
