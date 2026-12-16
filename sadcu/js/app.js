@@ -7561,23 +7561,22 @@ function posRing() {
   const txs = es.filter((e) => !isTFr(e)), allTx = txs.length > 0 && txs.every((e) => e.t === 'text'); // chữ (kể cả khung bo góc đi kèm): không gương, không cọ lăn sơn, không đổi layer (mặc định CHU)
   const allDim = es.every((e) => e.t === 'dim'); // dim: chỉ xoá, dời và kéo cắt chân dim
   const allLn = es.every((e) => e.t === 'line'); // line: không cần gương
-  const allWall = es.every((e) => isWallL(e.L) && e.t !== 'blk'); // tường: vật cố định, không cần xoay / gương / copy
   const symm = es.length === 1 && (es[0].t === 'circle' || (es[0].t === 'rect' && !es[0].k)); // tròn, chữ nhật nguyên bản: lật cũng như cũ
   const allTag = es.every((e) => isRoomTag(e) || isSo(e)); // số tròn cũng như tag: không gương, không cọ lăn sơn
   const hoOnly = es.every((e) => e.ho && !e.sf && hatchOf(e)); // chỉ chọn hatch: bỏ nút thừa, hai chỗ gương thành − / + đổi tỷ lệ mẫu
-  const wallTc = es.every((e) => isWallE(e) && e.t !== 'blk'); // vách TC, tường: chỉ giữ hatch, dấu cộng, xoá, xoay (TC), dời // ô tên phòng: không cần lật, bôi thuộc tính
+  // tường, vách TC: đủ nút như hình thường ở NOI-THAT (Nam 15/12/2026: bỏ bớt nút trên khối tường là sai)
   for (const k of ['hsm', 'hsp']) el.querySelector(`[data-r="${k}"]`).hidden = !hoOnly || !!ringDrag;
   if (hoOnly) { put('hsp', a[0] - m, cym - (lastPT === 'touch' ? 47 : 46)); put('hsm', a[0] - m, cym); }
-  el.querySelector('[data-r="mir"]').hidden = hoOnly || wallTc || allTx || allDim || allLn || allWall || symm || allTag; // lật nhanh tại cạnh trái
-  el.querySelector('[data-r="mirc"]').hidden = allTx || hoOnly || wallTc || allDim || allWall || allTag || es.every((e) => e.t === 'circle'); // Mirror 2 điểm: trục xiên được, line, chữ vẫn cần; chỉ chọn hình tròn thì gương không có tác dụng nên ẩn
+  el.querySelector('[data-r="mir"]').hidden = hoOnly || allTx || allDim || allLn || symm || allTag; // lật nhanh tại cạnh trái
+  el.querySelector('[data-r="mirc"]').hidden = allTx || hoOnly || allDim || allTag || es.every((e) => e.t === 'circle'); // Mirror 2 điểm: trục xiên được, line, chữ vẫn cần; chỉ chọn hình tròn thì gương không có tác dụng nên ẩn
   el.querySelector('[data-r="lay"]').hidden = allTx || allDim;
   { const tb = el.querySelector('[data-r="tbox"]'), ok = !ringDrag && allTx; tb.hidden = !ok; if (ok) { const has = es.some(isTFr); tb.classList.toggle('on', has); tb.title = has ? 'Bỏ khung bo góc quanh chữ' : 'Khung chữ nhật bo góc bao quanh chữ (R 5cm, chữ nhỏ thì bo nhỏ theo)'; put('tbox', a[0] - m, cym); } } // chữ: nút khung bo góc thay chỗ nút gương
   { const fb = el.querySelector('[data-r="meet"]'), ok = !ringDrag && canMeet(es); fb.hidden = !ok; if (ok) put('meet', a[0] - m, cym); }
   { const hb = el.querySelector('[data-r="hatch"]'), ok = !ringDrag && !es.every((e) => e.t === 'arc') && ((es.length === 1 && isClosedEnt(es[0])) || hvOpen(es)); hb.hidden = !ok || hoOnly; if (ok) { put('hatch', a[0] - m, a[1] - m); hb.title = hvOpen(es) ? 'Hatch chạm vùng: chạm vào lòng phòng vẽ bằng line rời' : 'Hatch: chéo, bê tông, đá, kính'; hb.classList.toggle('on', !!hatchOf(es[0])); }
-    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && !wallTc && !allTx && es.length === 1 && es[0].t !== 'dim' && !allTag && !isLibFurn(es[0]); mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
+    const mb = el.querySelector('[data-r="mp"]'), mOk = !ringDrag && !allTx && es.length === 1 && es[0].t !== 'dim' && !allTag && !isLibFurn(es[0]); mb.hidden = !mOk; // cọ lăn sơn: ngay cạnh nút hatch
     if (mOk) put('mp', a[0] - m + (ok && !hoOnly ? (lastPT === 'touch' ? 48 : 44) : 0), a[1] - m); }
   const allLd = es.every((e) => e.t === 'text' && e.ld); // leader: không cần xoay
-  el.querySelector('[data-r="rot"]').hidden = allDim || allLd || allWall || es.every(isSo) || allTx; // chữ: không cần nút xoay (Nam 14/12/2026) // số tròn: không cần xoay el.querySelector('[data-r="copy"]').hidden = hoOnly || allDim || allWall;
+  el.querySelector('[data-r="rot"]').hidden = allDim || allLd || es.every(isSo) || allTx; // chữ: không cần nút xoay (Nam 14/12/2026) // số tròn: không cần xoay
   { const ord = [...sel].map((id) => es.find((e) => e.id === id)).filter(Boolean); const uOk = !ringDrag && !es.some((e) => e.ho) && ((ord.length === 2 && canBool(ord[0], ord[1])) || multiUnionOk(ord));
     const ub = el.querySelector('[data-r="union"]'); ub.hidden = !uOk;
     const jOk = !ringDrag && !uOk && canJoin(es); el.querySelector('[data-r="join"]').hidden = !jOk; // gộp: ngay trên hình; nối (Join): nét rời chạm đầu, khác Gộp (hình kín)
@@ -7588,17 +7587,14 @@ function posRing() {
       const ic = ung ? '<rect x="4" y="4" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/><path d="M14 4h6v6M4 14v6h6" stroke-dasharray="2 2"/>' : '<rect x="3.5" y="3.5" width="17" height="17" rx="2" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="5" height="5"/><rect x="12" y="12" width="5" height="5"/>';
       if (gb.dataset.ic !== gb.dataset.mode) { gb.querySelector('svg').innerHTML = ic; gb.dataset.ic = gb.dataset.mode; } }
     const sp2 = lastPT === 'touch' ? 24 : 21;
-    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !hoOnly && !wallTc && !allDim && !allWall; cpb.hidden = !cOk;
+    const cpb = el.querySelector('[data-r="cp2"]'), cOk = !ringDrag && !hoOnly && !allDim; cpb.hidden = !cOk;
     const top = [jOk && 'join', uOk && 'union', gOk && 'grp', cOk && 'cp2'].filter(Boolean); // hàng nút ngay trên hình
     top.forEach((k, i) => put(k, cxm + (i - (top.length - 1) / 2) * 2 * sp2, a[1] - m)); }
   const cutOk = allDim && es.some((e) => !e.k); el.querySelector('[data-r="cut"]').hidden = !cutOk; if (cutOk) put('cut', a[0] - m, cym);
-  const offB = el.querySelector('[data-r="off"]'), offOk = !hoOnly && !wallTc && es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
+  const offB = el.querySelector('[data-r="off"]'), offOk = !hoOnly && es.length === 1 && ['line', 'pl', 'rect', 'circle', 'arc'].includes(es[0].t);
   offB.hidden = !offOk; if (offOk) offB.title = isClosedEnt(es[0]) && isWallE(es[0]) ? 'Nét ốp, len: chọn cạnh tường rồi offset' : 'Offset'; if (offOk) put('off', b[0] + m, cym - (lastPT === 'touch' ? 47 : 46)); put('copy', b[0] + m, cym);
   const lay = el.querySelector('[data-r="lay"]'); const Ls = new Set(es.map((e) => e.L)); const nm = Ls.size === 1 ? [...Ls][0] : 'Nhiều layer';
   if (lay.textContent !== nm) lay.textContent = nm;
-  const small = b[0] - a[0] < 120 && b[1] - a[1] < 60;
-  let ly = small ? a[1] - m : cym; if (!small && allGrips().some((g) => { const q = toS(g.p); return Math.abs(q[0] - cxm) < 48 && Math.abs(q[1] - ly) < 22; })) ly += 34; // chữ layer đè nút kéo (giữa line, cạnh) thì lùi xuống cho bấm, giữ lâu được nút
-  put('lay', cxm, ly);
   // nét trục: chỉ còn Xoá, Dời và dấu cộng 4 phía (copy trục sang trái, phải, trên, dưới); mọi tuỳ chọn khác ẩn
   const axOnly = es.every((e) => e.t === 'line' && isAxisE(e));
   const tkOnly = es.length === 1 && isTk(es[0]); // bảng kê, bảng thống kê: chỉ Xoá, Dời và chấm xanh kéo phóng to
@@ -7612,6 +7608,13 @@ function posRing() {
     const ok = !ringDrag, mm = m + 8;
     for (const [k, x, y] of [['axl', a[0] - mm, cym], ['axr', b[0] + mm, cym], ['axu', cxm, a[1] - mm], ['axd', cxm, b[1] + mm]]) { el.querySelector(`[data-r="${k}"]`).hidden = !ok; if (ok) put(k, x, y); }
   } else for (const k of ['axl', 'axr', 'axu', 'axd']) el.querySelector(`[data-r="${k}"]`).hidden = true;
+  { // chữ layer không được đè nút kéo (điểm mốc) hay nút tròn: hình nhỏ thì đẩy ra ngoài mép dưới / trên của hình (Nam 15/12/2026: chữ nhật nhỏ, chữ layer che mất nút kéo cạnh dưới)
+    const sa = toS([bb[0], bb[3]]), sb = toS([bb[2], bb[1]]), hw = lay.offsetWidth / 2 || 40, hh = 13, gr = 9, br = lastPT === 'touch' ? 21 : 19;
+    const gs = allGrips().map((g) => toS(g.p)), bs = [...el.children].filter((x) => x !== lay && !x.hidden && x.style.left).map((x) => [parseFloat(x.style.left), parseFloat(x.style.top)]);
+    const free = (y) => y != null && !gs.some((q) => Math.abs(q[0] - cxm) < hw + gr && Math.abs(q[1] - y) < hh + gr) && !bs.some(([x, by]) => Math.abs(x - cxm) < hw + br && Math.abs(by - y) < hh + br);
+    const gap = (t, u) => (u - t >= 2 * hh ? (t + u) / 2 : null); // khe giữa mép hình và hàng nút tròn
+    const lo = gap(sb[1] + gr, b[1] + m - br), hi = gap(a[1] - m + br, sa[1] - gr);
+    put('lay', cxm, [cym, cym + 34, lo, hi, cym - 34].find(free) ?? lo ?? sb[1] + hh + gr); }
 }
 // cửa đã nằm trong tường (có tk): lật = đổi bản lề trái / phải tại chỗ; xoay = cánh mở sang phía tường bên kia
 const wallDoor = (es) => es.length === 1 && doorBase(es[0]) && (es[0].tk || (doorBase(es[0]) === 'cua-so' && wallAt(es[0].p))) ? es[0] : null; // cửa sổ chỉ khoá xoay khi đang nằm trong tường
