@@ -451,6 +451,7 @@ File này ghi những gì Nam đã chốt cho SADCU. Luồng mới đọc file n
   - Chạm trong lòng tường (phóng to đủ để không chạm trúng mép) là lấy tim tường làm mốc. Chạm sát góc, giao điểm là gióng qua điểm, kéo theo hướng (ngang, dọc, mỗi 15°) hoặc gõ góc.
   - Mọi lệnh vẽ bắt được: Gần nhất trên đường thước, Giao điểm thước với thước, thước với nét.
   - Đường thước không phải hình của bản vẽ: không chọn, không in, không xuất DXF; lưu theo bản vẽ (`doc.ru = [{o, d}]`, `doc.ruOff` ẩn), có hoàn tác. Chip "Xoá đường" (chạm đường cần xoá), "Xoá hết", "Ẩn thước / Hiện thước".
+  - **Chọn đường thước bằng nút Chọn** (Nam chốt 17/12/2026): chạm đường thước (chỗ không trúng hình) là chọn, đường sáng đậm, thanh nhắc có chip Copy, Dời (vào lệnh Thước, gõ số được), Xoá; phím Delete cũng xoá. Kéo đường thước là dời vuông góc (bắt điểm thì đúng khoảng tới điểm, không thì theo bước lưới), giữ Ctrl lúc thả là copy. Code: `ruSel`, `ruDrag`, `ruHit()`, `ruSelPrompt()`, chế độ `'ru'` trong `selTool()`.
   - Code ở `thuocTool()`, `ruSegsNear()` (thêm vào `segsNear` trong `snapCore`), `drawRulers()` trong `app.js`.
 - **Gióng dựng mặt cắt, mặt đứng từ mặt bằng** (chip "Gióng" trên thanh nhắc của Dim, phím Y; kiểu `XLINE`, Nam chốt 12/12/2026). Bản 2D đi trước, mặt cắt liên kết sống với 3D để sau (xem `HUONG-3D.md`):
   - Không thêm nút trên thanh công cụ. Nút Dim sáng khi đang gióng, trong lệnh có chip "Dim" để quay lại.
