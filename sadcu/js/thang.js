@@ -206,7 +206,7 @@ export function stToW(e, q) { let x = q[0], y = q[1]; if (e.mx === -1) x = -x; c
 export function stToL(e, p) { const a = e.a || 0, c = Math.cos(a), s = Math.sin(a), dx = p[0] - e.p[0], dy = p[1] - e.p[1]; let x = dx * c + dy * s; const y = -dx * s + dy * c; if (e.mx === -1) x = -x; return [x, y]; }
 export const stAnchors = (e) => stAnchorsLocal(e).map((q) => stToW(e, q));
 // lưu gọn vào DXF (XDATA của INSERT)
-const KEYS = ['ki', 'v', 'ar', 'dn', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'z0', 'cut', 'op'];
+const KEYS = ['ki', 'v', 'ar', 'dn', 'H', 'b', 'w', 'nf', 'hw', 'n1', 'lp', 'g', 't', 'ft', 'fr', 'fv', 'nose', 'z0', 'cut', 'op', 'vm', 'vc'];
 export function stPack(e) { const s = stFull(e.st), o = {}; for (const k of KEYS) if (s[k] != null) o[k] = typeof s[k] === 'boolean' ? (s[k] ? 1 : 0) : s[k]; o.mx = e.mx === -1 ? 1 : 0; o.u = e.u; o.th = e.th; return 'THANG:' + JSON.stringify(o); }
 export function stUnpack(str) {
   if (!/^THANG:/.test(str || '')) return null;

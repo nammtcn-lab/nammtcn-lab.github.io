@@ -8173,6 +8173,7 @@ function ctLocal(e) {
   };
   for (const n of doc.ents) { if (!visible(n) || ctSkip(n)) continue; walk(n, ctPick(n)); }
   if (!R.na) ctAnn(e, R, f, T, out);
+  if (!R.nt) for (const n of doc.ents) if (isStair(n) && stFull(n.st).v === 'mc' && visible(n) && bbHit(info(n).bb, rb)) ctStairAnn(n, R, f, T, out);
   return out;
 }
 // chữ, ghi chú (leader), dim, ký hiệu trong vùng trích: vị trí phóng theo bản trích, cỡ chữ giữ nguyên nên in ra vẫn đọc được như bản gốc.
@@ -8204,6 +8205,68 @@ function ctAnn(v, R, f, T, out) {
     }
     if (ctAnnBlk(n) && inR(n.p)) out.push({ ...keep(n), p: T(n.p), ca: 1 });
   }
+}
+// Mặt cắt thang nằm trong vùng trích: tự dim một bậc (rộng bậc, cao bậc, dày mặt bậc, mũi thò) và ghi chú vật liệu (Nam yêu cầu 18/12/2026).
+// Số lấy từ tham số thang nên đổi thang là bản trích đổi theo. Chọn bậc nằm gọn trong khung, gần tâm khung nhất. Ghi chú xếp thành cột bên phải bản trích.
+const ST_VM = { g: 'TẤM ỐP', dv: 'ĐÁ TỰ NHIÊN', dr: 'ĐÁ TỰ NHIÊN' };
+const ST_MUI = { g: 'MŨI BO TRÒN', dv: 'MŨI MÀI VÁT 5', dr: 'MŨI MÀI TRÒN R5' };
+const stVl = (s) => { const op = s.op || 'g'; return { vm: (s.vm || ST_VM[op] || ST_VM.g).toUpperCase(), vc: (s.vc || s.vm || ST_VM[op] || ST_VM.g).toUpperCase() }; };
+function ctStairAnn(n, R, f, T, out) {
+  const c = stCalc(n.st), s = c.s, { b, h } = c, nn = c.n1, op = s.op || 'g';
+  if (nn < 3) return;
+  const ft = Math.max(0, s.ft), fr = Math.max(0, s.fr), fv = Math.max(0, s.fv), nose = Math.max(0, s.nose), t = Math.max(40, s.t || 100);
+  const W = (q) => stToW(n, q), V = (q) => T(W(q)), inR = (q) => ctIn(R, W(q));
+  const o = V([0, 0]), ux = norm(sub(V([1, 0]), o)), uy = norm(sub(V([0, 1]), o)), S = SET.sc, th = SET.txt * S;
+  const near = (q) => dist(W(q), R.c);
+  // bậc i để dim: cần cả mũi bậc i, chân cổ bậc i, cổ bậc i + 1 nằm trong khung
+  let i = -1, best = Infinity;
+  for (let k = 1; k < nn - 1; k++) {
+    const pts = [[k * b - nose, (k + 1) * h], [k * b, k * h], [(k + 1) * b, (k + 1) * h], [(k + 1) * b, (k + 2) * h - ft]];
+    if (!pts.every(inR)) continue; const d = near([(k + 0.5) * b, (k + 1) * h]); if (d < best) { best = d; i = k; }
+  }
+  const dim = (p1, p2, side, off, sh) => { // side: hướng đẩy đường dim (vector đơn vị trong toạ độ bản trích); sh: đoạn ngắn thì số dịch ra ngoài về phía p2 (1) hay p1 (-1)
+    const a = V(p1), z = V(p2), u = norm(sub(z, a)), an = ang(u), L = dist(a, z), tw = fx(L / f).length * 0.9 * th;
+    const base = dot(sub(a, z), side) > 0 ? a : z;
+    const d = { t: 'dim', p1: a, p2: z, q: add(base, mul(side, off)), an, sc: S, ds: 1 / f, ca: 1 };
+    if (sh && L < tw + th) d.to = sh * (L / 2 + tw / 2 + 0.8 * th);
+    out.push(dimTextOut(d));
+  };
+  if (i >= 0) {
+    const yT = (i + 1) * h, room = Math.max(2 * S, (h - ft) * f * 0.45), off1 = Math.min(7 * S, room);
+    // trên mặt bậc i: chuỗi mũi thò + rộng bậc
+    if (nose > 0) dim([i * b - nose, yT], [i * b, yT], uy, off1, -1);
+    dim([i * b, yT], [(i + 1) * b, yT], uy, off1);
+    // bên trái mũi bậc i: dày mặt bậc, ngoài cùng là cao bậc
+    const left = mul(ux, -1), roomL = Math.max(4 * S, (b - nose) * f), off2 = Math.min(7 * S, roomL * 0.45), off3 = Math.min(12 * S, roomL * 0.8);
+    const xn = i * b - nose;
+    if (ft > 0) dim([xn, yT - ft], [xn, yT], left, off2, -1); // dày mặt bậc: số dịch xuống dưới cho khỏi đè số mũi thò
+    dim([xn, i * h], [xn, yT], left, off3);
+  }
+  // ghi chú: mũi leader chỉ vào lớp của bậc j (ưu tiên bậc đang dim)
+  const two = s.ki !== 'tc', cs = Math.hypot(b, h) / b, tv = t * cs, Fr = fr + fv, Ft = ft + fv;
+  const top = (d) => -Ft + (d - Fr) * h / b;
+  const tips = (j) => {
+    const yT = (j + 1) * h, d = j * b + Fr + b / 2, L = [];
+    const { vm, vc } = stVl(s);
+    if (ft > 0) L.push([[(j + 0.5) * b, yT - ft / 2], `MẶT BẬC ${vm} DÀY ${fx(ft)}, ${ST_MUI[op] || ST_MUI.g}`]);
+    if (fr > 0) L.push([[j * b + fr / 2, j * h + (h - ft) / 2], `CỔ BẬC ${vc} DÀY ${fx(fr)}`]);
+    if (fv > 0) L.push([[(j + 0.5) * b + Fr, yT - ft - fv / 2], `VỮA XI MĂNG M75 DÀY ${fx(fv)}`]);
+    L.push([[j * b + Fr + b / 3, yT - Ft - h / 3], 'BẬC XÂY GẠCH']);
+    if (two) { L.push([[d, top(d) - tv / 2], `BẢN THANG BTCT DÀY ${fx(t)}`]); if (fv > 0) L.push([[d, top(d) - tv - fv * cs / 2], `TRÁT ĐÁY VỮA XI MĂNG DÀY ${fx(fv)}`]); }
+    else L.push([[j * b + Fr + b / 2, -Ft - 50], 'LÓT BÊ TÔNG DÀY 100']);
+    return L;
+  };
+  const order = [...Array(Math.max(0, nn - 1)).keys()].sort((x, y) => (x === i ? -1 : y === i ? 1 : near([(x + 0.5) * b, (x + 1) * h]) - near([(y + 0.5) * b, (y + 1) * h])));
+  const notes = []; const ref = tips(0);
+  for (let m = 0; m < ref.length; m++) for (const j of order) { const [q, txt] = tips(j)[m]; if (inR(q)) { notes.push({ tip: V(q), txt }); break; } }
+  if (!notes.length) return;
+  notes.sort((x, y) => y.tip[1] - x.tip[1]);
+  const hw = (R.sh === 'c' ? R.w : R.w) / 2 * f, hh = (R.sh === 'c' ? R.w : R.h) / 2 * f, gap = th * 2.4;
+  const y0 = Math.min(hh - 2 * S, (notes.length - 1) * gap / 2 + 0);
+  notes.forEach((nt, k) => {
+    const y = y0 - k * gap, elb = [hw + 5 * S, y], en = [hw + 8 * S, y];
+    out.push({ t: 'text', s: nt.txt, h: th, a: 0, at: 'tl', p: [en[0] + th * 0.4, y + th * 0.65], ld: [nt.tip, elb, en], ca: 1 });
+  });
 }
 setGeo('ct-xem', (w, d, e) => (e && e.ct ? ctLocal(e) : []));
 // khung đổi (kéo nút, dời…) hay hình trong vùng đổi thì bản trích vẽ lại (chạy trước dim liên kết để dim trên bản trích chạy theo)
@@ -8263,6 +8326,11 @@ function ctSelChips() {
     const chips = ls.map((s) => ({ t: `TL 1/${fmtNum(s)}`, on: Math.abs(s - cur) < 1e-6, f: () => pick(s) }));
     chips.push({ t: 'TL khác…', f: () => ctAskSc(e.p, cur, pick) });
     chips.push({ t: 'Chữ, dim gốc', on: !e.ct.na, f: () => { const ct = { ...e.ct }; if (ct.na) delete ct.na; else ct.na = 1; set({ ...e, ct }); } });
+    const bb = ctBB(e.ct), stv = doc.ents.find((x) => isStair(x) && stFull(x.st).v === 'mc' && visible(x) && bbHit(info(x).bb, bb));
+    if (stv) {
+      chips.push({ t: 'Dim, ghi chú thang', on: !e.ct.nt, f: () => { const ct = { ...e.ct }; if (ct.nt) delete ct.nt; else ct.nt = 1; set({ ...e, ct }); } });
+      chips.push({ t: 'Vật liệu bậc…', f: () => { const v0 = stVl(stFull(stv.st)); askText(toS(e.p), `${v0.vm} / ${v0.vc}`, (v) => { const [m, k] = v.replace(/\s*\n\s*/g, ' ').split('/').map((x) => x.trim()); if (!m) return; snapshot(); replaceEnt(stv, { ...stv, st: { ...stv.st, vm: m, vc: k || m } }); afterChange(); refreshPrompt(); }); } });
+    }
     return [`Bản trích chi tiết TL 1/${ctTL(e.ct.f)} (phóng ×${fmtNum(e.ct.f)}), sống theo bản gốc${e.ct.na ? '' : ', lấy cả chữ, dim gốc'}. Dim trên bản trích ghi số thật`, chips];
   }
   return null;
