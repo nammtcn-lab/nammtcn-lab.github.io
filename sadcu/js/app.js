@@ -1283,6 +1283,14 @@ function dragFade(st) { const cp = st.cp || st.ch; for (const e of st.ents) cp ?
 function liveReset(st) { if (st.mode === 'grip') { if (st.mcur) { st.cur = st.mcur; gripApply(st, false); } } else if (st.md) st.d = st.md; } // bỏ số: về theo chuột
 // nút kéo được hiện dim Dời, dim Còn: đầu, giữa line; đỉnh, giữa cạnh polyline; cạnh, góc rectang; tâm tròn; điểm đặt block
 const LIVE_GRIP = /^(ln-[abm]|pl-[ve]|rc-[ce]|ci-c|bk-p)$/;
+// Kéo khung chọn (Nam 18/12/2026: điện thoại, iPad một ngón kéo là dời màn hình, phải giữ lâu mới ra khung): bấm đúp nút Chọn là bật / tắt.
+// Bật: một ngón kéo từ chỗ trống, hay từ hình chưa chọn, là quét khung chọn; hai ngón dời, phóng màn hình; kéo hình đang chọn vẫn là dời hình.
+let BOXSEL = localStorage.getItem('sadcu-keochon') === '1';
+function boxSelSync() { const b = document.querySelector('[data-tool="sel"]'); if (b) { b.classList.toggle('kv', BOXSEL); b.title = BOXSEL ? 'Chọn · đang Kéo khung chọn (bấm đúp để tắt)' : 'Chọn (V / Esc) · bấm đúp: Kéo khung chọn'; } }
+function boxSelToggle() {
+  BOXSEL = !BOXSEL; localStorage.setItem('sadcu-keochon', BOXSEL ? '1' : '0'); boxSelSync();
+  toast(BOXSEL ? 'Kéo khung chọn: BẬT. Một ngón kéo là quét khung, hai ngón dời màn hình. Bấm đúp nút Chọn để tắt' : 'Kéo khung chọn: TẮT. Một ngón kéo lại là dời màn hình');
+}
 function selTool() {
   let st = null, pickPiv = false; // {mode:'grip'|'drag'|'box'|'pan', ...}
   let lastTap = { t: 0, id: null };
@@ -1352,9 +1360,9 @@ function selTool() {
         return;
       }
       const e = hitEnt(sp); if (ruSel != null) { ruSel = null; refreshPrompt(); redraw(); }
-      if (e) { st = { mode: 'ent', e, sp, base: snapAt(sp).p, was: sel.has(e.id), moved: false }; return; }
-      const ri = ruHit(sp); if (ri != null) { st = { mode: 'ru', i: ri, sp, moved: false }; return; } // chạm, kéo đường thước
-      if (ev.pointerType === 'touch') st = { mode: 'pan', sp, v0: { ...view }, t0: performance.now() };
+      if (e) { st = { mode: 'ent', e, sp, base: snapAt(sp).p, was: sel.has(e.id), moved: false, bx: BOXSEL && !sel.has(e.id) }; return; }
+      const ri = ruHit(sp); if (ri != null && !BOXSEL) { st = { mode: 'ru', i: ri, sp, moved: false }; return; } // chạm, kéo đường thước
+      if (ev.pointerType === 'touch' && !BOXSEL) st = { mode: 'pan', sp, v0: { ...view }, t0: performance.now() };
       else st = { mode: 'box', sp, cur: sp };
     },
     move(sp, ev) {
@@ -1377,6 +1385,7 @@ function selTool() {
         snapRes = snapAt(sp); const v = dot(sub(snapRes.p, g.o), n); ruDrag.off = snapRes.k && snapRes.k !== 'trk' ? Math.round(v * 10) / 10 : SET.grid > 0 ? gridR(v) : Math.round(v); ruDrag.at = snapRes.p;
         redraw(); return;
       }
+      if (st.mode === 'ent' && st.bx) { st = { mode: 'box', sp: st.sp, cur: sp }; redraw(); return; } // đang Kéo khung chọn: kéo từ hình chưa chọn là quét khung
       if (st.mode === 'ent') { // kéo để di chuyển
         if (lkd(st.e)) { if (!st.warned) { st.warned = true; toast('Đối tượng đang khoá, mở khoá trên thanh nổi để sửa'); } return; }
         if (!sel.has(st.e.id)) { if (!ev.shiftKey) sel.clear(); sel.add(st.e.id); updCtx(); }
@@ -9951,6 +9960,11 @@ document.addEventListener('keyup', (ev) => {
 
 // ================= NÚT =================
 for (const b of document.querySelectorAll('[data-tool]')) b.onclick = () => setTool(b.dataset.tool);
+{ // nút Chọn: chạm đúp (bấm đúp) là bật / tắt Kéo khung chọn (tự bắt 2 lần chạm, iPad, điện thoại không có dblclick)
+  const b = document.querySelector('[data-tool="sel"]'); let t0 = 0;
+  boxSelSync();
+  if (b) b.addEventListener('click', () => { const now = performance.now(); if (now - t0 < 400) { t0 = 0; boxSelToggle(); } else t0 = now; });
+}
 { // nút Số tròn: chạm đúp (bấm đúp) là đổi 1, 2, 3 ↔ a, b, c (tự bắt 2 lần chạm, iPad, điện thoại không có dblclick)
   const b = document.querySelector('[data-tool="so"]'); let t0 = 0;
   soBtn();
