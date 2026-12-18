@@ -1319,6 +1319,7 @@ function selTool() {
       const nums = sel.size <= 400 && selEnts().some((e) => !lkd(e) && numSlot(e)) ? [{ t: 'Copy tăng số', f: () => setTool('xf', { kind: 'copy', inc: true }) }, { t: 'Đánh lại số', f: () => setTool('renum') }] : [];
       const cnt = sel.size > 1 || (sel.size === 1 && !isTk(byId([...sel][0]))) ? (tkHas(selEnts()) ? [{ t: 'Đếm block', f: () => setTool('tkb', { ids: [...sel] }) }] : []) : [];
       if (!(sel.size === 1 && isTk(byId([...sel][0]))) && lsHas(selEnts())) cnt.push({ t: 'Kê lát sàn', f: () => setTool('lsb', { ids: [...sel] }) });
+      { const nl = sel.size <= 50 ? selEnts().filter((e) => !lkd(e) && lsLabOk(e) && !lsLabOf(e)) : []; if (nl.length) cnt.push({ t: 'Ghi m² sàn', f: () => { snapshot(); const k = lsLabAdd(nl); afterChange(); refreshPrompt(); redraw(); toast(`Đã ghi vật liệu + m² vào ${k} vùng. Đổi mẫu, sửa biên là chữ tự đổi`); } }); } // hatch sàn chưa có nhãn vật liệu
       const hes = selEnts().filter((e) => !lkd(e) && isClosedEnt(e) && hatchOf(e) && hatchOf(e) !== 'SOLID');
       const hch = hes.length ? [{ t: 'Xoay mẫu 90°', f: () => hatchRot90(hes) }, { t: 'Gốc lát x,y', f: () => setTool('hporg', { ids: hes.map((e) => e.id) }) }, ...(hes.some((e) => canAlign(hatchOf(e))) ? [{ t: 'Tự canh', f: () => hatchAuto(hes) }] : []), { t: 'Hướng lát', on: hes.every((e) => e.hl), f: () => hatchArrowToggle(hes) }, ...(hes.some((e) => e.hl) ? [{ t: 'Mũi tên nhỏ', f: () => hatchArrowSize(hes, 0.8) }, { t: 'Mũi tên to', f: () => hatchArrowSize(hes, 1.25) }] : [])] : [];
       const cv = selEnts().filter((e) => !isTFr(e) && colConvOk(e)), cvc = cv.length && cv.length <= 200 ? [{ t: (matchMedia('(pointer: fine) and (min-width: 1024px)').matches ? 'Chuyển thành cột' : '>cột') + (cv.length > 1 ? ` (${cv.length})` : ''), f: () => { const ids = colConvert(cv); if (ids.length) { sel = new Set(ids.filter((id) => byId(id))); updCtx(); refreshPrompt(); redraw(); } } }] : [];
@@ -4296,11 +4297,17 @@ function entMeasure(e) {
 function areaFollow(pre) {
   if (!pre || pre.doc !== doc) return; // mở file, hoàn tác: giữ nguyên
   const labs = doc.ents.filter((e) => (e.t === 'text' && e.ar) || isRoomTag(e)); if (!labs.length) return;
-  const bbs = [], now = new Set();
+  const bbs = [], now = new Set(), drop = new Set();
   for (const e of doc.ents) { now.add(e.id); const o = pre.m.get(e.id); if (o === e || e.t === 'text' || e.t === 'dim') continue; bbs.push(info(e).bb); if (o) bbs.push(info(o).bb); }
   for (const [id, o] of pre.m) if (!now.has(id) && o.t !== 'text' && o.t !== 'dim') bbs.push(info(o).bb);
   for (const L of labs) {
     const tag = isRoomTag(L), ar = L.ar || { k: 'r', w: false }, moved = pre.m.get(L.id) !== L; let na = null, nb = ar.bb;
+    if (ar.k === 'e' && ar.mt) { // nhãn vật liệu sàn: theo hatch (đổi mẫu, sửa biên), hatch mất thì nhãn mất
+      const t = byId(ar.id); if (!moved && t && t === pre.m.get(ar.id)) continue;
+      if (!lsLabOk(t)) { drop.add(L.id); continue; }
+      const n = lsName(hatchOf(t)), a = lsArea(t); if (n === ar.n && ar.a != null && Math.abs(a - ar.a) < 0.5) continue;
+      const nar = { ...ar, n, a }, ne = replaceEnt(L, { ...L, ar: nar, s: arText(nar) }); if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne); continue;
+    }
     if (ar.k === 'e') {
       const t = byId(ar.id); if (!moved && t && t === pre.m.get(ar.id)) continue;
       na = t && isClosedEnt(t) ? entMeasure(t).area : null;
@@ -4318,6 +4325,7 @@ function areaFollow(pre) {
     const ne = replaceEnt(L, { ...L, ar: nar, s: s2 });
     if (dimPre && dimPre.doc === doc) dimPre.m.set(ne.id, ne);
   }
+  if (drop.size) { doc.ents = doc.ents.filter((e) => !drop.has(e.id)); DOCV++; } // xoá hatch sàn: nhãn vật liệu đi theo
 }
 // hatch chạm vùng bám hình bao (như associative hatch của AutoCAD; Nam báo 14/12/2026 kéo giãn chữ nhật mà hatch trong không đổi):
 // hình làm biên (chữ nhật, polyline, tròn, line rời…) đổi mà hatch không đổi theo thì tính lại vùng.
@@ -4955,6 +4963,7 @@ function hvTool(opts) {
         chips.push(M('Hướng lát', () => hatchArrowToggle([e]), !!e.hl));
         if (e.hl) chips.push(M('Mũi tên nhỏ', () => hatchArrowSize([e], 0.8)), M('Mũi tên to', () => hatchArrowSize([e], 1.25)));
       }
+      chips.push(M('Ghi m² sàn', () => { LSO.lab = LSO.lab === false; saveLs(); refreshPrompt(); toast(LSO.lab ? 'Hatch sàn xong là ghi tên vật liệu + m² vào lòng phòng' : 'Thôi tự ghi vật liệu + m² vào phòng'); }, LSO.lab !== false));
       if (n) chips.push(M('Bảng kê', () => setTool('lsb')), { ...nlChip(), more: true });
       chips.push(finishBtn(() => setTool('sel')));
       return [t, chips];
@@ -4985,7 +4994,7 @@ function hvTool(opts) {
       const e = { t: 'pl', cl: true, ho: 1, v: v.map((p) => [p[0], p[1], 0, 0]), hatch: HV.k, L: 'HATCH' };
       if (HV.hs !== 1) e.hs = HV.hs;
       const po = hatchAlign(e, HV.k); if (po) e.po = po; else e.po = [outer[0][0], outer[0][1]]; // ván, gạch: tự canh ít mẩu vụn; mẫu khác: gốc ở góc vùng
-      snapshot(); addEnt(e); afterChange();
+      snapshot(); addEnt(e); if (LSO.lab !== false) lsLabAdd([e]); afterChange(); // sàn: ghi luôn vật liệu + m² vào lòng phòng
       flash = e.v; cur = e.id; n++; refreshPrompt(); redraw();
       toast((isMap(HV.k) ? `Đã tô ${patLabel(HV.k)} ${fmtM2(f.area)} m², kéo nút gốc lát để đặt viên đầu, ↑ xoay` : `Đã hatch ${fmtM2(f.area)} m², hatch nằm dưới, đồ đạc đè lên che`) + (shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
     },
@@ -4997,7 +5006,7 @@ function hvTool(opts) {
       const e = { t: 'pl', cl: true, ho: 1, vl: 1, v: v.map((q) => [q[0], q[1], 0, 0]), hatch: P.k, L: 'HATCH' }; // vl: đổ vật liệu, sửa biên thì dò lại kiểu đổ vật liệu
       if (P.hs !== 1) e.hs = P.hs;
       const po = hatchAlign(e, P.k); e.po = po || [outer[0][0], outer[0][1]];
-      snapshot(); addEnt(e); afterChange();
+      snapshot(); addEnt(e); if (LSO.lab !== false) lsLabAdd([e]); afterChange(); // sàn: ghi luôn vật liệu + m² vào lòng phòng
       flash = e.v; cur = e.id; n++; refreshPrompt(); redraw();
       toast(`Đã đổ ${patLabel(P.k)} ${fmtM2(r.area)} m²` + (r.isl ? `, chừa ${r.isl} cột` : '') + (r.loose ? '. Không thấy tường, nét đứt bao quanh nên lấy mọi nét' : '') + (r.shut ? '. Sàn tràn qua cửa thì hở ra ngoài, nên dừng ở mép cửa' : ''));
     },
@@ -8796,6 +8805,8 @@ function tkTool(o = {}) {
   const ls = !!o.ls, cnt = (s) => (ls ? lsCount(s, LSO) : tkCount(s, TK.cz)); // ls: bảng kê lát sàn (đếm hatch thay cho block)
   let sc = o.ids ? { ids: o.ids } : null, res = sc ? cnt(sc) : null, c0 = null, cur = null, down = null;
   if (res && !res.rows.length) { sc = null; res = null; }
+  // kê lát sàn (Nam 18/12/2026: hatch sàn rồi bấm kê mà không hiện gì): mở lên là kê luôn cả bản vẽ, muốn kê vùng nhỏ thì chạm "Vùng khác" kéo khung
+  if (ls && !sc && !ed) { const r = cnt({ all: 1 }); if (r.rows.length) { sc = { all: 1 }; res = r; } }
   const mkTab = (p) => ({ t: 'blk', k: 'bang-tk', p: [p[0], p[1]], a: 0, u: SET.sc, th: 2.5 * SET.sc, L: 'CHU', tk: ls ? { m: 'ls', sc, hn: LSO.hn, gp: LSO.gp, tr: LSO.tr, hh: LSO.hh, nl: LSO.nl, tt: (ed && ed.tk.tt) || 'BẢNG KÊ LÁT SÀN', rows: res.rows } : { sc, cz: TK.cz, hn: TK.hn, tt: (ed && ed.tk.tt) || 'BẢNG THỐNG KÊ', rows: res.rows } });
   const sumTxt = (rows) => (ls ? `${lsM2(lsTot(rows))} m²` : `${tkTot(rows)} block`);
   const setSc = (s) => {
@@ -8906,9 +8917,26 @@ function lsRoom(e, labs) {
   }
   return '';
 }
+// nhãn vật liệu + m² trong lòng phòng (Nam 18/12/2026: hatch sàn xong thì trong phòng phải hiện chất liệu và diện tích):
+// chữ liên kết ar = { k: 'e', id hatch, mt: 1, n tên vật liệu, a m² }; đổi mẫu, sửa biên là tự đổi chữ, xoá hatch là xoá nhãn (areaFollow)
+const lsLabOk = (e) => !!e && e.ho && lsOk(e) && lsFloorK(hatchOf(e)); // chỉ mẫu sàn (gạch, ván, xương cá, map), hatch chéo, nét khác thì không ghi
+const lsLabOf = (e) => doc.ents.find((x) => x.t === 'text' && x.ar && x.ar.mt && x.ar.id === e.id);
+function lsPole(R) { // điểm nằm sâu nhất trong vùng (phòng chữ L, có cột vẫn đặt nhãn vào lòng)
+  const segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const dIn = (p) => { if (!G.pointInPoly(p, R)) return -1; let d = Infinity; for (let i = 0; i < R.length; i++) d = Math.min(d, segD(p, R[i], R[(i + 1) % R.length])); return d; };
+  let bb = [Infinity, Infinity, -Infinity, -Infinity]; for (const q of R) { bb = [Math.min(bb[0], q[0]), Math.min(bb[1], q[1]), Math.max(bb[2], q[0]), Math.max(bb[3], q[1])]; }
+  let best = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2], bd = dIn(best), cx = best[0], cy = best[1], w = (bb[2] - bb[0]) / 2, h = (bb[3] - bb[1]) / 2;
+  for (let k = 0; k < 4; k++) { // lưới thô rồi thu dần quanh chỗ tốt nhất
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const p = [cx - w + 2 * w * i / 12, cy - h + 2 * h * j / 12], d = dIn(p); if (d > bd + 1e-6) { bd = d; best = p; } }
+    cx = best[0]; cy = best[1]; w /= 4; h /= 4;
+  }
+  return best;
+}
+function lsLabMake(e) { const k = hatchOf(e), ar = { k: 'e', id: e.id, mt: 1, n: lsName(k), a: lsArea(e) }, p = lsPole(e.v.map((q) => [q[0], q[1]])); return { t: 'text', p: [p[0], p[1]], s: arText(ar), h: SET.txt * SET.sc, a: 0, at: 'mc', L: 'CHU', ar }; }
+function lsLabAdd(es) { let n = 0; for (const e of es) if (lsLabOk(e) && !lsLabOf(e)) { addEnt(lsLabMake(e), 'text'); n++; } return n; }
 function lsCount(sc, O, self) {
   const B = sc && sc.box, ids = sc && sc.ids ? new Set(sc.ids) : null, hh = +O.hh || 0;
-  const labs = O.gp ? doc.ents.filter((x) => visible(x) && (isRoomTag(x) || (x.t === 'text' && x.ar && x.ar.n))) : [];
+  const labs = O.gp ? doc.ents.filter((x) => visible(x) && (isRoomTag(x) || (x.t === 'text' && x.ar && x.ar.n && !x.ar.mt))) : []; // nhãn vật liệu (mt) không phải tên phòng
   const rows = new Map(), hit = []; let noName = 0;
   const list = doc.ents.filter((e) => e.id !== self && visible(e) && (!ids || ids.has(e.id)) && lsOk(e) && (!B || (() => { const b = info(e).bb, c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; return c[0] >= B[0] && c[0] <= B[2] && c[1] >= B[1] && c[1] <= B[3]; })()));
   if (O.gp) list.sort((a, b) => { const A = info(a).bb, Bb = info(b).bb; return Bb[3] - A[3] || A[0] - Bb[0]; }); // trên xuống, trái sang
