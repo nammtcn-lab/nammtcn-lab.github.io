@@ -8236,7 +8236,7 @@ function ctStairAnn(n, R, f, T, out) {
   const dim = (p1, p2, side, off, sh) => { // side: hướng đẩy đường dim (vector đơn vị trong toạ độ bản trích); sh: đoạn ngắn thì số dịch ra ngoài về phía p2 (1) hay p1 (-1)
     const a = V(p1), z = V(p2), u = norm(sub(z, a)), an = ang(u), L = dist(a, z), tw = fx(L / f).length * 0.9 * th;
     const base = dot(sub(a, z), side) > 0 ? a : z;
-    const d = { t: 'dim', p1: a, p2: z, q: add(base, mul(side, off)), an, sc: S, ds: 1 / f, ca: 1 };
+    const d = { t: 'dim', p1: a, p2: z, q: add(base, mul(side, off)), an, sc: S, ds: 1 / f, ca: 1, au: 1 };
     if (sh && L < tw + th) d.to = sh * (L / 2 + tw / 2 + 0.8 * th);
     out.push(dimTextOut(d));
   };
@@ -8270,7 +8270,16 @@ function ctStairAnn(n, R, f, T, out) {
   else L.push({ txt: 'LÓT BÊ TÔNG DÀY 100', fix: [j0 * b + Fr + b / 2, -Ft - 50] });
   const notes = L.filter((x) => inR(x.fix));
   if (!notes.length) return;
-  const wrap = (txt, m = 22) => { const r = []; let cur = ''; for (const w of txt.split(' ')) { if (cur && (cur + ' ' + w).length > m) { r.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } if (cur) r.push(cur); return r; };
+  // xuống dòng (Nam chốt 18/12/2026): có dấu phẩy thì ngắt ở dấu phẩy; không thì chỉ ngắt khi dòng quá dài (> 32 ký tự);
+  // dòng nào cũng phải có ít nhất 3 chữ, không đủ thì để một dòng cho khỏi loe ngoe
+  const wrap = (txt) => {
+    const ok = (r) => r.every((l) => l.split(' ').length >= 3);
+    const c = txt.split(/,\s*/); if (c.length > 1) { const r = [c.slice(0, -1).join(', ') + ',', c[c.length - 1]]; if (ok(r)) return r; }
+    if (txt.length <= 32) return [txt];
+    const w = txt.split(' '); let best = null;
+    for (let k = 3; k <= w.length - 3; k++) { const r = [w.slice(0, k).join(' '), w.slice(k).join(' ')], d = Math.abs(r[0].length - r[1].length); if (!best || d < best.d) best = { r, d }; }
+    return best ? best.r : [txt];
+  };
   const hw = R.w / 2 * f, gap = th * 2.1, lh = th * 1.45, col = hw + 6 * S, oy = o[1];
   const ls = notes.map((x) => wrap(x.txt)), Hs = ls.reduce((a, l, k) => a + (k ? gap : 0) + (l.length - 1) * lh, 0);
   // cột chữ canh giữa khung trích theo chiều đứng; hàng đầu ít nhất nằm trên mặt bậc để leader mặt bậc đi dọc lên rồi ra ngang
@@ -8279,7 +8288,7 @@ function ctStairAnn(n, R, f, T, out) {
     const lines = ls[k], yl = (y - oy) / f; // y hàng chữ đổi về toạ độ thang (mặt cắt không xoay)
     let q = nt.sl ? nt.sl(yl) : null; if (q && !inR(q)) q = null;
     const tip = V(q || nt.fix), elb = q ? [(tip[0] + col) / 2, y] : [tip[0], y];
-    out.push({ t: 'text', s: lines.join('\n'), h: th, a: 0, at: 'tl', p: [col + th * 0.4, y + th * 0.65], ld: [tip, elb, [col, y]], ca: 1 });
+    out.push({ t: 'text', s: lines.join('\n'), h: th, a: 0, at: 'tl', p: [col + th * 0.4, y + th * 0.65], ld: [tip, elb, [col, y]], ca: 1, au: 1 });
     y -= gap + (lines.length - 1) * lh;
   }
 }
@@ -8344,6 +8353,17 @@ function ctSelChips() {
     const bb = ctBB(e.ct), stv = doc.ents.find((x) => isStair(x) && stFull(x.st).v === 'mc' && visible(x) && bbHit(info(x).bb, bb));
     if (stv) {
       chips.push({ t: 'Dim, ghi chú thang', on: !e.ct.nt, f: () => { const ct = { ...e.ct }; if (ct.nt) delete ct.nt; else ct.nt = 1; set({ ...e, ct }); } });
+      // tách dim, ghi chú tự sinh ra thành dim, leader thường nằm trên bản trích: kéo nút sửa từng cái (mũi tên, khuỷu, vị trí chữ); vật liệu đổi sau đó không tự cập nhật nữa
+      if (!e.ct.nt) chips.push({ t: 'Tách ra sửa tay', f: () => {
+        const auto = info(e).kids.filter((k) => k.au);
+        if (!auto.length) return;
+        snapshot();
+        for (const k of auto) {
+          const { ca: _c, au: _a, ...q } = k; void _c; void _a;
+          addEnt({ ...q }, q.t === 'dim' ? 'dim' : 'leader'); // hình con trong info().kids đã ở toạ độ bản vẽ
+        }
+        replaceEnt(e, { ...e, ct: { ...e.ct, nt: 1 } }); afterChange(); refreshPrompt(); toast('Đã tách dim, ghi chú thang ra, kéo nút để sửa từng cái');
+      } });
       chips.push({ t: 'Vật liệu bậc…', f: () => { const v0 = stVl(stFull(stv.st)); askText(toS(e.p), `${v0.vm} / ${v0.vc}`, (v) => { const [m, k] = v.replace(/\s*\n\s*/g, ' ').split('/').map((x) => x.trim()); if (!m) return; snapshot(); replaceEnt(stv, { ...stv, st: { ...stv.st, vm: m, vc: k || m } }); afterChange(); refreshPrompt(); }); } });
     }
     return [`Bản trích chi tiết TL 1/${ctTL(e.ct.f)} (phóng ×${fmtNum(e.ct.f)}), sống theo bản gốc${e.ct.na ? '' : ', lấy cả chữ, dim gốc'}. Dim trên bản trích ghi số thật`, chips];
