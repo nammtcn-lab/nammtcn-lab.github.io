@@ -121,6 +121,8 @@ const saw = (x0, y0, dx, nn, b, h) => { const p = [[x0, y0]]; for (let i = 0; i 
 export const ST_OP = [['g', 'Ốp mũi bo', { ft: 30, fr: 15 }], ['dv', 'Đá 20 vát', { ft: 20, fr: 20 }], ['dr', 'Đá 20 R5', { ft: 20, fr: 20 }]];
 const lay = (s) => ({ op: s.op || 'g', ft: Math.max(0, s.ft), fr: Math.max(0, s.fr), fv: Math.max(0, s.fv), nose: Math.max(0, s.nose) });
 // các lớp hoàn thiện của một vế: ốp mặt bậc (mũi bo), ốp cổ bậc, vữa trát. dE: mép xa của chiếu nghỉ / sàn trên (tính từ chân vế)
+// lớp ốp đá / tấm ốp mặt bậc, cổ bậc có hatch gạch chéo dày cho nổi bật (Nam chốt 18/12/2026)
+const DA = { hatch: 'ANSI37', hs: 0.3 };
 function finishes(o, x0, y0, dx, nn, b, h, s, dE) {
   const { op, ft, fr, fv, nose } = lay(s), X = (d) => x0 + dx * d, Ht = y0 + nn * h;
   const tread = (d0, d1, yt) => { // tấm ốp mặt bậc, đầu mũi bo tròn bán kính ft/2
@@ -129,11 +131,11 @@ function finishes(o, x0, y0, dx, nn, b, h, s, dE) {
     if (op === 'g') { const r = ft / 2; v = [[X(xf + r), yt, dx, 0], [X(xf + r), yb, 0, 0]]; } // mũi bo nửa tròn
     else { const c = Math.min(5, ft / 3), k = op === 'dr' ? dx * Math.tan(Math.PI / 8) : 0; // mài vát 5 hoặc mài tròn R5 hai cạnh mũi
       v = [[X(xf + c), yt, k, 0], [X(xf), yt - c, 0, 0], [X(xf), yb + c, k, 0], [X(xf + c), yb, 0, 0]]; }
-    o.push({ t: 'pl', cl: true, v: [[X(d1), yt, 0, 0], ...v, [X(d1), yb, 0, 0]] });
+    o.push({ t: 'pl', cl: true, v: [[X(d1), yt, 0, 0], ...v, [X(d1), yb, 0, 0]], ...DA });
   };
   for (let i = 0; i < nn; i++) {
     const yt = y0 + (i + 1) * h, yb = y0 + i * h;
-    if (fr > 0) o.push(P([[X(i * b), yb], [X(i * b), yt - ft], [X(i * b + fr), yt - ft], [X(i * b + fr), yb]], true)); // ốp cổ bậc
+    if (fr > 0) o.push(P([[X(i * b), yb], [X(i * b), yt - ft], [X(i * b + fr), yt - ft], [X(i * b + fr), yb]], true, DA)); // ốp cổ bậc
     tread(i * b, i < nn - 1 ? (i + 1) * b + fr : dE, yt);
   }
   if (fv > 0) { // vữa trát dưới lớp ốp
