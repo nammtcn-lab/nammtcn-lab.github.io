@@ -5439,7 +5439,7 @@ function stairTool(o) {
       chips.push(F('H', `Chênh ${fx(c.H)}`), F('b', `Rộng bậc ${fx(c.b)}`), F('hw', `Cao bậc ${fx(c.h)}${st.hw || st.nf ? '' : ' (tự)'}`), F('nf', `${c.n} bậc${st.nf ? '' : ' (tự)'}`), F('w', `Rộng vế ${fx(c.w)}`));
       if (two) chips.push(F('n1', `Vế 1: ${c.n1} bậc`));
       if (st.ki === 'u') chips.push(F('lp', `Chiếu nghỉ ${fx(c.lp)}`));
-      if (st.v === 'mc') { if (st.ki !== 'tc') chips.push(F('t', `Bản ${fx(st.t)}`)); for (const [k, t, d] of ST_OP) chips.push({ t, on: (st.op || 'g') === k, f: () => { if ((st.op || 'g') === k) return; st.op = k; Object.assign(st, d); apply(); } }); chips.push(F('ft', `Ốp ${fx(st.ft)}/${fx(st.fr)}/${fx(st.fv)}`)); } // kiểu ốp: chạm là đổi luôn dày ốp mặt, cổ theo kiểu
+      if (st.v === 'mc') { if (st.ki !== 'tc') chips.push(F('t', `Bản ${fx(st.t)}`)); for (const [k, t, d] of ST_OP) chips.push({ t, on: (st.op || 'g') === k, f: () => { if ((st.op || 'g') === k) return; st.op = k; Object.assign(st, d); apply(); } }); chips.push(F('ft', `Ốp ${fx(st.ft)}/${fx(st.fr)}/${fx(st.fv)}`)); chips.push({ t: 'Vật liệu bậc…', f: () => { const v0 = stVl(st); askText(lastSp || toS([view.cx, view.cy]), `${v0.vm} / ${st.vc || (st.fr > 0 ? v0.vc : 'TRÁT VỮA, SƠN HOÀN THIỆN')}`, (v) => { const [m, k] = v.replace(/\s*\n\s*/g, ' ').split('/').map((x) => x.trim()); if (!m) return; st.vm = m; st.vc = k || m; apply(); }); } }); } // vật liệu mặt bậc / cổ bậc: chữ ghi chú trên bản trích theo đây // kiểu ốp: chạm là đổi luôn dày ốp mặt, cổ theo kiểu
       chips.push(F('z0', `Đáy ${fmtLv(c.z0)}`));
       if (two) chips.push({ t: 'Đổi bên', f: () => { mx = mx === -1 ? 1 : -1; apply(); } });
       if (st.v !== 'mc') chips.push({ t: 'Xuống', on: !!st.dn, f: () => { st.dn = st.dn ? 0 : 1; apply(); } }, { t: 'Mũi rỗng', on: st.ar === 'r', f: () => { st.ar = st.ar === 'r' ? 'd' : 'r'; apply(); } }); // mũi tên hướng đi: đổi chiều lên / xuống, đầu rỗng như 5D hay chấm + mũi đặc
@@ -8276,6 +8276,7 @@ function ctStairAnn(n, R, f, T, out) {
   if (ft > 0) L.push({ k: 'mb', txt: `MẶT BẬC ${vm} DÀY ${fx(ft)}, ${ST_MUI[op] || ST_MUI.g}`, fix: [(j0 + 0.22) * b, yT - ft / 2] });
   if (fv > 0) L.push({ k: 'vu', txt: `VỮA XI MĂNG M75 DÀY ${fx(fv)}`, fix: [(j0 + 0.72) * b, yT - ft - fv / 2] });
   if (fr > 0) L.push({ k: 'cb', txt: `CỔ BẬC ${vc} DÀY ${fx(fr)}`, fix: [j0 * b + fr / 2, j0 * h + (h - ft) / 2], sl: riser });
+  else if (fv > 0) L.push({ k: 'cb', txt: `CỔ BẬC ${s.vc ? vc : 'TRÁT VỮA, SƠN HOÀN THIỆN'}`, fix: [j0 * b + fv / 2, j0 * h + (h - ft) / 2], sl: (y) => { const q = riser(y); return q && [q[0] - fr / 2 + fv / 2, q[1]]; } }); // cổ bậc không ốp (dày 0): chỉ trát vữa, sơn
   L.push({ k: 'ga', txt: 'BẬC XÂY GẠCH', fix: [j0 * b + Fr + b / 3, yT - Ft - h / 3], sl: brick });
   if (two) { L.push({ k: 'ba', txt: `BẢN THANG BTCT DÀY ${fx(t)}`, fix: sl(tv / 2)(top(j0 * b + Fr + b / 2) - tv / 2), sl: sl(tv / 2) }); if (fv > 0) L.push({ k: 'tr', txt: `TRÁT ĐÁY VỮA XI MĂNG DÀY ${fx(fv)}`, fix: sl(tv + fv * cs / 2)(top(j0 * b + Fr + b / 2) - tv - fv * cs / 2), sl: sl(tv + fv * cs / 2) }); }
   else L.push({ k: 'lo', txt: 'LÓT BÊ TÔNG DÀY 100', fix: [j0 * b + Fr + b / 2, -Ft - 50] });
