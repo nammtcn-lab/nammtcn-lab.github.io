@@ -4970,7 +4970,16 @@ function hvTool(opts) {
     },
     get pat() { return P; },
     noVung: vl, // bảng mẫu mở từ đây không cần chip Chạm vùng
-    setPat(k, hs) { if (k) P.k = k; if (hs) P.hs = hs; pSave(); refreshPrompt(); },
+    setPat(k, hs) { // chọn mẫu trong bảng: vùng đang chỉnh (vừa đổ, vừa chạm) đổi luôn (Nam 18/12/2026), vùng đổ tiếp theo cũng theo
+      if (k) P.k = k; if (hs) P.hs = hs; pSave();
+      const e = tgt();
+      if (e && (e.hatch !== P.k || (e.hs || 1) !== P.hs)) {
+        snapshot(); const ne = { ...e, hatch: P.k }; if (P.hs !== 1) ne.hs = P.hs; else delete ne.hs;
+        if (k && canAlign(P.k)) { delete ne.po; const po = hatchAlign(ne, P.k); ne.po = po || e.po; }
+        replaceEnt(e, ne); afterChange(); flash = ne.v; redraw();
+      }
+      refreshPrompt();
+    },
     down() {},
     move() {},
     up(sp) {
@@ -4978,10 +4987,10 @@ function hvTool(opts) {
       // chạm vào hatch-vùng đã có: đổi mẫu, to nhỏ theo mẫu đang chọn
       const old = doc.ents.find((e) => e.ho && e.t === 'pl' && visible(e) && !lkd(e) && bbHit(info(e).bb, [wp[0], wp[1], wp[0], wp[1]]) && G.pointInPoly(wp, e.v));
       if (old) {
-        cur = old.id; flash = old.v;
-        if (old.hatch === P.k && (old.hs || 1) === P.hs) { refreshPrompt(); redraw(); toast('Vùng này đã có ' + patLabel(P.k) + '. Đổi mẫu ở chip Mẫu rồi chạm lại là đổi'); return; }
-        snapshot(); const ne = { ...old, hatch: P.k }; if (P.hs !== 1) ne.hs = P.hs; else delete ne.hs; replaceEnt(old, ne); afterChange();
-        n++; refreshPrompt(); redraw(); toast('Đã đổi sang ' + patLabel(P.k)); return;
+        // chạm vùng đã đổ (Nam 18/12/2026): mở bảng map, bảng đánh dấu vật liệu đang có, chọn cái khác là vùng này đổi luôn
+        cur = old.id; flash = old.v; P.k = old.hatch; P.hs = old.hs || 1; pSave();
+        const hp = $('hpick'); if (hp) hp.remove(); hatchPick(T);
+        refreshPrompt(); redraw(); toast('Đang chỉnh ' + patLabel(old.hatch) + ' · chọn vật liệu khác trong bảng là vùng này đổi luôn'); return;
       }
       if (vl) { T.fill(wp); return; }
       let f = regionAt(wp, false, null, true), shut = false, gap = 0;
@@ -9286,7 +9295,7 @@ function grpExpand() { // chọn 1 món trong nhóm là chọn cả nhóm
   for (const e of doc.ents) if (e.gid && g.has(e.gid)) sel.add(e.id);
 }
 function updCtx() {
-  grpExpand();
+  grpExpand(); setTimeout(hpAutoSel, 0);
   if (plPick && !sel.has(plPick.id)) plPick = null;
   const show = sel.size > 0 && (!tool || tool.btn === 'sel' || (tool.idle && tool.idle())) && !(tool && tool.grips === false);
   $('ctx').hidden = !show;
@@ -9308,6 +9317,14 @@ function updCtx() {
     $('ctx').querySelector('[data-cmd="bedit"]').hidden = !!BE || lk || es.length !== 1 || !beCanEdit(es[0]);
     const lts = new Set(es.map((e) => e.lt || '')); const lt = lts.size === 1 ? [...lts][0] : ''; $('ltIc').innerHTML = `<path d="${LT_ICON[lt] || LT_ICON.dash}"${lt === 'dot' ? ' stroke-width="2.6"' : ''}/>`;
   }
+}
+// chọn đúng một vùng sàn (hatch chạm vùng, đổ vật liệu mẫu sàn, map): tự mở bảng map, chọn cái khác là đổi luôn (Nam 18/12/2026); bỏ chọn thì bảng tự đóng
+let hpAuto = null;
+function hpAutoSel() {
+  const one = sel.size === 1 ? byId([...sel][0]) : null, hp = $('hpick');
+  const ok = one && one.ho && one.t === 'pl' && !lkd(one) && lsFloorK(hatchOf(one)) && (!tool || tool.btn === 'sel');
+  if (ok) { if (one.id !== hpAuto) { hpAuto = one.id; if (hp && !hp.dataset.tool) hp.remove(); if (!$('hpick')) hatchPick(); } return; }
+  if (hpAuto != null) { if (hp && !hp.dataset.tool) { hp.remove(); redraw(); } hpAuto = null; }
 }
 // chọn mẫu hatch cho hình kín đang chọn
 // bảng nổi kéo dời được (thanh trên cùng) và co giãn được (góc dưới phải); nhớ chỗ + cỡ cho lần sau
@@ -9362,6 +9379,7 @@ function hatchPick(tm) {
   const old = $('hpick'); if (old) { old.remove(); if (tm) refreshPrompt(); redraw(); return; }
   const e = tm ? null : selEnts().find(isClosedEnt); if (!tm && !e) return; const cur = tm ? tm.pat.k : hatchOf(e) || '';
   const box = document.createElement('div'); box.id = 'hpick'; box.className = 'hpick'; if (tm) box.dataset.tool = '1';
+  { const t0 = performance.now(); box.addEventListener('click', (ev) => { if (performance.now() - t0 < 450) { ev.stopPropagation(); ev.preventDefault(); } }, true); } // mở bảng bằng cái chạm vào sàn: điện thoại bắn click ngay sau, không cho rơi vào ô map nằm dưới ngón tay
   const SZ = [34, 46, 60], zi = (() => { const v = parseInt(localStorage.getItem('sadcu-hp-size'), 10); return v >= 0 && v <= 2 ? v : (innerWidth >= 900 ? 1 : 0); })();
   const grid = document.createElement('div'); grid.className = 'hp-grid';
   grid.style.setProperty('--hp-s', (SZ[zi] + 10) + 'px');
@@ -9415,7 +9433,7 @@ function hatchPick(tm) {
   }
   show(); box.append(bar);
   const pn = panelize(box, 'hatch', { w: 292, h: 330, minW: 170, minH: 150 });
-  const r = (tm ? $('prompt') : $('ring').querySelector('[data-r="hatch"]')).getBoundingClientRect();
+  const rEl = tm ? $('prompt') : $('ring').querySelector('[data-r="hatch"]'), r = (rEl && rEl.offsetParent ? rEl : $('prompt')).getBoundingClientRect(); // tự mở khi chọn vùng sàn: vòng nút có thể chưa hiện
   document.body.append(box); const bw = box.offsetWidth;
   box.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left + r.width / 2 - bw / 2)) + 'px'; box.style.top = Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, tm ? r.bottom + 8 : r.top - box.offsetHeight - 10)) + 'px';
   pn.restore();
