@@ -8143,7 +8143,10 @@ function ctClip(s, R, B) {
 const CT_KEEP = ['L', 'ci', 'tc', 'lw', 'lt', 'lts', 'ltsc'];
 const ctPick = (e) => { const o = {}; for (const k of CT_KEEP) if (e[k] != null) o[k] = e[k]; return o; };
 // nét hình không lấy: chữ, dim, ký hiệu (cote, bóng trục, tag…) — các thứ này đi qua ctAnn, giữ cỡ chữ; chính các khung, bản trích, tiêu đề thì bỏ hẳn
-const ctSkip = (e) => e.t === 'dim' || e.t === 'text' || isCtK(e) || isCtV(e) || isCtT(e) || e.k === 'ct-xem' || (e.t === 'blk' && (e.k === 'cote' || KH_DEF[e.k] != null || !!(ITEM[e.k] && ITEM[e.k].ann)));
+// cầu thang, tam cấp nằm trong nhóm thư viện có cờ ann nhưng là hình thật (mặt bằng, mặt cắt bậc): trích như nét, phóng theo bản trích
+const CT_GEO_K = new Set(['thang', 'tam-cap']);
+const ctAnnK = (e) => !CT_GEO_K.has(e.k) && (e.k === 'cote' || KH_DEF[e.k] != null || !!(ITEM[e.k] && ITEM[e.k].ann));
+const ctSkip = (e) => e.t === 'dim' || e.t === 'text' || isCtK(e) || isCtV(e) || isCtT(e) || e.k === 'ct-xem' || (e.t === 'blk' && ctAnnK(e));
 // hình con của bản trích (toạ độ cục bộ, gốc ở tâm bản trích)
 function ctLocal(e) {
   const R = e.ct, f = R.f || 1, out = [];
@@ -8175,7 +8178,7 @@ function ctLocal(e) {
 // chữ, ghi chú (leader), dim, ký hiệu trong vùng trích: vị trí phóng theo bản trích, cỡ chữ giữ nguyên nên in ra vẫn đọc được như bản gốc.
 // Dim: chân dim phóng theo, đường dim giữ khoảng cách tới vật như bản gốc, số ghi kích thước thật (ds). Hình con đánh dấu ca: không bắt điểm, không cắt nét.
 const CT_ANN_SKIP = /^(ten-|mc-bon-huong)/;
-const ctAnnBlk = (e) => e.t === 'blk' && !isCtK(e) && !isCtV(e) && !isCtT(e) && !e.ctl && !CT_ANN_SKIP.test(e.k) && (e.k === 'cote' || KH_DEF[e.k] != null || !!(ITEM[e.k] && ITEM[e.k].ann));
+const ctAnnBlk = (e) => e.t === 'blk' && !isCtK(e) && !isCtV(e) && !isCtT(e) && !e.ctl && !CT_ANN_SKIP.test(e.k) && ctAnnK(e);
 function ctAnn(v, R, f, T, out) {
   // chữ, dim đang nằm trên bản trích khác (vùng trích chồng lên bản trích) thì bỏ, khỏi trích lồng
   const others = doc.ents.filter((x) => isCtV(x) && x !== v && x.id !== v.id && x.ct.c).map((x) => { const r = Math.max(x.ct.w, x.ct.h) / 2 * (x.ct.f || 1); return [x.p[0] - r, x.p[1] - r, x.p[0] + r, x.p[1] + r]; });
