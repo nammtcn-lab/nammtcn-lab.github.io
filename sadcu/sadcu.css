@@ -320,6 +320,9 @@ body:has(#tinput:not([hidden])) .ring { visibility: hidden; } /* đang gõ chữ
 .lpick button.more { color: #667085; border-color: #c4c9d2; }
 /* công cụ đang dùng: thêm vòng tím mảnh cho nổi bật */
 .pill button[data-tool].on { box-shadow: inset 0 0 0 1.5px var(--pri, #7632F7); }
+/* nút Chọn đang Kéo khung chọn (bấm đúp nút để bật / tắt): ô vuông nét đứt xanh ở góc nút */
+.pill button[data-tool="sel"].kv { position: relative; }
+.pill button[data-tool="sel"].kv::after { content: ""; position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; border: 1.5px dashed #22c55e; border-radius: 2px; background: rgba(34,197,94,.15); pointer-events: none; }
 
 /* bảng chọn kiểu nét */
 .ltpick { position: fixed; z-index: 45; width: 140px; padding: 8px; border-radius: 18px; background: var(--glass, #fff); border: 1px solid var(--line, #e4e7ec); box-shadow: 0 10px 30px -10px rgba(0,0,0,.35); }
