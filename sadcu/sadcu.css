@@ -494,6 +494,8 @@ body.be .prompt { top: calc(var(--safe-t) + 66px); }
   #barB, #barB.moved { right: 0 !important; left: auto !important; }
   #barB .sc-b { padding: 0 8px !important; font-size: 13.5px; min-width: 44px; }
   #barR button, #barB button { height: 42px; }
+  #bRedo { display: none !important; } /* Nam 18/12/2026: màn dọc bỏ nút làm lại; hoàn tác nằm góc trên phải */
+  #barR button.on svg circle { fill: var(--pri); fill-opacity: .3; }
   /* các thanh nổi khác nằm cao hơn thanh đáy */
   .ctx:not(.moved), [data-tbo="doc"] .ctx:not(.moved) { bottom: calc(var(--sb) + var(--bar-h) + 10px) !important; }
   .numbar:not(.moved) { bottom: calc(var(--sb) + var(--bar-h) + 6px) !important; }

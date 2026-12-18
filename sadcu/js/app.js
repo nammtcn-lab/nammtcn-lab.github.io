@@ -10000,6 +10000,7 @@ $('bFit').onclick = () => fit();
 {
   const mqPh = matchMedia('(max-width: 767px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
   const mqDk = matchMedia('(pointer: fine) and (min-width: 1024px)');
+  const mqPort = matchMedia('(max-width: 767px) and (orientation: portrait)');
   const ph = (el) => { const c = document.createComment(el.id); el.before(c); return c; };
   const home = ['bUndo', 'bRedo', 'bLib', 'bLop', 'bCd', 'bSnap', 'bOrtho', 'bScale', 'bFit', 'bKey'].map((id) => [id, ph($(id))]);
   const sep = () => { const s = document.createElement('span'); s.className = 'sep gop'; return s; };
@@ -10039,6 +10040,8 @@ $('bFit').onclick = () => fit();
       $('tools').append($('bLib'), $('bLop'));
       $('barR').append($('bSnap'), $('bOrtho'));
       $('barB').append($('bCd'));
+      // Nam 18/12/2026: điện thoại dọc, hoàn tác lên góc trên phải (cạnh tay bấm lệnh), nút Số xuống thanh đáy, bỏ nút làm lại (chạm 3 ngón vẫn làm lại)
+      if (mqPort.matches) { $('tools').append($('bUndo')); $('bRedo').before(T.querySelector('[data-tool="so"]')); }
     } else if (dk) {
       $('tools').append(sep(), $('bUndo'), $('bRedo'), sep(), $('bLib'), $('bLop'), sep(), $('bScale'), $('bFit'), $('bKey'), sep(), $('bCd'));
       applyOrder();
@@ -10064,7 +10067,7 @@ $('bFit').onclick = () => fit();
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   });
   placeBars.ready = true;
-  placeBars(); mqPh.addEventListener('change', placeBars); mqDk.addEventListener('change', placeBars); matchMedia('(min-width: 768px) and (max-width: 1180px)').addEventListener('change', placeBars);
+  placeBars(); mqPh.addEventListener('change', placeBars); mqPort.addEventListener('change', placeBars); mqDk.addEventListener('change', placeBars); matchMedia('(min-width: 768px) and (max-width: 1180px)').addEventListener('change', placeBars);
 }
 
 // file người khác gửi hay có vài nét lạc ở rất xa (điểm, cung bán kính khổng lồ…): mở file thì phóng vào phần chính, bỏ nét lạc
