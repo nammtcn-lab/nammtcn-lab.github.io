@@ -8242,31 +8242,37 @@ function ctStairAnn(n, R, f, T, out) {
     if (ft > 0) dim([xn, yT - ft], [xn, yT], left, off2, -1); // dày mặt bậc: số dịch xuống dưới cho khỏi đè số mũi thò
     dim([xn, i * h], [xn, yT], left, off3);
   }
-  // ghi chú: mũi leader chỉ vào lớp của bậc j (ưu tiên bậc đang dim)
+  // ghi chú (Nam chốt 18/12/2026): xếp từ trên xuống theo thứ tự lớp, các hàng cách đều, leader đi vuông góc.
+  // Lớp nằm ngang mỏng (mặt bậc, vữa lót) thì leader đi dọc lên hàng chữ rồi đi ngang; lớp dọc, lớp chéo (cổ bậc, gạch, bản, trát đáy)
+  // thì chọn mũi tên ngay trên hàng chữ để leader đi ngang thẳng. Chữ dài tự xuống dòng.
   const two = s.ki !== 'tc', cs = Math.hypot(b, h) / b, tv = t * cs, Fr = fr + fv, Ft = ft + fv;
-  const top = (d) => -Ft + (d - Fr) * h / b;
-  const tips = (j) => {
-    const yT = (j + 1) * h, d = j * b + Fr + b / 2, L = [];
-    const { vm, vc } = stVl(s);
-    if (ft > 0) L.push([[(j + 0.5) * b, yT - ft / 2], `MẶT BẬC ${vm} DÀY ${fx(ft)}, ${ST_MUI[op] || ST_MUI.g}`]);
-    if (fr > 0) L.push([[j * b + fr / 2, j * h + (h - ft) / 2], `CỔ BẬC ${vc} DÀY ${fx(fr)}`]);
-    if (fv > 0) L.push([[(j + 0.5) * b + Fr, yT - ft - fv / 2], `VỮA XI MĂNG M75 DÀY ${fx(fv)}`]);
-    L.push([[j * b + Fr + b / 3, yT - Ft - h / 3], 'BẬC XÂY GẠCH']);
-    if (two) { L.push([[d, top(d) - tv / 2], `BẢN THANG BTCT DÀY ${fx(t)}`]); if (fv > 0) L.push([[d, top(d) - tv - fv * cs / 2], `TRÁT ĐÁY VỮA XI MĂNG DÀY ${fx(fv)}`]); }
-    else L.push([[j * b + Fr + b / 2, -Ft - 50], 'LÓT BÊ TÔNG DÀY 100']);
-    return L;
-  };
-  const order = [...Array(Math.max(0, nn - 1)).keys()].sort((x, y) => (x === i ? -1 : y === i ? 1 : near([(x + 0.5) * b, (x + 1) * h]) - near([(y + 0.5) * b, (y + 1) * h])));
-  const notes = []; const ref = tips(0);
-  for (let m = 0; m < ref.length; m++) for (const j of order) { const [q, txt] = tips(j)[m]; if (inR(q)) { notes.push({ tip: V(q), txt }); break; } }
+  const top = (d) => -Ft + (d - Fr) * h / b, dAt = (y) => Fr + (y + Ft) * b / h; // mặt trên bản thang (qua góc trong bậc xây) và nghịch đảo
+  const { vm, vc } = stVl(s), j0 = i >= 0 ? i : Math.max(0, Math.min(nn - 2, Math.round(dAt(stToL(n, R.c)[1]) / b)));
+  const yT = (j0 + 1) * h;
+  const sl = (off) => (y) => { const d = dAt(y + off); return [d, y]; }; // điểm trên dải chéo song song mặt bản, lệch off
+  const brick = (y) => { for (const k of [0.3, 0.15, 0.5, 0.7]) { const d = dAt(y - k * h), q = Math.floor((d - Fr) / b); if (q >= 0 && q < nn - 1 && y < (q + 1) * h - Ft - 1 && y > top(d) + 1) return [d, y]; } return null; };
+  const riser = (y) => { const q = Math.floor(y / h); if (q < 0 || q > nn - 1 || y > (q + 1) * h - ft - 1 || y < q * h + 1) return null; return [q * b + fr / 2, y]; };
+  const L = [];
+  if (ft > 0) L.push({ txt: `MẶT BẬC ${vm} DÀY ${fx(ft)}, ${ST_MUI[op] || ST_MUI.g}`, fix: [(j0 + 0.22) * b, yT - ft / 2] });
+  if (fv > 0) L.push({ txt: `VỮA XI MĂNG M75 DÀY ${fx(fv)}`, fix: [(j0 + 0.72) * b, yT - ft - fv / 2] });
+  if (fr > 0) L.push({ txt: `CỔ BẬC ${vc} DÀY ${fx(fr)}`, fix: [j0 * b + fr / 2, j0 * h + (h - ft) / 2], sl: riser });
+  L.push({ txt: 'BẬC XÂY GẠCH', fix: [j0 * b + Fr + b / 3, yT - Ft - h / 3], sl: brick });
+  if (two) { L.push({ txt: `BẢN THANG BTCT DÀY ${fx(t)}`, fix: sl(tv / 2)(top(j0 * b + Fr + b / 2) - tv / 2), sl: sl(tv / 2) }); if (fv > 0) L.push({ txt: `TRÁT ĐÁY VỮA XI MĂNG DÀY ${fx(fv)}`, fix: sl(tv + fv * cs / 2)(top(j0 * b + Fr + b / 2) - tv - fv * cs / 2), sl: sl(tv + fv * cs / 2) }); }
+  else L.push({ txt: 'LÓT BÊ TÔNG DÀY 100', fix: [j0 * b + Fr + b / 2, -Ft - 50] });
+  const notes = L.filter((x) => inR(x.fix));
   if (!notes.length) return;
-  notes.sort((x, y) => y.tip[1] - x.tip[1]);
-  const hw = (R.sh === 'c' ? R.w : R.w) / 2 * f, hh = (R.sh === 'c' ? R.w : R.h) / 2 * f, gap = th * 2.4;
-  const y0 = Math.min(hh - 2 * S, (notes.length - 1) * gap / 2 + 0);
-  notes.forEach((nt, k) => {
-    const y = y0 - k * gap, elb = [hw + 5 * S, y], en = [hw + 8 * S, y];
-    out.push({ t: 'text', s: nt.txt, h: th, a: 0, at: 'tl', p: [en[0] + th * 0.4, y + th * 0.65], ld: [nt.tip, elb, en], ca: 1 });
-  });
+  const wrap = (txt, m = 22) => { const r = []; let cur = ''; for (const w of txt.split(' ')) { if (cur && (cur + ' ' + w).length > m) { r.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } if (cur) r.push(cur); return r; };
+  const hw = R.w / 2 * f, gap = th * 2.1, lh = th * 1.45, col = hw + 6 * S, oy = o[1];
+  const ls = notes.map((x) => wrap(x.txt)), Hs = ls.reduce((a, l, k) => a + (k ? gap : 0) + (l.length - 1) * lh, 0);
+  // cột chữ canh giữa khung trích theo chiều đứng; hàng đầu ít nhất nằm trên mặt bậc để leader mặt bậc đi dọc lên rồi ra ngang
+  let y = Math.max(Hs / 2, V(notes[0].fix)[1] + gap);
+  for (const [k, nt] of notes.entries()) {
+    const lines = ls[k], yl = (y - oy) / f; // y hàng chữ đổi về toạ độ thang (mặt cắt không xoay)
+    let q = nt.sl ? nt.sl(yl) : null; if (q && !inR(q)) q = null;
+    const tip = V(q || nt.fix), elb = q ? [(tip[0] + col) / 2, y] : [tip[0], y];
+    out.push({ t: 'text', s: lines.join('\n'), h: th, a: 0, at: 'tl', p: [col + th * 0.4, y + th * 0.65], ld: [tip, elb, [col, y]], ca: 1 });
+    y -= gap + (lines.length - 1) * lh;
+  }
 }
 setGeo('ct-xem', (w, d, e) => (e && e.ct ? ctLocal(e) : []));
 // khung đổi (kéo nút, dời…) hay hình trong vùng đổi thì bản trích vẽ lại (chạy trước dim liên kết để dim trên bản trích chạy theo)
