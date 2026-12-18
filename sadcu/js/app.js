@@ -8292,7 +8292,7 @@ function ctStairAnn(n, R, f, T, out) {
     return best ? best.r : [txt];
   };
   const hw = R.w / 2 * f, gap = th * 2.1, lh = th * 1.45, col = hw + 6 * S, oy = o[1];
-  if (R.ns) { ctStairNo(notes, wrap, { n, b, h, nn, j0, ft, fr, fv, nose, Fr, Ft, tv, cs, top, V, inR, S, th, hw, col, f, busy }, out); return; }
+  if (!R.la) { ctStairNo(notes, wrap, { n, b, h, nn, j0, ft, fr, fv, nose, Fr, Ft, tv, cs, top, V, inR, S, th, hw, col, f, busy }, out); return; }
   const ls = notes.map((x) => wrap(x.txt)), Hs = ls.reduce((a, l, k) => a + (k ? gap : 0) + (l.length - 1) * lh, 0);
   // cột chữ canh giữa khung trích theo chiều đứng; hàng đầu ít nhất nằm trên mặt bậc để leader mặt bậc đi dọc lên rồi ra ngang
   let y = Math.max(Hs / 2, V(notes[0].fix)[1] + gap);
@@ -8403,7 +8403,7 @@ function ctSelChips() {
     if (stv) {
       chips.push({ t: 'Dim, ghi chú thang', on: !e.ct.nt, f: () => { const ct = { ...e.ct }; if (ct.nt) delete ct.nt; else ct.nt = 1; set({ ...e, ct }); } });
       // tách dim, ghi chú tự sinh ra thành dim, leader thường nằm trên bản trích: kéo nút sửa từng cái (mũi tên, khuỷu, vị trí chữ); vật liệu đổi sau đó không tự cập nhật nữa
-      if (!e.ct.nt) chips.push({ t: e.ct.ns ? 'Ghi chú: số' : 'Ghi chú: mũi tên', on: true, f: () => { const ct = { ...e.ct }; if (ct.ns) delete ct.ns; else ct.ns = 1; set({ ...e, ct }); } }); // đổi kiểu ghi chú: leader mũi tên hay số tròn + bảng chú thích
+      if (!e.ct.nt) chips.push({ t: e.ct.la ? 'Ghi chú: mũi tên' : 'Ghi chú: số', on: true, f: () => { const ct = { ...e.ct }; delete ct.ns; if (ct.la) delete ct.la; else ct.la = 1; set({ ...e, ct }); } }); // đổi kiểu ghi chú: mặc định số tròn + bảng chú thích (Nam chốt 18/12/2026), chạm là sang leader mũi tên (cờ la)
       if (!e.ct.nt) chips.push({ t: 'Tách ra sửa tay', f: () => {
         const auto = info(e).kids.filter((k) => k.au);
         if (!auto.length) return;
