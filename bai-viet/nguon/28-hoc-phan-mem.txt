@@ -1,0 +1,106 @@
+tieu-de: Học phần mềm
+chu-de: Học để làm nghề
+tom-tat: Thứ cần học là khả năng lựa chọn và sử dụng công cụ phù hợp để giải quyết công việc. Biết, dùng được, thành thạo.
+---
+Đối với những người học ngành kiến trúc – xây dựng – nội thất, chưa kể ae học về mỹ thuật ứng dụng như đồ họa, thời trang, làm phim…, chuyện học để sử dụng thành thạo các phần mềm đồ họa máy tính gần như là điều đương nhiên.
+Cách đây vài chục năm, khi máy tính còn chưa phổ cập, các kỹ sư, kiến trúc sư, nhà thiết kế chỉ có trong tay bút chì, bút sắt, các loại thước, bảng vẽ, bàn nghiêng… Công cụ khác bây giờ rất nhiều, nhưng có lẽ khó khăn về phương tiện chưa bao giờ thực sự ngăn cản được người làm nghề.
+Thời nào thì công cụ ấy.
+Ngày nay, một chiếc máy tính tương đối tốt đã có thể thay thế cả một bàn vẽ và rất nhiều công cụ ngày trước. Chúng ta dựng mô hình 3D, triển khai bản vẽ kỹ thuật, render hình ảnh, chỉnh sửa ảnh, làm video, trình bày hồ sơ… gần như tất cả đều thực hiện trên máy tính.
+Vấn đề bây giờ không còn là:
+Có cần học phần mềm hay không?
+Mà là:
+Học phần mềm nào? Học đến mức nào? Và lựa chọn công cụ nào để làm việc hiệu quả nhất?
+Chúng ta cần những phần mềm nào?
+Nếu làm nghề thiết kế nội thất, tôi tạm chia các công cụ cần biết theo công việc mà chúng giải quyết.
+Nhóm dựng hình, thiết kế và mô hình hóa: 3Ds Max, SketchUp, Blender, Rhino, Revit…
+Đi kèm với chúng thường là các công cụ render và trình diễn như V-Ray, Corona, Enscape, D5… để biến mô hình thành hình ảnh, video hoặc những nội dung trực quan phục vụ việc trình bày phương án.
+Nhóm triển khai hồ sơ kỹ thuật: AutoCAD, Revit, SketchUp kết hợp LayOut…
+Đây là nhóm công cụ để biến phương án thiết kế thành bản vẽ có kích thước, cấu tạo, vật liệu và những thông tin cần thiết cho quá trình thi công.
+Nhóm xử lý và trình bày đồ họa: Photoshop, Illustrator, CorelDRAW, Canva cùng rất nhiều công cụ A.I đang xuất hiện.
+Chúng được sử dụng để chỉnh sửa hình ảnh, làm moodboard, trình bày concept, hồ sơ thuyết trình, portfolio hay những nội dung phục vụ truyền thông.
+Ngoài ra, với thời đại mạng xã hội ngày nay, khả năng làm video cũng dần trở thành một kỹ năng bổ trợ khá hữu ích. ae làm được một công trình đẹp mà không biết cách ghi lại và giới thiệu nó thì cũng hơi phí.
+Tôi chẳng hạn, từng bỏ khoảng 2,5 triệu để học một khóa CapCut.
+Trên mạng có vô số video miễn phí hướng dẫn sử dụng phần mềm này, nhưng tôi vẫn chọn học có phí vì muốn có một lộ trình tương đối hoàn chỉnh thay vì tự nhặt từng thủ thuật rời rạc.
+Đây cũng là kinh nghiệm của tôi với khá nhiều phần mềm: tự học rất quan trọng, nhưng nếu một công cụ thực sự cần cho công việc thì bỏ tiền để được học bài bản đôi khi lại là cách tiết kiệm thời gian hơn.
+Tất nhiên, ae không cần học tất cả những phần mềm vừa kể.
+Tôi cũng không làm như vậy.
+3Ds Max và AutoCAD
+Hai phần mềm tôi bắt đầu học từ rất sớm là 3Ds Max và AutoCAD.
+Như từng chia sẻ trong cuốn Sổ tay thiết kế thi công nội thất nhà ở, năm 2004 tôi được một người anh đồng hương ở cùng ký túc xá chỉ dạy. Sau đó gần như tận dụng mọi khoảng thời gian rảnh để luyện hai phần mềm này, không kể sáng sớm hay đêm muộn.
+Thời điểm ấy, chỉ cần sử dụng tương đối thành thạo Max và CAD đã có thể “kiếm cơm” khá tốt.
+3Ds Max giúp tôi dựng hình và làm phối cảnh.
+AutoCAD giúp tôi triển khai bản vẽ kỹ thuật.
+Một 3D, một 2D. Hai công cụ gần như tạo thành bộ đôi quen thuộc với rất nhiều người thuộc thế hệ thiết kế nội thất của tôi.
+Nhưng đó là câu chuyện của hơn 20 năm trước.
+Nếu một bạn trẻ bắt đầu học nghề vào năm 2026, tôi không nghĩ nhất thiết phải đi lại đúng con đường ấy.
+Công cụ đã thay đổi quá nhiều.
+Tôi sử dụng 3Ds Max cho đến khoảng năm 2018 rồi gần như không trực tiếp động vào nữa. Khi ấy việc dựng hình, render đã do các bạn nhân viên thiết kế đảm nhiệm. Công việc của tôi chuyển dần sang review, góp ý và quyết định phương án.
+Nhưng AutoCAD thì khác.
+Tôi vẫn sử dụng nó thêm nhiều năm nữa, mãi tới đầu năm 2026 mới gần như chấm dứt hoàn toàn để chuyển sang SketchUp cho cả việc thiết kế 3D lẫn triển khai hồ sơ kỹ thuật.
+ae có thể tải bộ hồ sơ tôi thực hiện bằng SketchUp để xem thử. Không có gì quá ghê gớm, nhưng đủ để triển khai một công trình thực tế.
+Tại sao tôi lại bỏ một phần mềm mình đã sử dụng hơn 20 năm?
+Khi công cụ quen thuộc trở thành cái bẫy
+Lý do không phải vì AutoCAD kém.
+Ngược lại, sau hơn 20 năm sử dụng, CAD gần như đã trở thành phản xạ. Nhiều thao tác tôi có thể thực hiện rất nhanh mà chẳng cần suy nghĩ.
+Nhưng chính điều đó cũng khiến tôi nhận ra một vấn đề:
+Thành thạo một phần mềm không có nghĩa là phải trung thành với nó cả đời.
+Phần mềm suy cho cùng chỉ là công cụ.
+Cái chúng ta thực sự cần là kết quả mà nó tạo ra.
+Nếu một công cụ khác giúp tôi làm việc trực quan hơn, giảm bớt những thao tác trung gian và phù hợp hơn với cách tổ chức công việc hiện tại thì chẳng có lý do gì chỉ vì đã sử dụng CAD 20 năm mà tôi phải tiếp tục sử dụng thêm 20 năm nữa.
+Tôi thấy chuyện này khá rõ ở những người làm nghề lâu năm.
+Có những ae sử dụng AutoCAD cực kỳ thành thạo. Tốc độ vẽ nhanh, kinh nghiệm triển khai nhiều. Nhưng chính sự thành thạo ấy đôi khi lại trở thành một cái bẫy.
+Vì đã làm quá tốt bằng công cụ cũ nên chúng ta không còn đủ động lực để học SketchUp, Blender, Rhino, BIM hay những công cụ mới xuất hiện sau này.
+Một người trẻ mất vài tháng học một phần mềm mới có thể coi đó là chuyện bình thường.
+Nhưng một người đã dùng công cụ cũ 10–20 năm thường sẽ tự hỏi:
+“Tại sao tôi phải học lại từ đầu trong khi tôi vẫn đang làm tốt?”
+Câu hỏi ấy hoàn toàn hợp lý.
+Nhưng nếu chúng ta trả lời như vậy trong suốt 10 năm tiếp theo thì có thể đến một lúc nào đó, chính công cụ mình từng rất giỏi lại trở thành thứ giới hạn khả năng của mình.
+Tại sao tôi chuyển sang SketchUp?
+Đây lại là một câu chuyện hơi thú vị.
+Sau hơn 20 năm sử dụng nhiều loại phần mềm, cuối cùng công cụ tôi sử dụng thường xuyên nhất lại là SketchUp – một phần mềm mà nhiều người vẫn nghĩ đơn giản chủ yếu để dựng hình nhanh.
+Lý do đầu tiên rất thực dụng: nó đáp ứng được phần lớn những việc tôi cần làm.
+Tôi có thể bắt đầu từ việc dựng không gian, nghiên cứu phương án, bố trí đồ đạc, kiểm tra kích thước trực tiếp trên mô hình 3D. Khi phương án thay đổi, việc chỉnh sửa cũng tương đối trực quan.
+Nhưng thứ khiến tôi quyết định đi xa hơn với SketchUp là khả năng mở rộng của nó.
+Bản thân SketchUp khá đơn giản, nhưng hệ sinh thái extension khiến khả năng của nó lớn hơn rất nhiều. Những công việc lặp đi lặp lại có thể được hỗ trợ bằng plugin; việc dựng hình, quản lý đối tượng, tạo cấu kiện hay triển khai bản vẽ đều có thể được bổ sung bằng những công cụ chuyên biệt.
+Trong trường hợp của tôi, khi kết hợp thêm 5D+ cùng một số extension khác, SketchUp không còn chỉ là phần mềm “dựng phối cảnh”.
+Tôi có thể sử dụng một mô hình xuyên suốt từ lúc nghiên cứu thiết kế cho đến khi tạo ra phần lớn hồ sơ phục vụ thi công.
+Đây là điều tôi đặc biệt thích.
+Thay vì dựng một phương án bằng phần mềm này, chuyển sang một phần mềm khác để triển khai, rồi mỗi khi thiết kế thay đổi lại phải kiểm tra xem các bản vẽ liên quan đã sửa hết chưa, tôi muốn càng nhiều thông tin được quản lý từ một mô hình gốc càng tốt.
+Tất nhiên SketchUp không phải phần mềm toàn năng.
+Những dự án lớn, yêu cầu BIM phức tạp, hình học đặc biệt, quản lý dữ liệu chuyên sâu hay những nhu cầu diễn họa cao cấp vẫn có những công cụ phù hợp hơn.
+Nhưng với loại hình công việc mà tôi thường làm – nhà ở, căn hộ, cửa hàng, quán cà phê, văn phòng và các công trình nội thất quy mô vừa và nhỏ – nó giải quyết được một phần rất lớn nhu cầu.
+Và còn một yếu tố rất thực tế khác:
+chi phí sở hữu công cụ.
+Khi bắt đầu sử dụng phần mềm có bản quyền đầy đủ, tôi mới thực sự quan tâm đến tổng chi phí của cả bộ công cụ mình đang dùng.
+Nếu mỗi công đoạn phải duy trì một phần mềm chuyên biệt thì số tiền cộng lại không hề nhỏ, đặc biệt với sinh viên, freelancer hay một văn phòng thiết kế nhỏ.
+Vì vậy, một công cụ có chi phí hợp lý nhưng có thể đảm nhiệm nhiều công đoạn trong quy trình làm việc sẽ có lợi thế rất lớn.
+Đó cũng là một trong những lý do tôi lựa chọn SketchUp.
+Không phải vì nó mạnh nhất ở mọi việc.
+Mà vì so với những việc tôi cần làm, nó cho tôi một tỷ lệ khá tốt giữa khả năng – độ dễ sử dụng – khả năng mở rộng – chi phí sở hữu.
+Đấy mới là thứ tôi quan tâm.
+Học phần mềm đến đâu là đủ?
+Hồi mới học nghề, tôi từng nghĩ phải sử dụng phần mềm thật giỏi.
+Thực ra suy nghĩ ấy không sai.
+Khi chưa có nhiều kinh nghiệm, kỹ năng phần mềm là một trong những thứ giúp chúng ta biến ý tưởng thành sản phẩm và bắt đầu kiếm tiền từ nghề.
+Nhưng càng làm lâu tôi càng thấy mục tiêu không phải là trở thành người biết nhiều phần mềm nhất.
+Một người biết 3Ds Max, SketchUp, Blender, Rhino, Revit, AutoCAD, Photoshop… nhưng không giải quyết được một phương án thiết kế thì số lượng phần mềm ấy cũng chẳng có nhiều ý nghĩa.
+Ngược lại, nếu chỉ biết đúng một công cụ và nhất quyết không học thêm bất cứ thứ gì, chúng ta cũng đang tự đặt mình vào một vị trí khá nguy hiểm.
+Tôi thường nhìn việc học phần mềm theo ba mức:
+Biết – hiểu phần mềm dùng để làm gì, điểm mạnh và giới hạn của nó ở đâu.
+Dùng được – đủ khả năng sử dụng nó để giải quyết công việc thực tế.
+Thành thạo – thao tác nhanh, xử lý được những tình huống phức tạp và có thể coi nó là công cụ làm nghề chính.
+Không phải phần mềm nào ae cũng cần đạt đến mức thứ ba.
+Với công cụ kiếm cơm chính, hãy học thật sâu.
+Với công cụ thường xuyên phải phối hợp, ít nhất phải dùng được.
+Với những công nghệ mới, ít nhất nên biết chúng đang làm được gì.
+Bởi thứ ae cần học lâu dài thực ra không phải là 3Ds Max, AutoCAD, SketchUp hay Blender.
+Thứ cần học là:
+khả năng lựa chọn và sử dụng công cụ phù hợp để giải quyết công việc.
+Phần mềm sẽ còn thay đổi.
+A.I cũng đang tiếp tục thay đổi cách chúng ta lên ý tưởng, dựng hình, render, chỉnh sửa hình ảnh và có thể cả cách triển khai hồ sơ. Một vài phần mềm hôm nay đang rất phổ biến, mười năm nữa chưa chắc còn giữ nguyên vị trí.
+Tôi đã từng kiếm cơm bằng 3Ds Max.
+Đã sử dụng AutoCAD hơn 20 năm.
+Và rồi vẫn bỏ cả hai khỏi công việc trực tiếp của mình.
+Có thể vài năm nữa tôi cũng sẽ bỏ SketchUp để chuyển sang một công cụ khác tốt hơn.
+Chuyện ấy chẳng có gì đáng tiếc cả.
+Công cụ có thể thay đổi. Khả năng học và thích nghi với công cụ mới mới là thứ ae nên giữ lại.

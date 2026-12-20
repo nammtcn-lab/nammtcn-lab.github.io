@@ -1,0 +1,15 @@
+tieu-de: Khi công cụ trở thành giới hạn
+chu-de: Học để làm nghề
+tom-tat: Khi chúng ta đồng nhất năng lực nghề nghiệp với một công cụ, chính công cụ ấy có thể trở thành giới hạn của mình.
+---
+Tôi từng thấy một cái bẫy tương tự ở những người làm nghề lâu năm.
+Có những anh chị rất giỏi AutoCAD, làm việc với nó hàng chục năm. Nhưng cũng chính vì quá thành thạo, họ dần ngại bước sang những công cụ khác như SketchUp, Blender hay những phương pháp làm việc mới hơn. Công việc nào cũng được giải quyết bằng CAD, bởi đó là thứ họ biết rõ nhất và làm nhanh nhất.
+Tôi không cho rằng AutoCAD cũ hay kém. Đến bây giờ nó vẫn là một công cụ rất hữu ích trong công việc.
+Vấn đề nằm ở chỗ khác:
+Khi chúng ta đồng nhất năng lực nghề nghiệp với một công cụ, chính công cụ ấy có thể trở thành giới hạn của mình.
+Thực ra ngày trước tôi cũng chẳng khác gì.
+Tôi tư duy bằng line, box, circle bởi đó là những thứ phần mềm đặt ngay trước mắt. Một người chỉ biết CAD có thể nhìn mọi vấn đề bằng CAD. Một người chỉ biết SketchUp cũng hoàn toàn có thể nhìn mọi thứ bằng những khối box. Sau này có khi một thế hệ khác lại tự nhốt mình trong Blender hay AI.
+Không phải AutoCAD, SketchUp hay bất kỳ phần mềm nào giam cầm chúng ta.
+Việc phụ thuộc vào công cụ mới làm điều đó.
+Vì thế, học thêm một phần mềm mới không đơn giản chỉ để vẽ nhanh hơn hay tạo ra hình ảnh đẹp hơn. Đôi khi nó còn mở ra một cách khác để chúng ta thử nghiệm, kiểm tra và phát triển ý tưởng.
+Nhưng cuối cùng, phần mềm vẫn chỉ là công cụ.

@@ -1,0 +1,46 @@
+tieu-de: Trọn gói không có nghĩa là phải tự làm tất cả
+chu-de: Làm dự án thật
+tom-tat: Trọn gói không nhất thiết là tự làm tất cả. Trọn gói là chịu trách nhiệm để tất cả được làm đúng.
+---
+Có một vấn đề mình đang suy nghĩ khá nhiều trong mô hình thiết kế và thi công trọn gói.
+Khách hàng lựa chọn trọn gói vì muốn có một đầu mối chịu trách nhiệm xuyên suốt.
+Nhưng một đầu mối chịu trách nhiệm có nhất thiết phải tự làm tất cả?
+Một công trình có rất nhiều phần việc: phần thô, điện nước, điều hòa, nhôm kính, đá, gỗ, sơn, nội thất, thiết bị…
+Mỗi lĩnh vực đều có những nhà thầu chuyên môn làm tốt hơn.
+Vì vậy, mình nghĩ vai trò của một công ty trọn gói nên ngày càng rõ ở hai nhiệm vụ chính:
+1. QUẢN LÝ DỰ ÁN
+Quản lý ngân sách, tiến độ, hồ sơ, vật tư, lựa chọn và phối hợp các nhà thầu, nghiệm thu khối lượng và xử lý các điểm giao nhau giữa các bên.
+2. GIÁM SÁT KỸ THUẬT
+Kiểm soát việc thi công đúng thiết kế, đúng vật liệu, đúng tiêu chuẩn kỹ thuật và đúng chất lượng trước khi nghiệm thu.
+Còn phần trực tiếp thi công nên được giao cho những nhà thầu chuyên môn phù hợp nhất với từng hạng mục.
+Như vậy năng lực của một công ty trọn gói không còn được đo chủ yếu bằng:
+“Công ty có bao nhiêu đội thợ?”
+Mà bằng:
+“Công ty lựa chọn, tổ chức và kiểm soát được những nhà thầu tốt đến đâu?”
+Và ở đây xuất hiện một bài toán rất quan trọng:
+LÀM SAO XÁC ĐỊNH MỘT NHÀ THẦU THỰC SỰ UY TÍN?
+Theo mình, không nên chỉ dựa vào quen biết hay giới thiệu.
+Mỗi nhà thầu cần có một hồ sơ năng lực và uy tín được tích lũy từ chính những công trình đã thực hiện:
+Đã làm những công trình nào?
+Tiến độ thực tế ra sao?
+Chất lượng nghiệm thu thế nào?
+Có bao nhiêu lỗi phải sửa?
+Có tuân thủ báo giá và cam kết không?
+Khả năng phối hợp với các bên thế nào?
+Chủ đầu tư và đơn vị quản lý đánh giá ra sao?
+Mỗi công trình hoàn thành là thêm một lần nhà thầu được xác thực.
+Làm tốt thì điểm uy tín tăng.
+Uy tín càng cao thì càng có cơ hội tiếp cận những công trình tốt hơn.
+Khi đó, công ty trọn gói không nhất thiết phải sở hữu một bộ máy thi công khổng lồ.
+Thứ cần xây là:
+Năng lực quản lý dự án.
+Năng lực giám sát kỹ thuật.
+Tiêu chuẩn kiểm soát chất lượng.
+Và một mạng lưới nhà thầu chuyên môn đã được kiểm chứng.
+Khách hàng vẫn có một đầu mối chịu trách nhiệm.
+Nhưng phía sau là nhiều đơn vị chuyên môn được lựa chọn đúng việc, được quản lý và kiểm soát bằng một hệ thống rõ ràng.
+Mình nghĩ đây là một hướng đáng để các công ty thiết kế, thi công cùng trao đổi:
+Trọn gói không nhất thiết là tự làm tất cả.
+Trọn gói là chịu trách nhiệm để tất cả được làm đúng.
+Nếu xây được một hệ thống chấm điểm, lưu lịch sử công việc và xác thực uy tín nhà thầu, mình tin việc hợp tác giữa chủ đầu tư, công ty quản lý và các nhà thầu sẽ minh bạch và hiệu quả hơn rất nhiều.
+Anh em làm thi công thấy mô hình này có khả thi không?

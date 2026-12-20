@@ -1,0 +1,65 @@
+tieu-de: Một dự án thiết kế thực sự kiếm được bao nhiêu?
+chu-de: Làm dự án thật
+tom-tat: Tiền khách hàng trả không đồng nghĩa với tiền mình kiếm được. Một năm mình thực sự giữ lại được bao nhiêu?
+---
+Con số về phí thiết kế phần nào phản ánh được “sức khỏe tài chính” của những cá nhân hay công ty hoạt động trong ngành. Nhưng cùng một mức phí, việc kiếm được nhiều hay ít còn phụ thuộc vào con người, bộ máy và cách vận hành.
+Hãy thử quan sát một chút.
+Giả sử ae là freelancer, cộng tác viên cho các công ty thiết kế, làm bổ kỹ thuật, render hoặc tự nhận khách hàng độc lập.
+Trước khi làm freelance, giả sử ae đang đi làm công ty với mức lương 15 triệu đồng/tháng, làm khoảng 24–26 ngày/tháng. Khi ra làm tự do, ít nhất ae cũng sẽ kỳ vọng thu nhập của mình đạt được mức tương đương.
+Thực tế, để nhận mức lương khoảng 15 triệu trong nghề này, thường cũng phải là người đã có kinh nghiệm nhất định, có khả năng tương đối độc lập trong việc xử lý một dự án thiết kế từ đầu đến cuối.
+Về lý thuyết, nếu nhận thiết kế một căn hộ chung cư 70 m² với đơn giá 250 nghìn đồng/m², giá trị hợp đồng sẽ là:
+70 × 250.000 = 17,5 triệu đồng.
+ae sẽ phải làm tất cả các công việc như khảo sát, tư vấn, lên phương án, làm hồ sơ thiết kế và chỉnh sửa vài lần. Bình thường sẽ là như thế, ít lắm những công trình gửi thiết kế lần đầu mà khách hàng duyệt ngay.
+Nếu làm thuần thục, ae có thể gửi cho khách hàng những hình ảnh thiết kế đầu tiên sau khoảng 5–7 ngày làm việc và hoàn thành toàn bộ hồ sơ sau khoảng 2–3 tuần. Nếu mọi chuyện thuận lợi, ae sẽ được thanh toán đủ 17,5 triệu đồng.
+Nhưng đó mới là trên lý thuyết.
+Trên thực tế, không có quá nhiều dự án thuận lợi như vậy. Thời gian thiết kế có thể kéo dài vì khách hàng chỉnh sửa nhiều lần; vì tiến độ xây dựng, sản xuất; hoặc vì ae vẫn phải theo công trình để “giám sát tác giả” trong khi một đơn vị khác thi công mà phần phí thiết kế vẫn chưa được quyết toán.
+Có dự án nội thất kéo dài thêm một tháng. Có dự án xây mới kéo dài cả năm. Đến khi hoàn thành, chủ đầu tư mới quyết toán nốt phí thiết kế. Thậm chí nếu “đen”, ae còn có thể bị trừ tiền, phạt hoặc quịt mất luôn.
+Đó đều là những rủi ro phải tính tới.
+Vậy hãy tạm coi rằng ae mất gần một tháng để hoàn thiện dự án thiết kế căn chung cư 70 m² nói trên và thu về 17,5 triệu đồng.
+Vẫn chỉ là giả sử thôi nha: ae mới ra làm riêng, lượng công việc chưa nhiều và tháng ấy chỉ làm được một dự án.
+Nếu trước đây mức lương của ae là 15 triệu đồng/tháng thì thoạt nhìn, 17,5 triệu có vẻ như ae đã kiếm được nhiều hơn 2,5 triệu.
+Nhưng 17,5 triệu này mới là doanh thu, chưa phải lợi nhuận.
+ae còn phải trừ xăng xe đi lại, cà phê gặp khách, in ấn bản vẽ, phần mềm, thiết bị, điện nước, thuế và rất nhiều khoản chi phí mà tôi đã kể ở phần trước. Chưa kể thời gian tìm kiếm khách hàng và những khoảng thời gian không có dự án.
+Vì vậy, 2,5 triệu chênh lệch ấy chưa chắc đã thực sự là 2,5 triệu lợi nhuận.
+Đây là một nhầm lẫn khá dễ gặp khi mới ra làm riêng:
+Tiền khách hàng trả không đồng nghĩa với tiền mình kiếm được.
+Nếu “may mắn” hơn, một tháng ae nhận được hai dự án tương tự, đủ sức cày một mình và cả hai đều kết thúc gọn trong tháng, doanh thu sẽ là 35 triệu đồng.
+Nếu tạm lấy 15 triệu làm giá trị công sức của chính mình thì còn 20 triệu chênh lệch. Nhưng một lần nữa, đó vẫn chưa phải toàn bộ lợi nhuận, bởi còn phải trừ các chi phí để tạo ra hai dự án ấy.
+Nhưng, lại nhưng.
+Phải ở trình độ tương đối cứng thì ae mới có thể xử lý ngọt hai dự án cùng lúc như vậy. Nếu còn hơi non, khả năng rất cao là ae sẽ cần thêm đồng đội. Một đứa em hay thằng bạn cùng lớp chẳng hạn. Các bạn sẽ chia sẻ hai dự án này với nhau, có thể theo tỷ lệ 50/50 hay 30/70 tùy công việc.
+Số tiền thực thu về túi chắc chắn sẽ ít đi.
+Đến đây ae sẽ hình dung rõ hơn cách những team hay studio vài nhân sự vận hành. Gánh nặng công việc được san bớt, nhưng đồng nghĩa số tiền thu được cũng phải chia sẻ.
+Khi thời gian trở thành giới hạn
+Nhìn vào ví dụ trên, ae thấy gì?
+Nếu muốn tăng thu nhập, rõ ràng chúng ta cần có thêm nhiều đầu việc trong cùng một khoảng thời gian. Nhưng số lượng công việc lại bị giới hạn bởi chính năng lực giải quyết của mình.
+ae dù khỏe khoắn đến mấy cũng chỉ có thể làm 12–14 tiếng/ngày trong một khoảng thời gian nhất định, chứ khó mà duy trì mãi được.
+Hơn nữa, đời cũng không như là mơ. Công việc chẳng bao giờ ngoan ngoãn đến đúng lúc ae đang rảnh. Có lúc nó đến ồ ạt tới mức không kham nổi, có lúc lại ế sưng ế xỉa.
+Bởi vậy, sau một thời gian làm freelance, hoặc ae sẽ phải hài lòng với mức thu nhập tương ứng với năng lực và quỹ thời gian của chính mình; hoặc phải lập team, chia sẻ công việc và đồng thời học cách giải quyết cả những hậu quả phát sinh từ việc có thêm người.
+Mà hậu quả thì cũng hay có lắm nha.
+Freelance, nghe qua thì giá trị đầu tiên “có vẻ” nằm ở chữ free. Nhưng thật ra nhiều khi còn cày hơn trâu, hơn rất nhiều so với lúc ae đi làm thuê.
+Tôi cũng từng “cày freelance”
+Tôi cũng có rất nhiều năm làm freelance ngay khi vẫn còn đi làm thuê. Đây là chuyện khá phổ biến trong giới thiết kế mà tôi từng tiếp xúc.
+Và thú thật, nó chẳng phải chuyện gì hay ho.
+Tôi từng nhiều lần tranh thủ thời gian ngồi máy ở văn phòng để làm việc riêng. Có những lúc tiền làm thêm bên ngoài còn nhiều hơn cả lương cứng. Ai mà không ham chứ, nhất là khi mình đang ở độ tuổi còn cày cuốc được: vừa lo cho bản thân, vừa lo con nhỏ, rồi tiền thuê nhà.
+Nhưng nó cũng đã có hậu quả.
+Năm 2012, tôi bị công ty cho nghỉ việc vì bị phát hiện làm việc riêng trên máy của văn phòng.
+Tôi chẳng có gì để bào chữa cả. Chỉ nhận lỗi và nói rằng vì cuộc sống thôi.
+ae biết cái gọi là luật nhân – quả chứ?
+Trước đây tôi “làm chui” việc riêng trong giờ của công ty. Sau này, khi chính mình mở công ty, nhân viên của tôi cũng làm y hệt như vậy.
+Đúng là của thiên trả địa.
+Nên nếu gọi đây là một lời khuyên, tôi mong ae hãy làm việc riêng của mình ở nhà, ngoài giờ hành chính. Như vậy mới công bằng với cả mình và người đang trả lương cho mình.
+Không rõ có nhiều ae phát bực vì đang đọc về chuyên môn lại phải ngồi nghe chuyện của tôi không nhỉ?
+Nhưng những câu chuyện này thực ra cũng chính là một phần của nghề.
+Làm riêng có thực sự kiếm được nhiều hơn?
+Trong số những ae tôi quen, có người hoạt động freelance, có người lập team vài người để làm thiết kế. Thực tế, chuyện thu nhập không hề dễ dàng.
+Không ít người kiếm được mức tương đương khi đi làm thuê đã là ổn. Một số ít có thể đạt thu nhập khá tốt, nhưng thường không đều: lúc nhiều, lúc ít. Tổng kết cả năm, có khi chỉ nhỉnh hơn làm nhân viên một chút. Nếu trừ hết các chi phí vận hành thì phần chênh lệch đôi khi cũng chẳng đáng kể bao nhiêu.
+Còn những ae mở văn phòng như tôi kể ở phần trước thì đa phần cũng phải trải qua một giai đoạn khởi đầu khá khó khăn.
+Muốn sống khỏe chỉ bằng tiền thiết kế, năng lực chuyên môn thôi chưa chắc đã đủ. Còn phải có khách hàng, khả năng bán dịch vụ, quản lý thời gian, quản lý dòng tiền và duy trì được nguồn công việc tương đối đều.
+Nói như vậy không phải để bảo ae đừng làm riêng.
+Tôi chỉ muốn ae hình dung rõ hơn cái được – mất để cân đối với từng thời điểm, cơ hội và khả năng của chính mình.
+Nếu ae cần sự ổn định, hãy thử lấy tổng mức lương cố định một năm của mình ra và so sánh với vài kịch bản ở trên.
+Đừng chỉ hỏi:
+“Một dự án kiếm được bao nhiêu?”
+Mà hãy thử hỏi:
+“Một năm mình thực sự giữ lại được bao nhiêu tiền, sau khi đã trả cho tất cả những thứ cần thiết để làm ra số tiền ấy?”
+Đến lúc đó, câu chuyện về lợi nhuận mới thực sự bắt đầu.
