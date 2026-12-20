@@ -32,3 +32,12 @@ document.addEventListener("click", function(e){
   d.open = false;
   var r = d.getBoundingClientRect(); if(r.top < 70) d.scrollIntoView({ block:"start", behavior:"smooth" });
 });
+
+/* Mở bài từ sơ đồ tư vấn học nghề (?lt=...): nạp thanh "Quay lại lộ trình" */
+(function(){
+  if(!/[?&]lt=/.test(location.search) || !/\/bai-viet\//.test(location.pathname)) return;
+  var goc = '../lo-trinh/';
+  var a = document.createElement('script'); a.src = goc + 'du-lieu.js?v=1';
+  a.onload = function(){ var b = document.createElement('script'); b.src = goc + 'doc-bai.js?v=1'; document.body.appendChild(b); };
+  document.body.appendChild(a);
+})();
