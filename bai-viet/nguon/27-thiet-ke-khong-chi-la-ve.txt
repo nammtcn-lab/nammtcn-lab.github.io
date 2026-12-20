@@ -1,0 +1,28 @@
+tieu-de: Thiết kế không chỉ là vẽ
+chu-de: Học để làm nghề
+tom-tat: Phần mềm giúp tôi vẽ nhanh hơn, chứ không tự làm tôi thiết kế tốt hơn. Vẽ để tìm giải pháp khác với vẽ để thể hiện.
+---
+Đây gần như là lựa chọn hiển nhiên khi ae theo học và ra đời làm nghề nội thất, đúng không nhỉ?
+Tôi thì đúng là như vậy rồi. Nhưng làm lâu dần, tôi bắt đầu có những suy nghĩ và nhìn nhận rõ ràng hơn về chính công việc mà mình vẫn gọi là “thiết kế”.
+Khi bắt đầu học phần mềm 3D và CAD, tôi từng tưởng:
+Vẽ máy là thiết kế.
+Cái suy nghĩ ấy đeo bám tôi suốt gần chục năm hành nghề.
+Ngày đó, khi nhận được bất kỳ yêu cầu công việc nào, động tác đầu tiên của tôi gần như luôn là mở phần mềm lên — và vẽ.
+Tôi tư duy bằng những dòng lệnh, những nét line ngang dọc, những hình box và circle. Sau đó gán vật liệu, đặt đèn, chỉnh đủ loại thông số nhì nhằng. Mọi thứ diễn ra ngay trên màn hình máy tính. Tôi hiếm khi dừng lại đủ lâu để suy nghĩ trước, càng không có mấy bản phác thảo bằng tay để thử nghiệm ý tưởng.
+Suốt những năm tháng ấy, tôi gần như đồng hóa hai việc với nhau:
+Thiết kế = bản vẽ CAD + ảnh render 3D.
+Bởi đó cũng chính là những sản phẩm cuối cùng tôi giao cho khách hàng.
+Mãi về sau, cách làm của tôi mới dần thay đổi.
+Đứng trước một dự án, thay vì mở phần mềm ngay lập tức, tôi bắt đầu đọc yêu cầu, xem xét hiện trạng, cân đối các thông số rồi thử mọi thứ bằng những nét phác thảo tự do trên giấy.
+Nhiều tờ A4 được làm đầy bằng những nét vẽ loằng ngoằng.
+Một phương án xuất hiện rồi bị gạch bỏ. Một phương án khác được thử. Kích thước thay đổi. Hình khối được cân nhắc lại. Những băn khoăn ban đầu dần được tháo gỡ và cuối cùng mới đi đến một phương án mà tôi cho là hợp lý.
+Đặc biệt, khi bắt đầu có nhân viên phụ trách dựng 3D, tôi càng nhìn rõ điều này.
+Tôi dành nhiều thời gian hơn cho việc phát triển ý tưởng, phác thảo mặt đứng, tìm chi tiết, cân nhắc cấu tạo. Chỗ này nên dùng sắt hay inox? Bề mặt kia dùng Melamine hay MDF sơn? Chi tiết này làm như thế có thi công được không? Có quá tốn kém không? Có cách nào đơn giản hơn mà vẫn đạt được hiệu quả mong muốn?
+Và có lúc tôi chợt nhận ra:
+À, hóa ra lúc này mình mới thực sự hiểu mình đang làm THIẾT KẾ.
+Tất nhiên, để tạo ra một thiết kế, chúng ta vẫn phải vẽ. Thậm chí chính việc vẽ cũng có thể là một phương pháp để suy nghĩ và tìm ra phương án.
+Nhưng vẽ để tìm ra giải pháp và vẽ để thể hiện một giải pháp đã được xác định là hai việc khác nhau.
+Đó cũng là điều tôi mất khá nhiều năm mới phân biệt được.
+Một quá trình thiết kế thường bắt đầu từ yêu cầu và những vấn đề cần giải quyết. Ta phải phân tích, đặt câu hỏi, thử các phương án, so sánh, loại bỏ, lựa chọn rồi mới đi đến quyết định. Sau đó những quyết định ấy mới cần được thể hiện thành phối cảnh, mặt bằng, mặt đứng, chi tiết kỹ thuật hay các loại hồ sơ khác để khách hàng, nhà thầu và những người liên quan có thể hiểu và thực hiện.
+Phần mềm giúp chúng ta làm rất nhiều việc trong quá trình ấy.
+Nhưng phần mềm giúp tôi vẽ nhanh hơn, chứ không tự làm tôi thiết kế tốt hơn.

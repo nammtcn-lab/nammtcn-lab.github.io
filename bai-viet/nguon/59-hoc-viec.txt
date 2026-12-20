@@ -1,0 +1,96 @@
+tieu-de: Học việc
+chu-de: Lúc còn chập chững
+tom-tat: Công ty là nơi hành nghề, không phải trường dạy nghề. Thái độ học việc nhiều khi quan trọng hơn số phần mềm ghi trong CV.
+---
+Có một chuyện tôi thấy khá thú vị trong quá trình làm nghề, đó là sinh viên kiến trúc thường có khá nhiều cơ hội để vào các văn phòng học việc. Ở đó, các bạn có thể được giao làm mô hình, triển khai một vài phần bản vẽ, dựng phối cảnh hoặc làm những công việc nhỏ dưới sự hướng dẫn của các kiến trúc sư. Với đặc thù công việc, các văn phòng kiến trúc cũng khá quen với chuyện nhận sinh viên vào để vừa làm vừa học.
+Ở các công ty nội thất thì câu chuyện có vẻ khác một chút. Những doanh nghiệp thực sự có thời gian và người chuyên trách để đào tạo sinh viên từ đầu không nhiều. Phần lớn công ty nội thất đang phải chạy dự án, chạy tiến độ, xử lý khách hàng, nhà cung cấp, xưởng sản xuất và công trường. Người đang làm việc trong công ty cũng đã có đủ thứ phải lo, nên việc dành vài tiếng mỗi ngày để cầm tay chỉ việc cho một sinh viên mới bắt đầu sử dụng phần mềm thực sự là một khoản đầu tư không nhỏ.
+Tôi từng nhiều lần đăng tuyển những bạn sinh viên muốn vào công ty để học việc và cũng gặp không ít trường hợp khá khó xử.
+Có bạn phần mềm gần như chưa biết gì, giao việc thì không làm được. Điều này tự nó không phải vấn đề quá lớn, vì sinh viên thì phải học. Vấn đề nằm ở chỗ bạn ấy lại không dành thời gian để tự học thêm, trong khi công ty cũng không có người đủ thời gian để dạy từ đầu. Có bạn đi được vài buổi rồi nghỉ, có bạn nhận việc nhưng không hoàn thành, có bạn lại không xác định được mình thực sự muốn học gì.
+Cuối cùng, người mất thời gian là cả hai bên.
+Tôi cũng từng gặp trường hợp người mới vào chưa tạo ra được giá trị gì đáng kể nhưng đã bắt đầu quan tâm đến rất nhiều quyền lợi. Từ góc nhìn của người đi làm thuê, những yêu cầu ấy có thể hoàn toàn hợp lý. Nhưng từ góc nhìn của người chủ, vấn đề lại nằm ở chỗ khác: hai bên đang trao đổi thứ gì cho nhau?
+Nếu một người đã biết 3D, có thể nhận việc và tạo ra sản phẩm cho công ty thì rõ ràng doanh nghiệp phải trả tiền cho giá trị đó. Nhưng nếu một người chưa biết làm, công ty phải bố trí người hướng dẫn, giao việc nhỏ, sửa từng lỗi và kiểm tra từng bước thì giai đoạn đầu quan hệ này gần với đào tạo hơn là thuê một nhân sự hoàn chỉnh.
+Tôi nghĩ đây là điều sinh viên cần hiểu trước khi xin học việc.
+Công ty là nơi hành nghề, không phải trường dạy nghề
+Một trong những hiểu lầm phổ biến nhất là nghĩ rằng cứ vào một công ty thì sẽ có người dạy mình tất cả những gì mình chưa biết.
+Thực tế không hẳn như vậy.
+Công ty là nơi hành nghề. Người học có thể học được rất nhiều từ môi trường đó, nhưng doanh nghiệp không mặc nhiên có nghĩa vụ đào tạo mình từ con số 0.
+Nếu muốn học 3D, AutoCAD hay một phần mềm nào đó từ chữ A, có thể tìm một khóa học, một người thầy hoặc tự học trước. Khi đã có một nền tảng nhất định rồi bước vào doanh nghiệp, những gì học được sẽ khác hẳn.
+Ví dụ, nếu đã biết sử dụng SketchUp ở mức cơ bản, công ty có thể giao cho mình dựng một không gian thật. Trong quá trình làm, mình sẽ biết thế nào là dựng một công trình có kích thước thực tế, phải xử lý vật liệu ra sao, ánh sáng thế nào, file phải tổ chức như thế nào, khách hàng yêu cầu sửa những gì và một bản dựng phục vụ công việc thực tế khác gì với một bài tập ở trường.
+Đó mới là giá trị lớn của việc học việc.
+Vì vậy, trước khi xin vào một công ty, người học nên tự hỏi mình muốn học cái gì. Học triển khai hồ sơ? Học 3D? Học khảo sát? Học thi công? Học cách làm việc với khách hàng? Hay muốn hiểu toàn bộ quy trình một dự án nội thất?
+Càng xác định rõ, khả năng học được càng nhiều.
+Đừng chỉ hỏi công ty có thể dạy mình gì
+Tôi nghĩ đây là một câu hỏi mà sinh viên nên đổi cách đặt.
+Thay vì chỉ hỏi:
+“Công ty có thể dạy em những gì?”
+hãy tự hỏi thêm:
+“Tôi có thể làm được gì cho công ty?”
+Một sinh viên chưa biết nhiều nhưng chịu khó, nhận việc nhỏ cũng làm, được giao việc thì tìm hiểu trước khi hỏi, biết ghi chép, biết sửa lỗi và có trách nhiệm với công việc thì vẫn có rất nhiều cơ hội.
+Ngược lại, một người biết phần mềm nhưng lười, thường xuyên bỏ việc, việc gì cũng chờ người khác chỉ thì rất khó để một người chủ tiếp tục đầu tư thời gian đào tạo.
+Trong thực tế, thái độ học việc nhiều khi quan trọng hơn số lượng phần mềm ghi trong CV.
+Tôi có thể chấp nhận một bạn sinh viên chưa biết 3D. Tôi cũng có thể chấp nhận một bạn chưa biết triển khai hồ sơ. Nhưng nếu đã nhận việc mà không chịu làm, không chịu học, không chịu tự tìm hiểu thì rất khó.
+Bởi vì doanh nghiệp không chỉ đang dạy mình. Doanh nghiệp còn đang phải chạy dự án.
+Có nên được trả tiền khi học việc?
+Đây là một câu hỏi không có một đáp án duy nhất.
+Nếu một người mới hoàn toàn, công ty phải dành nhiều thời gian để hướng dẫn và phần lớn sản phẩm làm ra vẫn phải có người khác sửa lại, thì việc chưa có lương hoặc chỉ có một khoản hỗ trợ nhỏ trong giai đoạn đầu có thể hiểu được.
+Nhưng khi người đó đã làm được việc, nhận được đầu việc tương đối độc lập và tạo ra giá trị cho doanh nghiệp thì câu chuyện đã khác. Lúc đó phải có sự ghi nhận bằng tiền hoặc một cơ chế quyền lợi phù hợp.
+Ngược lại, doanh nghiệp cũng không thể dùng hai chữ “học việc” để biến thành một cách sử dụng lao động miễn phí kéo dài.
+Đây là một mối quan hệ hai chiều. Người học cần hiểu mình đang ở đâu trong quá trình tạo ra giá trị; người chủ cũng cần hiểu khi nhân sự đã tạo ra giá trị thì phải trả công tương xứng.
+Một câu chuyện của tôi
+Ngày trước tôi từng có một cậu đàn em vào công ty để học việc.
+Tôi giao việc thì cậu ấy làm khá lười, có việc còn bỏ, trong khi gia đình lại kỳ vọng rất nhiều. Có lần bố mẹ cậu ấy còn yêu cầu tôi phải dạy 3D cho cậu ấy.
+Tôi nghe mà cũng thấy hơi buồn cười.
+Bởi vì một công ty đang làm dự án thì không thể tự nhiên biến thành một lớp học 3D. Tôi cũng không mở công ty ra để chuyên dạy phần mềm. Tôi có khách hàng, có công việc, có công trường và hàng đống thứ phải xử lý. Nếu một người chưa biết gì về 3D mà muốn học từ A đến Z thì bản thân người đó phải có một phần trách nhiệm rất lớn trong việc tự học.
+Sau đó cậu ấy chuyển sang học việc ở một công ty khác. Tôi cũng không biết cụ thể ở đó cậu ấy được hướng dẫn như thế nào, hay tự học thêm ra sao. Nhưng hơn chục năm sau, tôi biết cậu ấy vẫn làm việc trong một văn phòng thiết kế và năng lực thiết kế cũng khá ổn.
+Nhìn lại câu chuyện ấy, tôi thấy có một bài học khá thú vị.
+Có thể ngày trước tôi không phải là người phù hợp với cách học của cậu ấy.
+Có người chỉ cần được giao việc là tự mò ra. Có người cần một người hướng dẫn khá sát. Có người lại phải học qua một chương trình bài bản. Cùng một người thầy, người này học rất nhanh nhưng người khác lại không học được gì.
+Vì thế, một lần học việc thất bại chưa chắc đã chứng minh người học kém. Nó cũng có thể cho thấy người học, người hướng dẫn và môi trường chưa phù hợp với nhau.
+Học việc không chỉ là học phần mềm
+Nếu chỉ vào một công ty để học SketchUp, AutoCAD hay 3ds Max thì hơi phí.
+Điều đáng học hơn rất nhiều là cách một dự án thật vận hành.
+Từ một cái brief của khách hàng, người thiết kế phải biết đặt câu hỏi như thế nào. Đi khảo sát phải nhìn những gì. Một mặt bằng thực tế khác bản vẽ trên máy tính ra sao. Thiết kế phải phối hợp với kiến trúc, kết cấu, điện nước thế nào. Vật liệu lấy ở đâu. Báo giá ra sao. Hồ sơ kỹ thuật cần những gì. Làm việc với xưởng như thế nào. Ra công trường gặp vấn đề thì xử lý ra sao. Khách hàng yêu cầu sửa thì ai là người quyết định. Một bản thiết kế đẹp nhưng vượt ngân sách thì cuối cùng có được coi là một thiết kế tốt hay không?
+Những thứ ấy rất khó học chỉ bằng một bài tập ở trường.
+Giá trị lớn nhất của việc học việc là được nhìn thấy nghề trong trạng thái đang vận hành thật.
+Vì vậy, nếu đã có cơ hội vào một công ty, đừng chỉ chăm chăm tìm xem hôm nay mình được giao dựng cái gì. Hãy quan sát cả những thứ đang diễn ra xung quanh mình.
+Trước khi xin học việc, hãy chuẩn bị cho mình một chút
+Tôi nghĩ một bạn sinh viên trước khi gửi hồ sơ xin học việc nên chuẩn bị ít nhất vài thứ.
+Biết mình đang ở trình độ nào.
+Biết một vài phần mềm cơ bản.
+Có một vài sản phẩm để người tuyển dụng nhìn thấy mình đã làm được gì.
+Xác định được mình muốn học mảng nào.
+Biết mình có thể dành bao nhiêu thời gian cho công việc.
+Và quan trọng nhất, đừng ngại bắt đầu từ những việc nhỏ.
+Một người mới vào nghề có thể bắt đầu bằng việc chỉnh bản vẽ, dựng một phòng, đo đạc, nhập số liệu, tìm vật liệu, sắp xếp hồ sơ, kiểm tra kích thước… Những việc ấy có thể chẳng có gì “oách” cả, nhưng nếu làm nghiêm túc, mình sẽ bắt đầu hiểu công việc thực tế được ghép lại từ rất nhiều những việc nhỏ như thế nào.
+Cũng đừng chỉ gửi một tin nhắn kiểu:
+“Em là sinh viên năm 3, muốn xin vào công ty anh để học hỏi kinh nghiệm. Anh có nhận không ạ?”
+Có thể nói rõ hơn mình đang học năm mấy, biết gì, đã làm được gì, muốn học mảng nào, có thể làm mấy buổi một tuần và có thể bắt đầu từ những công việc gì.
+Chỉ một chút chủ động như vậy cũng đã cho thấy mình nghiêm túc với việc học nghề.
+Hai bên nên thống nhất ngay từ đầu
+Một cuộc học việc tốt không nhất thiết phải có một hợp đồng phức tạp, nhưng ít nhất hai bên nên nói rõ với nhau.
+Người học cần biết mình vào công ty để làm gì, trong thời gian bao lâu, có phụ cấp hay không, ai hướng dẫn, những công việc nào được tham gia và công ty có thể hỗ trợ mình đến đâu.
+Doanh nghiệp cũng nên nói rõ mình có thể đào tạo những gì, những thứ nào người học phải tự học, mức độ công việc được giao và nếu người học làm được việc thì cơ chế trả công như thế nào.
+Nói rõ từ đầu bao giờ cũng tốt hơn việc hai bên cùng kỳ vọng nhưng chẳng ai nói ra.
+Học việc cũng là một cách để chọn nghề
+Có một giá trị khác của việc học việc mà sinh viên đôi khi không để ý: đó là cơ hội để kiểm tra xem mình có thực sự thích nghề này hay không.
+Ở trường, một bài thiết kế có thể mất vài ngày hoặc vài tuần. Trong công ty, một dự án có thể kéo dài nhiều tháng. Có khách hàng thay đổi liên tục. Có bản vẽ phải sửa đi sửa lại. Có những ngày ngồi trước máy tính hàng tiếng đồng hồ. Có lúc phải đi công trường, bụi bặm, nóng, mệt. Có lúc phải làm những việc rất nhỏ mà chẳng có gì hào nhoáng.
+Nhìn thấy toàn bộ những thứ đó rồi mà vẫn muốn làm nghề thì lúc ấy mình mới bắt đầu hiểu mình có thực sự phù hợp hay không.
+Và nếu sau một thời gian học việc, mình nhận ra mình không thích công việc đó thì cũng chẳng phải thất bại. Ít nhất mình đã biết điều đó sớm hơn trước khi bỏ thêm vài năm vào nghề.
+Cuối cùng, đừng đi học việc chỉ để lấy một cái xác nhận
+Tôi nghĩ đây là điều quan trọng nhất.
+Đừng coi mục tiêu của vài tháng học việc là có thêm một dòng trong CV:
+“Đã thực tập tại công ty X trong 3 tháng.”
+Cái đáng giá hơn nhiều là sau ba tháng ấy, mình có thể nói:
+Tôi đã tham gia một dự án thật.
+Tôi đã làm được những công việc này.
+Tôi đã mắc những lỗi này.
+Tôi đã biết cách sửa chúng.
+Và tôi hiểu thêm một chút về cách nghề này thực sự vận hành.
+Nếu đạt được những thứ đó thì dù có được trả nhiều tiền hay ít tiền, thời gian học việc vẫn đáng giá.
+Còn với doanh nghiệp, cũng đừng kỳ vọng một sinh viên bước vào đã có thể làm việc như một nhân sự chính thức. Nếu đã nhận người học việc thì phải chấp nhận dành một phần thời gian để hướng dẫn, nhưng cũng cần đặt ra giới hạn rõ ràng.
+Hai bên đều phải có trách nhiệm.
+Người học phải chủ động học.
+Người hướng dẫn phải biết mình có thể hướng dẫn đến đâu.
+Doanh nghiệp phải công bằng trong chuyện sử dụng lao động.
+Và người học cũng phải hiểu rằng không ai có thể học nghề thay cho mình.
+Đó có lẽ mới là bản chất của chuyện học việc.

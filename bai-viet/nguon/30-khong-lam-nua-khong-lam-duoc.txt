@@ -1,0 +1,13 @@
+tieu-de: Không làm nữa khác với không làm được
+chu-de: Tư duy hành nghề
+tom-tat: Không cần tự tay làm nữa là sự thay đổi về vai trò. Không thể học thêm nữa lại là giới hạn về năng lực.
+---
+Ở chiều ngược lại, cũng cần phân biệt một chuyện.
+Không trực tiếp sử dụng phần mềm không đồng nghĩa với việc không theo kịp công nghệ.
+Khi một người chuyển từ vai trò trực tiếp sản xuất sang quản lý, chủ trì thiết kế, art director hay người review công việc, họ hoàn toàn có thể không còn trực tiếp ngồi dựng từng cái model hay vẽ từng nét CAD.
+Tôi đã ngừng sử dụng 3Ds Max theo cách như vậy.
+Các bạn nhân viên có thể dựng nhanh hơn tôi, render đẹp hơn tôi và cập nhật công nghệ mới tốt hơn tôi. Tôi không cần tranh phần việc ấy với các bạn.
+Nhưng tôi vẫn phải biết mình muốn gì, nhìn ra vấn đề trong phương án và hiểu công cụ mà nhân viên đang sử dụng có thể tạo ra kết quả đến đâu.
+Hai chuyện này rất khác nhau:
+Không cần tự tay làm nữa là sự thay đổi về vai trò.
+Không thể học thêm nữa lại là giới hạn về năng lực.

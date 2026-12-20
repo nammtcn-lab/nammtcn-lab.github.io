@@ -1,0 +1,13 @@
+tieu-de: QLDA tham gia ở những giai đoạn nào
+chu-de: Làm dự án thật
+tom-tat: Người làm QLDA không đợi đến lúc bộ hồ sơ thiết kế được duyệt hết mới xuất hiện. Càng vào sớm càng tốt.
+---
+Người làm QLDA không đợi đến lúc bộ hồ sơ thiết kế được duyệt hết mới xuất hiện. Theo thực tế tôi thấy, càng vào sớm càng tốt, ngay từ lúc làm rõ yêu cầu và thiết kế, để cùng nhìn công trình ở góc độ tổng thể: phương án này thi công được không, vật liệu kia bao lâu mới có hàng, ngân sách có đủ không, các hạng mục có khớp nhau không. Ở giai đoạn này, người làm QLDA đề xuất, rà soát, phối hợp và báo cáo; còn quyết định về thiết kế vẫn thuộc về chủ đầu tư và bên thiết kế theo thẩm quyền. Làm vậy, những chỗ chưa hợp lý được phát hiện sớm, khi sửa còn nhẹ. Nếu đợi đến lúc bản vẽ đã duyệt xong mới lộ ra thì thiết kế phải sửa lại, vừa tốn thời gian vừa khó nói chuyện với khách.
+Vì vậy, nhìn từ vị trí người quản lý, có thể chia quá trình thực hiện một dự án nội thất thành 6 giai đoạn chính.
+- 1. Tiếp nhận: Làm rõ yêu cầu, phạm vi, ngân sách, thời hạn; Thống nhất cơ sở thực hiện dự án
+- 2. Chuẩn bị: Khảo sát, thiết kế, dự toán, xác định vật liệu và điều kiện thi công; Hồ sơ đủ cơ sở để lập kế hoạch
+- 3. Lập kế hoạch: Phân rã công việc, lựa chọn thầu phụ, lập tiến độ và ngân sách; Kế hoạch triển khai có thể kiểm soát
+- 4. Thực hiện: Tổ chức thi công, sản xuất, vận chuyển và lắp đặt; Các hạng mục được thực hiện theo kế hoạch
+- 5. Kiểm soát: Theo dõi tiến độ, chất lượng, chi phí, rủi ro và thay đổi; Phát hiện, xử lý sai lệch kịp thời
+- 6. Kết thúc: Nghiệm thu, sửa lỗi, bàn giao, quyết toán và bảo hành; Hoàn thành các nghĩa vụ của dự án
+Ở giai đoạn 1 và 2, người làm QLDA đứng cạnh đội thiết kế chứ không làm thay: góp ý về tính khả thi, tiến độ, chi phí và vật tư, để bộ hồ sơ ra đời đã sẵn sàng cho thi công. Khi hồ sơ được duyệt, người làm QLDA theo dõi việc triển khai đúng hồ sơ đó. Nếu cần đổi thiết kế thì phải qua bước xem xét, phê duyệt của người có thẩm quyền, không ai tự ý quyết định. Phần tư vấn thiết kế và các bước làm việc với khách hàng, tôi đã trình bày ở phía trước, nên ở đây chúng ta không đi lại. Từ giai đoạn 3 trở đi, hồ sơ đã chốt, và công việc là biến nó thành công trình thật. Chúng ta sẽ đi theo đúng thứ tự đó, bắt đầu từ việc đầu tiên: phân rã công việc.

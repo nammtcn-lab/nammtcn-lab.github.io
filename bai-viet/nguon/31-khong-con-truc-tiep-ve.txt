@@ -1,0 +1,24 @@
+tieu-de: Khi người thiết kế không còn trực tiếp vẽ nhiều nữa
+chu-de: Tư duy hành nghề
+tom-tat: Vẽ ít đi không đồng nghĩa với thiết kế ít đi. Chuyên môn hóa không phải cấp độ cao hay thấp hơn của nghề.
+---
+Nhìn vào cách làm việc của những nhà thiết kế hay văn phòng thiết kế chuyên nghiệp, tôi càng thấy sự khác biệt giữa thiết kế và thể hiện thiết kế rõ hơn.
+Tôi từng quan sát cách làm việc của anh Đoàn Kỳ Thanh ở Avant chẳng hạn.
+Khi đã có một đội ngũ đủ khả năng triển khai, người phụ trách thiết kế không nhất thiết phải ngồi trước máy tính cả ngày để trực tiếp dựng từng model, render từng góc hay sản xuất từng bản vẽ.
+Công việc của họ dịch chuyển dần sang một vị trí khác: đọc bài toán, đưa ra định hướng, phát triển ý tưởng, cân nhắc giải pháp, xem những phương án mà nhân viên thực hiện, nhận xét, sửa đổi và quyết định cái gì được đi tiếp.
+Họ vẫn vẽ.
+Có thể là vài nét sketch trên giấy, vài đường sửa trực tiếp trên bản vẽ, một ghi chú lên phương án mà nhân viên vừa gửi. Nhưng họ không nhất thiết phải là người trực tiếp sản xuất toàn bộ bộ hồ sơ nữa.
+Nhìn từ bên ngoài có vẻ như họ vẽ ít đi.
+Nhưng điều thú vị là:
+Vẽ ít đi không đồng nghĩa với thiết kế ít đi.
+Thậm chí phần công việc mang tính thiết kế có thể còn nhiều hơn, bởi thời gian và năng lượng được dành cho những quyết định quan trọng thay vì tập trung vào việc trực tiếp sản xuất toàn bộ bản vẽ.
+Khi dự án còn nhỏ, một người hoàn toàn có thể vừa phát triển ý tưởng, vừa dựng 3D, render, vẽ CAD và triển khai hồ sơ kỹ thuật. Tôi cũng từng làm như thế trong nhiều năm.
+Nhưng khi quy mô dự án và khối lượng công việc lớn dần, các công đoạn bắt đầu được chuyên môn hóa.
+Người phụ trách thiết kế có thể tập trung nhiều hơn vào ý tưởng, không gian, hình khối, công năng, vật liệu, cấu tạo và các quyết định quan trọng của phương án. Việc dựng hình, render hay triển khai hồ sơ được chuyển cho những người chuyên trách.
+Đây không hẳn là cấp độ cao hơn hay thấp hơn của nghề, mà là sự chuyên môn hóa khi quy mô công việc và cách tổ chức đội ngũ thay đổi.
+Một người làm độc lập vẫn có thể vừa thiết kế vừa triển khai rất giỏi. Ngược lại, một người có cả đội ngũ nhân viên hỗ trợ cũng chưa chắc đã là một nhà thiết kế giỏi.
+Điều quan trọng là chúng ta hiểu mình đang làm gì trong từng thời điểm.
+Thiết kế và vẽ luôn gắn chặt với nhau, nhưng chúng không phải là một.
+Nếu không phân biệt được hai việc ấy, rất dễ có một ngày chúng ta nhận ra mình đã dành nhiều năm để học cách vẽ nhanh hơn, đẹp hơn, thành thạo phần mềm hơn — nhưng năng lực giải quyết vấn đề bằng thiết kế lại không phát triển tương ứng.
+Tôi từng mất khá nhiều năm mới nhận ra điều đó.
+ae mới vào nghề thì để ý nhé.
