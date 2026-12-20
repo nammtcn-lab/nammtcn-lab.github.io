@@ -16,7 +16,7 @@
     var p = new URLSearchParams(location.hash.slice(1));
     var v = tim(D.vai, p.get('vai'));
     S.vai = v ? v.id : 'sinh-vien';
-    S.muc = p.get('muc') || '';
+    S.muc = (p.get('muc') || '').split(',').filter(Boolean).join(',');
     var m = tim(D.mang, p.get('mang'));
     S.mang = m ? m.id : '';
     S.viec = m && tim(m.viec, p.get('viec')) ? p.get('viec') : '';
@@ -43,11 +43,13 @@
 
   function veLuong(){
     var v = tim(D.vai, S.vai), m = tim(D.mang, S.mang);
+    var ds = S.muc ? S.muc.split(',') : [], cuoi = ds[ds.length - 1];
     $('lt-cot0').innerHTML = '<span class="lt-sao" aria-hidden="true">★</span>' +
       '<span class="lt-nut on" id="lt-n0">' + esc(v.ten) + '</span>' +
       '<div class="lt-muc"><span class="lt-tieu">ĐANG Ở MỨC</span><div class="lt-muc-ds">' + v.muc.map(function(t){
         var id = slug(t);
-        return nut(t, 'lt-p lt-p-nho' + (S.muc === id ? ' on' : (S.muc ? ' mo' : '')), 'data-muc="' + id + '" ' + (S.muc === id ? 'id="lt-nm" ' : '') + 'aria-pressed="' + (S.muc === id) + '"');
+        var co = ds.indexOf(id) >= 0;
+        return nut(t, 'lt-p lt-p-nho' + (co ? ' on' : (ds.length ? ' mo' : '')), 'data-muc="' + id + '" ' + (co && id === cuoi ? 'id="lt-nm" ' : '') + 'aria-pressed="' + co + '"');
       }).join('') + '</div></div>';
     $('lt-cot1').innerHTML = '<span class="lt-tieu">MẢNG NGHỀ</span>' + D.mang.map(function(x, i){
       return nut(x.ten, 'lt-nut' + (x.id === S.mang ? ' on' : (S.mang ? ' mo' : ' nhay')), 'data-mang="' + x.id + '" style="--i:' + i + '" ' + (x.id === S.mang ? 'id="lt-n1" ' : '') + 'aria-pressed="' + (x.id === S.mang) + '"');
@@ -103,7 +105,7 @@
   /* Đường nối nét đứt giữa các nút đã chọn (chỉ khi các cột nằm ngang) */
   function veDay(){
     var svg = $('lt-day'), san = $('lt-san');
-    svg.innerHTML = '<defs><marker id="lt-m" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#7a66fd" stroke-width="1.6"/></marker></defs>';
+    svg.innerHTML = '<defs><marker id="lt-m" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#533afd" stroke-width="2"/></marker></defs>';
     var tc = $('lt-ten-cot'); if(tc) tc.style.top = '';
     var Z = san.getBoundingClientRect();
     if(getComputedStyle($('lt-luong')).flexDirection !== 'row'){ veDayDoc(svg, Z); return; }
@@ -183,7 +185,11 @@
     var t = e.target.closest('button'); if(!t) return;
     var d = t.dataset;
     if(d.vai){ if(S.vai !== d.vai){ S.vai = d.vai; S.muc = ''; } }
-    else if(d.muc){ S.muc = S.muc === d.muc ? '' : d.muc; }
+    else if(d.muc){ /* Được chọn nhiều mức cùng lúc (vd vừa học năm 3–4 vừa đi làm) */
+      var ds = S.muc ? S.muc.split(',') : [], k = ds.indexOf(d.muc);
+      if(k >= 0) ds.splice(k, 1); else ds.push(d.muc);
+      var thuTu = tim(D.vai, S.vai).muc.map(slug);
+      S.muc = ds.sort(function(a, b){ return thuTu.indexOf(a) - thuTu.indexOf(b); }).join(','); }
     else if(d.mang){ S.bang = ''; if(S.mang === d.mang){ S.mang = ''; } else { S.mang = d.mang; } S.viec = ''; }
     else if(d.viec){ S.viec = S.viec === d.viec ? '' : d.viec; }
     else if(d.biet){ if(biet[d.biet]) delete biet[d.biet]; else biet[d.biet] = 1; try{ localStorage.setItem('lt-biet', Object.keys(biet).join(',')); }catch(er){} }
