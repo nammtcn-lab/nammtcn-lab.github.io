@@ -42,7 +42,7 @@
 /* Sân: luồng chọn bên trái, 3 thẻ bên phải */
 .lt-san{ position:relative; margin-top:26px; display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:44px; height:414px; }
 .lt-day{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:1; }
-.lt-day path{ fill:none; stroke:#8f7dfd; stroke-width:1.6; stroke-dasharray:6 5; animation:lt-chay .9s linear infinite; }
+.lt-day path{ fill:none; stroke:#6a52fd; stroke-width:2; stroke-dasharray:6 5; animation:lt-chay .9s linear infinite; }
 @keyframes lt-chay{ to{ stroke-dashoffset:-11; } }
 .lt-luong{ grid-column:1; grid-row:1; display:flex; flex-direction:row; gap:40px; align-items:flex-start; position:relative; z-index:2; }
 .lt-cot{ display:flex; flex-direction:column; align-items:flex-start; gap:10px; }
@@ -57,7 +57,7 @@
 .lt-nut.mo:hover{ opacity:1; color:#2b2840; }
 .lt-nut.nhay{ animation:lt-nhay 2.6s ease-in-out infinite; animation-delay:calc(var(--i, 0) * .25s); }
 @keyframes lt-nhay{
-  0%, 60%, 100%{ border-color:#cfc8fb; background:#fff; color:#2b2840; box-shadow:0 6px 14px -10px rgba(83,58,253,.5); }
+  0%, 60%, 100%{ border-color:#a99cfc; background:#fff; color:#2b2840; box-shadow:0 6px 14px -10px rgba(83,58,253,.5); }
   25%{ border-color:var(--tim); background:#efecff; color:#3d24d6; box-shadow:0 0 0 5px rgba(83,58,253,.14); }
 }
 .lt-muc{ margin-top:14px; display:flex; flex-direction:column; align-items:center; gap:6px; }
