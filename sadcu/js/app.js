@@ -1332,7 +1332,7 @@ function selTool() {
       if (one && isCol(one)) return [`Cột ${colSize(one)}${one.cax ? ' ở giao trục, kéo trục là cột chạy theo' : ''}: dời, xoá cột là tường tự liền lại`, tail];
       if (one && !lkd(one) && !one.ho && (one.t === 'pl' || one.t === 'rect') && !G.isCloud(one)) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo góc', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
-        const sz = rsOk(one) ? [{ t: rsLab(one), go: true, f: () => setTool('rsize', { id: one.id }) }] : []; // Nam 21/12/2026: chọn hình chữ nhật là gõ ngay rộng,cao mới
+        const sz = rsOk(one) ? [{ t: rsLab(one), go: true, f: () => setTool('rsize', { id: one.id }) }, ...rsWallChips(one)] : []; // Nam 21/12/2026: chọn hình chữ nhật là gõ ngay rộng,cao mới
         if (one.t === 'rect') return [`Chạm ô ${rsLab(one)} (hoặc gõ số luôn) để đổi rộng,cao · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} góc`, [...sz, ...mode, ...tail]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
@@ -1947,6 +1947,19 @@ function rsPlan(e, W, H) {
   const B = rsBox(e); for (const v of n.v) { v[0] = B.x0 + (v[0] - B.x0) * W / B.w; v[1] = B.y0 + (v[1] - B.y0) * H / B.h; }
   return n;
 }
+// đường bao chữ nhật đang chọn thành tường dày t, co vào trong (đường bao là kích thước phủ bì ngoài; Nam 21/12/2026)
+function rsCorners(e) { if (e.t === 'rect') return G.rectCorners(e); const B = rsBox(e); return [[B.x0, B.y0], [B.x0 + B.w, B.y0], [B.x0 + B.w, B.y0 + B.h], [B.x0, B.y0 + B.h]]; }
+function rsToWall(e, t) {
+  const C = rsCorners(e), W = dist(C[0], C[1]), H = dist(C[0], C[3]);
+  if (W <= 2 * t + 1 || H <= 2 * t + 1) { toast(`Hình nhỏ quá, không đủ chỗ cho tường dày ${t} hai bên`); return; }
+  const u = norm(sub(C[1], C[0])), v = norm(sub(C[3], C[0]));
+  const box = (o, a, b) => { const P = [o, add(o, mul(u, a)), add(add(o, mul(u, a)), mul(v, b)), add(o, mul(v, b))]; return { t: 'pl', cl: true, v: P.map((q) => [q[0], q[1], 0, 0]) }; };
+  const strips = [box(C[0], W, t), box(add(C[0], mul(v, H - t)), W, t), box(C[0], t, H), box(add(C[0], mul(u, W - t)), t, H)];
+  const id = e.id, ids = wallMerge(strips, [], false); if (!ids) return;
+  const o = byId(id); if (o) { doc.ents = doc.ents.filter((x) => x.id !== id); DOCV++; afterChange(); } // cùng bước hoàn tác với lần dựng tường
+  WA.t = t; saveWA(); sel = new Set(ids); updCtx(); refreshPrompt(); redraw(); toast(`Đã thành tường dày ${t}, co vào trong đường bao`);
+}
+const rsWallChips = (e) => !e || isWallE(e) || hatchOf(e) ? [] : [...new Set([110, 220, ...(WA_T.includes(WA.t) ? [] : [WA.t])])].map((t) => ({ t: `Tường ${t}`, f: () => rsToWall(e, t) }));
 function rsizeTool({ id, back }) {
   let forced = false;
   if (lastPT !== 'mouse' && !kpForce) { kpForce = true; kpHide = false; forced = true; } // chạm ô kích thước là muốn gõ: bật bàn phím số
