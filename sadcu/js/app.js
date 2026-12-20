@@ -1332,10 +1332,12 @@ function selTool() {
       if (one && isCol(one)) return [`Cột ${colSize(one)}${one.cax ? ' ở giao trục, kéo trục là cột chạy theo' : ''}: dời, xoá cột là tường tự liền lại`, tail];
       if (one && !lkd(one) && !one.ho && (one.t === 'pl' || one.t === 'rect') && !G.isCloud(one)) { // bo, vát góc: chọn kiểu ngay trên thanh nhắc
         const mode = [{ t: 'Bo góc', on: FILMODE === 'bo', f: () => setFilMode('bo') }, { t: 'Vát', on: FILMODE === 'vat', f: () => setFilMode('vat') }];
-        if (one.t === 'rect') return [`Kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} 4 góc, chạm nó để gõ số`, [...mode, ...tail]];
+        const sz = rsOk(one) ? [{ t: rsLab(one), go: true, f: () => setTool('rsize', { id: one.id }) }] : []; // Nam 21/12/2026: chọn hình chữ nhật là gõ ngay rộng,cao mới
+        if (one.t === 'rect') return [`Chạm ô ${rsLab(one)} (hoặc gõ số luôn) để đổi rộng,cao · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'} góc`, [...sz, ...mode, ...tail]];
         const pk = plPick && plPick.id === one.id ? plPick.is.length : 0, ac = allCorners(one);
         const pickAll = { t: pk && pk === ac.length ? 'Bỏ chọn góc' : 'Chọn hết góc', f: () => { plPick = pk && pk === ac.length ? null : (ac.length ? { id: one.id, is: ac, i: ac[ac.length - 1] } : null); if (!ac.length) toast('Hình này không có góc nào bo, vát được'); refreshPrompt(); redraw(); } };
         const hold = lastPT === 'mouse' ? 'giữ lâu hay Ctrl+bấm nút' : 'giữ lâu nút';
+        if (sz.length && !pk) return [`Chạm ô ${rsLab(one)} (hoặc gõ số luôn) để đổi rộng,cao · chạm đỉnh để bo, vát`, [...sz, ...mode, ...tail]];
         return [pk ? `${pk} góc · kéo nút hồng để ${FILMODE === 'bo' ? 'bo' : 'vát'}, chạm nó để gõ số` : `Chạm các đỉnh cần bo, vát · ${hold}: thêm, xoá đỉnh, thành cung${one.cl ? '' : ' · chạm nút đầu: đổi dài'}`, ac.length ? [...mode, pickAll, ...tail] : tail];
       }
       const rc = cloudSelChips(); if (rc) return [rc[0], [...rc[1], ...tail]];
@@ -1924,6 +1926,58 @@ function sideTool({ id, i }) {
   return T;
 }
 
+// ---------- Gõ rộng,cao cho hình chữ nhật đang chọn (Nam 21/12/2026: vẽ phác một hình rồi gõ kích thước mong muốn, khỏi kéo từng chút) ----------
+// rectang (kể cả xoay) hoặc polyline kín 4 cạnh vuông nằm ngang dọc (tường chữ nhật). Góc dưới trái đứng yên. Gõ 3000,1500; một số là rộng (giữ cao)
+function rsBox(e) {
+  if (e.t === 'rect') return { w: Math.abs(e.w), h: Math.abs(e.h) };
+  const xs = e.v.map((v) => v[0]), ys = e.v.map((v) => v[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  return { w: Math.max(...xs) - x0, h: Math.max(...ys) - y0, x0, y0 };
+}
+function rsOk(e) {
+  if (!e || lkd(e) || e.ho || G.isCloud(e) || isCol(e)) return false;
+  if (e.t === 'rect') return !(e.k || 0);
+  if (e.t !== 'pl' || !e.cl || e.v.length !== 4 || e.v.some((v) => v[2])) return false;
+  for (let i = 0; i < 4; i++) { const a = e.v[i], b = e.v[(i + 1) % 4]; if (Math.abs(a[0] - b[0]) > 1e-6 && Math.abs(a[1] - b[1]) > 1e-6) return false; }
+  const B = rsBox(e); return B.w > 1e-6 && B.h > 1e-6;
+}
+const rsLab = (e) => { const B = rsBox(e); return `${fmtNum(B.w)}×${fmtNum(B.h)}`; };
+function rsPlan(e, W, H) {
+  const n = structuredClone(e);
+  if (e.t === 'rect') { n.w = (Math.sign(e.w) || 1) * W; n.h = (Math.sign(e.h) || 1) * H; if (n.r) n.r = Math.min(n.r, W / 2, H / 2); return n; }
+  const B = rsBox(e); for (const v of n.v) { v[0] = B.x0 + (v[0] - B.x0) * W / B.w; v[1] = B.y0 + (v[1] - B.y0) * H / B.h; }
+  return n;
+}
+function rsizeTool({ id, back }) {
+  let forced = false;
+  if (lastPT !== 'mouse' && !kpForce) { kpForce = true; kpHide = false; forced = true; } // chạm ô kích thước là muốn gõ: bật bàn phím số
+  const parse = (o, str) => {
+    const q = splitNums(str); if (!q.length || !q.every((x) => isFinite(x) && x > 0)) return null;
+    const B = rsBox(o); return q.length >= 2 ? { W: q[0], H: q[1] } : { W: q[0], H: B.h };
+  };
+  const T = {
+    btn: 'sel', num: true, grips: false, kpLab: () => 'Rộng,cao',
+    dynVal: () => { const o = byId(id); return o ? rsLab(o).replace('×', ',') : ''; },
+    prompt: () => { const o = byId(id); if (!o) return ['', []]; return [`Đang ${rsLab(o)}: gõ rộng,cao mới (vd 3000,1500), một số là chỉ đổi rộng. Góc dưới trái đứng yên`, [{ t: 'Thôi', f: () => setTool(back || 'sel') }]]; },
+    down() {}, move() {}, up() { setTool(back || 'sel'); },
+    number(str) {
+      const o = byId(id); if (!o) return false; const r = parse(o, str); if (!r) return false;
+      const L0 = rsLab(o); snapshot(); const n = replaceEnt(o, rsPlan(o, r.W, r.H)); afterChange(); setTool(back || 'sel'); sel = new Set([n.id]); updCtx(); refreshPrompt(); redraw();
+      toast(`Đã đổi ${L0} → ${rsLab(n)}`); return true;
+    },
+    end() { if (forced) { kpForce = false; forced = false; updKeypad(); } },
+    cancel() { setTool(back || 'sel'); },
+    draw(c, V) {
+      const o = byId(id); if (!o) return;
+      drawEnt(c, V, o, { color: '#F44BCC', lwpx: 2 });
+      const r = kpBuf ? parse(o, kpBuf) : null; if (!r) return;
+      const n = rsPlan(o, r.W, r.H); drawEnt(c, V, n, { color: C_PRE(), dash: [6, 4], lwpx: 1.6 });
+      const C = n.t === 'rect' ? G.rectCorners(n) : (() => { const B = rsBox(n); return [[B.x0, B.y0], [B.x0 + B.w, B.y0], [B.x0 + B.w, B.y0 + B.h], [B.x0, B.y0 + B.h]]; })();
+      ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1);
+    },
+  };
+  return T;
+}
+
 // ---------- vẽ line / tường ----------
 function lineTool(kind) {
   let pts = []; let cur = null; let down = null, sug = null; // sug: nét vừa vẽ giống vách TC, gợi ý chip
@@ -2034,7 +2088,7 @@ function rectTool(o = {}) {
     prompt: () => cut
       ? [a ? 'Khung khoét: chạm góc đối diện, hoặc gõ rộng,cao (vd 900,220)' : (nk || nt ? `Đã ${nk ? `khoét ${nk} ô` : ''}${nk && nt ? ', ' : ''}${nt ? `cắt ${nt} đoạn` : ''}. ` : '') + 'Trim: chạm nét để cắt, hoặc Chọn vùng / kéo khung đè tường để khoét, chạm trống là xong', a ? [] : [{ t: 'Chọn vùng', on: zone, f: () => { zone = !zone; refreshPrompt(); } }, { t: 'Cắt nét', f: () => setTool('trim', { tap: 1 }) }, { t: 'Extend', f: () => setTool('trim', { ext: true }) }, finishBtn(() => setTool('sel'))]]
       : !a && tcSugChip(sug, () => {}).length ? [tcSugMsg(sug), [...tcSugChip(sug, () => { sug = null; }), { t: 'Không', f: () => { sug = null; refreshPrompt(); } }]]
-      : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [{ t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Vách TC', f: () => { TCS.m = 'cn'; saveTC(); setTool('tc'); } }, { t: 'Cột', f: () => setTool('col') }]],
+      : [a ? 'Chạm góc đối diện, hoặc gõ rộng,cao (vd 600,720)' : 'Chạm góc đầu, hoặc kéo một phát ra rectang', a ? [] : [...(() => { const o = sel.size === 1 ? byId([...sel][0]) : null; return rsOk(o) ? [{ t: rsLab(o), go: true, f: () => setTool('rsize', { id: o.id, back: 'rect' }) }] : []; })(), { t: 'Tường tự gộp', f: () => { WA.m = 'cn'; saveWA(); setTool('wallax'); } }, { t: 'Vách TC', f: () => { TCS.m = 'cn'; saveTC(); setTool('tc'); } }, { t: 'Cột', f: () => setTool('col') }]],
     down(sp) { down = { sp, p: snapAt(sp).p }; sug = null; tpv = null; },
     move(sp, ev) {
       snapRes = cornerSnap(sp, a); cur = snapRes.p; tpv = null;
@@ -2058,8 +2112,8 @@ function rectTool(o = {}) {
     make(p, q) {
       if (Math.abs(q[0] - p[0]) < 1e-6 || Math.abs(q[1] - p[1]) < 1e-6) { a = null; refreshPrompt(); return; }
       if (cut) { if (boxCut(mk(p, q))) nk++; zone = false; a = null; cur = null; down = null; refreshPrompt(); redraw(); return; }
-      snapshot(); const e = addEnt(mk(p, q), 'rect'); afterChange(); a = null; cur = null; down = null; sug = tcSuggest(e); if (sug) toast(tcSugMsg(sug)); refreshPrompt();
-      sel.clear(); sel.add(e.id); updCtx(); redraw();
+      snapshot(); const e = addEnt(mk(p, q), 'rect'); afterChange(); a = null; cur = null; down = null; sug = tcSuggest(e); if (sug) toast(tcSugMsg(sug));
+      sel.clear(); sel.add(e.id); updCtx(); refreshPrompt(); redraw();
     },
     number(str) {
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
@@ -5821,9 +5875,16 @@ function wallSelChips() {
     if (!wallRegen(g, ns, all, doors)) { hist.pop(); return; }
     sel = new Set(doc.ents.filter((e) => e.wt && e.wt.g === g).map((e) => e.id)); afterChange(); refreshPrompt(); toast(`Tường dày ${t}`);
   };
-  const chips = [110, 220].map((t) => ({ t: String(t), on: tNow === t, f: () => setT(t) }));
+  const chips = WA_T.map((t) => ({ t: String(t), on: tNow === t, f: () => setT(t) }));
   chips.push({ t: 'Thôi bám trục', f: () => { snapshot(); waUnlink(all); afterChange(); refreshPrompt(); toast('Tường thành tường thường, kéo trục không chạy theo nữa'); } });
   return [`Tường theo trục${tNow ? ' dày ' + tNow : ''}: kéo trục là tường chạy theo`, chips];
+}
+// chip dày tường dùng chung cho tường theo tim và tường chữ nhật (Nam 21/12/2026: 110, 140, 220, 240; gõ dày khác khi chưa có điểm đầu)
+const WA_T = [110, 140, 220, 240];
+function waThkChips() {
+  const chips = WA_T.map((t) => ({ t: String(t), on: WA.t === t, f: () => { WA.t = t; saveWA(); refreshPrompt(); redraw(); } }));
+  if (!WA_T.includes(WA.t)) chips.unshift({ t: `Dày ${fmtNum(WA.t)}`, on: true, f: () => {} });
+  return chips;
 }
 function wallAxTool() {
   let path = [], cur = null, st = null, hov = null, hovL = null;
@@ -5852,8 +5913,7 @@ function wallAxTool() {
     kpLab: () => path.length ? 'Dài (hoặc x,y)' : 'Dày tường (mm)',
     get base() { return path.length ? last().p : null; },
     prompt: () => {
-      const chips = [110, 220].map((t) => ({ t: String(t), on: WA.t === t, f: () => { WA.t = t; saveWA(); refreshPrompt(); redraw(); } }));
-      if (![110, 220].includes(WA.t)) chips.unshift({ t: `Dày ${fmtNum(WA.t)}`, on: true, f: () => {} });
+      const chips = waThkChips();
       chips.push({ t: `Lệch ${waLR()}`, f: () => { WA.o = WA.o === 0 ? 1 : WA.o === 1 ? -1 : 0; saveWA(); toast(WA.o ? `Tường nằm hẳn bên ${waLR().toLowerCase()} trục (theo chiều vẽ; trục đứng đi lên, trục ngang đi sang phải)` : 'Tâm tường nằm đúng trục'); refreshPrompt(); redraw(); } });
       if (path.length) {
         if (path.length >= 3) chips.push({ t: 'Đóng', f: () => T.finish(true) });
@@ -6006,6 +6066,8 @@ function wallRectTool() {
   const picks = new Set();
   sel.clear();
   const mk = (p, q) => ({ t: 'rect', o: [Math.min(p[0], q[0]), Math.min(p[1], q[1])], w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]), a: 0, k: 0, r: 0 });
+  // kéo dẹt (gần như một nét) thì cạnh ngắn lấy đủ dày tường đang chọn: kéo tới đâu ra tường tới đó (Nam 21/12/2026)
+  const fit = (p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], t = WA.t; if (Math.max(Math.abs(dx), Math.abs(dy)) <= t) return q; if (Math.abs(dx) >= Math.abs(dy)) return Math.abs(dy) < t ? [q[0], p[1] + (Math.sign(dy) || 1) * t] : q; return Math.abs(dx) < t ? [p[0] + (Math.sign(dx) || 1) * t, q[1]] : q; };
   const pickEnts = () => [...picks].map(byId).filter(Boolean);
   const pickable = (e) => isClosedEnt(e) && !lkd(e) && !e.ho && visible(e) && e.t !== 'blk' && !isCol(e);
   // xem trước: tường bị gộp ẩn đi, vẽ đường bao sau gộp nét đứt
@@ -6041,7 +6103,7 @@ function wallRectTool() {
         return [n ? `Đã chọn ${n} hình, chạm thêm hoặc bấm Gộp` : 'Chạm hoặc kéo khung chọn các hình kín đã vẽ để gộp thành tường', chips];
       }
       const chips = [
-        { t: 'Chữ nhật', on: true, f: () => {} },
+        ...waThkChips(),
         { t: 'Tường trong nhà', on: !!WA.tn, f: () => { WA.tn = !WA.tn; saveWA(); preview([]); refreshPrompt(); redraw(); toast(WA.tn ? `Tường trong nhà: layer ${WALL_IN}, gộp với nhau, không gộp vào tường bao` : 'Tường bao: layer TUONG, chồng lên là tự gộp'); } },
         { t: 'Theo trục', f: () => { WA.m = 'truc'; saveWA(); setTool('wallax'); } },
         { t: 'Gộp hình có sẵn', f: () => setPick(true) },
@@ -6056,7 +6118,7 @@ function wallRectTool() {
       if (pick) { if (box && down) { box.cur = sp; redraw(); } else if (!ev || ev.pointerType !== 'touch') { cur = pickAt(sp); redraw(); } return; }
       snapRes = cornerSnap(sp, a); cur = snapRes.p;
       const p0 = a || (down && down.p && dist(down.p, cur) > 1e-6 ? down.p : null);
-      if (p0 && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) preview([mk(p0, cur)]); else { hide.clear(); pv = null; }
+      const q0 = p0 && fit(p0, cur); if (p0 && Math.abs(q0[0] - p0[0]) > 1e-6 && Math.abs(q0[1] - p0[1]) > 1e-6) preview([mk(p0, q0)]); else { hide.clear(); pv = null; }
       redraw();
     },
     up(sp) {
@@ -6078,13 +6140,12 @@ function wallRectTool() {
       const p = cornerSnap(sp, a).p;
       if (!a && down && Math.hypot(sp[0] - down.sp[0], sp[1] - down.sp[1]) > 12) { T.make(down.p, p); return; }
       down = null;
-      if (cut && !a) { down = null; tpv = null; setTool('sel'); return; } // Nam 14/12/2026: chạm ra khoảng trống là kết thúc Trim, về lệnh chọn (kéo khung đè tường vẫn khoét)
       if (!a) { a = p; refreshPrompt(); redraw(); return; }
       { const s1 = toS(a), s2 = toS(p); if (Math.hypot(s1[0] - s2[0], s1[1] - s2[1]) < 10) { a = null; refreshPrompt(); redraw(); return; } }
       T.make(a, p);
     },
     make(p, q) {
-      hide.clear(); pv = null;
+      hide.clear(); pv = null; q = fit(p, q);
       const ok = Math.abs(q[0] - p[0]) > 1e-6 && Math.abs(q[1] - p[1]) > 1e-6;
       a = null; cur = null; down = null;
       if (ok) wallMerge([mk(p, q)], [], !!WA.tn);
@@ -6092,6 +6153,7 @@ function wallRectTool() {
     },
     number(str) {
       if (pick) return false;
+      if (!a && !hasSep(str)) { const t = Number(str); if (!(t >= 20 && t <= 1000)) return false; WA.t = Math.round(t); saveWA(); refreshPrompt(); redraw(); return true; } // chưa có góc đầu: một số là dày tường
       if (!a) { const v = parseVec(str); if (!v || !v.abs) return false; a = v.abs; refreshPrompt(); redraw(); return true; }
       const sg = quadOf(a, cur), parts = signedXY(str, sg); if (!parts.length || !parts.every(isFinite)) return false;
       // gõ một số: dài theo phương con trỏ đang rê (ngang hay dọc), dày lấy dày tường đang chọn (Nam 16/12/2026)
@@ -6113,7 +6175,7 @@ function wallRectTool() {
       if (pv && !pick) for (const e of pv) drawEnt(c, V, e, { color: C_PRE(), dash: [6, 4], lwpx: 1.6 });
       if (!pick) {
         const p0 = a || (down && down.p && cur && dist(down.p, cur) > 1e-6 ? down.p : null);
-        if (p0 && cur && Math.abs(cur[0] - p0[0]) > 1e-6 && Math.abs(cur[1] - p0[1]) > 1e-6) { const C = G.rectCorners(mk(p0, cur)); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
+        const q0 = p0 && cur && fit(p0, cur); if (q0 && Math.abs(q0[0] - p0[0]) > 1e-6 && Math.abs(q0[1] - p0[1]) > 1e-6) { const C = G.rectCorners(mk(p0, q0)); ghostDim(c, C[3], C[2], 1); ghostDim(c, C[0], C[3], 1); }
       }
     },
   };
@@ -9290,7 +9352,7 @@ const nlM = (a) => (a / 1000).toFixed(2).replace('.', ',');
 
 const TOOLS = {
   col: colTool, tc: tcTool, wallax: (o) => WA.m === 'cn' && !o.ax ? wallRectTool() : wallAxTool(), mprop: mpropTool, dimcut: dimCutTool, dimang: dimAngTool, dimrad: dimRadTool, dimq: dimQTool, level: levelTool, axis: gridTool, giong: giongTool, thuoc: thuocTool, callout: calloutTool, xwin: xwinTool, cloud: cloudTool, slope: hdTool, tkb: tkTool, lsb: (o) => tkTool({ ...o, ls: 1 }), stair: stairTool, place: placeTool, so: () => placeTool({ k: 'tag-so' }), leader: leaderTool, sel: selTool, line: () => lineTool('line'), wall: () => lineTool('wall'), rect: rectTool, tbox: () => rectTool({ cut: 1 }), circle: circleTool, arc: arcTool, text: textTool, dim: dimTool, measure: measureTool, hvung: hvTool, dovl: (o) => hvTool({ ...o, vl: 1 }),
-  xf: xformTool, renum: renumTool, hporg: hporgTool, offset: offsetTool, fillet: filletTool, len: lenTool, side: sideTool, trim: (o) => o.ext || o.tap ? trimTool(o) : rectTool({ cut: 1 }), brk: breakTool, stretch: stretchTool, array: arrayTool,
+  xf: xformTool, renum: renumTool, hporg: hporgTool, offset: offsetTool, fillet: filletTool, len: lenTool, side: sideTool, rsize: rsizeTool, trim: (o) => o.ext || o.tap ? trimTool(o) : rectTool({ cut: 1 }), brk: breakTool, stretch: stretchTool, array: arrayTool,
 };
 
 // ================= THANH LỆNH NGỮ CẢNH =================
@@ -10072,6 +10134,7 @@ document.addEventListener('keydown', (ev) => {
   if (!ev.metaKey && !ev.altKey) { const lt = liveT(); if (lt && lt.liveKey && lt.liveKey(k)) { ev.preventDefault(); if (ev.ctrlKey) ctrlLone = false; refreshPrompt(); return; } } // đang cầm nút kéo, cầm hình: gõ số khoảng dời, giữ Ctrl (copy) vẫn gõ được
   if (ev.ctrlKey && !ev.metaKey && !ev.altKey && /^[0-9.,]$/.test(k) && tool && tool.num && tool.ctrlNum && tool.ctrlNum()) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (/^[0-9]$/.test(k) && tool && tool.btn === 'sel' && !tool.num && !ev.ctrlKey && !ev.metaKey && !ev.altKey && sel.size === 1 && rsOk(byId([...sel][0]))) { ev.preventDefault(); setTool('rsize', { id: [...sel][0] }); kpBuf = k; updKeypad(); return; } // chọn hình chữ nhật rồi gõ số là đổi rộng,cao (Nam 21/12/2026)
   if (k === 'Tab' && tool && tool.num) { ev.preventDefault(); if (kpBuf && !/[,.;]$/.test(kpBuf)) { kpBuf += ','; updKeypad(); } return; } // 2000 Tab 140 như CAD, Tab không nhảy ra khỏi bản vẽ
   if (tool && tool.num && tool.unitKey && kpBuf && /^[mc]$/i.test(k) && /[0-9.mc]$/i.test(kpBuf)) { kpBuf += k.toLowerCase(); updKeypad(); ev.preventDefault(); return; } // Scale: gõ 3600mm như SketchUp
   if (tool && tool.num && (/^[0-9.,<+-]$/.test(k) || (k === '@' && !kpBuf) || (tool.star && k === '*') || (tool.xKey && kpBuf && /^[xX*]$/.test(k)))) { kpBuf += k; updKeypad(); ev.preventDefault(); return; }
