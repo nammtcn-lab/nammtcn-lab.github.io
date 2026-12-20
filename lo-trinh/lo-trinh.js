@@ -47,7 +47,7 @@
       '<span class="lt-nut on" id="lt-n0">' + esc(v.ten) + '</span>' +
       '<div class="lt-muc"><span class="lt-tieu">ĐANG Ở MỨC</span><div class="lt-muc-ds">' + v.muc.map(function(t){
         var id = slug(t);
-        return nut(t, 'lt-p lt-p-nho' + (S.muc === id ? ' on' : (S.muc ? ' mo' : '')), 'data-muc="' + id + '" aria-pressed="' + (S.muc === id) + '"');
+        return nut(t, 'lt-p lt-p-nho' + (S.muc === id ? ' on' : (S.muc ? ' mo' : '')), 'data-muc="' + id + '" ' + (S.muc === id ? 'id="lt-nm" ' : '') + 'aria-pressed="' + (S.muc === id) + '"');
       }).join('') + '</div></div>';
     $('lt-cot1').innerHTML = '<span class="lt-tieu">MẢNG NGHỀ</span>' + D.mang.map(function(x, i){
       return nut(x.ten, 'lt-nut' + (x.id === S.mang ? ' on' : (S.mang ? ' mo' : ' nhay')), 'data-mang="' + x.id + '" style="--i:' + i + '" ' + (x.id === S.mang ? 'id="lt-n1" ' : '') + 'aria-pressed="' + (x.id === S.mang) + '"');
@@ -105,8 +105,8 @@
     var svg = $('lt-day'), san = $('lt-san');
     svg.innerHTML = '<defs><marker id="lt-m" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#7a66fd" stroke-width="1.6"/></marker></defs>';
     var tc = $('lt-ten-cot'); if(tc) tc.style.top = '';
-    if(getComputedStyle($('lt-luong')).flexDirection !== 'row') return;
     var Z = san.getBoundingClientRect();
+    if(getComputedStyle($('lt-luong')).flexDirection !== 'row'){ veDayDoc(svg, Z); return; }
     if(tc){
       var ns = (S.mang ? $('lt-cot2') : $('lt-cot1')).querySelectorAll('.lt-nut'), cuoi = ns[ns.length - 1];
       if(cuoi){ var C = cuoi.getBoundingClientRect(), T = tc.parentNode.getBoundingClientRect(); tc.style.top = (C.top + C.height / 2 - T.top - tc.offsetHeight / 2) + 'px'; }
@@ -123,6 +123,23 @@
       svg.insertAdjacentHTML('beforeend', '<path d="' + d + '" marker-end="url(#lt-m)"/>');
     }
     if($('lt-n1')){ noi($('lt-n0'), $('lt-n1')); if($('lt-n2')){ noi($('lt-n1'), $('lt-n2')); noi($('lt-n2'), $('lt-kq')); } }
+  }
+
+  /* Điện thoại, iPad dọc: các hàng xếp chồng, đường nối chạy dọc từ trên xuống */
+  function veDayDoc(svg, Z){
+    var ds = [$('lt-nm') || $('lt-n0'), $('lt-n1'), $('lt-n2')].filter(Boolean);
+    if(ds.length < 2) return;
+    if(S.viec) ds.push($('lt-kq'));
+    for(var k = 0; k < ds.length - 1; k++){
+      var A = ds[k].getBoundingClientRect(), B = ds[k + 1].getBoundingClientRect();
+      var x1 = A.left + A.width / 2 - Z.left, y1 = A.bottom - Z.top;
+      var x2 = ds[k + 1].id === 'lt-kq' ? x1 : B.left + Math.min(B.width / 2, 40) - Z.left, y2 = B.top - Z.top - 4;
+      var my = y1 + Math.max(10, (y2 - y1) / 2), d;
+      if(Math.abs(x2 - x1) < 3) d = 'M' + x1 + ' ' + y1 + ' V' + y2;
+      else { var s = x2 > x1 ? 1 : -1, r = Math.min(10, Math.abs(x2 - x1) / 2, (y2 - y1) / 4);
+        d = 'M' + x1 + ' ' + y1 + ' V' + (my - r) + ' Q' + x1 + ' ' + my + ' ' + (x1 + s * r) + ' ' + my + ' H' + (x2 - s * r) + ' Q' + x2 + ' ' + my + ' ' + x2 + ' ' + (my + r) + ' V' + y2; }
+      svg.insertAdjacentHTML('beforeend', '<path d="' + d + '" marker-end="url(#lt-m)"/>');
+    }
   }
 
   function ve(){ veThanh(); veLuong(); veKq(); veGiup(); dongBang(); veDay();

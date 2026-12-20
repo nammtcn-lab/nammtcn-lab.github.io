@@ -154,6 +154,12 @@
   .lt-giup > b{ white-space:normal; }
 }
 @media (max-width:599px){
+  /* Tiêu đề thẻ: nền màu chữ trắng như trang Khoá học (chỉ điện thoại) */
+  .lt-kq:not(.trong) .lt-the{ padding-top:0; overflow:hidden; }
+  .lt-kq:not(.trong) .lt-the h2{ margin:0 -20px 4px; padding:14px 20px; border-left:0; color:#fff; font-size:16px; background:linear-gradient(140deg, #4A36D8 0%, #6B45E6 50%, #9A4FD0 100%); }
+  .lt-kq:not(.trong) .lt-the:nth-child(2) h2{ background:linear-gradient(140deg, #6A4BE8 0%, #8F4FD6 55%, #C2509F 100%); }
+  .lt-kq:not(.trong) .lt-the:nth-child(3) h2{ background:linear-gradient(140deg, #7A4FE0 0%, #A44FC0 55%, #D8558F 100%); }
+  .lt-kq:not(.trong) .lt-the h2 + ul li:first-child{ border-top:0; }
   .lt{ padding:18px 16px 28px; }
   .lt-mo{ font-size:14.5px; }
   .lt-thanh{ padding:10px; border-radius:18px; }
