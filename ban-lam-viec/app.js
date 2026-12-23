@@ -173,29 +173,39 @@
   const sel = $('chon-sp'), selDL = $('ma-dl');
   sel.replaceChildren(...SAN_PHAM.map(([m, t]) => new Option(t, m)));
   sel.value = doc(K_SP, 'SOTAY-IN');
+  // Giá riêng 50.000 đ cho người đã mua sách in: là một sản phẩm riêng trên trang mua, không phải mã giảm giá.
+  const GIA_50K = '__50k', SP_50K = 'SOTAY-EBOOK-50K', SP_ONLINE = 'SOTAY-EBOOK';
   function veDaiLy(chon) {
     selDL.replaceChildren(
       new Option('Không gắn mã', ''),
+      new Option('Đã mua sách in · 50.000 đ', GIA_50K),
       ...daiLy.map(d => new Option((d.ten ? d.ten + ' · ' : '') + d.ma, d.ma)),
       new Option('+ Thêm đại lý…', '__them'),
       ...(daiLy.length ? [new Option('− Xoá đại lý đang chọn', '__xoa')] : []),
     );
-    selDL.value = daiLy.some(d => d.ma === chon) ? chon : '';
+    selDL.value = chon === GIA_50K || daiLy.some(d => d.ma === chon) ? chon : '';
   }
   veDaiLy(doc(K_MA, 'VUHIENHAU'));
+  if (selDL.value === GIA_50K) sel.value = SP_ONLINE;
   let maTruoc = selDL.value;
   const maDL = () => selDL.value.startsWith('__') ? '' : selDL.value;
   function linkDL() {
+    if (selDL.value === GIA_50K) return SOTAY + '/mua?sp=' + SP_50K;
     const ma = maDL();
     return SOTAY + '/mua?sp=' + encodeURIComponent(sel.value) + (ma ? '&ma=' + encodeURIComponent(ma) : '');
   }
   function tinDL() {
+    if (selDL.value === GIA_50K) return 'Sổ tay · bản đọc online, giá riêng 50.000 đ cho anh em đã mua sách in. Anh em mua ở đây nhé:\n' + linkDL();
     const ma = maDL();
     const ten = sel.options[sel.selectedIndex].text;
     return ten + (ma ? '. Anh em mua qua link này là đã gắn sẵn mã giảm giá ' + ma + ':' : '. Anh em mua ở đây nhé:') + '\n' + linkDL();
   }
-  function capNhatDL() { $('link-ra').textContent = linkDL().replace(/^https:\/\//, ''); ghi(K_MA, maDL()); ghi(K_SP, sel.value); }
-  sel.addEventListener('change', capNhatDL);
+  function capNhatDL() { $('link-ra').textContent = linkDL().replace(/^https:\/\//, ''); ghi(K_MA, selDL.value === GIA_50K ? GIA_50K : maDL()); ghi(K_SP, sel.value); }
+  sel.addEventListener('change', () => {
+    // Giá 50.000 đ chỉ có ở bản đọc online, đổi sang sản phẩm khác thì bỏ
+    if (selDL.value === GIA_50K && sel.value !== SP_ONLINE) { selDL.value = ''; maTruoc = ''; }
+    capNhatDL();
+  });
   selDL.addEventListener('change', () => {
     const v = selDL.value;
     if (v === '__them') { selDL.value = maTruoc; $('ten-dl').value = ''; $('ma-moi').value = ''; $('hop-dl').showModal(); setTimeout(() => $('ten-dl').focus(), 50); return; }
@@ -207,6 +217,7 @@
       daiLy = daiLy.filter(x => x !== d); ghi(K_DL, daiLy); veDaiLy(''); maTruoc = ''; capNhatDL(); bao('Đã xoá ' + d.ma);
       return;
     }
+    if (v === GIA_50K) sel.value = SP_ONLINE;
     maTruoc = v; capNhatDL();
   });
   // Xoá cần bấm hai lần trong 4 giây (không dùng hộp xác nhận của trình duyệt)
