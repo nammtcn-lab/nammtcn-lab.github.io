@@ -26,7 +26,7 @@ const lwScr = (i) => +(LW_PX[i] * scr()).toFixed(2);
 // Nam 09/12/2026: chữ lít nhít → cỡ mặc định to hơn: máy tính chữ hoa cao ~5mm (24px), iPad / điện thoại ~3mm (20px);
 // có mức tối thiểu: chữ mới không bao giờ nhỏ hơn MIN_TPX px trên màn hình lúc viết
 const IS_PC = WIDE && !matchMedia('(pointer: coarse)').matches;
-const TPX = IS_PC ? 24 : 20, MIN_TPX = IS_PC ? 20 : 17;
+const TPX = IS_PC ? 16 : 20, MIN_TPX = IS_PC ? 13 : 17;   // 25/12/2026: máy tính giảm còn ~65% (24 → 16)
 const textPx = () => TPX * scr();
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('is-touch', IS_TOUCH);
@@ -323,6 +323,7 @@ function drawObj(c, o) {
   else if (o.t === 'text') drawText(c, o);
   else if (o.t === 'pen') drawPen(c, o);
   else if (o.t === 'num') drawNum(c, o);
+  else if (o.t === 'img') drawImgObj(c, o);
   c.restore();
 }
 function arrowGeom(o) {
@@ -423,7 +424,7 @@ function drawRect(c, o) {
   c.strokeStyle = o.color; c.lineWidth = o.lw; c.stroke();
 }
 function textMetrics(o) {
-  const pad = o.size * 0.42, lh = o.size * 1.28;
+  const pad = o.tight ? o.size * 0.1 : o.size * 0.42, lh = o.tight ? o.size * 1.12 : o.size * 1.28;   // tight: số kích thước, nền ôm sát
   mctx.font = `600 ${o.size}px ${FONT}`;
   const maxW = Math.max(o.size, o.w - pad * 2);
   const lines = [];
@@ -441,13 +442,13 @@ function textMetrics(o) {
     lines.push(line);
   }
   const widths = lines.map((l) => mctx.measureText(l).width);
-  const bw = Math.min(o.w, Math.max(o.size * 1.2, ...widths) + pad * 2);
+  const bw = Math.min(o.w, Math.max(o.tight ? 0 : o.size * 1.2, ...widths) + pad * 2);
   return { lines, widths, pad, lh, bw, bh: lines.length * lh + pad * 2 };
 }
 function drawText(c, o) {
   const t = textMetrics(o);
   if (o.bg !== 'none') {
-    rrPath(c, o.x, o.y, t.bw, t.bh, o.size * 0.4);
+    rrPath(c, o.x, o.y, t.bw, t.bh, o.size * (o.tight ? 0.15 : 0.4));
     c.globalAlpha = o.bgOpacity; c.fillStyle = o.bg; c.fill();
   }
   if (o.bd) { rrPath(c, o.x, o.y, t.bw, t.bh, o.size * 0.4); c.globalAlpha = 1; c.strokeStyle = o.bd; c.lineWidth = Math.max(1, o.size * 0.09); c.stroke(); }
@@ -459,6 +460,30 @@ function drawText(c, o) {
     else if (o.align === 'right') x = o.x + t.bw - t.pad - t.widths[i];
     c.fillText(l, x, o.y + t.pad + i * t.lh + t.lh / 2);
   });
+}
+// Ảnh chèn vào ảnh đang ghi chú (Nam 25/12/2026)
+const IMGC = new Map();
+function drawImgObj(c, o) {
+  let e = IMGC.get(o.id);
+  if (!e || e.src !== o.src) { e = new Image(); e.onload = () => draw(); e.src = o.src; IMGC.set(o.id, e); }
+  if (e.complete && e.naturalWidth) c.drawImage(e, o.x, o.y, o.w, o.h);
+  else { c.fillStyle = '#e5e7eb'; c.fillRect(o.x, o.y, o.w, o.h); }
+}
+async function insertImage(file) {
+  const m = im(); if (!m || !file) return;
+  const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const MAX = 1600, k = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+  const cw = Math.round(img.naturalWidth * k), ch = Math.round(img.naturalHeight * k);
+  const cvs = document.createElement('canvas'); cvs.width = cw; cvs.height = ch; cvs.getContext('2d').drawImage(img, 0, 0, cw, ch);
+  const png = /png|gif|webp/i.test(file.type);
+  const src = cvs.toDataURL(png ? 'image/png' : 'image/jpeg', 0.88);
+  const r = cv.getBoundingClientRect(), a = toImg(r.width * 0.5, r.height * 0.5);
+  const vw = r.width / S.view.s * 0.4, w = Math.min(vw, cw * scr() * 2), h = w * ch / cw;
+  const before = snap(m);
+  const o = { id: uid(), t: 'img', src, x: a.x - w / 2, y: a.y - h / 2, w, h };
+  m.objects.push(o); S.sel = o.id; S.selTap = true; pushUndo(before); refresh();
+  toast('Đã chèn ảnh · kéo để dời, kéo góc để đổi cỡ');
 }
 function drawPen(c, o) {
   const p = o.p; if (p.length < 2) return;
@@ -484,7 +509,7 @@ function syncAtt(m = im()) {
     if (!n) { delete o.att; continue; }
     if (n.t === 'line') {                     // số kích thước: luôn nằm giữa đường dim
       const t = textMetrics({ ...o, text: o.text || ' ' });
-      o.x = (n.x1 + n.x2) / 2 - t.bw / 2; o.y = (n.y1 + n.y2) / 2 - t.bh / 2; o.bd = n.color; o.color = n.color;
+      o.x = (n.x1 + n.x2) / 2 - t.bw / 2; o.y = (n.y1 + n.y2) / 2 - t.bh / 2; delete o.bd; o.tight = true; o.color = n.color;
       continue;
     }
     if (n.t === 'arrow' && o.free) {          // chữ tự do: ĐẦU mũi tên đứng yên, đuôi bám theo ô chữ (Nam 08/12/2026)
@@ -531,6 +556,7 @@ function bbox(o) {
   if (o.t === 'rect') { const r = normRect(o), s = o.sk || 0; return { x: r.x, y: Math.min(r.y, r.y + s), w: r.w, h: r.h + Math.abs(s) }; }
   if (o.t === 'num') return { x: o.x - o.r, y: o.y - o.r, w: o.r * 2, h: o.r * 2 };
   if (o.t === 'text') { const t = textMetrics(o); return { x: o.x, y: o.y, w: t.bw, h: t.bh }; }
+  if (o.t === 'img') return { x: o.x, y: o.y, w: o.w, h: o.h };
   let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
   for (let i = 0; i < o.p.length; i += 2) { x1 = Math.min(x1, o.p[i]); y1 = Math.min(y1, o.p[i + 1]); x2 = Math.max(x2, o.p[i]); y2 = Math.max(y2, o.p[i + 1]); }
   return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
@@ -559,7 +585,7 @@ function hit(o, p, tol) {
   const b = bbox(o);
   const inside = p.x >= b.x - tol && p.x <= b.x + b.w + tol && p.y >= b.y - tol && p.y <= b.y + b.h + tol;
   if (!inside) return false;
-  if (o.t === 'text' || o.filled) return true;
+  if (o.t === 'text' || o.t === 'img' || o.filled) return true;
   const e = o.lw / 2 + tol;
   return p.x <= b.x + e || p.x >= b.x + b.w - e || p.y <= b.y + e || p.y >= b.y + b.h - e;
 }
@@ -569,6 +595,7 @@ function topHit(p) {
   return null;
 }
 function handles(o) {
+  if (o.t === 'img') return [{ k: 'inw', x: o.x, y: o.y }, { k: 'ine', x: o.x + o.w, y: o.y }, { k: 'isw', x: o.x, y: o.y + o.h }, { k: 'ise', x: o.x + o.w, y: o.y + o.h }];
   if (o.t === 'arrow' || o.t === 'line') return [{ k: 'p1', x: o.x1, y: o.y1 }, { k: 'p2', x: o.x2, y: o.y2 }];
   if (o.t === 'rect') { const r = normRect(o), s = o.sk || 0; return [
     { k: 'nw', x: r.x, y: r.y }, { k: 'ne', x: r.x + r.w, y: r.y + s },
@@ -847,7 +874,8 @@ function endGesture(g, cancelled) {
     if (o.t === 'line' && g.snapEnd && getObj(g.snapEnd.id)) joinGrp(g.snapEnd, o);   // kéo tới đầu nét khác: nối luôn (khép kín hình)
     if (o.t === 'line' && o.dim && S.tool === 'dim') {   // dim: kéo xong là gõ số kích thước ngay giữa đường
       const t = newObj('text', { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 });
-      Object.assign(t, { att: o.id, bg: '#ffffff', bgOpacity: 1, textOpacity: 1, align: 'center', color: o.color, bd: o.color });
+      Object.assign(t, { att: o.id, bg: '#ffffff', bgOpacity: 1, textOpacity: 1, align: 'center', color: o.color, tight: true });
+      if (IS_PC) t.size = +(14.4 * scr()).toFixed(2);   // 25/12: số dim trên máy tính còn ~60% (24 → 14,4px)
       m.objects.push(t); syncAtt(m); S.sel = t.id; startEdit(t, g.before);
       return;
     }
@@ -928,6 +956,12 @@ function newObj(tool, p) {
 }
 function dragHandle(o, k, a, p, g) {
   if (!o) return;
+  if (o.t === 'img') {                              // kéo góc ảnh chèn: giữ tỉ lệ, góc đối diện đứng yên
+    const ax = k.includes('w') ? a.x + a.w : a.x, ay = k.includes('n') ? a.y + a.h : a.y;
+    const sc = Math.max(Math.abs(p.x - ax) / a.w, Math.abs(p.y - ay) / a.h, 12 * scr() / Math.min(a.w, a.h));
+    o.w = a.w * sc; o.h = a.h * sc;
+    o.x = k.includes('w') ? ax - o.w : ax; o.y = k.includes('n') ? ay - o.h : ay; return;
+  }
   if (o.t === 'arrow' || o.t === 'line') {
     const tx = o.t === 'arrow' && im().objects.find((x) => x.t === 'text' && x.att === o.id);
     if (o.t === 'line' && o.grp) {                 // nét trong đường ziczac: đỉnh chung đi cùng nhau
@@ -1129,6 +1163,10 @@ function renderOpts() {
   const { o, type } = ctxObj();
   if (!type) { opts.innerHTML = ''; return; }       // không chọn gì → không chiếm chỗ màn hình
   // mũi tên / khung: không hiện thanh màu khi đang vẽ (mặc định đỏ) – chỉ hiện khi chạm chọn một nét đã vẽ
+  if (type === 'img') {                              // ảnh chèn: chỉ có nút xoá
+    opts.innerHTML = `<div class="row"><button class="grip" title="Kéo để dời bảng màu · chạm đúp để về chỗ cũ" aria-label="Dời bảng màu"><i></i><i></i><i></i></button><button class="ic sm del" data-o="delete" title="Xoá (Delete)">${IC.trash}</button></div>`;
+    return;
+  }
   if (!WIDE && (type === 'arrow' || type === 'line' || type === 'rect' || type === 'num') && !(o && S.selTap)) { opts.innerHTML = ''; return; }
   let target = S.target;
   if (type === 'rect' && !curVal(o, 'rect', 'filled')) target = 'main';
@@ -1311,6 +1349,7 @@ $('.topbar').addEventListener('click', (e) => {
   if (!WIDE && b.dataset.act === 'add') { closeMenu(); finishEdit(); return dualTap(b, () => $('#file2').click(), () => pasteFromClipboard()); }
   if (!WIDE && b.dataset.act === 'copy') { closeMenu(); return dualTap(b, () => copyImage(), () => save()); }
   if (b.dataset.act === 'add') { closeMenu(); finishEdit(); $('#file2').click(); }
+  if (b.dataset.act === 'insimg') { closeMenu(); finishEdit(); if (!im()) return toast('Mở ảnh hoặc trang trắng trước đã'); $('#file3').click(); }
   if (b.dataset.act === 'paste') { closeMenu(); finishEdit(); pasteFromClipboard(); }
   if (b.dataset.act === 'back') goHome();
   if (b.dataset.act === 'undo') { closeMenu(); if (S.crop) cancelCrop(); else undo(); }
@@ -1622,6 +1661,7 @@ document.addEventListener('keydown', (e) => {
 /* ------------------------------------------------------------------ Nhập ảnh: chọn, dán, kéo thả */
 $('#file').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
 $('#file2').addEventListener('change', (e) => { addFiles(e.target.files, false); e.target.value = ''; });
+$('#file3').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; insertImage(f).catch(() => toast('Không chèn được ảnh này')); });
 document.addEventListener('paste', (e) => {
   if (e.target === ta) return;
   const files = [...(e.clipboardData?.files || [])];
