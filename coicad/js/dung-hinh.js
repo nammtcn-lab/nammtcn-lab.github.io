@@ -682,7 +682,8 @@ export function buildScene(db, opts = {}) {
       }
       case 'LWPOLYLINE': {
         const mm = withOcs(m, e.extrusionDirection, e.elevation || 0);
-        const closed = (e.flag & 1) === 1;
+        // LibreDWG giữ cờ kiểu DWG cho cả file DXF: 512 = khép kín, 1 = có hướng đùn (không phải khép kín)
+        const closed = (e.flag & 512) !== 0;
         const pts = polyBulge(e.vertices || [], closed);
         emit(mm, pts, false, r, ctx, e);
         break;
